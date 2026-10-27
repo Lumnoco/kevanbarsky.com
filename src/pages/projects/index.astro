@@ -1,0 +1,83 @@
+---
+// Past-work entries draw only from profile/stories.md (New_Job_Learning).
+// No employer images or assets until Kevan confirms he has the rights to them.
+import Base from '../../layouts/Base.astro';
+
+const pastWork = [
+  {
+    title: 'miris.com/vs: showing the difference',
+    where: 'Miris · demo for sales and BD',
+    body: 'When prospects asked how Miris differed from pixel streaming or glTF delivery, sales had nothing to show them. After hearing the team describe the problem at lunch, I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, then worked with our UI/UX designer to match the style guidelines. BD used it often to start conversations.',
+    learned: 'A demo has to look like the buyer’s world. Prospects who sold furniture couldn’t make the leap from a detailed turbofan cutaway to their own customers’ experience.',
+  },
+  {
+    title: 'Automated testing when there was no QA',
+    where: 'Miris · web portal',
+    body: 'Nothing checked that basic customer functionality stayed stable as engineers shipped changes. With a senior PM I wrote test steps for the core flows, then used Claude Code to automate about 40 of them in Playwright and handed the suite to DevOps for CI/CD. It caught engineering changes nobody had announced, which also flagged docs that needed updating.',
+    learned: 'Next time I’d work with a DevOps engineer from the start and get their requirements up front.',
+  },
+];
+---
+<Base title="Projects" description="Projects by Kevan Barsky: live tools and past work.">
+  <div class="page">
+    <div class="wrap">
+      <span class="eyebrow">Projects</span>
+      <h1>Things I’ve built</h1>
+      <p class="lede">Live tools you can use in the browser, and past work.</p>
+
+      <h2 class="section">Live</h2>
+      <a class="feature" href="/projects/bag-designer/">
+        <div class="thumb" aria-hidden="true">
+          <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
+        </div>
+        <div>
+          <h3>Bag Designer</h3>
+          <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs. Runs entirely in your browser.</p>
+          <span class="go">Open it →</span>
+        </div>
+      </a>
+      <p class="soon">More projects are coming as their repos go public.</p>
+
+      <h2 class="section">Past work</h2>
+      <div class="past">
+        {pastWork.map((p) => (
+          <article class="card">
+            <span class="eyebrow">{p.where}</span>
+            <h3>{p.title}</h3>
+            <p>{p.body}</p>
+            <p class="learned"><strong>What I learned:</strong> {p.learned}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .section { font-size: 1.5rem; margin-top: 48px; }
+  .feature {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 28px;
+    align-items: center;
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 24px;
+    text-decoration: none;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .feature:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(20 30 80 / 0.35); }
+  .thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--bg); color: var(--accent); }
+  .feature p { color: var(--ink-2); }
+  .go { color: var(--accent); font-weight: 500; }
+  .soon { color: var(--ink-3); font-size: 0.93rem; margin-top: 14px; }
+  .past { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .past p { color: var(--ink-2); }
+  .learned { font-size: 0.95rem; }
+  .learned strong { color: var(--ink); }
+  @media (max-width: 760px) {
+    .feature { grid-template-columns: 1fr; gap: 16px; }
+    .thumb { aspect-ratio: 16 / 7; }
+    .past { grid-template-columns: 1fr; }
+  }
+</style>

@@ -1,0 +1,20 @@
+# Third-party code, fonts and assets
+
+| What | Version | License | Notes |
+| --- | --- | --- | --- |
+| [Astro](https://astro.build) | 7.4.2 | MIT | Site framework (build-time) |
+| [three.js](https://threejs.org) | 0.186.1 | MIT | 3D rendering, including the RoundedBoxGeometry, MeshSurfaceSampler, BufferGeometryUtils and RoomEnvironment add-ons |
+| [GSAP](https://gsap.com) | 3.15.0 | [GSAP Standard License](https://gsap.com/standard-license) | Free for all uses, but not an OSI open-source license. Only ScrollTrigger is used; easy to drop if a fully open-source stack matters |
+| [Lenis](https://github.com/darkroomengineering/lenis) | 1.3.27 | MIT | Smooth scrolling on the home page |
+| [Inter](https://rsms.me/inter/) via @fontsource-variable/inter | 5.3.0 | SIL OFL 1.1 | Self-hosted, no Google Fonts request |
+
+## 3D models
+
+None. Every object in the hero (camera, drone, scanner, point cloud) is generated in code
+from three.js primitives in `src/scenes/kit.ts`. If a downloaded model is added later, list it
+here with its source URL and license (CC0 preferred).
+
+## Embedded projects
+
+`public/apps/bag-designer/` is a copy of Kevan's own Bag Designer app (Lumnoco/bag-designer).
+`public/apps/bag-designer/SOURCE.txt` records the commit it came from.

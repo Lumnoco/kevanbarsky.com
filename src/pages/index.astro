@@ -1,0 +1,221 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+---
+<Base>
+  <div class="story" id="story" data-scene={site.heroScene}>
+    <div class="stage-wrap" aria-hidden="true">
+      <canvas class="stage"></canvas>
+    </div>
+
+    <section class="chapter intro" data-chapter>
+      <div class="wrap">
+        <div class="copy">
+          <span class="eyebrow">Seattle · Product, 3D and imaging</span>
+          <h1>Kevan Barsky</h1>
+          <p class="lede">Product manager for 3D, imaging, and developer tools. Named inventor on 17 US patents in 3D capture and interaction.</p>
+          <div class="ctas">
+            <a class="btn primary" href="/resume/">Resume</a>
+            <a class="btn" href="/projects/">Projects</a>
+          </div>
+        </div>
+        <p class="scroll-hint" aria-hidden="true">Scroll</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-chapter>
+      <div class="wrap">
+        <div class="copy">
+          <span class="eyebrow">01 · High-speed imaging</span>
+          <h2>Imaging for rocket engineers</h2>
+          <p>At Vector Launch I defined imaging requirements with engineering and shot high-speed footage of engine test runs. Engineers used it to review startup, shutdown, flow separation, and failures.</p>
+          <p class="meta">Phantom high-speed camera technician, certified 2014</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" data-chapter>
+      <div class="wrap">
+        <div class="copy">
+          <span class="eyebrow">02 · Aerial</span>
+          <h2>Helicopters, then drones</h2>
+          <p>Chief Drone Pilot for test and launch imaging at Vector Launch. Before that, live news from helicopters at Helinet on Shotover and Cineflex systems, and freelance drone and high-speed work on commercials.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" data-chapter>
+      <div class="wrap">
+        <div class="copy">
+          <span class="eyebrow">03 · 3D capture</span>
+          <h2>Capturing real things in 3D</h2>
+          <p>First member of the Imaging Team at Illuscio. I adapted off-the-shelf capture hardware (co-sited LiDAR with bracketed HDR panoramas, structured light, laser line scanners, turntables, robotic rigs) and produced the research datasets used to develop the streaming and compression software.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" data-chapter>
+      <div class="wrap">
+        <div class="copy">
+          <span class="eyebrow">04 · Product</span>
+          <h2>From point clouds to product</h2>
+          <p>Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces. As product manager at Miris, I owned the developer docs for the beta launch, built about 10 AI-assisted demos for sales, and automated about 40 end-to-end tests with Claude Code.</p>
+          <div class="ctas">
+            <a class="btn primary" href="/resume/">Full resume</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="more">
+    <div class="wrap grid">
+      <a class="tile" href="/projects/bag-designer/">
+        <span class="eyebrow">Live project</span>
+        <h3>Bag Designer</h3>
+        <p>A parametric pattern drafter for bags and cycling tops. Runs in the browser.</p>
+        <span class="go">Try it →</span>
+      </a>
+      <a class="tile" href="/projects/">
+        <span class="eyebrow">Projects</span>
+        <h3>Demos and tools</h3>
+        <p>Comparison demos for sales, test automation, and things I've built.</p>
+        <span class="go">See projects →</span>
+      </a>
+      <a class="tile" href="/resume/">
+        <span class="eyebrow">Resume</span>
+        <h3>Experience</h3>
+        <p>Product, 3D capture, high-speed and aerial imaging, and the patents.</p>
+        <span class="go">Read the resume →</span>
+      </a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .story { position: relative; }
+  .stage-wrap {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    margin-bottom: -100vh;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 55% at 68% 48%, #ffffff 0%, transparent 70%),
+      radial-gradient(40% 40% at 85% 85%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  }
+  .stage {
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+  .stage:global(.ready) { opacity: 1; }
+
+  .chapter {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    padding: 110px 0 60px;
+  }
+  .chapter .wrap { position: relative; }
+  .copy { max-width: 440px; }
+  .intro .copy { max-width: 560px; }
+  .chapter p { color: var(--ink-2); }
+  .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
+  .scroll-hint {
+    margin-top: 12vh;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .scroll-hint::after {
+    content: '';
+    display: block;
+    width: 1px;
+    height: 40px;
+    margin-top: 10px;
+    background: linear-gradient(var(--ink-3), transparent);
+  }
+
+  .more { position: relative; z-index: 1; padding: 40px 0 90px; background: var(--bg); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 26px;
+    text-decoration: none;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .tile:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(20 30 80 / 0.35); }
+  .tile p { color: var(--ink-2); flex: 1; }
+  .tile .eyebrow { margin-bottom: 0.6rem; }
+  .go { color: var(--accent); font-weight: 500; }
+
+  /* Phones: text sits in a frosted card under the object. */
+  @media (max-width: 760px) {
+    .chapter { align-items: flex-end; padding-bottom: 7vh; }
+    .copy {
+      background: color-mix(in srgb, var(--bg) 80%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .intro .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
+    .scroll-hint { display: none; }
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  /* No WebGL (or 3D switched off): a plain, readable page. */
+  :global(html.no-3d) .stage-wrap { display: none; }
+  :global(html.no-3d) .chapter { min-height: 0; padding: 48px 0; }
+  :global(html.no-3d) .intro { padding-top: 140px; }
+  :global(html.no-3d) .copy { background: none; backdrop-filter: none; padding: 0; }
+</style>
+
+<script>
+  // Load the 3D scene only after the page and its text have finished loading.
+  const story = document.getElementById('story') as HTMLElement;
+  const canvas = story.querySelector('canvas') as HTMLCanvasElement;
+
+  // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode.
+  const params = new URLSearchParams(location.search);
+
+  function canRun3D() {
+    if (params.get('3d') === 'off') return false;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (saveData) return false;
+    try {
+      return !!(window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2'));
+    } catch {
+      return false;
+    }
+  }
+
+  async function boot() {
+    if (!canRun3D()) {
+      document.documentElement.classList.add('no-3d');
+      return;
+    }
+    try {
+      const { startHero } = await import('../scenes/runtime');
+      await startHero({ canvas, story, sceneName: story.dataset.scene || 'kit', reduceMotion: params.get('motion') === 'reduce' });
+    } catch (err) {
+      console.warn('3D hero unavailable, showing text only.', err);
+      document.documentElement.classList.add('no-3d');
+    }
+  }
+
+  const idle = (cb: () => void) =>
+    'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200);
+  if (document.readyState === 'complete') idle(boot);
+  else addEventListener('load', () => idle(boot), { once: true });
+</script>

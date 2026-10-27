@@ -1,0 +1,167 @@
+---
+// Text comes only from profile/resume-general.md and profile/master-resume.md in the
+// New_Job_Learning repo. Don't add claims that aren't in those files.
+import Base from '../layouts/Base.astro';
+import { contactLinks } from '../data/site';
+
+const jobs = [
+  {
+    title: 'Product Manager',
+    org: 'Miris, Inc. (formerly Illuscio)',
+    where: 'Remote',
+    when: 'Jan 2023 – Oct 2026',
+    intro: '3D streaming infrastructure for developers. One of three PMs supporting ~40 engineers and designers, writing PRDs and specs and working across the docs, web portal, and CLI.',
+    bullets: [
+      'Owned developer documentation for the beta launch: wrote the initial docs for docs.miris.com, built the first interactive code playground, and kept the docs current as features shipped.',
+      'Built ~10 AI-assisted demos for sales and marketing; conceived and designed miris.com/vs, a Miris stream side by side with Draco-compressed and uncompressed glTF, used on most early BD calls.',
+      'Built an agentic content pipeline (Claude, Claude Code, Linear) that turns engineer interviews into CTO-approved briefs and publish-ready drafts; shipped 8 blog posts, each with a companion email, and cut turnaround by 3–5 days.',
+      'With no QA in place, automated ~40 end-to-end flows for the web portal in Playwright using Claude Code and handed the suite to DevOps for CI/CD; it caught unannounced product changes and the docs they affected.',
+      'Built internal tools: still-image export from 3D streams for marketing, and daily news digests and dev changelogs for the PM team (Claude routines, Notion).',
+      'Ran competitive research and shaped go-to-market strategy with the Staff PM and CPO; worked with solutions architects on customer demos.',
+    ],
+  },
+  {
+    title: 'Research Photographer & Engineer',
+    org: 'Illuscio, Inc. (now Miris)',
+    where: 'Los Angeles',
+    when: 'Oct 2019 – Jan 2023',
+    bullets: [
+      'First member of the Imaging Team. Named inventor on 17 granted US patents (10 families, sole inventor on 4) in 3D capture, imaging, and 3D interfaces, typically originating the core idea and interaction model, then shaping the technical approach with engineers.',
+      "Ran product demos and customer conversations about uses for the company's high-resolution scans; the findings fed product iterations and pitches and helped the company pivot from a VR streaming network to 3D streaming infrastructure for developers.",
+      'Adapted off-the-shelf capture hardware in house (co-sited LiDAR with bracketed HDR panoramas, structured light, laser line scanners, turntables, robotic rigs), developed novel processes using off-the-shelf software, and produced the research datasets used to develop the streaming and compression software.',
+    ],
+  },
+  {
+    title: 'Senior Film Production Engineer',
+    org: 'Vector Launch, Inc.',
+    where: 'Huntington Beach, CA',
+    when: 'Aug 2018 – Aug 2019',
+    bullets: [
+      'Defined imaging requirements with engineering for on-vehicle, field, and test-site imaging; shot high-speed footage of engine test runs that engineers used to review startup, shutdown, flow separation, and failures.',
+      'Chief Drone Pilot for test and launch imaging. Built an IP-based live broadcast system with simultaneous playout to multiple CDNs, and produced all internal and external media.',
+    ],
+  },
+];
+
+const earlier = [
+  ['Aerial Camera Operator', 'Helinet Aviation Services (2017)', 'live news from helicopters on Shotover and Cineflex systems; ran microwave downlinks and troubleshot camera, gimbal, and microwave systems in flight alongside ABC7 engineers.'],
+  ['Project Manager', 'Hive Lighting (2015–2016)', 'supervised the development and launch of a 1000W plasma light for cinema and research; set up QA workflows.'],
+  ['Freelance Camera and Imaging Technician', '(2013–2019)', "high-speed (Phantom-certified) and drone work, mostly commercials, on shoots for Imaginary Forces, BuzzFeed, T-Mobile, and Harper's Bazaar."],
+];
+
+const skills = [
+  ['Product', 'product management, PRDs and specs, customer discovery, developer experience (DX) and documentation, sales demos, go-to-market (GTM), competitive research, Linear, Notion'],
+  ['Prototyping and AI', 'AI agents and agentic workflows (Claude, Claude Code), Playwright, Python and Swift/SwiftUI (light), Figma, ShapesXR'],
+  ['3D and imaging', '3D and spatial computing, AR/VR, Unreal Engine, LiDAR and 3D scanning, structured light, point clouds, HDR panoramas, multispectral imaging, high-speed and aerial imaging'],
+];
+
+const patents = [
+  ['3D GUI elements re-rendered as the viewing angle changes', '12,321,562 (2025)', 'Interaction'],
+  ['3D GUI elements for controlling a device', '11,579,748 (2023), 12,093,501 (2024)', 'Interaction'],
+  ['Slice-based visualization of point cloud attributes', '11,113,875 (2021)', 'Interaction'],
+  ['Multispectral imaging combining visible and non-visible light, for precise tracking and verification', '11,079,278 (2021), 11,378,454 (2022)', 'Imaging'],
+  ['Image postprocessing via viewport demosaicing', '11,562,464 (2023)', 'Imaging'],
+  ['Mapping in-focus 2D image data onto 3D models', '11,670,000 (2023), 11,830,220 (2023)', 'Capture'],
+  ['Point-accurate 3D models with accurate color from a non-cosited capture', '11,620,764 (2023), 11,748,908 (2023)', 'Capture'],
+  ['Detecting and correcting data density during point cloud capture', '11,468,583 (2022), 11,580,656 (2023)', 'Capture'],
+  ['Dynamic decimation of point clouds, preserving detail', '11,527,017 (2022), 11,881,002 (2024)', 'Point cloud processing'],
+  ['Dynamic backfilling of gaps when zooming into a point cloud', '11,935,209 (2024), 12,125,164 (2024)', 'Point cloud processing'],
+];
+
+const education = [
+  'B.S. Film Production, minor in Anthropology, San Diego State University (2013)',
+  'Certificate in Software Product Management, University of Washington Professional & Continuing Education (2026)',
+  'Phantom high-speed camera technician, Vision Research (2014)',
+];
+---
+<Base title="Resume" description="Resume: product manager for 3D, imaging, and developer tools; named inventor on 17 US patents.">
+  <div class="page">
+    <div class="wrap resume">
+      <header class="head">
+        <span class="eyebrow">Resume</span>
+        <h1>Kevan Barsky</h1>
+        <p class="lede">Product Manager · 3D, imaging, and developer tools · Named inventor on 17 US patents</p>
+        <p class="contact">
+          Seattle, WA
+          {contactLinks.map((l) => <> · <a href={l.href} rel="me">{l.label}</a></>)}
+        </p>
+      </header>
+
+      <section class="card">
+        <p class="summary">Product manager with nearly 4 years on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team (then Illuscio). Hands-on: writes the specs, then ships the demos, developer docs, internal tools, and AI workflows (Claude Code) directly.</p>
+        <dl class="skills">
+          {skills.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}
+        </dl>
+      </section>
+
+      <section>
+        <h2>Experience</h2>
+        {jobs.map((j) => (
+          <article class="job">
+            <div class="job-head">
+              <h3>{j.title} <span class="org">· {j.org}</span></h3>
+              <p class="when">{j.where} · {j.when}</p>
+            </div>
+            {j.intro && <p>{j.intro}</p>}
+            <ul>{j.bullets.map((b) => <li>{b}</li>)}</ul>
+          </article>
+        ))}
+        <article class="job">
+          <div class="job-head"><h3>Earlier experience</h3></div>
+          <ul>{earlier.map(([t, o, d]) => <li><strong>{t}</strong>, {o}: {d}</li>)}</ul>
+        </article>
+      </section>
+
+      <section>
+        <h2>Patents</h2>
+        <p class="note">17 granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky">Full list on Justia</a>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Invention</th><th>US patents (year granted)</th><th>Area</th></tr></thead>
+            <tbody>
+              {patents.map(([inv, nums, area]) => <tr><td>{inv}</td><td class="nums">{nums}</td><td>{area}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>Education and certifications</h2>
+        <ul>{education.map((e) => <li>{e}</li>)}</ul>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .resume { max-width: 860px; }
+  .head { margin-bottom: 28px; }
+  .head .lede { max-width: none; margin-bottom: 0.4em; }
+  .contact { color: var(--ink-3); }
+  .summary { font-size: 1.08rem; }
+  .skills { display: grid; grid-template-columns: 170px 1fr; gap: 8px 20px; margin: 18px 0 0; }
+  .skills dt { font-weight: 600; }
+  .skills dd { margin: 0; color: var(--ink-2); }
+  section { margin-bottom: 44px; }
+  section > h2 { font-size: 1.5rem; margin-top: 8px; }
+  .job { padding: 18px 0; border-top: 1px solid var(--line); }
+  .job-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; align-items: baseline; }
+  .job h3 { margin: 0 0 6px; }
+  .org { font-weight: 500; color: var(--ink-2); }
+  .when { color: var(--ink-3); font-size: 0.92rem; margin: 0 0 6px; }
+  ul { padding-left: 1.1em; margin: 0; }
+  li { margin: 0.35em 0; color: var(--ink-2); }
+  li strong { color: var(--ink); }
+  .note { color: var(--ink-2); }
+  .table-wrap { overflow-x: auto; background: var(--surface); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); }
+  tr:last-child td { border-bottom: 0; }
+  .nums { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) {
+    .skills { grid-template-columns: 1fr; gap: 2px; }
+    .skills dd { margin-bottom: 10px; }
+    .nums { white-space: normal; }
+  }
+</style>

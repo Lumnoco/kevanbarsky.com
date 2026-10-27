@@ -1,0 +1,47 @@
+---
+import Base from '../../layouts/Base.astro';
+// The app itself is a static copy in public/apps/bag-designer/ (run `npm run sync:bag-designer`).
+const app = '/apps/bag-designer/index.html';
+---
+<Base title="Bag Designer" description="Bag Designer: a parametric pattern drafter for bags and cycling tops that runs in the browser.">
+  <div class="page">
+    <div class="wrap">
+      <a class="back" href="/projects/">← Projects</a>
+      <div class="intro">
+        <div>
+          <span class="eyebrow">Live project</span>
+          <h1>Bag Designer</h1>
+          <p class="lede">A parametric pattern drafter for bags and cycling tops made from technical fabrics.</p>
+        </div>
+        <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen ↗</a>
+      </div>
+      <div class="about">
+        <p>For bags, enter finished dimensions, seam allowance and zipper or webbing specs; for tops, body measurements, a fit and fabrics. It generates pattern pieces, a cut list, notions totals, a fabric layout, 1:1 PDFs (Letter/A4 tiles, A0, plotter rolls), a spec sheet and a projector view.</p>
+        <p>It runs entirely in your browser: no account, no server, and designs autosave locally.</p>
+      </div>
+      <p class="phone-note">It’s built for a laptop or desktop screen. On a phone, use “Open full screen” and turn the phone sideways.</p>
+      <div class="frame">
+        <iframe src={app} title="Bag Designer app" loading="lazy"></iframe>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .back { display: inline-block; margin-bottom: 18px; text-decoration: none; color: var(--ink-3); font-size: 0.93rem; }
+  .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
+  .about { max-width: 760px; color: var(--ink-2); margin: 18px 0 24px; }
+  .frame {
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface);
+    box-shadow: 0 24px 60px -30px rgb(20 30 80 / 0.4);
+    border: 1px solid var(--line);
+  }
+  iframe { display: block; width: 100%; height: min(82vh, 900px); border: 0; }
+  .phone-note { display: none; color: var(--ink-3); font-size: 0.93rem; }
+  @media (max-width: 760px) {
+    .phone-note { display: block; }
+    iframe { height: 75vh; }
+  }
+</style>

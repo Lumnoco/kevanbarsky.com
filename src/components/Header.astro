@@ -1,0 +1,80 @@
+---
+import { nav, site } from '../data/site';
+const path = Astro.url.pathname;
+---
+<header class="site-header">
+  <div class="bar">
+    <a class="logo" href="/" aria-label={`${site.name}, home`}>
+      <span class="mark" aria-hidden="true"></span>
+      <span>{site.name}</span>
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        {nav.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              class:list={[{ pill: item.primary, active: path.startsWith(item.href) }]}
+              aria-current={path.startsWith(item.href) ? 'page' : undefined}
+            >{item.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    padding: 14px var(--gutter);
+    pointer-events: none;
+  }
+  .bar {
+    max-width: var(--max);
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 8px 8px 18px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    pointer-events: auto;
+  }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .mark {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #8ea0ff, var(--accent) 60%, #1229a8);
+  }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; align-items: center; }
+  nav a {
+    display: inline-block;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.93rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  nav a.active:not(.pill) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  nav a.pill { background: var(--accent); color: var(--accent-ink); }
+  nav a.pill:hover { background: var(--ink); color: var(--bg); }
+  @media (max-width: 480px) {
+    .bar { padding-left: 14px; }
+    .logo span:last-child { font-size: 0.95rem; }
+    nav a { padding: 7px 10px; font-size: 0.88rem; }
+  }
+</style>

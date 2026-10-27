@@ -1,0 +1,39 @@
+---
+import Base from '../../layouts/Base.astro';
+import { formatDate, getPosts } from '../../data/posts';
+const posts = await getPosts();
+---
+<Base title="Blog" description="Writing by Kevan Barsky.">
+  <div class="page">
+    <div class="wrap narrow">
+      <span class="eyebrow">Blog</span>
+      <h1>Writing</h1>
+      {posts.length === 0 ? (
+        <p class="lede">No posts yet.</p>
+      ) : (
+        <ul class="posts">
+          {posts.map((post) => (
+            <li>
+              <a href={`/blog/${post.id}/`}>
+                <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+                <h2>{post.data.title}{post.data.draft && <span class="draft">Draft</span>}</h2>
+                <p>{post.data.description}</p>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </div>
+</Base>
+
+<style>
+  .narrow { max-width: 760px; }
+  .posts { list-style: none; padding: 0; margin: 24px 0 0; }
+  .posts li { border-top: 1px solid var(--line); }
+  .posts a { display: block; padding: 22px 0; text-decoration: none; }
+  .posts h2 { font-size: 1.4rem; margin: 4px 0 6px; }
+  .posts p { color: var(--ink-2); margin: 0; }
+  time { color: var(--ink-3); font-size: 0.9rem; }
+  .draft { margin-left: 10px; font-size: 0.75rem; vertical-align: middle; padding: 2px 8px; border-radius: 999px; background: #ffe9b0; color: #6b4b00; letter-spacing: 0; }
+</style>
