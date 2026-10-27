@@ -35,8 +35,9 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 - Resume and site text come only from `profile/resume-general.md` and
   `profile/master-resume.md` (New_Job_Learning). Past-work entries come only from
   `profile/stories.md`. Nothing is invented.
-- No phone number or street address anywhere. Contact links live in `src/data/site.ts`
-  and stay empty until Kevan picks them.
+- No phone number or street address anywhere. Contact links live in `src/data/site.ts`.
+  The site shows `contact@kevanbarsky.com` (forwarded by Squarespace); `kevan@` is for the
+  resume document. Never show the personal address they forward to.
 - No employer images or assets until Kevan confirms he has the rights.
 
 ## Blog

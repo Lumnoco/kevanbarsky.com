@@ -7,9 +7,12 @@ export const site = {
   heroScene: 'kit' as const,
 };
 
-// Contact links shown in the footer and on the resume. Empty until Kevan picks which to show
-// (e.g. email, LinkedIn, GitHub). Never add a phone number or street address.
-export const contactLinks: { label: string; href: string }[] = [];
+// Contact links shown in the footer and on the resume. Never add a phone number or street address.
+// contact@ is the site's address (forwarded by Squarespace); kevan@ is kept for the resume document,
+// so either can be retired on its own if it attracts spam.
+export const contactLinks: { label: string; href: string }[] = [
+  { label: 'contact@kevanbarsky.com', href: 'mailto:contact@kevanbarsky.com' },
+];
 
 export const nav = [
   { label: 'Projects', href: '/projects/' },
