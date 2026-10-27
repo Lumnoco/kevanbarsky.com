@@ -1,6 +1,10 @@
 ---
-import { nav, site } from '../data/site';
+import { contactLinks, nav, site } from '../data/site';
 const path = Astro.url.pathname;
+const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
+const links = nav.filter((item) => !item.primary);
+const resume = nav.find((item) => item.primary);
+const isActive = (href: string) => path.startsWith(href);
 ---
 <header class="site-header">
   <div class="bar">
@@ -10,15 +14,35 @@ const path = Astro.url.pathname;
     </a>
     <nav aria-label="Main">
       <ul>
-        {nav.map((item) => (
-          <li>
-            <a
-              href={item.href}
-              class:list={[{ pill: item.primary, active: path.startsWith(item.href) }]}
-              aria-current={path.startsWith(item.href) ? 'page' : undefined}
-            >{item.label}</a>
+        {links.map((item) => (
+          <li class="wide">
+            <a href={item.href} class:list={{ active: isActive(item.href) }} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a>
           </li>
         ))}
+        {email && (
+          <li>
+            <a class="contact" href={email.href} aria-label={`Contact: ${email.label}`}>
+              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7.5 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+              <span class="wide-text">Contact</span>
+            </a>
+          </li>
+        )}
+        {resume && (
+          <li>
+            <a href={resume.href} class="pill" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
+          </li>
+        )}
+        <li class="narrow">
+          <details class="menu">
+            <summary aria-label="Menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </summary>
+            <ul class="panel">
+              {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a></li>)}
+              {email && <li><a href={email.href}>{email.label}</a></li>}
+            </ul>
+          </details>
+        </li>
       </ul>
     </nav>
   </div>
@@ -61,20 +85,68 @@ const path = Astro.url.pathname;
     background: radial-gradient(circle at 35% 35%, #8ea0ff, var(--accent) 60%, #1229a8);
   }
   ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; align-items: center; }
-  nav a {
-    display: inline-block;
+  nav a, summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 7px 14px;
     border-radius: 999px;
     font-size: 0.93rem;
     font-weight: 500;
     text-decoration: none;
+    white-space: nowrap;
   }
-  nav a.active:not(.pill) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  nav a.active { background: color-mix(in srgb, var(--ink) 8%, transparent); }
   nav a.pill { background: var(--accent); color: var(--accent-ink); }
   nav a.pill:hover { background: var(--ink); color: var(--bg); }
-  @media (max-width: 480px) {
+  .contact { border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); padding: 6px 13px; }
+  .contact:hover { border-color: var(--accent); }
+  .icon { flex: none; }
+  .narrow { display: none; }
+
+  .menu { position: relative; }
+  summary { list-style: none; cursor: pointer; padding: 7px 9px; }
+  summary::-webkit-details-marker { display: none; }
+  .menu[open] summary { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    min-width: 220px;
+    padding: 8px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 18px 50px -20px rgb(20 30 80 / 0.4);
+    border: 1px solid var(--line);
+  }
+  .panel a { display: block; border-radius: 10px; padding: 10px 12px; }
+  .panel a[aria-current='page'] { background: var(--bg); }
+
+  /* Phones: name, email icon, Resume, and a menu for the rest. */
+  @media (max-width: 640px) {
     .bar { padding-left: 14px; }
-    .logo span:last-child { font-size: 0.95rem; }
-    nav a { padding: 7px 10px; font-size: 0.88rem; }
+    .wide { display: none; }
+    .wide-text { display: none; }
+    .narrow { display: list-item; }
+    .contact { padding: 7px 9px; border: 0; }
   }
 </style>
+
+<script>
+  // Close the phone menu on outside click or Escape.
+  const menu = document.querySelector<HTMLDetailsElement>('.site-header .menu');
+  if (menu) {
+    document.addEventListener('click', (e) => {
+      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      }
+    });
+  }
+</script>
