@@ -33,6 +33,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = !!hero.shadows && !mobile;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.localClippingEnabled = true;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);

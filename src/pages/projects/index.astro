@@ -1,7 +1,23 @@
 ---
-// Past-work entries draw only from profile/stories.md (New_Job_Learning).
-// No employer images or assets until Kevan confirms he has the rights to them.
+// Past-work entries draw only from profile/stories.md (New_Job_Learning); personal projects
+// only from their own READMEs. No employer images or assets until Kevan confirms the rights.
+// The personal repos are private, so don't link to them until they go public.
 import Base from '../../layouts/Base.astro';
+
+const personal = [
+  {
+    id: 'garmin-ride',
+    title: 'Garmin Ride',
+    where: 'Garmin Edge 540 · Connect IQ app',
+    body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
+  },
+  {
+    id: 'exact-extract',
+    title: 'Exact Extract',
+    where: 'iPhone and iPad · Bluetooth',
+    body: 'A custom iOS app for my pressure-profiling espresso machine: machine control only, with no account or registration and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. It already connects, uploads a pressure curve, and starts and stops shots.',
+  },
+];
 
 const pastWork = [
   {
@@ -23,9 +39,9 @@ const pastWork = [
     <div class="wrap">
       <span class="eyebrow">Projects</span>
       <h1>Things I’ve built</h1>
-      <p class="lede">Live tools you can use in the browser, and past work.</p>
+      <p class="lede">Tools I build on my own time, and product work from Miris.</p>
 
-      <h2 class="section">Live</h2>
+      <h2 class="section">My own projects</h2>
       <a class="feature" href="/projects/bag-designer/">
         <div class="thumb" aria-hidden="true">
           <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
@@ -36,9 +52,18 @@ const pastWork = [
           <span class="go">Open it →</span>
         </div>
       </a>
+      <div class="past personal">
+        {personal.map((p) => (
+          <article class="card" id={p.id}>
+            <span class="eyebrow">{p.where}</span>
+            <h3>{p.title}</h3>
+            <p>{p.body}</p>
+          </article>
+        ))}
+      </div>
       <p class="soon">More projects are coming as their repos go public.</p>
 
-      <h2 class="section">Past work</h2>
+      <h2 class="section">Product work at Miris</h2>
       <div class="past">
         {pastWork.map((p) => (
           <article class="card">
@@ -70,6 +95,8 @@ const pastWork = [
   .thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--bg); color: var(--accent); }
   .feature p { color: var(--ink-2); }
   .go { color: var(--accent); font-weight: 500; }
+  .personal { margin-top: 16px; }
+  .personal .card { scroll-margin-top: 100px; }
   .soon { color: var(--ink-3); font-size: 0.93rem; margin-top: 14px; }
   .past { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .past p { color: var(--ink-2); }

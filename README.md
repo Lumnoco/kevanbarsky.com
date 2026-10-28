@@ -23,7 +23,7 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 | Path | What |
 | --- | --- |
 | `src/pages/` | Home (`index.astro`), resume, projects, blog, 404 |
-| `src/scenes/` | 3D hero: `runtime.ts` (renderer, scroll, fallbacks) and one file per scene (`kit.ts`) |
+| `src/scenes/` | 3D hero: `runtime.ts` (renderer, scroll, fallbacks) and one file per scene (`bike.ts` is live, `kit.ts` is the v1 hero) |
 | `src/data/site.ts` | Site name, nav, contact links, which hero scene to load |
 | `src/content/blog/` | Blog posts in Markdown (see below) |
 | `public/apps/bag-designer/` | Static copy of the Bag Designer app, embedded on its project page |

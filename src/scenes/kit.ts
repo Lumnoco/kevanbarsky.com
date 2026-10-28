@@ -10,7 +10,7 @@ import type { FrameState, HeroScene, Pose, SceneOptions } from './types';
 const ACCENT = 0x2a4bff;
 const GROUND_Y = -1.6;
 
-function materials() {
+export function materials() {
   return {
     body: new THREE.MeshPhysicalMaterial({ color: 0x1b1e25, roughness: 0.42, metalness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
     rubber: new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.92, metalness: 0 }),
@@ -27,9 +27,9 @@ function materials() {
     led: new THREE.MeshStandardMaterial({ color: 0x0a1030, emissive: ACCENT, emissiveIntensity: 3 }),
   };
 }
-type Mats = ReturnType<typeof materials>;
+export type Mats = ReturnType<typeof materials>;
 
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) {
+export function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.castShadow = true;
@@ -38,7 +38,7 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 
 }
 
 /** Cylinder along an axis: 'z' points forward (lenses), 'y' is upright. */
-function cyl(r: number, len: number, mat: THREE.Material, axis: 'y' | 'z' | 'x' = 'y', seg = 48, rTop = r) {
+export function cyl(r: number, len: number, mat: THREE.Material, axis: 'y' | 'z' | 'x' = 'y', seg = 48, rTop = r) {
   const m = mesh(new THREE.CylinderGeometry(rTop, r, len, seg), mat);
   if (axis === 'z') m.rotation.x = Math.PI / 2;
   if (axis === 'x') m.rotation.z = Math.PI / 2;
@@ -46,7 +46,7 @@ function cyl(r: number, len: number, mat: THREE.Material, axis: 'y' | 'z' | 'x' 
 }
 
 /** Cylinder spanning two points (tripod legs, drone arms). */
-function strut(from: THREE.Vector3, to: THREE.Vector3, r: number, mat: THREE.Material) {
+export function strut(from: THREE.Vector3, to: THREE.Vector3, r: number, mat: THREE.Material) {
   const dir = to.clone().sub(from);
   const m = mesh(new THREE.CylinderGeometry(r, r, dir.length(), 16), mat);
   m.position.copy(from).addScaledVector(dir, 0.5);
@@ -162,7 +162,7 @@ function buildDrone(M: Mats) {
   return { group: g, props };
 }
 
-function buildScanner(M: Mats) {
+export function buildScanner(M: Mats) {
   const g = new THREE.Group();
   g.name = 'scanner';
   const apex = new THREE.Vector3(0, -0.05, 0);
@@ -210,7 +210,7 @@ function buildScanner(M: Mats) {
 }
 
 /** Sample a group's surfaces into a point cloud that lives in the group's local space. */
-function pointCloud(group: THREE.Group, count: number) {
+export function pointCloud(group: THREE.Group, count: number) {
   group.updateMatrixWorld(true);
   const inv = group.matrixWorld.clone().invert();
   const parts: THREE.BufferGeometry[] = [];

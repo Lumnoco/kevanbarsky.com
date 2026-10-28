@@ -4,7 +4,7 @@ The home page hero is swappable: each concept is one file in `src/scenes/` that 
 three.js scene plus one camera pose per story chapter. Register it in `src/scenes/index.ts`
 and set `heroScene` in `src/data/site.ts`. The page text never depends on the scene.
 
-## 1. The kit (built, live in v1)
+## 1. The kit (built, the v1 hero; still in `kit.ts`)
 
 A high-speed cinema camera, a camera drone and a tripod LiDAR scanner stand in a line.
 Scrolling flies the camera along it, one tool per chapter (high-speed imaging, aerial,
@@ -25,9 +25,16 @@ Kevan shot at Vector Launch for the engineers.
 - Worth a gut check: Kevan left Vector when it pivoted to weapons, and a rocket-first hero
   may read as aerospace or defense to some visitors.
 
-## 3. Capture to stream
+## 3. Capture to stream (live: `bike.ts`, chosen 2026-10-27)
 
-A real object from Kevan's own projects (the espresso machine or the bike) sits on a
+Built procedurally first: a road bike made from three.js primitives, with no scan needed.
+The scroll runs the pipeline backwards to match the product-first story: the finished bike;
+streaming in behind a glowing seam (solid on one side, points on the other); next to a
+blocky, heavy version (the miris.com/vs chapter); a rider's-view wireframe around a lit bike
+computer (the Garmin app); and finally the point cloud, with the scanner that captured it.
+A real scan of Kevan's bike (below) can replace the procedural model later.
+
+Original idea: a real object from Kevan's own projects (the espresso machine or the bike) sits on a
 turntable. A scanner sweep turns the photo-real object into points, then it streams back
 in at increasing detail, echoing the patents on capture density, decimation and backfilling.
 

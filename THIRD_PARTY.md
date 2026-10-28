@@ -11,7 +11,7 @@
 ## 3D models
 
 None. Every object in the hero (camera, drone, scanner, point cloud) is generated in code
-from three.js primitives in `src/scenes/kit.ts`. If a downloaded model is added later, list it
+from three.js primitives in `src/scenes/` (`bike.ts`, `kit.ts`). If a downloaded model is added later, list it
 here with its source URL and license (CC0 preferred).
 
 ## Embedded projects

@@ -1,10 +1,10 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Product, 3D and imaging',
+  title: 'Kevan Barsky · Product manager, 3D and imaging',
   description:
-    'Product manager for 3D, imaging and developer tools. Named inventor on 17 US patents in 3D capture and interaction.',
+    'Product manager for 3D and imaging. Named inventor on 17 US patents in 3D capture, imaging, and 3D interfaces.',
   // Which hero scene the home page loads. See src/scenes/index.ts and docs/hero-concepts.md.
-  heroScene: 'kit' as const,
+  heroScene: 'bike' as const,
 };
 
 // Contact links shown in the footer and on the resume. Never add a phone number or street address.
