@@ -62,5 +62,10 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
 
 ## Deploying (not set up yet)
 
-Needs Kevan's go-ahead: create the public repo, add a LICENSE, enable GitHub Pages
+Needs Kevan's go-ahead: create the public repo, enable GitHub Pages
 (GitHub Actions source), add `public/CNAME`, then the DNS records at Squarespace.
+
+## License
+
+Code: MIT (`LICENSE`). Content (resume text, project write-ups, blog posts, media): © Kevan
+Barsky, all rights reserved (`CONTENT-LICENSE.md`). Third-party code and fonts: `THIRD_PARTY.md`.
