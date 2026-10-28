@@ -1,5 +1,5 @@
 // "Capture to stream": Kevan's gravel bike, built from three.js primitives (no downloaded models,
-// no logos). Frame geometry comes from the maker's size chart (MD); parts follow his photo: blush
+// no logos). Frame geometry comes from the maker's size chart (LG, Kevan's size); parts follow his photo: blush
 // paint, black carbon stays and rims, 50 mm knobby tyres, a 1x drivetrain, flared drops, discs.
 // Scrolling peels it back the way a 3D pipeline sees it: streaming in, next to a blocky heavy
 // file, as a wireframe around a glowing bike computer, and finally as the point cloud a scanner
@@ -15,20 +15,20 @@ const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
 const along = (p: THREE.Vector3, dir: THREE.Vector3, t: number) => p.clone().addScaledVector(dir, t);
 const deg = THREE.MathUtils.degToRad;
 
-// Size MD, from the chart (mm there, metres here): reach 405, stack 576, head angle 69.5°, head
-// tube 120, rear centre 423, BB drop 76, wheelbase 1063, seat angle 74°, seat tube 485. A 700×50c
+// Size LG, from the chart (mm there, metres here): reach 420, stack 600, head angle 69.5°, head
+// tube 145, rear centre 423, BB drop 76, wheelbase 1087, seat angle 74°, seat tube 515. A 700×50c
 // tyre puts the axles 356 mm up. Origin: the ground, midway between the axles; +x is forward and
 // +z is the drive side.
 const WHEEL_R = 0.356;
 const RIM_R = 0.311;
-const REAR = v(-0.5315, WHEEL_R);
-const FRONT = v(0.5315, WHEEL_R);
+const REAR = v(-1.087 / 2, WHEEL_R);
+const FRONT = v(1.087 / 2, WHEEL_R);
 const BB = v(REAR.x + Math.sqrt(0.423 ** 2 - 0.076 ** 2), WHEEL_R - 0.076);
 const SEAT_DIR = v(-Math.cos(deg(74)), Math.sin(deg(74)));
 const HEAD_DIR = v(-Math.cos(deg(69.5)), Math.sin(deg(69.5))); // up the steerer
-const HEAD_TOP = v(BB.x + 0.405, BB.y + 0.576);
-const HEAD_BOT = along(HEAD_TOP, HEAD_DIR, -0.12);
-const SEAT = along(BB, SEAT_DIR, 0.485);
+const HEAD_TOP = v(BB.x + 0.42, BB.y + 0.6);
+const HEAD_BOT = along(HEAD_TOP, HEAD_DIR, -0.145);
+const SEAT = along(BB, SEAT_DIR, 0.515);
 const STEM = along(HEAD_TOP, HEAD_DIR, 0.05);
 const CLAMP = along(STEM, v(0.995, 0.1).normalize(), 0.09);
 
@@ -236,10 +236,10 @@ function buildBike(B: BikeMats) {
   g.add(...wheels);
 
   // Frame: sloping top tube, dropped seatstays, black carbon chainstays, smooth joints
-  const ttRear = along(BB, SEAT_DIR, 0.44);
+  const ttRear = along(BB, SEAT_DIR, 0.47);
   const ttFront = along(HEAD_TOP, HEAD_DIR, -0.018);
   const dtFront = along(HEAD_BOT, HEAD_DIR, 0.025);
-  const ssTop = along(BB, SEAT_DIR, 0.36);
+  const ssTop = along(BB, SEAT_DIR, 0.38);
   g.add(taper(BB, SEAT, 0.018, 0.016, B.paint));
   g.add(taper(ttRear, ttFront, 0.016, 0.02, B.paint));
   g.add(taper(BB, dtFront, 0.028, 0.03, B.paint));
@@ -268,7 +268,7 @@ function buildBike(B: BikeMats) {
   }
 
   // Seatpost, clamp, rails and saddle
-  const postTop = along(BB, SEAT_DIR, 0.7);
+  const postTop = along(BB, SEAT_DIR, 0.73);
   g.add(taper(along(SEAT, SEAT_DIR, -0.03), postTop, 0.0136, 0.0136, B.carbon));
   g.add(taper(along(SEAT, SEAT_DIR, -0.012), along(SEAT, SEAT_DIR, 0.006), 0.0185, 0.0185, B.black));
   g.add(mesh(new RoundedBoxGeometry(0.05, 0.02, 0.03, 2, 0.006), B.black, postTop.x + 0.005, postTop.y + 0.008, 0));
