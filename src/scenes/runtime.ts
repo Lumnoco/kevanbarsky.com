@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import Snap from 'lenis/snap';
 import { scenes } from './index';
 import type { HeroScene, Pose } from './types';
 
@@ -62,6 +63,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   // Scroll progress through the story section (GSAP ScrollTrigger, smoothed by Lenis).
   const scroll = { target: 0, current: 0 };
   let lenis: Lenis | null = null;
+  let snap: Snap | null = null;
   let trigger: ScrollTrigger | null = null;
   let tick: ((t: number) => void) | null = null;
   let chapterObserver: IntersectionObserver | null = null;
@@ -92,6 +94,15 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
       onUpdate: (self) => { scroll.target = self.progress; },
     });
     scroll.target = scroll.current = trigger.progress;
+
+    // Desktop: each scroll gesture moves one whole chapter (each is one screen), in the
+    // direction scrolled. Phones keep free scrolling: their text cards fill most of the screen.
+    if (!mobile) {
+      snap = new Snap(lenis, { type: 'lock', distanceThreshold: '100%', debounce: 120, duration: 0.9, easing: smoother });
+      snap.addElements(chapters, { align: 'start' });
+      const after = story.nextElementSibling as HTMLElement | null;
+      if (after) snap.addElement(after, { align: 'start' });
+    }
   }
 
   // Pointer parallax (desktop only).
@@ -171,6 +182,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     cancelAnimationFrame(raf);
     io.disconnect();
     chapterObserver?.disconnect();
+    snap?.destroy();
     trigger?.kill();
     if (tick) gsap.ticker.remove(tick);
     lenis?.destroy();
