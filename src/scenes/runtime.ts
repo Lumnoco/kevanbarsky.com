@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
-import Snap from 'lenis/snap';
+import Lenis, { type VirtualScrollData } from 'lenis';
 import { scenes } from './index';
 import type { HeroScene, Pose } from './types';
 
@@ -63,7 +62,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   // Scroll progress through the story section (GSAP ScrollTrigger, smoothed by Lenis).
   const scroll = { target: 0, current: 0 };
   let lenis: Lenis | null = null;
-  let snap: Snap | null = null;
+  let step: ((d: VirtualScrollData) => boolean) | null = null;
   let trigger: ScrollTrigger | null = null;
   let tick: ((t: number) => void) | null = null;
   let chapterObserver: IntersectionObserver | null = null;
@@ -82,7 +81,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     chapters.forEach((c) => chapterObserver!.observe(c));
   } else {
     gsap.registerPlugin(ScrollTrigger);
-    lenis = new Lenis({ autoRaf: false });
+    lenis = new Lenis({ autoRaf: false, virtualScroll: (d) => (step ? step(d) : true) });
     lenis.on('scroll', ScrollTrigger.update);
     tick = (t: number) => lenis!.raf(t * 1000);
     gsap.ticker.add(tick);
@@ -95,13 +94,30 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     });
     scroll.target = scroll.current = trigger.progress;
 
-    // Desktop: each scroll gesture moves one whole chapter (each is one screen), in the
-    // direction scrolled. Phones keep free scrolling: their text cards fill most of the screen.
+    // Desktop: one scroll gesture moves exactly one chapter (each is one screen). A trackpad
+    // flick keeps sending momentum events for a second or more, so each gesture counts once
+    // and a new one starts only after the wheel goes quiet. Phones keep free scrolling.
     if (!mobile) {
-      snap = new Snap(lenis, { type: 'lock', distanceThreshold: '100%', debounce: 120, duration: 0.9, easing: smoother });
-      snap.addElements(chapters, { align: 'start' });
-      const after = story.nextElementSibling as HTMLElement | null;
-      if (after) snap.addElement(after, { align: 'start' });
+      const stops = [...chapters, story.nextElementSibling].filter((el): el is HTMLElement => !!el);
+      let moving = false;
+      let used = false;
+      let lastWheel = 0;
+      step = ({ deltaY, event }) => {
+        if (event.type !== 'wheel') return true;
+        if (event.timeStamp - lastWheel > 200) used = false;
+        lastWheel = event.timeStamp;
+        const y = lenis!.scroll;
+        const tops = stops.map((el) => Math.min(lenis!.limit, el.getBoundingClientRect().top + scrollY));
+        const last = tops[tops.length - 1];
+        // Past the story (project tiles, footer): scroll freely, and step back in from the top.
+        if (y > last + 2 || (y >= last - 2 && deltaY > 0)) return true;
+        if (moving || used || Math.abs(deltaY) < 2) return false;
+        const to = deltaY > 0 ? tops.find((t) => t > y + 2) : tops.findLast((t) => t < y - 2);
+        if (to === undefined) return false;
+        used = moving = true;
+        lenis!.scrollTo(to, { duration: 0.9, easing: smoother, lock: true, onComplete: () => { moving = false; } });
+        return false;
+      };
     }
   }
 
@@ -112,6 +128,39 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     pointer.ty = (e.clientY / innerHeight) * 2 - 1;
   };
   if (!mobile && !reducedMotion) addEventListener('pointermove', onPointer, { passive: true });
+
+  // Fidget: drag the object (or swipe sideways on a phone) to spin it. It coasts, then
+  // settles back to its resting angle so each chapter's framing still works.
+  const spin = { angle: 0, velocity: 0, dragging: false, x: 0, t: 0, id: -1 };
+  const perPx = (Math.PI * 2) / 700;
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('a, button, .copy'))) return;
+    if (e.pointerType === 'mouse') e.preventDefault();
+    Object.assign(spin, { dragging: true, x: e.clientX, t: e.timeStamp, velocity: 0, id: e.pointerId });
+    story.classList.add('spinning');
+    requestRender();
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!spin.dragging || e.pointerId !== spin.id) return;
+    const d = (e.clientX - spin.x) * perPx;
+    spin.angle += d;
+    spin.velocity = spin.velocity * 0.6 + (d / (Math.max(8, e.timeStamp - spin.t) / 1000)) * 0.4;
+    spin.x = e.clientX;
+    spin.t = e.timeStamp;
+    requestRender();
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!spin.dragging || e.pointerId !== spin.id) return;
+    spin.dragging = false;
+    // Held still before letting go, or reduced motion: no coasting.
+    if (reducedMotion || e.timeStamp - spin.t > 80) spin.velocity = 0;
+    story.classList.remove('spinning');
+    requestRender();
+  };
+  story.addEventListener('pointerdown', onDown);
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onUp);
 
   const pos = new THREE.Vector3();
   const target = new THREE.Vector3();
@@ -144,6 +193,14 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     scroll.current += (scroll.target - scroll.current) * (reducedMotion ? 1 : k);
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
+    if (!spin.dragging) {
+      spin.angle += spin.velocity * delta;
+      spin.velocity *= Math.exp(-delta * 1.6);
+      if (Math.abs(spin.velocity) < 1.2) {
+        const rest = Math.round(spin.angle / (Math.PI * 2)) * Math.PI * 2;
+        spin.angle += (rest - spin.angle) * (1 - Math.exp(-delta * 2.5));
+      }
+    }
 
     const { chapter, blend } = poseAt(scroll.current);
     camera.position.copy(pos);
@@ -151,7 +208,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     camera.position.y -= pointer.y * 0.15;
     camera.lookAt(target);
 
-    hero.update({ time, delta, progress: scroll.current, chapter, blend, pointer: { x: pointer.x, y: pointer.y } });
+    hero.update({ time, delta, progress: scroll.current, chapter, blend, pointer: { x: pointer.x, y: pointer.y }, spin: { angle: spin.angle, velocity: spin.velocity } });
     renderer.render(hero.scene, camera);
     if (running) raf = requestAnimationFrame(frame);
   }
@@ -182,13 +239,16 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     cancelAnimationFrame(raf);
     io.disconnect();
     chapterObserver?.disconnect();
-    snap?.destroy();
     trigger?.kill();
     if (tick) gsap.ticker.remove(tick);
     lenis?.destroy();
     removeEventListener('resize', resize);
     removeEventListener('resize', requestRender);
     removeEventListener('pointermove', onPointer);
+    story.removeEventListener('pointerdown', onDown);
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onUp);
     document.removeEventListener('visibilitychange', onVis);
     hero.dispose();
     envRT.dispose();

@@ -3,6 +3,7 @@
 // only from their own READMEs. No employer images or assets until Kevan confirms the rights.
 // The personal repos are private, so don't link to them until they go public.
 import Base from '../../layouts/Base.astro';
+import { mirisVsDemo } from '../../data/site';
 
 const personal = [
   {
@@ -24,6 +25,7 @@ const pastWork = [
     title: 'miris.com/vs: showing the difference',
     where: 'Miris · demo for sales and BD',
     body: 'When prospects asked how Miris differed from pixel streaming or glTF delivery, sales had nothing to show them. After hearing the team describe the problem at lunch, I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, then worked with our UI/UX designer to match the style guidelines. BD used it often to start conversations.',
+    link: { label: 'See the comparison ↗', href: mirisVsDemo },
     learned: 'A demo has to look like the buyer’s world. Prospects who sold furniture couldn’t make the leap from a detailed turbofan cutaway to their own customers’ experience.',
   },
   {
@@ -71,6 +73,7 @@ const pastWork = [
             <h3>{p.title}</h3>
             <p>{p.body}</p>
             <p class="learned"><strong>What I learned:</strong> {p.learned}</p>
+            {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
       </div>

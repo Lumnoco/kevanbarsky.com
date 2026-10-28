@@ -19,3 +19,7 @@ export const nav = [
   { label: 'Blog', href: '/blog/' },
   { label: 'Resume', href: '/resume/', primary: true },
 ];
+
+// The miris.com/vs comparison is served from this Vercel app (miris.com/vs embeds it). Link here
+// rather than miris.com, since that page may change. Kevan confirmed he may link it (2026-10-27).
+export const mirisVsDemo = 'https://downloadvsstream.vercel.app';

@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { site } from '../data/site';
+import { mirisVsDemo, site } from '../data/site';
 ---
 <Base>
   <div class="story" id="story" data-scene={site.heroScene}>
@@ -19,7 +19,7 @@ import { site } from '../data/site';
             <a class="btn" href="/projects/">Projects</a>
           </div>
         </div>
-        <p class="scroll-hint" aria-hidden="true">Scroll</p>
+        <p class="scroll-hint" aria-hidden="true">Scroll · drag the bike</p>
       </div>
     </section>
 
@@ -42,6 +42,9 @@ import { site } from '../data/site';
           <h2>Making the difference visible</h2>
           <p>Sales was describing how Miris differed from glTF and pixel streaming, with nothing to show. I designed and built miris.com/vs, a Miris stream side by side with Draco-compressed and uncompressed glTF, used on most early BD calls.</p>
           <p>It was one of ~10 AI-assisted demos I built for sales and marketing.</p>
+          <div class="ctas">
+            <a class="btn" href={mirisVsDemo} target="_blank" rel="noopener">See the comparison ↗</a>
+          </div>
           <p class="roots"><span>Roots</span> Helicopter news taught me how to apply systems to loose requirements in order to deliver.</p>
         </div>
       </div>
@@ -134,6 +137,10 @@ import { site } from '../data/site';
     padding: 110px 0 60px;
   }
   .chapter .wrap { position: relative; }
+  /* Drag anywhere outside the text to spin the bike; sideways swipes on phones. */
+  :global(html:not(.no-3d)) .chapter { cursor: grab; touch-action: pan-y; }
+  .copy { cursor: auto; }
+  .story:global(.spinning) .chapter { cursor: grabbing; user-select: none; -webkit-user-select: none; }
   .copy { max-width: 440px; }
   .intro .copy { max-width: 560px; }
   .chapter p { color: var(--ink-2); }

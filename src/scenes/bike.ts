@@ -96,7 +96,8 @@ function screenTexture() {
 function buildBike(M: Mats) {
   const g = new THREE.Group();
   g.name = 'bike';
-  g.add(buildWheel(M, REAR, true), buildWheel(M, FRONT, false));
+  const wheels = [buildWheel(M, REAR, true), buildWheel(M, FRONT, false)];
+  g.add(...wheels);
 
   // Frame and fork
   g.add(strut(SEAT, HEAD_TOP, 0.016, M.accent));
@@ -134,25 +135,28 @@ function buildBike(M: Mats) {
     g.add(hood);
   }
 
-  // Drivetrain: chainring, cranks, pedals, chain (drive side is +z)
+  // Drivetrain: chainring, cranks, pedals (a group turning about the bottom bracket), and the
+  // chain (drive side is +z)
+  const crank = new THREE.Group();
+  crank.position.copy(BB);
   const ring = cyl(0.095, 0.004, M.body, 'z', 64);
-  ring.position.set(BB.x, BB.y, 0.06);
-  g.add(ring);
-  const teeth = mesh(new THREE.TorusGeometry(0.097, 0.004, 6, 64), M.metal, BB.x, BB.y, 0.06);
-  g.add(teeth);
+  ring.position.z = 0.06;
+  crank.add(ring);
+  crank.add(mesh(new THREE.TorusGeometry(0.097, 0.004, 6, 64), M.metal, 0, 0, 0.06));
   const crankA = 0.6;
   for (const s of [1, -1]) {
-    const end = v(BB.x + Math.cos(crankA) * 0.17 * s, BB.y + Math.sin(crankA) * 0.17 * s, 0.075 * s);
-    g.add(strut(v(BB.x, BB.y, 0.07 * s), end, 0.011, M.body));
-    g.add(mesh(new RoundedBoxGeometry(0.09, 0.016, 0.07, 2, 0.006), M.body, end.x, end.y, end.z + 0.04 * s));
+    const end = v(Math.cos(crankA) * 0.17 * s, Math.sin(crankA) * 0.17 * s, 0.075 * s);
+    crank.add(strut(v(0, 0, 0.07 * s), end, 0.011, M.body));
+    crank.add(mesh(new RoundedBoxGeometry(0.09, 0.016, 0.07, 2, 0.006), M.body, end.x, end.y, end.z + 0.04 * s));
   }
+  g.add(crank);
   const chain = new THREE.CatmullRomCurve3([
     v(BB.x, BB.y + 0.097, 0.06), v(REAR.x, REAR.y + 0.045, 0.05), v(REAR.x - 0.045, REAR.y, 0.05),
     v(REAR.x + 0.005, REAR.y - 0.045, 0.05), v(REAR.x + 0.03, REAR.y - 0.1, 0.05), v(BB.x - 0.02, BB.y - 0.095, 0.06),
     v(BB.x + 0.097, BB.y, 0.06),
   ], true);
   g.add(mesh(new THREE.TubeGeometry(chain, 160, 0.0035, 5, true), M.metal));
-  return g;
+  return { group: g, wheels, crank };
 }
 
 /** Bike computer on an out-front mount. Its materials skip the seam so it stays whole. */
@@ -241,7 +245,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const bike = buildBike(M);
+  const { group: bike, wheels, crank } = buildBike(M);
   const computer = buildComputer();
   bike.add(computer.group);
   scene.add(bike);
@@ -288,14 +292,19 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     [-1.0, 1, 0, 0.15, 1, 0],
   ];
   const now = looks[0].slice();
+  let roll = 0; // wheel speed in rad/s, kicked by spinning the bike
 
-  function update({ time, chapter, blend, pointer }: FrameState) {
+  function update({ time, delta, chapter, blend, pointer, spin }: FrameState) {
     const from = looks[chapter];
     const to = looks[Math.min(chapter + 1, looks.length - 1)];
     for (let k = 0; k < now.length; k++) now[k] = from[k] + (to[k] - from[k]) * blend;
     const [seam, points, vox, wire, scan, comp] = now;
 
-    bike.rotation.y = pointer.x * 0.12 + Math.sin(time * 0.25) * 0.04;
+    bike.rotation.y = pointer.x * 0.12 + Math.sin(time * 0.25) * 0.04 + spin.angle;
+    // Fidget: a hard spin also sets the wheels and cranks turning, and they coast down.
+    roll = Math.max(roll * Math.exp(-delta * 0.7), Math.min(40, Math.abs(spin.velocity) * 3));
+    for (const w of wheels) w.rotation.z -= roll * delta;
+    crank.rotation.z -= roll * 0.35 * delta;
     solidClip.constant = seam;
     otherClip.constant = -seam;
     const seamOn = 1 - THREE.MathUtils.smoothstep(Math.abs(seam), 0.7, 0.95);

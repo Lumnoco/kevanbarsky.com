@@ -24,6 +24,8 @@ export interface FrameState {
   blend: number;
   /** Pointer position, -1..1 on each axis (0,0 on touch or reduced motion) */
   pointer: { x: number; y: number };
+  /** Drag-to-spin from the visitor: extra yaw in radians, and its speed in radians/second */
+  spin: { angle: number; velocity: number };
 }
 
 /**
