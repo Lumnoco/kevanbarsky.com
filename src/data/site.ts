@@ -1,6 +1,6 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Product manager, 3D and imaging',
+  title: 'Kevan Barsky · Product manager: imaging, 3D, and content delivery',
   description:
     'Product manager with a background in imaging, 3D, and content delivery. Named inventor on 17 US patents in 3D capture, imaging, and 3D interfaces.',
   // Which hero scene the home page loads. See src/scenes/index.ts and docs/hero-concepts.md.
