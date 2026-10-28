@@ -218,9 +218,12 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   const scene = new THREE.Scene();
   scene.environmentIntensity = 0.85;
 
-  // The seam: solid keeps x <= seam, every other look keeps x >= seam.
+  // The seam: solid keeps x <= seam, every other look keeps x >= seam. Both planes are set in
+  // the bike's own space each frame, so the seam turns with the bike when it's spun.
   const solidClip = new THREE.Plane(v(-1, 0, 0), 1);
   const otherClip = new THREE.Plane(v(1, 0, 0), -1);
+  const toRear = v(-1, 0, 0);
+  const toFront = v(1, 0, 0);
 
   const M = materials();
   for (const m of Object.values(M) as THREE.Material[]) {
@@ -264,7 +267,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   );
   seamGlow.rotation.y = Math.PI / 2;
   seamGlow.position.y = 0.55;
-  scene.add(seamGlow);
+  bike.add(seamGlow);
 
   // The scanner that "captured" the bike, behind it, for the last chapter.
   const S = materials();
@@ -305,8 +308,9 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     roll = Math.max(roll * Math.exp(-delta * 0.7), Math.min(40, Math.abs(spin.velocity) * 3));
     for (const w of wheels) w.rotation.z -= roll * delta;
     crank.rotation.z -= roll * 0.35 * delta;
-    solidClip.constant = seam;
-    otherClip.constant = -seam;
+    bike.updateMatrixWorld();
+    solidClip.set(toRear, seam).applyMatrix4(bike.matrixWorld);
+    otherClip.set(toFront, -seam).applyMatrix4(bike.matrixWorld);
     const seamOn = 1 - THREE.MathUtils.smoothstep(Math.abs(seam), 0.7, 0.95);
     seamGlow.position.x = seam;
     (seamGlow.material as THREE.MeshBasicMaterial).opacity = 0.14 * seamOn;
