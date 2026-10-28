@@ -30,6 +30,8 @@ const HEAD_BOT = along(HEAD_TOP, HEAD_DIR, -0.145);
 const SEAT = along(BB, SEAT_DIR, 0.515);
 const STEM = along(HEAD_TOP, HEAD_DIR, 0.05);
 export const CLAMP = along(STEM, v(0.995, 0.1).normalize(), 0.09);
+const CROWN = along(HEAD_BOT, HEAD_DIR, -0.026);
+const CROWN_TILT = Math.atan2(-HEAD_DIR.x, HEAD_DIR.y);
 
 // Drivetrain: 1x, 46T aero chainring, 10–46 cassette with the chain on the 24T cog.
 const pitchR = (teeth: number) => 0.0127 / (2 * Math.sin(Math.PI / teeth));
@@ -464,8 +466,8 @@ function buildFrame(B: BikeMats) {
   g.add(mesh(new RoundedBoxGeometry(0.024, 0.034, 0.006, 2, 0.003), B.graphite, REAR.x + 0.002, REAR.y - 0.016, 0.075));
 
   // Fork: the crown and painted upper blades are molded together; the darker band below.
-  const crown = along(HEAD_BOT, HEAD_DIR, -0.026);
-  const crownTilt = Math.atan2(-HEAD_DIR.x, HEAD_DIR.y);
+  const crown = CROWN;
+  const crownTilt = CROWN_TILT;
   const forkLeg = (s: number) => {
     const top = v(crown.x + 0.004, crown.y - 0.004, s * 0.04);
     const end = v(FRONT.x + 0.002, FRONT.y + 0.004, s * 0.054);
@@ -491,7 +493,7 @@ function buildFrame(B: BikeMats) {
     port.scale.set(0.007, 0.011, 0.006);
     g.add(port);
   }
-  return { group: g, crownLeft: forkLeg(-1) };
+  return g;
 }
 
 function buildWheel(B: BikeMats, rear: boolean) {
@@ -740,16 +742,21 @@ function caliper(B: BikeMats, hub: THREE.Vector3, angle: number, z: number) {
 /** A brake hose: glossy black, following a few points. */
 const hose = (B: BikeMats, pts: THREE.Vector3[]) => mesh(sweep(spline(pts), { r: () => 0.0025, frame: 'frenet', seg: 64, radial: 8 }), B.hose);
 
-function buildBrakes(B: BikeMats, forkLeft: THREE.Curve<THREE.Vector3>) {
+function buildBrakes(B: BikeMats) {
   const g = new THREE.Group();
   const front = caliper(B, FRONT, deg(145), -0.038);
   const rear = caliper(B, REAR, deg(22), -0.059);
   g.add(front.group, rear.group);
   const c = CLAMP;
-  // Front (left lever): out of the tape, loops forward, down the back of the left fork leg.
-  const leg = (t: number) => forkLeft.getPointAt(t).add(v(-0.017, 0, -0.011));
-  g.add(hose(B, [v(c.x + 0.01, c.y - 0.013, -0.055), v(c.x + 0.06, c.y - 0.075, -0.05), v(HEAD_TOP.x + 0.06, HEAD_TOP.y - 0.11, -0.046),
-    v(HEAD_BOT.x + 0.03, HEAD_BOT.y - 0.04, -0.055), leg(0.25), leg(0.6), leg(0.82), front.fitting]));
+  // Front (left lever): out of the tape, loops forward and down into a port on top of the fork
+  // crown; it runs inside the fork from there.
+  const port = CROWN.clone().addScaledVector(HEAD_DIR, 0.017).addScaledVector(HEAD_FWD, 0.01).setZ(-0.038);
+  g.add(hose(B, [v(c.x + 0.01, c.y - 0.013, -0.055), v(c.x + 0.06, c.y - 0.075, -0.05), v(HEAD_TOP.x + 0.07, HEAD_TOP.y - 0.1, -0.045),
+    port.clone().addScaledVector(HEAD_DIR, 0.04).addScaledVector(HEAD_FWD, 0.012), port, along(port, HEAD_DIR, -0.008)]));
+  const grommet = mesh(new THREE.SphereGeometry(1, 16, 10), B.satin, port.x, port.y, port.z);
+  grommet.scale.set(0.0065, 0.0032, 0.0055);
+  grommet.rotation.z = CROWN_TILT;
+  g.add(grommet);
   // Rear (right lever): loops forward into the head tube port, reappears at the left chainstay.
   g.add(hose(B, [v(c.x + 0.01, c.y - 0.013, 0.055), v(c.x + 0.06, c.y - 0.08, 0.05), v(HEAD_TOP.x + 0.04, HEAD_TOP.y - 0.06, 0.036),
     along(HEAD_TOP, HEAD_DIR, -0.045).add(v(0.008, 0, 0.026))]));
@@ -940,7 +947,7 @@ function buildDrivetrain(B: BikeMats) {
   for (const m of [plates, rollers, pins]) {
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false; // instances move, so the stored bounds go stale
-    m.userData.noEdges = true;
+    m.userData.noEdges = m.userData.noSample = true; // the scene samples the chain from its path
     g.add(m);
   }
   const a = new THREE.Vector3();
@@ -975,7 +982,7 @@ function buildDrivetrain(B: BikeMats) {
     pulleys[1].rotation.z -= ds / PULLEY_R;
     place();
   };
-  return { group: g, crank, pedals, advance };
+  return { group: g, crank, pedals, pulleys, advance, chain: { length: path.length, at: path.at, travel: () => travel } };
 }
 
 /** Soft contact shadows under the tyres and the bike, to sit it on the ground. */
@@ -1008,7 +1015,7 @@ export function buildBike(B: BikeMats) {
   const wheels = [buildWheel(B, true), buildWheel(B, false)];
   const frame = buildFrame(B);
   const drive = buildDrivetrain(B);
-  g.add(...wheels, frame.group, buildCockpit(B), buildSeatpost(B), buildBrakes(B, frame.crownLeft), drive.group);
+  g.add(...wheels, frame, buildCockpit(B), buildSeatpost(B), buildBrakes(B), drive.group);
   // Bottles on the down tube and the seat tube.
   const dt = along(HEAD_BOT, HEAD_DIR, 0.032).sub(BB).normalize();
   const b1 = buildBottle(B, 1);
@@ -1029,5 +1036,7 @@ export function buildBike(B: BikeMats) {
     for (const p of drive.pedals) p.rotation.z = -drive.crank.rotation.z;
     drive.advance(ds);
   };
-  return { group: g, roll, shadowMats };
+  // Parts that turn on their own, and the chain's path, so other looks (points, blocks) can follow them.
+  const movers: THREE.Object3D[] = [...wheels, drive.crank, ...drive.pedals, ...drive.pulleys];
+  return { group: g, roll, shadowMats, movers, chain: drive.chain };
 }

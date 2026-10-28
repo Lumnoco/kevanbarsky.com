@@ -5,11 +5,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildScanner, materials, mesh, pointCloud, strut } from './kit';
+import { buildScanner, cloudPoints, materials, mesh, pointClouds, strut } from './kit';
 import { CLAMP, bikeMaterials, buildBike, v } from './bike-parts';
 import type { FrameState, HeroScene, Pose, SceneOptions } from './types';
 
 const ACCENT = 0x2a4bff;
+const GRID = 0.036; // voxel size
 
 /** The bike computer's screen: speed, a route, two small fields. Illustration only. */
 function screenTexture() {
@@ -48,7 +49,7 @@ function screenTexture() {
   return tex;
 }
 
-/** Bike computer on an out-front mount. Its materials skip the seam so it stays whole. */
+/** Bike computer on an out-front mount. It has its own seam, so it can stay solid in the rider's-view chapter. */
 function buildComputer() {
   const body = new THREE.MeshPhysicalMaterial({ color: 0x1b1e25, roughness: 0.4, metalness: 0.3, clearcoat: 0.6, transparent: true });
   const screen = new THREE.MeshBasicMaterial({ map: screenTexture(), transparent: true, toneMapped: false });
@@ -66,8 +67,8 @@ function buildComputer() {
   return { group: g, mats: [body, screen] };
 }
 
-/** Quantize a point cloud into cubes: the "heavy, blocky file" look. */
-function voxels(cloud: THREE.Points, grid: number, clip: THREE.Plane) {
+/** Quantize a point cloud into cubes, in the cloud's own space: the "heavy, blocky file" look. */
+function voxels(cloud: THREE.Points, grid: number, mat: THREE.Material) {
   const pos = cloud.geometry.getAttribute('position') as THREE.BufferAttribute;
   const cells = new Map<string, THREE.Vector3>();
   for (let i = 0; i < pos.count; i++) {
@@ -75,29 +76,28 @@ function voxels(cloud: THREE.Points, grid: number, clip: THREE.Plane) {
     const key = `${x},${y},${z}`;
     if (!cells.has(key)) cells.set(key, v(x * grid, y * grid, z * grid));
   }
-  const mat = new THREE.MeshStandardMaterial({ color: 0x9aa4bf, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0, clippingPlanes: [clip] });
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(grid * 0.9, grid * 0.9, grid * 0.9), mat, cells.size);
   const m = new THREE.Matrix4();
   let i = 0;
   for (const p of cells.values()) boxes.setMatrixAt(i++, m.makeTranslation(p.x, p.y, p.z));
+  boxes.userData.noEdges = boxes.userData.noSample = true;
   boxes.visible = false;
   return boxes;
 }
 
-/** Every mesh's hard edges, merged into one line set: the wireframe look. */
-function wireframe(group: THREE.Group, clip: THREE.Plane) {
-  group.updateMatrixWorld(true);
-  const inv = group.matrixWorld.clone().invert();
+/** A root's hard edges (leaving out the subtrees in `skip`), merged into one line set: the wireframe look. */
+function wireframe(root: THREE.Object3D, mat: THREE.LineBasicMaterial, skip: Set<THREE.Object3D>) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
   const parts: THREE.BufferGeometry[] = [];
-  group.traverse((o) => {
+  const visit = (o: THREE.Object3D) => {
+    if (o !== root && skip.has(o)) return;
     const m = o as THREE.Mesh;
-    if (!m.isMesh || m.userData.noEdges) return;
-    parts.push(new THREE.EdgesGeometry(m.geometry, 10).applyMatrix4(inv.clone().multiply(m.matrixWorld)));
-  });
-  const lines = new THREE.LineSegments(
-    mergeGeometries(parts),
-    new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0, clippingPlanes: [clip] }),
-  );
+    if (m.isMesh && !m.userData.noEdges) parts.push(new THREE.EdgesGeometry(m.geometry, 10).applyMatrix4(inv.clone().multiply(m.matrixWorld)));
+    o.children.forEach(visit);
+  };
+  visit(root);
+  const lines = new THREE.LineSegments(mergeGeometries(parts), mat);
   parts.forEach((p) => p.dispose());
   lines.visible = false;
   return lines;
@@ -113,6 +113,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   const otherClip = new THREE.Plane(v(1, 0, 0), -1);
   const toRear = v(-1, 0, 0);
   const toFront = v(1, 0, 0);
+  const computerClip = new THREE.Plane(v(-1, 0, 0), 1);
 
   const B = bikeMaterials();
   for (const m of Object.values(B) as THREE.Material[]) {
@@ -137,20 +138,64 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const { group: bike, roll: rollBike, shadowMats } = buildBike(B);
+  const { group: bike, roll: rollBike, shadowMats, movers, chain } = buildBike(B);
   const shadowBase = shadowMats.map((m) => m.opacity);
   const ao = { strength: 1 };
   const computer = buildComputer();
+  for (const m of computer.mats) m.clippingPlanes = [computerClip];
   bike.add(computer.group);
   scene.add(bike);
 
-  const cloud = pointCloud(bike, mobile ? 12000 : 30000);
-  const cloudMat = cloud.material as THREE.PointsMaterial;
-  cloudMat.size = 0.011;
-  cloudMat.clippingPlanes = [otherClip];
-  const blocks = voxels(cloud, 0.036, otherClip);
-  const lines = wireframe(bike, otherClip);
-  bike.add(cloud, blocks, lines);
+  // Points, blocks and wireframe. Each moving part (wheels, cranks, pedals, pulleys) gets its own
+  // as children, so they turn with it; the chain's ride along its path.
+  const cloudMat = new THREE.PointsMaterial({ size: 0.011, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, clippingPlanes: [otherClip] });
+  const blockMat = new THREE.MeshStandardMaterial({ color: 0x9aa4bf, roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0, clippingPlanes: [otherClip] });
+  const lineMat = new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0, clippingPlanes: [otherClip] });
+  const roots = [bike, ...movers];
+  const skip = new Set(roots);
+  const { clouds, perM2 } = pointClouds(roots, mobile ? 12000 : 30000);
+  const lines = roots.map((root) => wireframe(root, lineMat, skip));
+  const blocks = clouds.map((cloud) => {
+    (cloud.material as THREE.Material).dispose();
+    cloud.material = cloudMat;
+    return voxels(cloud, GRID, blockMat);
+  });
+  roots.forEach((root, i) => root.add(clouds[i], blocks[i], lines[i]));
+
+  // Chain: points scattered around its path (about 32 mm of surface per metre) and a row of blocks.
+  const chainCount = Math.round(perM2 * chain.length * 0.032);
+  const chainS = Float32Array.from({ length: chainCount }, () => Math.random() * chain.length);
+  const chainOff = Float32Array.from({ length: chainCount * 2 }, (_, i) => (Math.random() - 0.5) * (i % 2 ? 0.01 : 0.009));
+  const chainCloud = cloudPoints(new Float32Array(chainCount * 3));
+  (chainCloud.material as THREE.Material).dispose();
+  chainCloud.material = cloudMat;
+  const chainBlocks = new THREE.InstancedMesh(new THREE.BoxGeometry(GRID * 0.9, GRID * 0.9, GRID * 0.9), blockMat, Math.floor(chain.length / GRID));
+  chainBlocks.visible = false;
+  for (const o of [chainCloud, chainBlocks]) o.frustumCulled = false; // they move, so stored bounds go stale
+  bike.add(chainCloud, chainBlocks);
+  clouds.push(chainCloud);
+  blocks.push(chainBlocks);
+  const P = v(0, 0, 0), Q = v(0, 0, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = v(1, 1, 1), zAxis = v(0, 0, 1);
+  let chainAt = NaN;
+  function syncChain() {
+    const t = chain.travel();
+    if (t === chainAt) return;
+    chainAt = t;
+    const pos = chainCloud.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < chainCount; i++) {
+      chain.at(chainS[i] + t, P);
+      chain.at(chainS[i] + t + 0.002, Q).sub(P).normalize();
+      pos.setXYZ(i, P.x - Q.y * chainOff[2 * i], P.y + Q.x * chainOff[2 * i], P.z + chainOff[2 * i + 1]);
+    }
+    pos.needsUpdate = true;
+    for (let j = 0; j < chainBlocks.count; j++) {
+      chain.at(j * GRID + t, P);
+      chain.at(j * GRID + t + 0.002, Q);
+      q.setFromAxisAngle(zAxis, Math.atan2(Q.y - P.y, Q.x - P.x));
+      chainBlocks.setMatrixAt(j, m4.compose(P, q, one));
+    }
+    chainBlocks.instanceMatrix.needsUpdate = true;
+  }
 
   const seamGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.7, 1.15),
@@ -177,11 +222,12 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     { pos: [-1.9, 1.7, 4.2], target: [-0.2, 0.55, -0.4] },// 4 point cloud and scanner
   ];
 
-  // Per chapter: seam x, points, voxels, wireframe, scanner, computer.
+  // Per chapter: seam x, points, voxels, wireframe, scanner, and computer focus (it stays solid
+  // while the rest of the bike is wireframe).
   const looks = [
-    [1.0, 0, 0, 0, 0, 1],
-    [0.18, 1, 0, 0, 0, 1],
-    [0.0, 0, 1, 0, 0, 1],
+    [1.0, 0, 0, 0, 0, 0],
+    [0.18, 1, 0, 0, 0, 0],
+    [0.0, 0, 1, 0, 0, 0],
     [-1.0, 0, 0, 1, 0, 1],
     [-1.0, 1, 0, 0.15, 1, 0],
   ];
@@ -192,7 +238,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     const from = looks[chapter];
     const to = looks[Math.min(chapter + 1, looks.length - 1)];
     for (let k = 0; k < now.length; k++) now[k] = from[k] + (to[k] - from[k]) * blend;
-    const [seam, points, vox, wire, scan, comp] = now;
+    const [seam, points, vox, wire, scan, focus] = now;
 
     bike.rotation.y = pointer.x * 0.12 + Math.sin(time * 0.25) * 0.04 + spin.angle;
     // Fidget: a hard spin also sets the wheels and cranks turning, and they coast down.
@@ -201,6 +247,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     bike.updateMatrixWorld();
     solidClip.set(toRear, seam).applyMatrix4(bike.matrixWorld);
     otherClip.set(toFront, -seam).applyMatrix4(bike.matrixWorld);
+    computerClip.set(toRear, seam + (1.5 - seam) * focus).applyMatrix4(bike.matrixWorld);
     const seamOn = 1 - THREE.MathUtils.smoothstep(Math.abs(seam), 0.7, 0.95);
     seamGlow.position.x = seam;
     (seamGlow.material as THREE.MeshBasicMaterial).opacity = 0.14 * seamOn;
@@ -210,13 +257,12 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     shadowMats.forEach((m, i) => { m.opacity = shadowBase[i] * ao.strength; });
 
     cloudMat.opacity = points;
-    cloud.visible = points > 0.01;
-    (blocks.material as THREE.MeshStandardMaterial).opacity = vox;
-    blocks.visible = vox > 0.01;
-    (lines.material as THREE.LineBasicMaterial).opacity = wire * 0.8;
-    lines.visible = wire > 0.01;
-    for (const m of computer.mats) m.opacity = comp;
-    computer.group.visible = comp > 0.01;
+    blockMat.opacity = vox;
+    lineMat.opacity = wire * 0.8;
+    for (const c of clouds) c.visible = points > 0.01;
+    for (const b of blocks) b.visible = vox > 0.01;
+    for (const l of lines) l.visible = wire > 0.01;
+    if (points > 0.01 || vox > 0.01) syncChain();
 
     for (const m of scanMats) m.opacity = scan;
     scanner.group.visible = scan > 0.01;

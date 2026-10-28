@@ -209,42 +209,14 @@ export function buildScanner(M: Mats) {
   return { group: g, head, mirror, laser };
 }
 
-/** Sample a group's surfaces into a point cloud that lives in the group's local space. */
-export function pointCloud(group: THREE.Group, count: number) {
-  group.updateMatrixWorld(true);
-  const inv = group.matrixWorld.clone().invert();
-  const parts: THREE.BufferGeometry[] = [];
-  group.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || m.userData.noSample) return;
-    const base = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    for (const name of Object.keys(base.attributes)) if (name !== 'position') base.deleteAttribute(name);
-    const toGroup = inv.clone().multiply(m.matrixWorld);
-    // Instanced meshes (the chain) contribute every copy where it currently sits.
-    const inst = o as THREE.InstancedMesh;
-    const each = inst.isInstancedMesh ? Array.from({ length: inst.count }, (_, i) => {
-      const at = new THREE.Matrix4();
-      inst.getMatrixAt(i, at);
-      return toGroup.clone().multiply(at);
-    }) : [toGroup];
-    for (const mat of each) parts.push(base.clone().applyMatrix4(mat));
-    base.dispose();
-  });
-  const merged = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  const sampler = new MeshSurfaceSampler(new THREE.Mesh(merged)).build();
-  const positions = new Float32Array(count * 3);
+/** Points in the cloud colours (accent fading to ink), hidden until a look shows them. */
+export function cloudPoints(positions: Float32Array) {
+  const count = positions.length / 3;
   const colors = new Float32Array(count * 3);
-  const p = new THREE.Vector3();
   const ink = new THREE.Color(0x10131c);
   const accent = new THREE.Color(ACCENT);
   const c = new THREE.Color();
-  for (let i = 0; i < count; i++) {
-    sampler.sample(p);
-    p.toArray(positions, i * 3);
-    c.copy(accent).lerp(ink, Math.random() * 0.75).toArray(colors, i * 3);
-  }
-  merged.dispose();
+  for (let i = 0; i < count; i++) c.copy(accent).lerp(ink, Math.random() * 0.75).toArray(colors, i * 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -253,6 +225,54 @@ export function pointCloud(group: THREE.Group, count: number) {
   points.visible = false;
   return points;
 }
+
+/** A root's mesh surfaces merged in its local space, leaving out the subtrees in `skip`. */
+function surfaces(root: THREE.Object3D, skip: Set<THREE.Object3D>) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const parts: THREE.BufferGeometry[] = [];
+  const visit = (o: THREE.Object3D) => {
+    if (o !== root && skip.has(o)) return;
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !m.userData.noSample) {
+      const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const name of Object.keys(geo.attributes)) if (name !== 'position') geo.deleteAttribute(name);
+      parts.push(geo.applyMatrix4(inv.clone().multiply(m.matrixWorld)));
+    }
+    o.children.forEach(visit);
+  };
+  visit(root);
+  const merged = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return merged;
+}
+
+/**
+ * Sample surfaces into point clouds, one per root, each in its root's local space. A root nested
+ * in another (a wheel in the bike) is left out of the outer cloud, so it can turn on its own.
+ * `total` points are shared out by surface area; `perM2` is the density that gives.
+ */
+export function pointClouds(roots: THREE.Object3D[], total: number) {
+  const skip = new Set(roots);
+  const geos = roots.map((r) => surfaces(r, skip));
+  const samplers = geos.map((g) => new MeshSurfaceSampler(new THREE.Mesh(g)).build());
+  const areas = samplers.map((s) => s.distribution![s.distribution!.length - 1]);
+  const perM2 = total / areas.reduce((a, b) => a + b, 0);
+  const p = new THREE.Vector3();
+  const clouds = samplers.map((sampler, i) => {
+    const positions = new Float32Array(Math.round(areas[i] * perM2) * 3);
+    for (let k = 0; k < positions.length; k += 3) {
+      sampler.sample(p);
+      p.toArray(positions, k);
+    }
+    geos[i].dispose();
+    return cloudPoints(positions);
+  });
+  return { clouds, perM2 };
+}
+
+/** Sample a group's surfaces into a point cloud that lives in the group's local space. */
+export const pointCloud = (group: THREE.Group, count: number) => pointClouds([group], count).clouds[0];
 
 export default function createKit({ mobile }: SceneOptions): HeroScene {
   const scene = new THREE.Scene();
