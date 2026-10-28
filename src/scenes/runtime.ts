@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis, { type VirtualScrollData } from 'lenis';
@@ -29,8 +33,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = !!hero.shadows && !mobile;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.localClippingEnabled = true;
@@ -41,6 +45,18 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
+
+  // Desktop: ambient occlusion (soft shadow in corners and crevices) when the scene asks for it.
+  let composer: EffectComposer | null = null;
+  let gtao: GTAOPass | null = null;
+  if (hero.ao && !mobile) {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    composer.addPass(new RenderPass(hero.scene, camera));
+    gtao = new GTAOPass(hero.scene, camera, 1, 1);
+    gtao.updateGtaoMaterial({ radius: 0.08, distanceExponent: 1, thickness: 1, scale: 1.2, samples: 16 });
+    composer.addPass(gtao);
+    composer.addPass(new OutputPass());
+  }
   const poses = hero.poses;
 
   // Fit factor pulls the camera back on narrow screens so objects stay in frame.
@@ -49,6 +65,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
+    composer?.setPixelRatio(renderer.getPixelRatio());
+    composer?.setSize(w, h);
     camera.aspect = w / h;
     fit = Math.min(2.4, Math.max(1, 1.5 / camera.aspect));
     // Desktop: push the subject right of the text column. Phone: lift it above the text card.
@@ -179,6 +197,9 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     return { chapter: i, blend };
   }
 
+  // Dev only: ?view=x,y,z,tx,ty,tz pins the camera, for close-up checks of the model.
+  const pinned = import.meta.env.DEV ? new URLSearchParams(location.search).get('view')?.split(',').map(Number) : undefined;
+
   const timer = new THREE.Timer();
   let visible = true;
   let running = false;
@@ -207,9 +228,18 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     camera.position.x += pointer.x * 0.25;
     camera.position.y -= pointer.y * 0.15;
     camera.lookAt(target);
+    if (pinned?.length === 6) {
+      camera.position.set(pinned[0], pinned[1], pinned[2]);
+      camera.lookAt(pinned[3], pinned[4], pinned[5]);
+    }
 
     hero.update({ time, delta, progress: scroll.current, chapter, blend, pointer: { x: pointer.x, y: pointer.y }, spin: { angle: spin.angle, velocity: spin.velocity } });
-    renderer.render(hero.scene, camera);
+    if (composer && gtao && hero.ao && hero.ao.strength > 0.01) {
+      gtao.blendIntensity = hero.ao.strength;
+      composer.render(delta);
+    } else {
+      renderer.render(hero.scene, camera);
+    }
     if (running) raf = requestAnimationFrame(frame);
   }
 
@@ -253,6 +283,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     hero.dispose();
     envRT.dispose();
     timer.dispose();
+    composer?.dispose();
+    gtao?.dispose();
     renderer.dispose();
   };
 }

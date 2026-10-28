@@ -54,6 +54,8 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
   chapter's still frame instead.
 - Phones: lower pixel ratio, no shadows, fewer points, and the text sits in a card under the object.
 - Test switches: `/?3d=off` shows the text-only fallback; `/?motion=reduce` shows reduced motion.
+  In `npm run dev` only, `/?view=x,y,z,tx,ty,tz` pins the camera (position, then the point it looks at)
+  for close-up checks of the bike model.
 
 ## Bag Designer
 

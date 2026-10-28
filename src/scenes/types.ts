@@ -37,6 +37,8 @@ export interface HeroScene {
   poses: Pose[];
   /** Whether the runtime should cast shadows (desktop only). */
   shadows?: boolean;
+  /** Ambient-occlusion strength (0..1) the scene sets each frame; desktop only. */
+  ao?: { strength: number };
   update(state: FrameState): void;
   dispose(): void;
 }
