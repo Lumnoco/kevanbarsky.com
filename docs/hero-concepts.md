@@ -27,7 +27,8 @@ Kevan shot at Vector Launch for the engineers.
 
 ## 3. Capture to stream (live: `bike.ts`, chosen 2026-10-27)
 
-Built procedurally first: a road bike made from three.js primitives, with no scan needed.
+Built procedurally: Kevan's gravel bike made from three.js primitives, with no scan needed and no
+logos. Frame geometry follows the maker's size chart (MD); parts and paint follow his photo.
 The scroll runs the pipeline backwards to match the product-first story: the finished bike;
 streaming in behind a glowing seam (solid on one side, points on the other); next to a
 blocky, heavy version (the miris.com/vs chapter); a rider's-view wireframe around a lit bike
