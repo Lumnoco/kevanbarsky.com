@@ -217,10 +217,18 @@ export function pointCloud(group: THREE.Group, count: number) {
   group.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || m.userData.noSample) return;
-    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
-    for (const name of Object.keys(geo.attributes)) if (name !== 'position') geo.deleteAttribute(name);
-    geo.applyMatrix4(inv.clone().multiply(m.matrixWorld));
-    parts.push(geo);
+    const base = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const name of Object.keys(base.attributes)) if (name !== 'position') base.deleteAttribute(name);
+    const toGroup = inv.clone().multiply(m.matrixWorld);
+    // Instanced meshes (the chain) contribute every copy where it currently sits.
+    const inst = o as THREE.InstancedMesh;
+    const each = inst.isInstancedMesh ? Array.from({ length: inst.count }, (_, i) => {
+      const at = new THREE.Matrix4();
+      inst.getMatrixAt(i, at);
+      return toGroup.clone().multiply(at);
+    }) : [toGroup];
+    for (const mat of each) parts.push(base.clone().applyMatrix4(mat));
+    base.dispose();
   });
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());

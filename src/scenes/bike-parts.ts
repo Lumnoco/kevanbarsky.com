@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cyl, mesh } from './kit';
+import { cappedCone, cut, cylinderZ, ellipsoid, polygonize, roundCone, type Prim } from './sdf';
 
 export const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
 const along = (p: THREE.Vector3, dir: THREE.Vector3, t: number) => p.clone().addScaledVector(dir, t);
@@ -39,8 +40,11 @@ const RING_Z = 0.047;
 const COG_R = pitchR(24);
 const CHAIN_Z = cogZ(COGS.indexOf(24));
 const PULLEY_R = pitchR(12);
-const UPPER = v(REAR.x + 0.02, REAR.y - 0.11, CHAIN_Z);
-const LOWER = v(REAR.x + 0.074, REAR.y - 0.225, CHAIN_Z);
+// Rear derailleur: the upper pulley just clears the 46T cog; chain tension tips the cage forward.
+const UPPER = v(REAR.x - 0.012, REAR.y - 0.124, CHAIN_Z);
+const CAGE = v(Math.sin(deg(32)), -Math.cos(deg(32)));
+const LOWER = along(UPPER, CAGE, 0.082);
+const PIVOT = along(UPPER, CAGE, -0.034);
 
 // ---------------------------------------------------------------------------------------------
 // Textures, drawn on canvases at load: no image files.
@@ -315,6 +319,94 @@ function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, d: number, mat: THRE
   return m;
 }
 
+/**
+ * A body lofted through side-view stations [x, bottom y, top y, half width], with rounded-box
+ * sections and smooth curves between stations (lever hoods). The rear end is capped.
+ */
+function loft(st: number[][], seg = 72, radial = 36, tile = 0.012) {
+  const m = st.length - 1;
+  const at = (u: number, c: number) => {
+    const i = Math.min(Math.floor(u), m - 1);
+    const t = u - i;
+    const p0 = st[Math.max(i - 1, 0)][c], p1 = st[i][c], p2 = st[i + 1][c], p3 = st[Math.min(i + 2, m)][c];
+    return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  };
+  const e = 0.75; // superellipse exponent: between a box (0) and an ellipse (1)
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  let len = 0;
+  let last: [number, number] | null = null;
+  for (let i = 0; i <= seg; i++) {
+    const u = (i / seg) * m;
+    const x = at(u, 0), lo = at(u, 1), hi = at(u, 2), w = Math.max(at(u, 3), 1e-4);
+    const cy = (lo + hi) / 2, h = Math.max((hi - lo) / 2, 1e-4);
+    if (last) len += Math.hypot(x - last[0], cy - last[1]);
+    last = [x, cy];
+    for (let j = 0; j <= radial; j++) {
+      const th = -Math.PI / 2 + (j / radial) * TAU; // seam along the underside
+      const c = Math.cos(th), s = Math.sin(th);
+      pos.push(x, cy + h * Math.sign(s) * Math.abs(s) ** e, w * Math.sign(c) * Math.abs(c) ** e);
+      uv.push(len / tile, (j / radial) * Math.round((Math.PI * (w + h)) / tile));
+    }
+  }
+  for (let i = 0; i < seg; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * (radial + 1) + j;
+      const b = a + radial + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const centre = pos.length / 3;
+  pos.push(st[0][0], (st[0][1] + st[0][2]) / 2, 0);
+  uv.push(0, 0);
+  for (let j = 0; j < radial; j++) idx.push(centre, j, j + 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // Close the shading seam where each ring meets itself.
+  const n = g.attributes.normal;
+  const a = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    const j0 = i * (radial + 1), j1 = j0 + radial;
+    a.fromBufferAttribute(n, j0).add(new THREE.Vector3().fromBufferAttribute(n, j1)).normalize();
+    n.setXYZ(j0, a.x, a.y, a.z);
+    n.setXYZ(j1, a.x, a.y, a.z);
+  }
+  return g;
+}
+
+// Molded carbon: tubes become distance-field shapes, blended at the joints, meshed every 3 mm.
+const MOLD_STEP = 0.003;
+const MOLD_BLEND = 0.005;
+
+/** Tapered capsules following a curve between t0 and t1, for a curved tube in a molded part. */
+function conesAlong(curve: THREE.Curve<THREE.Vector3>, r: (t: number) => number, t0: number, t1: number, n: number, aspect = 1): Prim[] {
+  const out: Prim[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = t0 + ((t1 - t0) * i) / n, b = t0 + ((t1 - t0) * (i + 1)) / n;
+    out.push(roundCone(curve.getPointAt(a), curve.getPointAt(b), r(a), r(b), aspect));
+  }
+  return out;
+}
+
+/** A molded part's mesh. Its triangles are irregular, so the wireframe look uses stand-ins instead. */
+function molded(prims: Prim[], mat: THREE.Material) {
+  const m = mesh(polygonize(prims, MOLD_STEP, MOLD_BLEND), mat);
+  m.userData.noEdges = true;
+  return m;
+}
+
+/** A hidden swept-tube version of a molded part, drawn only by the wireframe look. */
+function standIn(m: THREE.Mesh) {
+  m.visible = false;
+  m.castShadow = m.receiveShadow = false;
+  m.userData.noSample = true;
+  return m;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Parts.
 
@@ -325,33 +417,45 @@ function buildFrame(B: BikeMats) {
   const dtFront = along(HEAD_BOT, HEAD_DIR, 0.032);
   const ssTop = along(BB, SEAT_DIR, 0.38);
 
-  // Head tube: tapered 1.5" to 1 1/8", slightly waisted.
-  g.add(mesh(sweep(line(along(HEAD_BOT, HEAD_DIR, -0.014), along(HEAD_TOP, HEAD_DIR, 0.004)), {
-    r: (t) => (0.0305 + (0.0235 - 0.0305) * t) * (1 - 0.05 * Math.sin(Math.PI * t)), caps: true, seg: 24,
-  }), B.paint));
-  // Main triangle, flared into each junction.
-  g.add(mesh(sweep(line(ttRear, ttFront), { r: flare(0.0165, 0.019, ttRear.distanceTo(ttFront), 0.35, 0.45), aspect: () => 1.3 }), B.paint));
-  g.add(mesh(sweep(line(BB, dtFront), { r: flare(0.031, 0.0295, BB.distanceTo(dtFront), 0.25, 0.4), aspect: () => 1.15 }), B.paint));
-  g.add(mesh(sweep(line(along(BB, SEAT_DIR, -0.01), SEAT), { r: flare(0.0175, 0.0165, 0.525, 0.6, 0.12), seg: 32 }), B.paint));
-  // Bottom bracket: a smooth junction around a 68 mm shell with black cups.
-  const blob = mesh(new THREE.SphereGeometry(0.036, 40, 24), B.paint, BB.x + 0.004, BB.y + 0.004, 0);
-  blob.scale.set(1.15, 1, 1.15);
-  const shell = cyl(0.0235, 0.084, B.paint, 'z', 40);
-  shell.position.copy(BB);
-  g.add(blob, shell);
+  const htBot = along(HEAD_BOT, HEAD_DIR, -0.014);
+  const htTop = along(HEAD_TOP, HEAD_DIR, 0.004);
+  const seatBot = along(BB, SEAT_DIR, -0.01);
+  const ttR = flare(0.0165, 0.019, ttRear.distanceTo(ttFront), 0.35, 0.45);
+  const dtR = flare(0.031, 0.0295, BB.distanceTo(dtFront), 0.25, 0.4);
+  const stR = flare(0.0175, 0.0165, 0.525, 0.6, 0.12);
+  const seatstays = [-1, 1].map((s) => spline([v(ssTop.x + 0.004, ssTop.y, s * 0.012), v(ssTop.x - 0.1, ssTop.y - 0.09, s * 0.045),
+    v(REAR.x + 0.06, REAR.y + 0.06, s * 0.063), v(REAR.x + 0.008, REAR.y + 0.01, s * 0.066)]));
+  const ssR = (len: number) => flare(0.0105, 0.0072, len, 0.2, 0);
+
+  // Painted front triangle, seatstays and bottom bracket as one molded piece, so each tube flows
+  // into the next the way a carbon frame does. The head tube tapers 1.5" to 1 1/8".
+  g.add(molded([
+    cappedCone(htBot, htTop, 0.0305, 0.0235),
+    roundCone(ttRear, ttFront, 0.0165, 0.019, 1.3),
+    roundCone(BB, dtFront, 0.031, 0.0295, 1.15),
+    cut(roundCone(seatBot, SEAT, 0.0175, 0.0165), SEAT, SEAT_DIR),
+    cylinderZ(BB, 0.0235, 0.042),
+    ellipsoid(v(BB.x + 0.004, BB.y + 0.004), 0.04, 0.034, 0.04),
+    ...seatstays.flatMap((ss) => conesAlong(ss, ssR(ss.getLength()), 0, 1, 5, 0.85)),
+  ], B.paint));
+  // Stand-ins for the wireframe look.
+  g.add(standIn(mesh(sweep(line(htBot, htTop), { r: (t) => 0.0305 + (0.0235 - 0.0305) * t, caps: true, seg: 8 }), B.paint)));
+  g.add(standIn(mesh(sweep(line(ttRear, ttFront), { r: ttR, aspect: () => 1.3 }), B.paint)));
+  g.add(standIn(mesh(sweep(line(BB, dtFront), { r: dtR, aspect: () => 1.15 }), B.paint)));
+  g.add(standIn(mesh(sweep(line(seatBot, SEAT), { r: stR, seg: 32 }), B.paint)));
+  for (const ss of seatstays) g.add(standIn(mesh(sweep(ss, { r: ssR(ss.getLength()), aspect: () => 0.85 }), B.paint)));
+  // Black bottom bracket cups.
   for (const s of [-1, 1]) {
     const cup = cyl(0.0225, 0.006, B.satin, 'z', 40);
     cup.position.set(BB.x, BB.y, s * 0.045);
     g.add(cup);
   }
 
-  // Stays: black carbon chainstays (tucked inside the chainring), painted dropped seatstays.
+  // Black carbon chainstays, tucked inside the chainring, and the dropouts.
   for (const s of [-1, 1]) {
     const drop = v(REAR.x + 0.006, REAR.y, s * 0.066);
     const cs = spline([v(BB.x - 0.005, BB.y - 0.002, s * 0.028), v(BB.x - 0.12, BB.y + 0.01, s * 0.036), v(REAR.x + 0.12, REAR.y - 0.008, s * 0.058), drop]);
     g.add(mesh(sweep(cs, { r: flare(0.0145, 0.0085, cs.getLength(), 0.25, 0), aspect: () => 0.75, tile: 0.008 }), B.carbon));
-    const ss = spline([v(ssTop.x + 0.004, ssTop.y, s * 0.012), v(ssTop.x - 0.1, ssTop.y - 0.09, s * 0.045), v(REAR.x + 0.06, REAR.y + 0.06, s * 0.063), v(REAR.x + 0.008, REAR.y + 0.01, s * 0.066)]);
-    g.add(mesh(sweep(ss, { r: flare(0.0105, 0.0072, ss.getLength(), 0.55, 0) , aspect: () => 0.85 }), B.paint));
     const dropout = mesh(new RoundedBoxGeometry(0.042, 0.04, 0.009, 3, 0.004), B.carbon, REAR.x + 0.012, REAR.y + 0.006, s * 0.066);
     dropout.rotation.z = 0.35;
     g.add(dropout);
@@ -359,25 +463,28 @@ function buildFrame(B: BikeMats) {
   // UDH hanger on the drive side.
   g.add(mesh(new RoundedBoxGeometry(0.024, 0.034, 0.006, 2, 0.003), B.graphite, REAR.x + 0.002, REAR.y - 0.016, 0.075));
 
-  // Fork: curved aero blades, paint above, the darker band below.
+  // Fork: the crown and painted upper blades are molded together; the darker band below.
   const crown = along(HEAD_BOT, HEAD_DIR, -0.026);
-  const crownMesh = mesh(new THREE.SphereGeometry(1, 40, 24), B.paint, crown.x, crown.y, 0);
-  crownMesh.scale.set(0.036, 0.026, 0.062);
-  crownMesh.rotation.z = Math.atan2(-HEAD_DIR.x, HEAD_DIR.y);
-  g.add(crownMesh);
+  const crownTilt = Math.atan2(-HEAD_DIR.x, HEAD_DIR.y);
   const forkLeg = (s: number) => {
     const top = v(crown.x + 0.004, crown.y - 0.004, s * 0.04);
     const end = v(FRONT.x + 0.002, FRONT.y + 0.004, s * 0.054);
     const fwd = v(HEAD_FWD.x, HEAD_FWD.y);
     return spline([top, top.clone().lerp(end, 0.35).addScaledVector(fwd, 0.003).setZ(s * 0.05), top.clone().lerp(end, 0.75).addScaledVector(fwd, 0.01).setZ(s * 0.053), end]);
   };
-  for (const s of [-1, 1]) {
-    const leg = forkLeg(s);
-    const r = flare(0.0175, 0.0105, leg.getLength(), 0.25, 0);
-    g.add(mesh(sweep(leg, { r, aspect: () => 0.7, to: 0.5, seg: 32 }), B.paint));
-    g.add(mesh(sweep(leg, { r, aspect: () => 0.7, from: 0.5, seg: 32, caps: true }), B.paintDark));
-    g.add(mesh(new RoundedBoxGeometry(0.03, 0.032, 0.01, 2, 0.004), B.paintDark, FRONT.x + 0.004, FRONT.y + 0.004, s * 0.055));
-  }
+  const legs = [-1, 1].map(forkLeg);
+  const legR = flare(0.0175, 0.0105, legs[0].getLength(), 0.25, 0);
+  g.add(molded([ellipsoid(crown, 0.036, 0.026, 0.062, crownTilt), ...legs.flatMap((leg) => conesAlong(leg, legR, 0, 0.53, 4, 0.7))], B.paint));
+  const crownStandIn = standIn(mesh(new THREE.SphereGeometry(1, 24, 12), B.paint, crown.x, crown.y, 0));
+  crownStandIn.scale.set(0.036, 0.026, 0.062);
+  crownStandIn.rotation.z = crownTilt;
+  g.add(crownStandIn);
+  legs.forEach((leg, i) => {
+    g.add(standIn(mesh(sweep(leg, { r: legR, aspect: () => 0.7, to: 0.5, seg: 16 }), B.paint)));
+    // A hair wider than the paint above, so the colour change is a clean edge.
+    g.add(mesh(sweep(leg, { r: (t) => legR(t) * 1.015, aspect: () => 0.7, from: 0.5, seg: 32, caps: true }), B.paintDark));
+    g.add(mesh(new RoundedBoxGeometry(0.03, 0.032, 0.01, 2, 0.004), B.paintDark, FRONT.x + 0.004, FRONT.y + 0.004, (i * 2 - 1) * 0.055));
+  });
   // Hose ports on the head tube.
   for (const s of [-1, 1]) {
     const port = mesh(new THREE.SphereGeometry(1, 16, 12), B.satin, ...along(HEAD_TOP, HEAD_DIR, -0.045).add(v(0.008, 0, s * 0.024)).toArray() as [number, number, number]);
@@ -541,16 +648,19 @@ function buildCockpit(B: BikeMats) {
     g.add(mesh(sweep(curve, { r: () => 0.0146, from: 0.12, frame: 'frenet', seg: 120, caps: true, tile: 0.025 }), B.tape));
     g.add(mesh(sweep(curve, { r: () => 0.0151, from: 0.115, to: 0.13, frame: 'frenet', seg: 4 }), B.hose));
 
-    // SRAM-style hood on the bend, a brushed lever blade, a small shift paddle behind it.
-    const hood = spline([v(c.x + 0.035, c.y + 0.002, s * 0.206), v(c.x + 0.062, c.y + 0.006, s * 0.211), v(c.x + 0.086, c.y + 0.013, s * 0.214),
-      v(c.x + 0.103, c.y + 0.024, s * 0.215), v(c.x + 0.112, c.y + 0.033, s * 0.215)]);
-    const hoodR = (t: number) => (t < 0.45 ? 0.0135 + 0.0022 * smooth(t, 0, 0.45) : 0.0157 - 0.0085 * smooth(t, 0.45, 1));
-    g.add(mesh(sweep(hood, { r: hoodR, aspect: () => 0.85, seg: 32, caps: true, tile: 0.012 }), B.hood));
-    const blade = spline([v(c.x + 0.106, c.y + 0.018, s * 0.214), v(c.x + 0.116, c.y - 0.02, s * 0.217), v(c.x + 0.114, c.y - 0.065, s * 0.222),
-      v(c.x + 0.102, c.y - 0.1, s * 0.228), v(c.x + 0.092, c.y - 0.118, s * 0.231)]);
-    g.add(mesh(sweep(blade, { r: (t) => 0.0042 - 0.0008 * t, aspect: () => 0.42, seg: 32, caps: true }), B.alloy));
-    const paddle = mesh(new RoundedBoxGeometry(0.008, 0.03, 0.004, 2, 0.0015), B.satin, c.x + 0.104, c.y - 0.05, s * 0.219);
-    paddle.rotation.z = 0.1;
+    // SRAM-style hood: clamped on the bend, a deep lever body under the grip, rising to a rounded
+    // peak out front. Stations are [x, bottom, top, half width] from the stem clamp.
+    g.add(mesh(loft([
+      [0.042, -0.02, 0.0115, 0.016], [0.058, -0.025, 0.014, 0.0165], [0.075, -0.031, 0.016, 0.0163], [0.092, -0.03, 0.0185, 0.0157],
+      [0.106, -0.024, 0.022, 0.0148], [0.118, -0.013, 0.0265, 0.0136], [0.127, -0.001, 0.0315, 0.0122], [0.133, 0.011, 0.035, 0.0104],
+      [0.137, 0.022, 0.0358, 0.0082], [0.139, 0.029, 0.0335, 0.004],
+    ]), B.hood, c.x, c.y, s * 0.211));
+    // Brushed brake lever, wider than it is deep, hanging in front of the drop; shift paddle behind.
+    const blade = spline([v(c.x + 0.113, c.y - 0.008, s * 0.211), v(c.x + 0.122, c.y - 0.03, s * 0.212), v(c.x + 0.122, c.y - 0.062, s * 0.215),
+      v(c.x + 0.113, c.y - 0.095, s * 0.219), v(c.x + 0.099, c.y - 0.12, s * 0.223), v(c.x + 0.086, c.y - 0.132, s * 0.225)]);
+    g.add(mesh(sweep(blade, { r: (t) => 0.0058 - 0.0016 * t, aspect: () => 1.45, seg: 40, caps: true }), B.alloy));
+    const paddle = mesh(new RoundedBoxGeometry(0.005, 0.03, 0.009, 2, 0.002), B.satin, c.x + 0.112, c.y - 0.05, s * 0.205);
+    paddle.rotation.z = -0.15;
     g.add(paddle);
   }
   return g;
@@ -668,6 +778,81 @@ function buildBottle(B: BikeMats, side: 1 | -1) {
   return g;
 }
 
+/** A double-sided clipless pedal (SPD style), built for the drive side: +z points outboard. */
+function buildPedal(B: BikeMats) {
+  const p = new THREE.Group();
+  // Steel spindle out of the crank, then the body's barrel around it.
+  p.add(mesh(lathe([[0, -0.042], [0.0062, -0.042], [0.0062, -0.022], [0, -0.022]], 20), B.steel));
+  p.add(mesh(lathe([[0, -0.025], [0.0088, -0.025], [0.0106, -0.021], [0.0108, 0.022], [0.0092, 0.027], [0, 0.028]], 24), B.graphite));
+  // Open body: a rounded frame around the barrel (top view, then stood on edge).
+  const rect = (path: THREE.Path, x0: number, y0: number, x1: number, y1: number, r: number) => {
+    path.moveTo(x0 + r, y0);
+    path.lineTo(x1 - r, y0);
+    path.quadraticCurveTo(x1, y0, x1, y0 + r);
+    path.lineTo(x1, y1 - r);
+    path.quadraticCurveTo(x1, y1, x1 - r, y1);
+    path.lineTo(x0 + r, y1);
+    path.quadraticCurveTo(x0, y1, x0, y1 - r);
+    path.lineTo(x0, y0 + r);
+    path.quadraticCurveTo(x0, y0, x0 + r, y0);
+    return path;
+  };
+  const body = rect(new THREE.Shape(), -0.035, -0.02, 0.035, 0.031, 0.01) as THREE.Shape;
+  body.holes.push(rect(new THREE.Path(), -0.019, -0.012, 0.019, 0.023, 0.004));
+  p.add(mesh(extrude(body, 0.011, 0.0025, 8).rotateX(Math.PI / 2), B.graphite));
+  // Cleat retention on both faces: a wire loop at the front, a spring claw at the back.
+  for (const y of [-0.0088, 0.0088]) {
+    const loop = spline([v(0.024, y, -0.016), v(0.034, y, -0.013), v(0.037, y, 0.005), v(0.034, y, 0.023), v(0.024, y, 0.026)]);
+    p.add(mesh(sweep(loop, { r: () => 0.0016, frame: 'frenet', seg: 24, radial: 8, caps: true }), B.steel));
+    p.add(mesh(new RoundedBoxGeometry(0.007, 0.005, 0.03, 2, 0.0015), B.steel, -0.03, y, 0.005));
+  }
+  const bolt = cyl(0.0026, 0.022, B.steel, 'y', 10);
+  bolt.position.set(-0.037, 0, 0.005);
+  p.add(bolt);
+  return p;
+}
+
+interface Wrap { c: THREE.Vector3; r: number; z: number; wrap: 1 | -1 }
+
+/**
+ * A closed chain line around circles given in the order the chain travels (wrap 1 = anticlockwise
+ * seen from the drive side, −1 = clockwise): arcs on each circle joined by tangent lines.
+ */
+function beltPath(circles: Wrap[]) {
+  const n = circles.length;
+  // The line from one circle to the next keeps each centre on its own wrap side.
+  const tangents = circles.map((A, i) => {
+    const C = circles[(i + 1) % n];
+    const dx = C.c.x - A.c.x, dy = C.c.y - A.c.y;
+    const th = Math.atan2(dy, dx) - Math.asin((C.wrap * C.r - A.wrap * A.r) / Math.hypot(dx, dy));
+    const nx = -Math.sin(th), ny = Math.cos(th);
+    return [v(A.c.x - A.wrap * A.r * nx, A.c.y - A.wrap * A.r * ny, A.z), v(C.c.x - C.wrap * C.r * nx, C.c.y - C.wrap * C.r * ny, C.z)];
+  });
+  const segs: { len: number; at: (f: number, out: THREE.Vector3) => THREE.Vector3 }[] = [];
+  circles.forEach((C, i) => {
+    const arrive = tangents[(i + n - 1) % n][1];
+    const [leave, next] = tangents[i];
+    const a0 = Math.atan2(arrive.y - C.c.y, arrive.x - C.c.x);
+    const a1 = Math.atan2(leave.y - C.c.y, leave.x - C.c.x);
+    const turn = C.wrap * (((((a1 - a0) * C.wrap) % TAU) + TAU) % TAU);
+    segs.push({ len: Math.abs(turn) * C.r, at: (f, out) => out.set(C.c.x + Math.cos(a0 + turn * f) * C.r, C.c.y + Math.sin(a0 + turn * f) * C.r, C.z) });
+    segs.push({ len: leave.distanceTo(next), at: (f, out) => out.lerpVectors(leave, next, f) });
+  });
+  const length = segs.reduce((s, x) => s + x.len, 0);
+  return {
+    length,
+    /** The point `s` metres along the path (wraps around). */
+    at(s: number, out: THREE.Vector3) {
+      s = ((s % length) + length) % length;
+      for (const seg of segs) {
+        if (s <= seg.len) return seg.at(seg.len ? s / seg.len : 0, out);
+        s -= seg.len;
+      }
+      return segs[segs.length - 1].at(1, out);
+    },
+  };
+}
+
 function buildDrivetrain(B: BikeMats) {
   const g = new THREE.Group();
   // Crankset: steel teeth around a graphite aero disc, carbon arms, clipless pedals kept level.
@@ -687,79 +872,110 @@ function buildDrivetrain(B: BikeMats) {
   for (const s of [1, -1]) {
     const end = v(Math.cos(0.6) * 0.1725 * s, Math.sin(0.6) * 0.1725 * s, 0.078 * s);
     crank.add(mesh(sweep(line(v(0, 0, 0.07 * s), end), { r: flare(0.011, 0.008, 0.1725, 0.15, 0.35, 0.02), aspect: () => 0.47, caps: true, seg: 24, tile: 0.01 }), B.carbon));
-    const pedal = new THREE.Group();
+    const pedal = buildPedal(B);
     pedal.position.copy(end);
     pedal.position.z += 0.042 * s;
-    pedal.add(mesh(new RoundedBoxGeometry(0.066, 0.013, 0.056, 3, 0.005), B.graphite));
-    for (const dx of [-0.026, 0.026]) pedal.add(mesh(new RoundedBoxGeometry(0.008, 0.006, 0.042, 2, 0.002), B.steel, dx, 0.008, 0));
-    const spindle = cyl(0.005, 0.03, B.steel, 'z', 12);
-    spindle.position.z = -0.03 * s;
-    pedal.add(spindle);
+    pedal.scale.z = s;
     crank.add(pedal);
     pedals.push(pedal);
   }
   g.add(crank);
 
-  // Rear derailleur: hanger knuckle, parallelogram with its battery, long cage, toothed pulleys.
-  const knuckle = mesh(new RoundedBoxGeometry(0.03, 0.03, 0.022, 3, 0.008), B.satin, REAR.x + 0.002, REAR.y - 0.028, 0.082);
-  const pk = v(UPPER.x + 0.012, UPPER.y + 0.024, 0.07);
-  g.add(knuckle);
-  for (const dy of [-0.008, 0.008]) g.add(bar(v(REAR.x + 0.008, REAR.y - 0.028 + dy, 0.082), v(pk.x, pk.y + dy, 0.074), 0.01, 0.018, B.graphite));
-  g.add(mesh(new RoundedBoxGeometry(0.04, 0.017, 0.022, 3, 0.005), B.satin, (REAR.x + pk.x) / 2 + 0.004, (REAR.y - 0.028 + pk.y) / 2 + 0.018, 0.08));
-  const pivot = cyl(0.012, 0.03, B.satin, 'z', 24);
-  pivot.position.copy(pk).setZ(0.058);
-  g.add(pivot);
-  const cage = capsule(new THREE.Vector2(UPPER.x, UPPER.y), new THREE.Vector2(LOWER.x, LOWER.y), 0.019);
-  for (const [dz, mat] of [[0.0078, B.alloy], [-0.0078, B.satin]] as const) {
-    const plate = mesh(extrude(cage, 0.0018, 0.0006, 16), mat);
-    plate.position.z = CHAIN_Z + dz;
-    g.add(plate);
-  }
-  for (const p of [UPPER, LOWER]) {
-    const pulley = mesh(extrude(gear(12, PULLEY_R, 0.005), 0.005, 0, 4), B.satin);
-    pulley.position.copy(p);
-    const cap = cyl(0.0075, 0.018, B.steel, 'z', 16);
+  // Rear derailleur (wireless, so no cable): knuckle on the UDH hanger, a parallelogram carrying
+  // the motor and battery, a waisted cage, and toothed pulleys that turn with the chain.
+  const bk = v(REAR.x - 0.004, REAR.y - 0.03, 0.08);
+  const pk = v(PIVOT.x, PIVOT.y, CHAIN_Z + 0.02);
+  g.add(mesh(new RoundedBoxGeometry(0.026, 0.03, 0.02, 3, 0.007), B.satin, bk.x, bk.y, bk.z));
+  const bBolt = cyl(0.0065, 0.004, B.alloy, 'z', 20);
+  bBolt.position.copy(bk).setZ(bk.z + 0.011);
+  g.add(bBolt);
+  g.add(mesh(sweep(line(bk.clone().add(v(-0.006, -0.004, 0.006)), pk.clone().add(v(-0.003, 0, 0.012))), { r: () => 0.0085, aspect: () => 0.4, caps: true, seg: 4 }), B.satin));
+  g.add(mesh(sweep(line(bk.clone().add(v(0.008, 0.004, -0.004)), pk.clone().add(v(0.01, 0.008, 0.002))), { r: () => 0.0065, aspect: () => 0.5, caps: true, seg: 4 }), B.graphite));
+  const linkAngle = Math.atan2(pk.y - bk.y, pk.x - bk.x);
+  const rearUp = v(Math.sin(linkAngle), -Math.cos(linkAngle)); // square to the links, toward the back
+  const motor = mesh(new RoundedBoxGeometry(0.04, 0.03, 0.028, 3, 0.009), B.satin, ...bk.clone().lerp(pk, 0.35).toArray() as [number, number, number]);
+  motor.rotation.z = linkAngle;
+  const battery = mesh(new RoundedBoxGeometry(0.044, 0.022, 0.014, 3, 0.005), B.hose, ...bk.clone().lerp(pk, 0.45).addScaledVector(rearUp, 0.017).setZ(0.077).toArray() as [number, number, number]);
+  battery.rotation.z = linkAngle;
+  g.add(motor, battery);
+  const knuckle = cyl(0.0125, 0.02, B.satin, 'z', 32);
+  knuckle.position.copy(pk).setZ(CHAIN_Z + 0.019);
+  const knuckleCap = cyl(0.008, 0.003, B.alloy, 'z', 24);
+  knuckleCap.position.copy(pk).setZ(CHAIN_Z + 0.03);
+  g.add(knuckle, knuckleCap);
+  // Cage: a waisted outer plate that reaches up to the pivot, a plain inner plate.
+  const perp = v(-CAGE.y, CAGE.x);
+  const cagePt = ([s, q]: number[]) => along(along(UPPER, CAGE, s), perp, q).setZ(0);
+  const outline = spline([[-0.047, 0], [-0.038, 0.012], [-0.012, 0.0175], [0, 0.019], [0.02, 0.0175], [0.042, 0.0155], [0.064, 0.018], [0.082, 0.0195],
+    [0.1, 0.006], [0.098, -0.009], [0.082, -0.0195], [0.064, -0.018], [0.042, -0.0155], [0.02, -0.0165], [0, -0.019], [-0.012, -0.0175], [-0.038, -0.012]].map(cagePt), true);
+  const outerPlate = mesh(extrude(new THREE.Shape(outline.getSpacedPoints(120).slice(0, -1).map((p) => new THREE.Vector2(p.x, p.y))), 0.0018, 0.0006, 16), B.alloy);
+  outerPlate.position.z = CHAIN_Z + 0.0078;
+  const innerPlate = mesh(extrude(capsule(new THREE.Vector2(UPPER.x, UPPER.y), new THREE.Vector2(LOWER.x, LOWER.y), 0.0175), 0.0018, 0.0006, 16), B.satin);
+  innerPlate.position.z = CHAIN_Z - 0.0078;
+  g.add(outerPlate, innerPlate);
+  const pulleys = [UPPER, LOWER].map((p) => {
+    const shape = gear(12, PULLEY_R, 0.0045);
+    for (let i = 0; i < 5; i++) shape.holes.push(new THREE.Path().absarc(Math.cos((i / 5) * TAU) * 0.0125, Math.sin((i / 5) * TAU) * 0.0125, 0.0035, 0, TAU, true));
+    const pulley = mesh(extrude(shape, 0.005, 0, 4), B.satin, p.x, p.y, p.z);
+    const cap = cyl(0.0068, 0.017, B.steel, 'z', 16);
     cap.position.copy(p);
     g.add(pulley, cap);
-  }
+    return pulley;
+  });
 
-  // Chain: ~116 links following the ring, cassette and both pulleys.
-  const zr = RING_Z;
-  const zc = CHAIN_Z;
-  const path = spline([
-    v(BB.x - 0.012, BB.y + RING_R, zr), v(REAR.x + 0.006, REAR.y + COG_R, zc), v(REAR.x - COG_R * 0.7, REAR.y + COG_R * 0.7, zc),
-    v(REAR.x - COG_R, REAR.y, zc), v(REAR.x - COG_R * 0.6, REAR.y - COG_R * 0.8, zc), v(REAR.x + 0.008, REAR.y - COG_R, zc),
-    v(UPPER.x - 0.004, UPPER.y + PULLEY_R, zc), v(UPPER.x + PULLEY_R * 0.75, UPPER.y + PULLEY_R * 0.65, zc), v(UPPER.x + PULLEY_R, UPPER.y - 0.004, zc),
-    v(LOWER.x - PULLEY_R, LOWER.y + 0.004, zc), v(LOWER.x - PULLEY_R * 0.7, LOWER.y - PULLEY_R * 0.7, zc), v(LOWER.x + 0.004, LOWER.y - PULLEY_R, zc),
-    v(BB.x - 0.02, BB.y - RING_R, zr), v(BB.x + RING_R * 0.7, BB.y - RING_R * 0.7, zr), v(BB.x + RING_R, BB.y, zr), v(BB.x + RING_R * 0.7, BB.y + RING_R * 0.7, zr),
-  ], true);
-  const links = Math.round(path.getLength() / 0.0127);
-  const plates: THREE.Matrix4[] = [];
-  const rollers: THREE.Matrix4[] = [];
-  const pins: THREE.Matrix4[] = [];
+  // Chain: links ride a belt path around the ring, the lower and upper pulleys and the cog, in the
+  // direction the chain travels, and move along it as the cranks turn.
+  const path = beltPath([
+    { c: BB, r: RING_R, z: RING_Z, wrap: -1 },
+    { c: LOWER, r: PULLEY_R, z: CHAIN_Z, wrap: -1 },
+    { c: UPPER, r: PULLEY_R, z: CHAIN_Z, wrap: 1 },
+    { c: REAR, r: COG_R, z: CHAIN_Z, wrap: -1 },
+  ]);
+  const links = 2 * Math.round(path.length / 0.0254);
+  const pitch = path.length / links;
+  const plateShape = capsule(new THREE.Vector2(-0.00635, 0), new THREE.Vector2(0.00635, 0), 0.0042);
+  const plates = new THREE.InstancedMesh(extrude(plateShape, 0.0009, 0, 4), B.steel, 2 * links);
+  const rollers = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0038, 0.0038, 0.0052, 10).rotateX(Math.PI / 2), B.graphite, links);
+  const pins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0019, 0.0019, 0.0102, 8).rotateX(Math.PI / 2), B.steel, links);
+  for (const m of [plates, rollers, pins]) {
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false; // instances move, so the stored bounds go stale
+    m.userData.noEdges = true;
+    g.add(m);
+  }
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
-  const zAxis = new THREE.Quaternion().setFromUnitVectors(v(0, 1), v(0, 0, 1));
-  for (let k = 0; k < links; k++) {
-    path.getPointAt(k / links, a);
-    path.getPointAt((k + 1) / links, b);
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    const rot = new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), Math.atan2(b.y - a.y, b.x - a.x));
-    const outer = k % 2 === 1;
-    for (const side of [-1, 1]) {
-      plates.push(new THREE.Matrix4().compose(mid.clone().setZ(mid.z + side * (outer ? 0.0043 : 0.003)), rot, v(1, 1, 1)));
+  const mid = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const still = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  const m4 = new THREE.Matrix4();
+  const Z = v(0, 0, 1);
+  let travel = 0;
+  const place = () => {
+    for (let k = 0; k < links; k++) {
+      path.at(k * pitch + travel, a);
+      path.at((k + 1) * pitch + travel, b);
+      q.setFromAxisAngle(Z, Math.atan2(b.y - a.y, b.x - a.x));
+      const off = k % 2 ? 0.0043 : 0.003; // outer links sit outside the inner ones
+      mid.addVectors(a, b).multiplyScalar(0.5);
+      const z = mid.z;
+      plates.setMatrixAt(2 * k, m4.compose(mid.setZ(z - off), q, one));
+      plates.setMatrixAt(2 * k + 1, m4.compose(mid.setZ(z + off), q, one));
+      rollers.setMatrixAt(k, m4.compose(a, still, one));
+      pins.setMatrixAt(k, m4.compose(a, still, one));
     }
-    rollers.push(new THREE.Matrix4().compose(a, zAxis, v(1, 1, 1)));
-    if (outer) for (const p of [a, b]) pins.push(new THREE.Matrix4().compose(p, zAxis, v(1, 1, 1)));
-  }
-  const plateShape = capsule(new THREE.Vector2(-0.00635, 0), new THREE.Vector2(0.00635, 0), 0.0042);
-  const chain = new THREE.Group();
-  chain.add(scatter(extrude(plateShape, 0.0009, 0, 4), plates, B.steel));
-  chain.add(scatter(new THREE.CylinderGeometry(0.0038, 0.0038, 0.0052, 10), rollers, B.graphite));
-  chain.add(scatter(new THREE.CylinderGeometry(0.0019, 0.0019, 0.0102, 8), pins, B.steel));
-  chain.traverse((o) => { o.userData.noEdges = true; });
-  g.add(chain);
-  return { group: g, crank, pedals };
+    plates.instanceMatrix.needsUpdate = rollers.instanceMatrix.needsUpdate = pins.instanceMatrix.needsUpdate = true;
+  };
+  place();
+  /** Moves the chain `ds` metres along its path; the pulleys turn with it (the upper one the other way). */
+  const advance = (ds: number) => {
+    travel = (travel + ds) % path.length;
+    pulleys[0].rotation.z += ds / PULLEY_R;
+    pulleys[1].rotation.z -= ds / PULLEY_R;
+    place();
+  };
+  return { group: g, crank, pedals, advance };
 }
 
 /** Soft contact shadows under the tyres and the bike, to sit it on the ground. */
@@ -805,5 +1021,13 @@ export function buildBike(B: BikeMats) {
   const shadows = buildContactShadows();
   g.add(shadows);
   const shadowMats = shadows.children.map((m) => (m as THREE.Mesh).material as THREE.MeshBasicMaterial);
-  return { group: g, wheels, crank: drive.crank, pedals: drive.pedals, shadowMats };
+  /** Rolls the bike forward: the wheels turn by `angle`, and the chain, cranks and pulleys follow through the gearing. */
+  const roll = (angle: number) => {
+    for (const w of wheels) w.rotation.z -= angle;
+    const ds = angle * COG_R;
+    drive.crank.rotation.z -= ds / RING_R;
+    for (const p of drive.pedals) p.rotation.z = -drive.crank.rotation.z;
+    drive.advance(ds);
+  };
+  return { group: g, roll, shadowMats };
 }

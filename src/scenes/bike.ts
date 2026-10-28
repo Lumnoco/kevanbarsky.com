@@ -91,7 +91,7 @@ function wireframe(group: THREE.Group, clip: THREE.Plane) {
   const parts: THREE.BufferGeometry[] = [];
   group.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || m.userData.noSample || m.userData.noEdges) return;
+    if (!m.isMesh || m.userData.noEdges) return;
     parts.push(new THREE.EdgesGeometry(m.geometry, 10).applyMatrix4(inv.clone().multiply(m.matrixWorld)));
   });
   const lines = new THREE.LineSegments(
@@ -137,7 +137,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const { group: bike, wheels, crank, pedals, shadowMats } = buildBike(B);
+  const { group: bike, roll: rollBike, shadowMats } = buildBike(B);
   const shadowBase = shadowMats.map((m) => m.opacity);
   const ao = { strength: 1 };
   const computer = buildComputer();
@@ -197,9 +197,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     bike.rotation.y = pointer.x * 0.12 + Math.sin(time * 0.25) * 0.04 + spin.angle;
     // Fidget: a hard spin also sets the wheels and cranks turning, and they coast down.
     roll = Math.max(roll * Math.exp(-delta * 0.7), Math.min(40, Math.abs(spin.velocity) * 3));
-    for (const w of wheels) w.rotation.z -= roll * delta;
-    crank.rotation.z -= roll * 0.35 * delta;
-    for (const p of pedals) p.rotation.z = -crank.rotation.z;
+    if (roll * delta > 1e-5) rollBike(roll * delta);
     bike.updateMatrixWorld();
     solidClip.set(toRear, seam).applyMatrix4(bike.matrixWorld);
     otherClip.set(toFront, -seam).applyMatrix4(bike.matrixWorld);
