@@ -146,6 +146,25 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
   bike.add(computer.group);
   scene.add(bike);
 
+  // Dev only, for measuring against a reference model in the gitignored reference/ folder:
+  // ?ref=ghost lays it over our bike, ?ref=only swaps it in, ?ref=ours holds our bike still too.
+  const ref = import.meta.env.DEV ? new URLSearchParams(location.search).get('ref') : null;
+  if (ref === 'ghost' || ref === 'only') {
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) =>
+      new GLTFLoader().load('/reference/canyon_aeroad__road_bike.glb', ({ scene: model }) => {
+        const ghost = ref === 'ghost';
+        const mat = new THREE.MeshStandardMaterial({ color: 0xd9925b, roughness: 0.6, transparent: ghost, opacity: ghost ? 0.4 : 1, depthWrite: !ghost });
+        model.traverse((o) => {
+          if (!(o as THREE.Mesh).isMesh) return;
+          (o as THREE.Mesh).material = mat;
+          o.frustumCulled = false;
+        });
+        if (!ghost) for (const m of [...(Object.values(B) as THREE.Material[]), ...computer.mats]) m.visible = false;
+        bike.add(model);
+      }),
+    );
+  }
+
   // Points, blocks and wireframe. Each moving part (wheels, cranks, pedals, pulleys) gets its own
   // as children, so they turn with it; the chain's ride along its path.
   const cloudMat = new THREE.PointsMaterial({ size: 0.011, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, clippingPlanes: [otherClip] });
@@ -240,7 +259,7 @@ export default function createBike({ mobile }: SceneOptions): HeroScene {
     for (let k = 0; k < now.length; k++) now[k] = from[k] + (to[k] - from[k]) * blend;
     const [seam, points, vox, wire, scan, focus] = now;
 
-    bike.rotation.y = pointer.x * 0.12 + Math.sin(time * 0.25) * 0.04 + spin.angle;
+    bike.rotation.y = ref ? 0 : pointer.x * 0.12 + Math.sin(time * 0.25) * 0.04 + spin.angle;
     // Fidget: a hard spin also sets the wheels and cranks turning, and they coast down.
     roll = Math.max(roll * Math.exp(-delta * 0.7), Math.min(40, Math.abs(spin.velocity) * 3));
     if (roll * delta > 1e-5) rollBike(roll * delta);
