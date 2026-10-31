@@ -29,6 +29,12 @@ const pastWork = [
     learned: 'A demo has to look like the buyer’s world. Prospects who sold furniture couldn’t make the leap from a detailed turbofan cutaway to their own customers’ experience.',
   },
   {
+    title: 'Marketing imagery from 3D streams',
+    where: 'Miris · internal tool for marketing',
+    body: 'Marketing couldn’t get full-fidelity imagery out of our 3D streams: there was no way they knew of to force the highest level of detail, capture with an alpha channel for the background, or make key-framed video. When I needed footage of streamed assets on a tight deadline to play behind the CTO’s SIGGRAPH 2026 talk, I built a capture tool with Claude Code on the Miris web SDK that makes stills, alpha-channel captures, and video rendered from a captured camera track. Our in-house graphic designer then used it for blogs, emails, web pages, and slide decks.',
+    learned: 'Interview the stakeholder thoroughly before building. Had I asked the CTO more up front, I’d have saved a whole morning’s work and output the videos once.',
+  },
+  {
     title: 'Automated testing when there was no QA',
     where: 'Miris · web portal',
     body: 'Nothing checked that basic customer functionality stayed stable as engineers shipped changes. With a senior PM I wrote test steps for the core flows, then used Claude Code to automate about 40 of them in Playwright and handed the suite to DevOps for CI/CD. It caught engineering changes nobody had announced, which also flagged docs that needed updating.',
