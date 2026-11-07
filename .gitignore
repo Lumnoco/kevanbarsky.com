@@ -8,3 +8,4 @@ dist/
 # Reference models for measuring (third-party licences; never published)
 reference/
 blender/renders/
+blender/master/
