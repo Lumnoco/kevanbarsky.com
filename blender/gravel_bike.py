@@ -27,6 +27,7 @@ RENDERS = arg("--renders", "")
 WEB_TRIS = int(arg("--web-tris", "400000"))
 SAMPLES = int(arg("--samples", "96"))
 VOXEL = float(arg("--voxel", "0.0008"))
+ONLY = [v for v in arg("--views", "").split(",") if v]   # subset of renders; skips web export when set
 TAU = 2 * math.pi
 Y = Vector((0, 1, 0))
 
@@ -54,23 +55,39 @@ def mat(name, hexcol, metal=0.0, rough=0.5, coat=0.0, coat_rough=0.03, spec=0.5)
         b.inputs["Coat Roughness"].default_value = coat_rough
     return m
 
+def thin_film(m, nm):
+    b = m.node_tree.nodes["Principled BSDF"]
+    if "Thin Film Thickness" in b.inputs:       # faint pearl colour flip in the clear coat
+        b.inputs["Thin Film Thickness"].default_value = nm
+    return m
+
 M = {
-    "paint": mat("Paint_SageLuster", "8f8c68", 0.30, 0.32, coat=1.0, coat_rough=0.02),
+    "paint": mat("Paint_PurpleGranite", "9d8494", 0.35, 0.28, coat=1.0, coat_rough=0.025),
     "gloss_black": mat("Paint_GlossBlack", "0c0c0c", 0.0, 0.35, coat=1.0, coat_rough=0.03),
     "satin_black": mat("Satin_Black", "141414", 0.0, 0.45, coat=0.3, coat_rough=0.25),
     "anod_black": mat("Anodized_Black", "191919", 0.7, 0.38),
     "carbon": mat("Carbon_Matte", "161616", 0.0, 0.42, coat=0.4, coat_rough=0.2),
-    "rubber": mat("Tire_Rubber", "151515", 0.0, 0.82, spec=0.35),
-    "tape": mat("Bar_Tape", "121212", 0.0, 0.68, spec=0.4),
-    "hood": mat("Hood_Rubber", "1a1a1a", 0.0, 0.62, spec=0.4),
+    "rubber": mat("Tire_Rubber", "1d1b1a", 0.0, 0.86, spec=0.35),
+    "rim_carbon": mat("Rim_Carbon", "0d0d0e", 0.0, 0.30, coat=0.7, coat_rough=0.12),
+    "tape": mat("Bar_Tape", "0d0d0d", 0.0, 0.80, spec=0.35),
+    "hood": mat("Hood_Rubber", "2a2a2a", 0.0, 0.62, spec=0.4),
+    "paddle": mat("Paddle_Rubber", "0b0b0b", 0.0, 0.72, spec=0.35),
+    "lever_carbon": mat("Lever_Carbon", "141416", 0.0, 0.24, coat=0.8, coat_rough=0.05),
+    "chrome": mat("Polished_Alloy", "d8d8d8", 1.0, 0.07),
+    "rd_black": mat("Derailleur_Black", "060607", 0.10, 0.50, coat=0.15, coat_rough=0.35),
+    "brass": mat("Spring_Brass", "b08a3a", 1.0, 0.30),
+    "protector": mat("Stay_Protector", "0c0c0c", 0.0, 0.78, spec=0.3),
     "saddle": mat("Saddle_Cover", "0e0e0e", 0.0, 0.72, spec=0.3),
     "steel": mat("Steel_Polished", "c9c9c9", 1.0, 0.18),
-    "chain": mat("Chain_Steel", "8f8f8f", 1.0, 0.32),
+    "gunmetal": mat("Steel_Gunmetal", "5a5b5e", 1.0, 0.30),
+    "chain": mat("Chain_Steel", "7a7a7c", 1.0, 0.30),
     "alloy": mat("Alloy_Silver", "bdbdbd", 1.0, 0.26),
     "stanchion": mat("Stanchion_Black", "121212", 0.8, 0.12),
     "red": mat("Anodized_Red", "c4161c", 0.6, 0.3),
     "studio": mat("Studio_Cyc", "bdbdbd", 0.0, 0.85),
 }
+
+thin_film(M["paint"], 260)
 
 # ============================================================ mesh helpers
 MESHES = {}
@@ -295,6 +312,7 @@ def boolean_cut(o, cutter_bm):
     c = obj_from_bm("cutter", cutter_bm, None)
     b = o.modifiers.new("Bool", "BOOLEAN")
     b.operation = "DIFFERENCE"; b.object = c; b.solver = "EXACT"
+    b.use_self = True; b.use_hole_tolerant = True   # cutters and cages are unions of overlapping parts
     apply_mods(o)
     bpy.data.objects.remove(c)
 
@@ -338,13 +356,14 @@ log("front axle", [round(c, 4) for c in FRONT], "rear", [round(c, 4) for c in RE
 log("frame")
 fb = bmesh.new()
 sweep(fb, [BB, lerp(BB, DT_FRONT, 0.5), DT_FRONT],
-      lambda t: (smooth(0.034, 0.025, t), smooth(0.031, 0.026, t), smooth(3.4, 2.4, t)), n=90, ring=48)
+      lambda t: (smooth(0.033, 0.025, t), smooth(0.038, 0.026, t), smooth(3.4, 2.4, t)), n=90, ring=48)
 sweep(fb, [BB - ST_DIR * 0.01, lerp(BB, ST_TOP, 0.5), ST_TOP],
       lambda t: (smooth(0.029, 0.0165, t * 2.2), smooth(0.024, 0.0165, t * 2.2), smooth(3.0, 2.0, t * 2)), n=80, ring=48)
 sweep(fb, [TT_FRONT, lerp(TT_FRONT, TT_REAR, 0.5), TT_REAR],
-      lambda t: (smooth(0.0215, 0.0160, t), smooth(0.0175, 0.0150, t), 2.8), n=80, ring=48)
+      lambda t: (smooth(0.0220, 0.0170, t), smooth(0.0185, 0.0128, t), smooth(2.6, 3.2, t)), n=80, ring=48)
 sweep(fb, [HT_BOT - AXIS * 0.004, HT_TOP + AXIS * 0.004],
-      lambda t: (smooth(0.0315, 0.0262, t) + 0.0015 * math.exp(-((t - 0.02) / 0.06) ** 2), smooth(0.0315, 0.0262, t), 2.0),
+      lambda t: (smooth(0.0330, 0.0262, t) + 0.0035 * math.exp(-((t - 0.02) / 0.07) ** 2),
+                 smooth(0.0330, 0.0262, t) + 0.0035 * math.exp(-((t - 0.02) / 0.07) ** 2), 2.0),
       n=40, ring=56, up=Vector((0, 1, 0)))
 lathe(fb, [(0.008, -0.034), (0.0235, -0.034), (0.0235, 0.034), (0.008, 0.034)], BB, seg=64)  # 68 mm threaded BB shell
 for s in (-1, 1):
@@ -354,9 +373,13 @@ for s in (-1, 1):
           lambda t: (smooth(0.0085, 0.0072, t), smooth(0.026, 0.011, t), smooth(3.0, 2.2, t)), n=90, ring=36)
     sweep(fb, [V(SS_JOIN.x, SS_JOIN.z, s * 0.006), V(-0.17, 0.30, s * 0.037), V(-0.29, 0.17, s * 0.058),
                V(REAR.x + 0.016, REAR.z + 0.016, s * 0.074)],
-          lambda t: (smooth(0.0095, 0.0075, t), smooth(0.012, 0.009, t), 2.4), n=90, ring=32)
+          lambda t: (smooth(0.0078, 0.0064, t), smooth(0.0125, 0.0095, t), 2.8), n=90, ring=32)
     lathe(fb, [(0.0062, -0.0055), (0.0195, -0.0055), (0.0195, 0.0055), (0.0062, 0.0055)], REAR + Vector((0, s * 0.0765, 0)), seg=48)
 frame = obj_from_bm("Frame", fb, "paint")
+prot = B("ChainstayProtector", "protector")
+sweep(prot, [V(-0.060, 0.022, -0.0395), V(-0.120, 0.035, -0.0480), V(-0.200, 0.052, -0.0585), V(-0.300, 0.066, -0.0695)],
+      lambda t: (0.0022, smooth(0.0095, 0.0070, t), 3.0), n=120, ring=24,
+      mod=lambda t, a, sl: 1.0 + 0.10 * (math.sin(sl / 0.004 * math.pi) > 0.6))
 frame.data.materials.append(M["gloss_black"])
 log("frame remesh")
 remesh(frame, VOXEL, smooth_iter=10, factor=0.5)
@@ -391,52 +414,45 @@ lathe(sc, [(0.0155, -0.012), (0.0198, -0.012), (0.0198, 0.004), (0.0185, 0.007),
 cyl(B("Bolts", "alloy"), ST_TOP + st_n * 0.019 - ST_DIR * 0.004 + Vector((0, -0.008, 0)),
     ST_TOP + st_n * 0.019 - ST_DIR * 0.004 + Vector((0, 0.008, 0)), 0.003, seg=16)
 
-# ============================================================ fork (RockShox Rudy XPLR, 40 mm, A2C 430, offset 45)
+# ============================================================ fork (Santa Cruz rigid carbon, A2C 430, offset 45, painted)
+# Side profile measured off the 3000 px Stigmata Apex photo (leg edges per row, scaled so A2C = 430 mm):
+# straight legs 25 deg from vertical, fore-aft depth 26 mm at the dropout -> 46 mm high up -> 54 mm into the crown.
 log("fork")
 CROWN = HT_BOT - AXIS * 0.012
-LEG_LEN = (CROWN - FRONT).dot(AXIS)
-LOWER_TOP = 0.360
-crown_b = bmesh.new()
-legtops = {s: V(FRONT.x, FRONT.z, s * 0.060) + AXIS * LEG_LEN for s in (-1, 1)}
-sweep(crown_b, [legtops[-1], legtops[-1] + Vector((-0.012, 0.025, 0)), CROWN + FWD * 0.006,
-                legtops[1] + Vector((-0.012, -0.025, 0)), legtops[1]],
-      lambda t: (0.0155, 0.021, 2.6), n=60, ring=32, up=AXIS)
-for s in (-1, 1):
-    lathe(crown_b, [(0.0110, -0.020), (0.0215, -0.020), (0.0215, 0.016), (0.0110, 0.016)], legtops[s], AXIS, 48)
-lathe(crown_b, [(0.0100, -0.017), (0.0240, -0.017), (0.0240, 0.013), (0.0100, 0.013)], CROWN, AXIS, 48)
-crown = obj_from_bm("ForkCrown", crown_b, "gloss_black")
-remesh(crown, 0.0007, 8)
-BIKE.append(crown)
-caps = B("ForkTopCaps", "anod_black")
-for s in (-1, 1):
-    lathe(caps, [(0.002, 0.016), (0.0135, 0.016), (0.0125, 0.0215), (0.008, 0.024), (0.002, 0.0245)], legtops[s], AXIS, 32)
-
-low_b = bmesh.new()
-for s in (-1, 1):
-    foot = V(FRONT.x, FRONT.z, s * 0.060)
-    sweep(low_b, [foot - AXIS * 0.017, foot + AXIS * 0.15, foot + AXIS * LOWER_TOP],
-          lambda t: (smooth(0.0172, 0.0218, t * 1.3), smooth(0.0172, 0.0218, t * 1.3), 2.0), n=70, ring=40)
-    lathe(low_b, [(0.0062, -0.009), (0.0185, -0.009), (0.0185, 0.009), (0.0062, 0.009)], foot, Y, 48)
-# arch in front, above the tire (tire crown is 0.36 from the axle)
-arch_base = {s: V(FRONT.x, FRONT.z, s * 0.060) + AXIS * (LOWER_TOP - 0.02) for s in (-1, 1)}
-sweep(low_b, [arch_base[-1], arch_base[-1] + FWD * 0.024 + AXIS * 0.016 + Vector((0, 0.022, 0)),
-              V(FRONT.x, FRONT.z) + AXIS * (LOWER_TOP + 0.012) + FWD * 0.042,
-              arch_base[1] + FWD * 0.024 + AXIS * 0.016 + Vector((0, -0.022, 0)), arch_base[1]],
-      lambda t: (0.0105, 0.0135, 2.6), n=70, ring=28, up=AXIS)
-foot_nd = V(FRONT.x, FRONT.z, 0.060)
-sweep(low_b, [foot_nd + AXIS * 0.02, foot_nd + AXIS * 0.06 - FWD * 0.035 + Vector((0, -0.006, 0)),
-              foot_nd + AXIS * 0.09 - FWD * 0.012],
-      lambda t: (0.007, 0.011, 2.5), n=30, ring=24)
-lowers = obj_from_bm("ForkLowers", low_b, "satin_black")
-remesh(lowers, VOXEL, 8)
-BIKE.append(lowers)
-st_b = B("Stanchions", "stanchion")
-seal = B("ForkSeals", "rubber")
-for s in (-1, 1):
-    foot = V(FRONT.x, FRONT.z, s * 0.060)
-    cyl(st_b, foot + AXIS * (LOWER_TOP - 0.02), legtops[s], 0.0150, seg=64)
-    lathe(seal, [(0.0150, 0.0), (0.0222, 0.0), (0.0215, 0.007), (0.0158, 0.010)], foot + AXIS * LOWER_TOP, AXIS, 64)
+F_TOP = Vector((-0.157, 0, 0.332))            # leg centre where it turns into the crown, relative to the axle
+def fk(dx, dz, y=0.0):
+    return Vector((FRONT.x + dx, y, FRONT.z + dz))
+fork_b = bmesh.new()
+LEG_DEPTH = [(0.0, 0.0263), (0.125, 0.0331), (0.25, 0.0369), (0.50, 0.0394), (0.75, 0.0444), (0.88, 0.0463), (1.0, 0.0494)]
+def leg_depth(t):
+    for (t0, d0), (t1, d1) in zip(LEG_DEPTH, LEG_DEPTH[1:]):
+        if t0 <= t <= t1:
+            return d0 + (d1 - d0) * (t - t0) / (t1 - t0)
+    return LEG_DEPTH[-1][1]
+for s_ in (-1, 1):
+    pts = [fk(0.004 * 0.42, -0.004, s_ * 0.0605), fk(F_TOP.x * 0.5, F_TOP.z * 0.5, s_ * 0.0565),
+           fk(F_TOP.x, F_TOP.z, s_ * 0.0505), fk(-0.172, 0.362, s_ * 0.042)]
+    sweep(fork_b, pts, lambda t: (smooth(0.0095, 0.0145, t), leg_depth(min(1.0, t * 1.12)) / 2, smooth(2.4, 2.9, t)),
+          n=90, ring=40, up=Y)
+    # dropout boss around the 12 mm thru-axle
+    lathe(fork_b, [(0.0064, -0.0060), (0.0128, -0.0060), (0.0135, 0.0), (0.0128, 0.0060), (0.0064, 0.0060)],
+          fk(0, 0, s_ * 0.0565), Y, 48)
+# crown: bridge over the tyre joining the legs, blending up into the integrated lower headset cup
+sweep(fork_b, [fk(-0.170, 0.360, -0.046), fk(-0.184, 0.378, -0.020), fk(-0.188, 0.383, 0.0),
+               fk(-0.184, 0.378, 0.020), fk(-0.170, 0.360, 0.046)],
+      lambda t: (0.0290, 0.0130, 2.6), n=60, ring=36, up=FWD)
+lathe(fork_b, [(0.0143, -0.016), (0.0300, -0.016), (0.0345, -0.004), (0.0340, 0.0), (0.0143, 0.0)], CROWN, AXIS, 64)
+# flat-mount caliper tab on the left leg, behind and above the axle
+rbox(fork_b, fk(-0.036, 0.040, 0.0585), (0.034, 0.010, 0.020), (Vector((math.cos(math.radians(-65)), 0, math.sin(math.radians(-65)))), Y,
+                                                                 Vector((math.cos(math.radians(25)), 0, math.sin(math.radians(25))))), bevel=0.003)
+fork = obj_from_bm("Fork", fork_b, "paint")
+remesh(fork, VOXEL, 8)
+BIKE.append(fork)
 cyl(B("Steerer", "anod_black"), CROWN, HT_TOP + AXIS * 0.06, 0.0143, seg=48)
+# hose exit port on the back of the left leg (internal routing)
+FORK_PORT = fk(-0.034, 0.150, 0.0585)
+lathe(B("Grommets", "rubber"), [(0.0, -0.002), (0.0045, -0.002), (0.0045, 0.002), (0.0, 0.002)], FORK_PORT,
+      Vector((-0.906, 0, -0.423)), 24)
 
 # ============================================================ wheels
 log("wheels")
@@ -448,28 +464,32 @@ def tire(c, label):
     prof = [(p.x, p.y) for p in dense] + [(0.3090, 0.0125), (0.3090, -0.0125)]
     bm = B(f"Tire_{label}", "rubber")
     lathe(bm, prof, c, Y, 256)
-    # tread: alternating centre knobs + shoulder knobs (small-file gravel tread)
-    rr = [(-0.0030, -0.0020), (0.0030, -0.0020), (0.0034, 0.0), (0.0030, 0.0020), (-0.0030, 0.0020), (-0.0034, 0.0)]
-    sh = [(-0.0034, -0.0026), (0.0034, -0.0026), (0.0038, 0.0), (0.0034, 0.0026), (-0.0034, 0.0026), (-0.0038, 0.0)]
-    NK = 168
+    # tread: dense, low file-style centre, a transition row and small ramped shoulder knobs (Rambler-like)
+    def knob(hx, hy):
+        return [(-hx, -hy), (hx, -hy), (hx * 1.12, 0.0), (hx, hy), (-hx, hy), (-hx * 1.12, 0.0)]
+    cen, tra, sho = knob(0.0024, 0.0016), knob(0.0022, 0.0019), knob(0.0030, 0.0024)
+    NK = 240
     for i in range(NK):
         th = TAU * i / NK
         R = Vector((math.cos(th), 0, math.sin(th)))
         Tn = Vector((-math.sin(th), 0, math.cos(th)))
-        yo = 0.0042 if i % 2 else -0.0042
-        prism(bm, rr, c + R * 0.3560 + Y * yo, Tn, Y, R, -0.0006, 0.0013)
-        if i % 2 == 0:
-            for s in (-1, 1):
-                nrm = (R * 0.80 + Y * s * 0.60).normalized()
-                across = (Y * 0.80 - R * 0.60 * s).normalized()
-                prism(bm, sh, c + R * 0.3525 + Y * s * 0.0135, Tn, across, nrm, -0.0008, 0.0022)
+        yo = 0.0040 if i % 2 else -0.0040
+        prism(bm, cen, c + R * 0.3562 + Y * yo, Tn, Y, R, -0.0006, 0.0009)
+        sgn = 1 if i % 2 else -1
+        nrm = (R * 0.96 + Y * sgn * 0.28).normalized()
+        prism(bm, tra, c + R * 0.3548 + Y * sgn * 0.0088, Tn, (Y - R * 0.28 * sgn).normalized(), nrm, -0.0006, 0.0010)
+        for sd in (-1, 1):
+            if (i + (sd > 0)) % 2:
+                nrm = (R * 0.80 + Y * sd * 0.60).normalized()
+                across = (Y * 0.80 - R * 0.60 * sd).normalized()
+                prism(bm, sho, c + R * 0.3522 + Y * sd * 0.0138, Tn, across, nrm, -0.0007, 0.0016)
 
 def rim(c, label):
-    prof = [(0.3125, 0.0125), (0.3130, 0.0145), (0.3112, 0.0157), (0.300, 0.0159), (0.290, 0.0152),
-            (0.2835, 0.0118), (0.2800, 0.0055), (0.2793, 0.0), (0.2800, -0.0055), (0.2835, -0.0118),
-            (0.290, -0.0152), (0.300, -0.0159), (0.3112, -0.0157), (0.3130, -0.0145), (0.3125, -0.0125),
+    prof = [(0.3125, 0.0125), (0.3132, 0.0146), (0.3115, 0.0158), (0.3000, 0.0157), (0.2900, 0.0150),
+            (0.2845, 0.0128), (0.2818, 0.0085), (0.2810, 0.0030), (0.2809, 0.0), (0.2810, -0.0030), (0.2818, -0.0085),
+            (0.2845, -0.0128), (0.2900, -0.0150), (0.3000, -0.0157), (0.3115, -0.0158), (0.3132, -0.0146), (0.3125, -0.0125),
             (0.3085, -0.0115), (0.3045, -0.0040), (0.3045, 0.0040), (0.3085, 0.0115)]
-    lathe(B(f"Rim_{label}", "carbon"), prof, c, Y, 192)
+    lathe(B(f"Rim_{label}", "rim_carbon"), prof, c, Y, 192)
 
 HUB_F = [(0.0065, -0.050), (0.0115, -0.050), (0.0115, -0.040), (0.0160, -0.034), (0.0275, -0.0315),
          (0.0275, -0.0285), (0.0160, -0.026), (0.0135, 0.0), (0.0160, 0.026), (0.0275, 0.0285),
@@ -484,6 +504,10 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
     tire(c, label)
     rim(c, label)
     lathe(B(f"Hub_{label}", "anod_black"), hub, c, Y, 64)
+    for s in (-1, 1):     # machined alloy end caps
+        e = hub[0][1] if s < 0 else hub[-1][1]
+        lathe(B("HubCaps", "alloy"), [(0.0065, 0.0), (0.0118, 0.0), (0.0118, 0.004 * s), (0.0065, 0.004 * s)] if s > 0 else
+              [(0.0065, -0.004), (0.0118, -0.004), (0.0118, 0.0), (0.0065, 0.0)], c + Y * e, Y, 32)
     cyl(B("Axles", "anod_black"), c + Y * -axle_half, c + Y * axle_half, 0.0062, seg=24)
     for s in (-1, 1):
         lathe(B("Axles", "anod_black"), [(0.0062, 0.0), (0.0105, 0.0), (0.0105, 0.006), (0.0062, 0.006)],
@@ -513,33 +537,71 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
     band = obj_from_bm(f"RotorBand_{label}", rb, "steel")
     boolean_cut(band, cut)
     BIKE.append(band)
-    arms = B(f"RotorArms_{label}", "steel")
+    arms = B(f"RotorArms_{label}", "anod_black")
+    rv = B("Bolts", "alloy")
     for i in range(6):
         base = TAU * i / 6
-        cl = [(0.024 + 0.040 * u, base + 0.42 * u) for u in [j / 10 for j in range(11)]]
-        left = [((r) * math.cos(a) + 0.0036 * -math.sin(a), (r) * math.sin(a) + 0.0036 * math.cos(a)) for r, a in cl]
-        right = [((r) * math.cos(a) - 0.0036 * -math.sin(a), (r) * math.sin(a) - 0.0036 * math.cos(a)) for r, a in cl]
-        prism(arms, right + list(reversed(left)), c, Vector((1, 0, 0)), Vector((0, 0, 1)), Y, rotor_y - 0.0009, rotor_y + 0.0009)
+        cl = [(0.026 + 0.039 * u, base + 0.36 * u) for u in [j / 10 for j in range(11)]]
+        wd = lambda u: 0.0062 - 0.0020 * u
+        left = [(r * math.cos(a) + wd(k / 10) * -math.sin(a), r * math.sin(a) + wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
+        right = [(r * math.cos(a) - wd(k / 10) * -math.sin(a), r * math.sin(a) - wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
+        prism(arms, right + list(reversed(left)), c, Vector((1, 0, 0)), Vector((0, 0, 1)), Y, rotor_y - 0.0012, rotor_y + 0.0012)
+        r_, a_ = cl[-1]
+        q = c + Vector((r_ * math.cos(a_), 0, r_ * math.sin(a_)))
+        cyl(rv, q + Y * (rotor_y - 0.0016), q + Y * (rotor_y + 0.0016), 0.0024, seg=12)
+    lathe(B(f"Lockring_{label}", "anod_black"), [(0.0155, 0.0), (0.0205, 0.0), (0.0205, 0.0035), (0.0180, 0.0045), (0.0155, 0.0045)],
+          c + Y * (rotor_y + 0.0015), Y, 24)
     annulus(B(f"RotorCarrier_{label}", "anod_black"), circle2d(0.029, 64), circle2d(0.0175, 64), c,
             Vector((1, 0, 0)), Vector((0, 0, 1)), Y, rotor_y - 0.0025, rotor_y + 0.0015)
     # valve with red cap, at the bottom like the photo
     a = math.radians(-90 + 7.5)
     R = Vector((math.cos(a), 0, math.sin(a)))
     cyl(B("Valves", "alloy"), c + R * 0.281, c + R * 0.262, 0.0032, seg=16)
+    cyl(B("Valves", "anod_black"), c + R * 0.2812, c + R * 0.2775, 0.0060, seg=6)     # hex lock nut
     cyl(B("ValveCaps", "red"), c + R * 0.262, c + R * 0.250, 0.0042, seg=16)
 
 wheel(FRONT, "Front", HUB_F, (-0.030, 0.030), 0.0442, 0.056)
 wheel(REAR, "Rear", HUB_R, (-0.019, 0.034), 0.0512, 0.080)
 
+TMP_ME = bpy.data.meshes.new("_tmp")
+def bprism(bm, outline, y0, y1, bevel=0.0015, segs=2):
+    """Extrude an XZ outline along Y between y0 and y1 and round its cap edges."""
+    t = bmesh.new()
+    bot = [t.verts.new((x, y0, z)) for x, z in outline]
+    top = [t.verts.new((x, y1, z)) for x, z in outline]
+    t.faces.new(bot); t.faces.new(list(reversed(top)))
+    n = len(outline)
+    for i in range(n):
+        j = (i + 1) % n
+        t.faces.new((bot[j], bot[i], top[i], top[j]))
+    bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
+    cap = [e for e in t.edges if abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-7]
+    bmesh.ops.bevel(t, geom=cap, offset=bevel, segments=segs, profile=0.5, affect="EDGES", clamp_overlap=True)
+    t.to_mesh(TMP_ME); t.free(); bm.from_mesh(TMP_ME)
+
 def caliper(c, rotor_y, ang, label):
+    """Flat-mount road caliper (Force style): faceted two-piece body straddling the rotor, bridge over the top."""
     R = Vector((math.cos(ang), 0, math.sin(ang)))
     Tn = Vector((-math.sin(ang), 0, math.cos(ang)))
     p = c + R * 0.066 + Y * (rotor_y + 0.003)
+    o = c + R * 0.066
+    loc = lambda pts: [((o + Tn * t + R * r).x, (o + Tn * t + R * r).z) for t, r in pts]
+    body = loc([(-0.033, -0.006), (-0.031, 0.011), (-0.020, 0.019), (0.021, 0.019), (0.033, 0.009),
+                (0.032, -0.010), (0.014, -0.015), (-0.020, -0.014)])
+    facet = loc([(-0.024, -0.004), (-0.022, 0.009), (-0.012, 0.014), (0.016, 0.014), (0.025, 0.006),
+                 (0.024, -0.007), (0.010, -0.010), (-0.016, -0.009)])
+    bridge = loc([(-0.026, 0.008), (-0.018, 0.018), (0.020, 0.018), (0.028, 0.008)])
     bm = B("Calipers", "anod_black")
-    rbox(bm, p, (0.064, 0.032, 0.030), (Tn, Y, R), bevel=0.006, segs=3)
-    rbox(bm, p + R * 0.012 + Y * 0.004, (0.040, 0.020, 0.012), (Tn, Y, R), bevel=0.004, segs=2)
+    bprism(bm, body, rotor_y + 0.0028, rotor_y + 0.021, bevel=0.003, segs=3)
+    bprism(bm, facet, rotor_y + 0.020, rotor_y + 0.0245, bevel=0.002, segs=2)
+    bprism(bm, body, rotor_y - 0.016, rotor_y - 0.0028, bevel=0.003, segs=3)
+    bprism(bm, bridge, rotor_y - 0.010, rotor_y + 0.012, bevel=0.002, segs=2)
+    # hose boot at the trailing upper corner and flat-mount bolts through the body
+    hb = o + Tn * (-0.030) + R * 0.012 + Y * (rotor_y + 0.012)
+    cyl(B("Hoses", "gloss_black"), hb, hb - Tn * 0.016 + R * 0.004, 0.0055, 0.0035, seg=20)
     for k in (-1, 1):
-        cyl(B("Bolts", "alloy"), p + Tn * (k * 0.022) + R * 0.012 + Y * 0.016, p + Tn * (k * 0.022) + R * 0.012 + Y * 0.022, 0.0035, seg=16)
+        q = o + Tn * (k * 0.020) + R * (-0.004)
+        cyl(B("Bolts", "alloy"), q + Y * (rotor_y + 0.024), q + Y * (rotor_y + 0.027), 0.0032, seg=16)
     return p, Tn, R
 
 cf, cf_t, cf_r = caliper(FRONT, 0.0442, math.radians(152), "Front")
@@ -550,32 +612,37 @@ log("drivetrain")
 EX, EZ = Vector((1, 0, 0)), Vector((0, 0, 1))
 COGS = [52, 44, 38, 32, 28, 24, 21, 18, 16, 14, 12, 10]
 cas = B("Cassette", "steel")
+cas_big = B("CassetteLarge", "gunmetal")
+spc = B("CassetteSpacers", "red")
 for i, N in enumerate(COGS):
     rp = pitch_r(N)
     y = -0.0215 - i * 0.00385
     inner = rp - 0.009 if N >= 21 else 0.0175
-    annulus(cas, gear2d(N, rp, per=8), circle2d(inner, N * 8), REAR, EX, EZ, Y, y - 0.0008, y + 0.0008)
+    tgt = cas if N < 28 else cas_big
+    annulus(tgt, gear2d(N, rp, per=8), circle2d(inner, N * 8), REAR, EX, EZ, Y, y - 0.0008, y + 0.0008)
+    if 0 < i < 11:      # red alloy spacer ring between cogs, as seen through the open cassette
+        lathe(spc, [(0.0255, y + 0.0009), (0.0285, y + 0.0009), (0.0285, y + 0.0029), (0.0255, y + 0.0029)], REAR, Y, 48)
     if N >= 21:   # open spider arms like the T-Type cassette
         for k in range(6):
             a0 = TAU * k / 6 + i * 0.21
             cl = [(0.030 + (inner - 0.028) * u, a0 + 0.25 * u) for u in [j / 8 for j in range(9)]]
             L_ = [(r * math.cos(a) - 0.0040 * math.sin(a), r * math.sin(a) + 0.0040 * math.cos(a)) for r, a in cl]
             R_ = [(r * math.cos(a) + 0.0040 * math.sin(a), r * math.sin(a) - 0.0040 * math.cos(a)) for r, a in cl]
-            prism(cas, R_ + list(reversed(L_)), REAR, EX, EZ, Y, y - 0.0008, y + 0.0008)
+            prism(cas_big if N >= 28 else cas, R_ + list(reversed(L_)), REAR, EX, EZ, Y, y - 0.0008, y + 0.0008)
 lathe(B("CassetteCarrier", "anod_black"),
       [(0.0175, -0.064), (0.0175, -0.0205), (0.032, -0.0205), (0.032, -0.058), (0.0230, -0.064)], REAR, Y, 96)
 lathe(B("CassetteCarrier", "anod_black"), [(0.0062, -0.0675), (0.0185, -0.0675), (0.0185, -0.0625), (0.0062, -0.0625)], REAR, Y, 48)
 
 RING_N = 42
 ring_rp = pitch_r(RING_N)
-annulus(B("Chainring", "anod_black"), gear2d(RING_N, ring_rp, per=8), circle2d(ring_rp - 0.012, RING_N * 8),
+annulus(B("Chainring", "anod_black"), gear2d(RING_N, ring_rp, per=8), circle2d(ring_rp - 0.017, RING_N * 8),
         BB, EX, EZ, Y, CHAIN_Y - 0.0016, CHAIN_Y + 0.0016)
 # four-arm direct-mount carrier, like the Force XPLR ring in the photo
 ca = B("ChainringArms", "anod_black")
 for i in range(4):
     a0 = TAU * i / 4 + math.radians(20)
     cl = [(0.024 + (ring_rp - 0.034) * u, a0 + 0.30 * u) for u in [j / 10 for j in range(11)]]
-    wd = lambda u: 0.0095 - 0.004 * u
+    wd = lambda u: 0.0175 - 0.008 * u
     left = [(r * math.cos(a) - wd(k / 10) * math.sin(a), r * math.sin(a) + wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
     right = [(r * math.cos(a) + wd(k / 10) * math.sin(a), r * math.sin(a) - wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
     prism(ca, right + list(reversed(left)), BB, EX, EZ, Y, CHAIN_Y - 0.0055, CHAIN_Y - 0.0005)
@@ -588,7 +655,7 @@ for s, ang in ((-1, math.radians(-8)), (1, math.radians(172))):
     y0 = s * 0.0625
     end = d * CRANK + Y * (s * 0.0745)
     sweep(cr_b, [Y * y0, d * (CRANK * 0.5) + Y * (y0 + s * 0.006), end],
-          lambda t: (smooth(0.0085, 0.0072, t), smooth(0.0205, 0.0120, t), 3.0), n=50, ring=36)
+          lambda t: (smooth(0.0080, 0.0068, t), smooth(0.0240, 0.0150, t), 3.6), n=60, ring=40)
     lathe(cr_b, [(0.0060, -0.0085), (0.0118, -0.0085), (0.0118, 0.0085), (0.0060, 0.0085)], end, Y, 32)
     lathe(cr_b, [(0.0050, -0.010), (0.0220, -0.010), (0.0220, 0.009), (0.0050, 0.009)], Y * y0, Y, 48)
 cyl(B("Axles", "anod_black"), Y * -0.072, Y * 0.072, 0.0145, seg=32)
@@ -599,8 +666,9 @@ for s in (-1, 1):
 cog_i = 7
 cog_rp = pitch_r(COGS[cog_i])
 up_rp, low_rp = pitch_r(12), pitch_r(14)
-U = (REAR.x + 0.034, REAR.z - 0.127)
-L = (REAR.x - 0.018, REAR.z - 0.188)
+U = (REAR.x + 0.0359, REAR.z - 0.1289)     # upper pulley: its bolt is the red bolt (2 N-m in SRAM's manual)
+L = (REAR.x - 0.0162, REAR.z - 0.1888)     # lower pulley, traced
+PIV = (REAR.x + 0.0602, REAR.z - 0.1192)   # cage pivot: centre of the knuckle drum, under the round cage cover
 KN = (REAR.x + 0.0626, REAR.z - 0.115)
 circles = [((REAR.x, REAR.z), cog_rp), (U, -up_rp), (L, low_rp), ((0.0, 0.0), ring_rp)]
 
@@ -644,6 +712,22 @@ for k in range(NL):
     links.append(poly[j].lerp(poly[j + 1], t))
 plates = B("ChainPlates", "chain")
 rollers = B("ChainRollers", "chain")
+def hourglass(Lh, r, waist, m=10, k=12):
+    """Chain side plate: round ends on each pin, pinched waist between them."""
+    out = []
+    for i in range(m + 1):                      # left end, top -> bottom
+        a = math.pi / 2 + math.pi * i / m
+        out.append((r * math.cos(a), r * math.sin(a)))
+    for i in range(1, k):                       # bottom edge
+        x = Lh * i / k
+        out.append((x, -(r - (r - waist) * math.sin(math.pi * x / Lh) ** 2)))
+    for i in range(m + 1):                      # right end, bottom -> top
+        a = -math.pi / 2 + math.pi * i / m
+        out.append((Lh + r * math.cos(a), r * math.sin(a)))
+    for i in range(k - 1, 0, -1):               # top edge
+        x = Lh * i / k
+        out.append((x, r - (r - waist) * math.sin(math.pi * x / Lh) ** 2))
+    return out
 def stadium(Lh, r, m=10):
     out = []
     for i in range(m + 1):
@@ -660,7 +744,7 @@ for k in range(NL):
     inner = k % 2 == 0
     r = 0.0043 if inner else 0.0040
     lo, hi = (0.0028, 0.0037) if inner else (0.0039, 0.0048)
-    out2 = stadium((p1 - p0).length, r)
+    out2 = hourglass((p1 - p0).length, r, 0.0030 if inner else 0.0028)
     for s in (-1, 1):
         z0, z1 = (lo, hi) if s > 0 else (-hi, -lo)
         prism(plates, out2, p0, ex, ey, Y, z0, z1)
@@ -668,33 +752,281 @@ for k in range(NL):
     cyl(rollers, p0 + Y * -0.0052, p0 + Y * 0.0052, 0.0018, seg=10)
 log("chain links", NL)
 
-dr = B("Derailleur", "satin_black")
-cage = hull2d(circle2d(0.0165, 32, U) + circle2d(0.0215, 32, L) + [(REAR.x - 0.058, REAR.z - 0.170)])
-for s in (-1, 1):
-    z0 = 0.0058 if s > 0 else -0.0078
-    prism(dr, cage, Vector((0, CHAIN_Y, 0)), EX, EZ, Y, z0, z0 + 0.0020)
-# cage arm from the knuckle down to the upper pulley (outer side)
-sweep(dr, [Vector((KN[0], CHAIN_Y - 0.010, KN[1])), Vector((U[0], CHAIN_Y - 0.0085, U[1]))],
-      lambda t: (0.003, 0.012, 3.0), n=12, ring=20)
-pul = B("Pulleys", "anod_black")
-for cxz, n_t, rp_ in ((U, 12, up_rp), (L, 14, low_rp)):
-    c3 = Vector((cxz[0], CHAIN_Y, cxz[1]))
-    annulus(pul, gear2d(n_t, rp_, d_in=0.0032, d_out=0.0020, per=8), circle2d(0.0075, n_t * 8), c3, EX, EZ, Y, -0.0014, 0.0014)
-    cyl(B("Bolts", "red"), c3 + Y * -0.0098, c3 + Y * 0.0085, 0.0042, seg=20)
-rel = lambda dx, dz, y: Vector((REAR.x + dx, y, REAR.z + dz))
-# axle mount, outer and inner links, parallelogram body, cage knuckle, battery
-lathe(dr, [(0.0063, -0.006), (0.0175, -0.006), (0.0175, 0.006), (0.0063, 0.006)], rel(0, 0, -0.085), Y, 48)
-sweep(dr, [rel(-0.004, -0.006, -0.088), rel(-0.034, -0.045, -0.090), rel(-0.022, -0.085, -0.090),
-           rel(0.030, -0.108, -0.089), rel(KN[0] - REAR.x, KN[1] - REAR.z, -0.088)],
-      lambda t: (0.0055, smooth(0.024, 0.019, t), 3.2), n=60, ring=32)
-sweep(B("DerailleurInner", "anod_black"), [rel(-0.004, -0.008, -0.073), rel(-0.026, -0.048, -0.074),
-                                           rel(-0.012, -0.086, -0.074), rel(KN[0] - REAR.x - 0.01, KN[1] - REAR.z + 0.004, -0.073)],
-      lambda t: (0.004, 0.012, 3.0), n=50, ring=24)
-rbox(dr, rel(-0.010, -0.072, -0.080), (0.036, 0.022, 0.040), bevel=0.005)
-rbox(B("DerailleurBattery", "anod_black"), rel(-0.036, -0.040, -0.094), (0.032, 0.012, 0.024), bevel=0.003)
-kn3 = Vector((KN[0], 0, KN[1]))
-cyl(dr, kn3 + Y * -0.093, kn3 + Y * (CHAIN_Y - 0.0078), 0.0195, seg=48)
-lathe(B("DerailleurCap", "anod_black"), [(0.004, -0.096), (0.0185, -0.096), (0.0195, -0.093), (0.004, -0.093)], kn3, Y, 48)
+# X0 T-Type, from the Santa Cruz side photo plus SRAM's manual CAD views: a tall hanger arm hugging the
+# axle with the silver X0 plate on its outer face, the motor body behind it with the battery slotted into
+# its back, an angular outer link down to a rounded knuckle, and one cage plate spanning both pulleys
+# that pivots on the red bolt next to the upper pulley.
+def bannulus(bm, outer, c, r_in, y0, y1, m=64, bevel=0.0008):
+    """Plate with a round window: outer convex outline resampled by angle around c."""
+    dense = []
+    for i in range(len(outer)):
+        a, b = outer[i], outer[(i + 1) % len(outer)]
+        dense += [(a[0] + (b[0] - a[0]) * k / 20, a[1] + (b[1] - a[1]) * k / 20) for k in range(20)]
+    ang = [math.atan2(z - c[1], x - c[0]) for x, z in dense]
+    out = []
+    for k in range(m):
+        th = TAU * k / m
+        i = min(range(len(dense)), key=lambda i: abs((ang[i] - th + math.pi) % TAU - math.pi))
+        out.append(dense[i])
+    t = bmesh.new()
+    annulus(t, out, circle2d(r_in, m, c), Vector((0, 0, 0)), EX, EZ, Y, y0, y1)
+    bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
+    cap = [e for e in t.edges if abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-7]
+    bmesh.ops.bevel(t, geom=cap, offset=bevel, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    t.to_mesh(TMP_ME); t.free(); bm.from_mesh(TMP_ME)
+
+def RA(dx, dz):
+    return (REAR.x + dx, REAR.z + dz)
+def ring_pts(c, r, m=40):
+    return circle2d(r, m, c)
+def seg_outline(a, b, w0, w1=None, m=12):
+    w1 = w0 if w1 is None else w1
+    return hull2d(ring_pts(a, w0 / 2, m) + ring_pts(b, w1 / 2, m))
+
+# ---------------------------------------------------------------- X0 T-Type, sculpted
+# Side outlines are traced on a 3x gridded crop of the 3000 px Santa Cruz side photo (crop origin 640,1380,
+# axle at 734,1409, 0.728 mm/px); depths and surface forms come from SRAM's product shot, manual CAD views
+# and the review photos from behind. Every body part is a solid: back face, tapered outer face, machined
+# chamfer, flat rim, recessed and slightly crowned centre panel, all edges softened. Parts are separate
+# objects with origins on their real pivots so the site can animate a shift:
+#   RD_Hanger (fixed) / RD_OuterLink, RD_InnerLink (swing about local Y at their upper pins) /
+#   RD_Knuckle (moves with the links) > RD_Cage (rotates about local Y at the red pivot) > RD_Pulley_*.
+def D(dx, dy):
+    ix, iy = 640 + dx / 3, 1380 + dy / 3
+    return (REAR.x + (ix - 734) * 0.000728, REAR.z - (iy - 1409) * 0.000728)
+def DP(pts):
+    return [D(x, y) for x, y in pts]
+
+RD_MATS = ["rd_black", "anod_black", "chrome", "red", "brass", "gunmetal"]
+MI = {m: i for i, m in enumerate(RD_MATS)}
+
+def ccw(pts):
+    a_ = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+    return pts if a_ > 0 else list(reversed(pts))
+
+def offset_poly(pts, d):
+    """Miter offset of a CCW polygon; d > 0 shrinks it."""
+    n = len(pts)
+    out = []
+    for i in range(n):
+        p0, p1, p2 = Vector(pts[i - 1]), Vector(pts[i]), Vector(pts[(i + 1) % n])
+        e1, e2 = (p1 - p0).normalized(), (p2 - p1).normalized()
+        n1, n2 = Vector((-e1.y, e1.x)), Vector((-e2.y, e2.x))
+        bis = (n1 + n2)
+        bis = bis.normalized() if bis.length > 1e-6 else n1
+        m = d / max(0.35, bis.dot(n1))
+        q = p1 + bis * m
+        out.append((q.x, q.y))
+    return out
+
+def chaikin(pts, it=2):
+    for _ in range(it):
+        out = []
+        for i in range(len(pts)):
+            a_, b_ = Vector(pts[i]), Vector(pts[(i + 1) % len(pts)])
+            out += [tuple(a_.lerp(b_, 0.25)), tuple(a_.lerp(b_, 0.75))]
+        pts = out
+    return pts
+
+def star_resample(poly, c, m):
+    """Sample a star-shaped outline at m angles around c (so two outlines can be bridged quad to quad)."""
+    dense = resample_poly(poly, 0.0003)
+    ang = [math.atan2(z - c[1], x - c[0]) for x, z in dense]
+    out = []
+    for k in range(m):
+        th = -math.pi + TAU * k / m
+        i = min(range(len(dense)), key=lambda i: abs((ang[i] - th + math.pi) % TAU - math.pi))
+        out.append(dense[i])
+    return out
+
+def frame_ring(bm, outer, inner, y0, y1, m=96, soft=0.0003):
+    """Solid border between two outlines (outer silhouette, inner window), extruded y0..y1, edges softened."""
+    c = (sum(x for x, _ in inner) / len(inner), sum(z for _, z in inner) / len(inner))
+    o_, i_ = star_resample(outer, c, m), star_resample(inner, c, m)
+    t = bmesh.new()
+    annulus(t, o_, i_, Vector((0, 0, 0)), EX, EZ, Y, y0, y1)
+    bmesh.ops.remove_doubles(t, verts=t.verts[:], dist=1e-7)
+    bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
+    bmesh.ops.bevel(t, geom=[e for e in t.edges if e.calc_face_angle(0) > math.radians(30)], offset=soft, segments=2,
+                    profile=0.5, affect="EDGES", clamp_overlap=True)
+    t.to_mesh(TMP_ME); t.free(); bm.from_mesh(TMP_ME)
+
+def resample_poly(pts, step=0.0012):
+    out = []
+    for i in range(len(pts)):
+        a_, b_ = Vector(pts[i]), Vector(pts[(i + 1) % len(pts)])
+        k = max(1, int((b_ - a_).length / step))
+        out += [tuple(a_.lerp(b_, j / k)) for j in range(k)]
+    return out
+
+def with_mat(bm, mi, fn):
+    n0 = len(bm.faces)
+    fn()
+    bm.faces.ensure_lookup_table()
+    for f in list(bm.faces)[n0:]:
+        f.material_index = mi
+
+def slab(bm, outline, y_back, y_face, body="rd_black", chamfer_mat=None, panel="anod_black",
+         ch=0.0014, rim=0.0016, recess=0.0008, crown=0.0005, tilt=None, soft=0.00035, rnd=3):
+    """Sculpted solid from a side outline. y_face is the outboard face (more negative = further out)."""
+    pts = ccw(resample_poly(chaikin(outline, rnd)))
+    yf = lambda x, z: y_face + (tilt(x, z) if tilt else 0.0)
+    rings = [(pts, lambda x, z: y_back, body),
+             (pts, lambda x, z: yf(x, z) + ch, body),
+             (offset_poly(pts, ch), yf, chamfer_mat or body)]
+    if rim > 0:
+        rings.append((offset_poly(pts, ch + rim), yf, body))
+    if recess > 0:
+        rings.append((offset_poly(pts, ch + rim), lambda x, z: yf(x, z) + recess, panel))
+    rings.append((offset_poly(pts, ch + rim + 0.0012), lambda x, z: yf(x, z) + recess - crown, panel))
+    t = bmesh.new()
+    vr = [[t.verts.new((x, f(x, z), z)) for x, z in r] for r, f, _ in rings]
+    n = len(pts)
+    back = t.faces.new(list(reversed(vr[0])))
+    back.material_index = MI[body]
+    for k in range(len(vr) - 1):
+        m = MI[rings[k + 1][2]]
+        for i in range(n):
+            j = (i + 1) % n
+            f = t.faces.new((vr[k][i], vr[k][j], vr[k + 1][j], vr[k + 1][i]))
+            f.material_index = m
+    top = t.faces.new(vr[-1])
+    top.material_index = MI[rings[-1][2]]
+    bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
+    sharp = [e for e in t.edges if e.calc_face_angle(0) > math.radians(30)]
+    bmesh.ops.bevel(t, geom=sharp, offset=soft, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    t.to_mesh(TMP_ME); t.free(); bm.from_mesh(TMP_ME)
+
+def rd_obj(name, bm):
+    o = obj_from_bm(name, bm, None)
+    for m in RD_MATS:
+        o.data.materials.append(M[m])
+    BIKE.append(o)
+    return o
+
+def V3(xz, y):
+    return Vector((xz[0], y, xz[1]))
+
+AX = RA(0, 0)
+RD_PIVOTS = {}
+
+# ---- hanger: inboard core around the axle, X0 plate, battery, motor body, AXS button
+hb = bmesh.new()
+slab(hb, hull2d(ring_pts(AX, 0.0178) + ring_pts(RA(0.004, -0.050), 0.012) + ring_pts(RA(-0.016, -0.045), 0.010)),
+     -0.0660, -0.0858, ch=0.0020, rim=0.0, recess=0.0, crown=0.0006)
+PLATE = [(285 + 62 * math.cos(math.radians(a_)), 100 - 62 * math.sin(math.radians(a_))) for a_ in range(10, 171, 8)] + \
+        [(222, 122), (205, 175), (178, 228), (172, 245), (300, 402), (318, 402), (327, 360), (333, 280), (340, 190), (346, 120)]
+slab(hb, DP(PLATE), -0.0850, -0.0938, body="anod_black", panel="anod_black", ch=0.0010, rim=0.0, recess=0.0, crown=0.0002, rnd=1)
+INSET = [(242, 148), (318, 140), (313, 290), (306, 352), (208, 232), (222, 178)]
+with_mat(hb, MI["chrome"], lambda: frame_ring(hb, chaikin(DP(PLATE), 1), chaikin(DP(INSET), 2), -0.0936, -0.0950))
+with_mat(hb, MI["anod_black"], lambda: lathe(hb, [(0.0040, -0.0985), (0.0096, -0.0985), (0.0106, -0.0972), (0.0106, -0.0945),
+                                                   (0.0040, -0.0945)], V3(AX, 0), Y, 6))
+with_mat(hb, MI["gunmetal"], lambda: lathe(hb, [(0.0096, -0.0952), (0.0122, -0.0952), (0.0126, -0.0946), (0.0096, -0.0946)], V3(AX, 0), Y, 48))
+BATT = [(62, 245), (150, 172), (198, 212), (190, 330), (98, 332), (56, 298)]
+slab(hb, DP(BATT), -0.0690, -0.0912, body="rd_black", panel="rd_black", ch=0.0026, rim=0.0018, recess=0.0, crown=0.0012)
+with_mat(hb, MI["chrome"], lambda: rbox(hb, V3(D(120, 205), -0.0905), (0.008, 0.003, 0.004), bevel=0.0012))   # battery latch
+BODY = [(165, 300), (320, 330), (420, 500), (402, 560), (300, 575), (232, 470), (165, 382)]
+slab(hb, DP(BODY), -0.0655, -0.0882, ch=0.0022, rim=0.0016, recess=0.0006, crown=0.0010, panel="rd_black")
+with_mat(hb, MI["anod_black"], lambda: lathe(hb, [(0.0004, -0.0905), (0.0032, -0.0905), (0.0037, -0.0890), (0.0037, -0.0878),
+                                                   (0.0004, -0.0878)], V3(D(250, 420), 0), Y, 24))           # AXS button
+with_mat(hb, MI["red"], lambda: lathe(hb, [(0.0038, -0.0886), (0.0045, -0.0886), (0.0045, -0.0880), (0.0038, -0.0880)],
+                                      V3(D(250, 420), 0), Y, 24))                                             # LED ring
+rd_obj("RD_Hanger", hb)
+
+# ---- parallelogram: outer link (angular, bright top chamfer), inner link, pivot pins
+LINK = [(318, 335), (350, 338), (528, 478), (522, 505), (478, 556), (300, 418)]
+p_top, p_bot = D(332, 352), D(505, 522)
+lb = bmesh.new()
+slab(lb, DP(LINK), -0.0832, -0.0930, chamfer_mat="chrome", panel="anod_black", ch=0.0013, rim=0.0020, recess=0.0009,
+     crown=0.0004, tilt=lambda x, z: 0.0018 * min(1, max(0, (x - p_top[0]) / (p_bot[0] - p_top[0] + 1e-9))), rnd=1)
+for q in (p_top, p_bot):
+    with_mat(lb, MI["chrome"], lambda q=q: lathe(lb, [(0.0004, -0.0948), (0.0030, -0.0948), (0.0036, -0.0938), (0.0036, -0.0920),
+                                                      (0.0004, -0.0920)], V3(q, 0), Y, 24))
+rd_obj("RD_OuterLink", lb)
+RD_PIVOTS["RD_OuterLink"] = V3(p_top, -0.088)
+ib = bmesh.new()
+slab(ib, DP([(298, 352), (334, 352), (476, 516), (446, 562)]), -0.0660, -0.0735, ch=0.0012, rim=0.0, recess=0.0, crown=0.0004)
+rd_obj("RD_InnerLink", ib)
+RD_PIVOTS["RD_InnerLink"] = V3(D(316, 356), -0.070)
+
+# ---- knuckle: deep rounded housing, raised clutch cover, gold return spring, red cage pivot bolt
+KNUCK = [(440, 505), (585, 500), (615, 560), (605, 630), (560, 665), (445, 655), (425, 600)]
+COVER = [(482, 518), (583, 516), (603, 566), (594, 628), (555, 650), (486, 644)]
+kb = bmesh.new()
+slab(kb, DP(KNUCK), CHAIN_Y - 0.0100, -0.0905, ch=0.0032, rim=0.0016, recess=0.0, crown=0.0010, panel="rd_black")
+def spring():
+    a0, a1 = Vector(D(425, 468)), Vector(D(472, 526))
+    ax_ = (a1 - a0).normalized(); nrm = Vector((-ax_.y, ax_.x))
+    pts = []
+    for k in range(160):
+        t_ = k / 159; th = t_ * TAU * 7
+        c2 = a0.lerp(a1, t_) + nrm * (0.0032 * math.cos(th))
+        pts.append(Vector((c2.x, -0.0790 + 0.0032 * math.sin(th), c2.y)))
+    sweep(kb, pts, lambda t: (0.00055, 0.00055, 2.0), n=320, ring=8)
+with_mat(kb, MI["brass"], spring)
+rd_obj("RD_Knuckle", kb)
+RD_PIVOTS["RD_Knuckle"] = V3(p_bot, -0.080)
+
+# ---- cage: skeletal frame (outer and inner plates) fused into one sculpted piece
+cb = bmesh.new()
+LOOP = [(20, 780), (120, 773), (228, 782), (300, 800), (345, 860), (342, 950), (295, 1003), (180, 1008), (110, 985), (55, 900), (15, 800)]
+bar_up = (D(420, 600), D(232, 790))
+bar_lo = (D(552, 665), D(338, 905))
+HEAD_Y = -0.0920
+slab(cb, DP(COVER) + [D(452, 650), D(408, 640)], -0.0905, -0.0948, ch=0.0012, rim=0.0016, recess=0.0005, crown=0.0006, panel="rd_black")
+bprism(cb, hull2d(ring_pts(U, 0.0105) + ring_pts(PIV, 0.0150)), -0.0935, -0.0905, bevel=0.0006)
+for (a_, b_) in ((D(420, 600), D(232, 790)), (D(552, 665), D(338, 905))):          # crank from the head plate to the chain line
+    m_ = Vector(a_).lerp(Vector(b_), 0.30)
+    sweep(cb, [V3(a_, -0.0918), V3(Vector(a_).lerp(Vector(b_), 0.12), -0.0880), V3(m_, CHAIN_Y - 0.0080)],
+          lambda t: (0.0016, 0.0030, 3.0), n=24, ring=16, up=Y)
+CAGE = [(445, 600), (560, 660), (520, 700), (345, 900), (335, 960), (290, 1010), (180, 1010), (110, 985),
+        (55, 900), (5, 795), (20, 770), (120, 775), (225, 785), (260, 770), (400, 640)]
+for yc, face in ((CHAIN_Y - 0.0080, CHAIN_Y - 0.0098), (CHAIN_Y + 0.0068, CHAIN_Y + 0.0050)):
+    sgn = -1 if face < yc else 1
+    slab(cb, DP(CAGE), yc + 0.0012 * -sgn, face, ch=0.0008, rim=0.0010, recess=0.0004, crown=0.0003, panel="rd_black")
+for q in (D(28, 792), D(300, 992), D(445, 760)):      # spacer pins between the plates
+    cyl(cb, V3(q, CHAIN_Y - 0.0080), V3(q, CHAIN_Y + 0.0068), 0.0026, seg=16)
+cage_o = rd_obj("RD_Cage", cb)
+win = bmesh.new()
+for k in range(3):                         # three windows between the lower hub spokes
+    a0 = math.radians(20 + 120 * k)
+    wedge = [(L[0] + r * math.cos(a0 + da), L[1] + r * math.sin(a0 + da))
+             for r, da in ((0.0105, 0.18), (0.0105, 1.55)) ] + \
+            [(L[0] + 0.0238 * math.cos(a0 + da), L[1] + 0.0238 * math.sin(a0 + da)) for da in (1.62, 1.2, 0.8, 0.4, 0.1)]
+    bprism(win, chaikin(wedge, 2), CHAIN_Y - 0.02, CHAIN_Y + 0.02, bevel=0.0003, segs=1)
+pa, pb_ = Vector(D(430, 618)), Vector(D(250, 840))
+dirv = (pb_ - pa).normalized(); nrm2 = Vector((-dirv.y, dirv.x))
+for f in (0.40, 0.68):                     # two slots in the arm
+    c2 = pa + (pb_ - pa) * f
+    slot = [tuple(c2 + dirv * (0.010 * math.cos(t_)) + nrm2 * (0.0034 * math.sin(t_))) for t_ in [TAU * i / 24 for i in range(24)]]
+    bprism(win, slot, CHAIN_Y - 0.02, CHAIN_Y + 0.02, bevel=0.0003, segs=1)
+boolean_cut(cage_o, win)
+RD_PIVOTS["RD_Cage"] = V3(PIV, CHAIN_Y)
+
+# ---- pulleys: toothed ring, five spokes, hub, bearing caps; bolts belong to the cage
+def pulley(name, cxz, n_t, rp_):
+    pb = bmesh.new()
+    c3 = V3(cxz, CHAIN_Y)
+    with_mat(pb, MI["anod_black"], lambda: annulus(pb, gear2d(n_t, rp_, d_in=0.0032, d_out=0.0020, per=8),
+                                                   circle2d(rp_ - 0.0058, n_t * 8), c3, EX, EZ, Y, -0.0014, 0.0014))
+    for k in range(5):
+        a_ = TAU * k / 5 + 0.3
+        d2 = Vector((math.cos(a_), math.sin(a_)))
+        q0, q1 = d2 * 0.0080, d2 * (rp_ - 0.0050)
+        with_mat(pb, MI["anod_black"], lambda q0=q0, q1=q1: sweep(pb, [c3 + Vector((q0.x, 0, q0.y)), c3 + Vector((q1.x, 0, q1.y))],
+                                                                  lambda t: (0.0011, 0.0016, 3.0), n=8, ring=12, up=Y))
+    with_mat(pb, MI["anod_black"], lambda: lathe(pb, [(0.0040, -0.0040), (0.0088, -0.0040), (0.0088, 0.0040), (0.0040, 0.0040)], c3, Y, 32))
+    for sy in (-1, 1):
+        with_mat(pb, MI["gunmetal"], lambda sy=sy: lathe(pb, [(0.0040, 0.0), (0.0076, 0.0), (0.0076, 0.0012), (0.0040, 0.0012)],
+                                                          c3 + Y * (sy * 0.0040 - (0.0012 if sy < 0 else 0)), Y, 32))
+    rd_obj(name, pb)
+    RD_PIVOTS[name] = c3
+pulley("RD_Pulley_Upper", U, 12, up_rp)
+pulley("RD_Pulley_Lower", L, 14, low_rp)
+lathe(B("Bolts", "anod_black"), [(0.0004, -0.0115), (0.0050, -0.0115), (0.0055, -0.0096), (0.0004, -0.0096)], V3(L, CHAIN_Y), Y, 6)
+cyl(B("Bolts", "gunmetal"), V3(U, -0.0905), V3(U, CHAIN_Y - 0.004), 0.0040, seg=20)
+lathe(B("Bolts", "red"), [(0.0004, -0.0960), (0.0050, -0.0960), (0.0060, -0.0946), (0.0062, -0.0930), (0.0004, -0.0930)], V3(U, 0), Y, 32)
+
 
 # ============================================================ cockpit (Zipp SC stem 70 mm, SL-70 XPLR 44 cm, SRAM Force AXS)
 log("cockpit")
@@ -723,18 +1055,80 @@ BAR_SIDE = [(0.483, 0.060, 0.6476), (0.485, 0.150, 0.6476), (0.503, 0.195, 0.647
             (0.5642, 0.222, 0.6193), (0.5748, 0.232, 0.5840), (0.5642, 0.248, 0.5486), (0.5359, 0.262, 0.5274),
             (0.4475, 0.275, 0.5288)]
 def tape_mod(t, a, s):
-    ph = (s / 0.030 - a / TAU) % 1.0
-    return 1.0 + 0.045 * math.exp(-((ph - 0.5) / 0.08) ** 2)
-# Force AXS hood: stations (x, top z, bottom z, half width) traced off the photo
-HOOD = [(0.512, 0.661, 0.634, 0.0135), (0.540, 0.673, 0.628, 0.0150), (0.570, 0.691, 0.623, 0.0158),
-        (0.595, 0.708, 0.624, 0.0150), (0.612, 0.719, 0.640, 0.0125), (0.624, 0.716, 0.668, 0.0095),
-        (0.631, 0.703, 0.684, 0.0065)]
-def hood_prof(t):
-    u = t * (len(HOOD) - 1)
-    k = min(int(u), len(HOOD) - 2)
-    f = u - k
-    a, b = HOOD[k], HOOD[k + 1]
-    return ((a[3] + (b[3] - a[3]) * f), ((a[1] - a[2]) + ((b[1] - b[2]) - (a[1] - a[2])) * f) / 2, 2.3)
+    # overlapping wrap: each turn ramps up and drops at the overlap edge (~0.7 mm step, 22 mm pitch)
+    ph = (s / 0.022 - a / TAU) % 1.0
+    return 1.0 + 0.05 * min(ph / 0.92, (1.0 - ph) / 0.08)
+# Force AXS shift-brake, traced from SRAM's side-view product photo (outboard side, nose left, 600 px)
+# and placed so the photo's hood peak and lever tip land where the Santa Cruz photo puts them.
+# Photo px (u right = rearward, v down) -> bike, 0.32 mm/px, rotated about the bar clamp (photo px 488,160)
+# so the hood's grip section rises ~5 deg (the photo's grip top falls 6.5 deg toward the nose).
+LV_P0, LV_S, LV_TH = V(0.540, 0.643), 0.00032, math.radians(11.5)
+def lv(u, v, y):
+    a, b = -(u - 488) * LV_S, -(v - 160) * LV_S
+    return Vector((LV_P0.x + a * math.cos(LV_TH) - b * math.sin(LV_TH), y, LV_P0.z + a * math.sin(LV_TH) + b * math.cos(LV_TH)))
+def interp(tab, x):
+    for (x0, y0), (x1, y1) in zip(tab, tab[1:]):
+        if x0 <= x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return tab[0][1] if x < tab[0][0] else tab[-1][1]
+HOOD_TOP = [(130, 91), (142, 73), (154, 57), (166, 43), (178, 35), (190, 34), (214, 33), (226, 33), (238, 40), (250, 57),
+            (262, 74), (274, 89), (286, 101), (298, 109), (310, 115), (322, 118), (334, 121), (370, 121), (394, 119),
+            (418, 116), (442, 113), (466, 109), (490, 104), (506, 101)]
+HOOD_BOT = [(130, 104), (150, 138), (180, 168), (210, 192), (240, 204), (270, 211), (290, 215), (314, 229), (338, 237),
+            (362, 245), (386, 249), (410, 250), (434, 243), (458, 225), (482, 198), (494, 165), (506, 137)]
+HOOD_W = [(130, 0.0085), (150, 0.0105), (190, 0.0118), (240, 0.0130), (300, 0.0152), (360, 0.0165), (430, 0.0168), (506, 0.0160)]
+BLADE_F = [(150, 157), (166, 166), (190, 184), (214, 194), (238, 204), (262, 207), (322, 208), (358, 213), (406, 224),
+           (454, 235), (490, 242), (514, 239), (538, 229), (554, 228)]
+BLADE_B = [(150, 197), (190, 222), (214, 236), (238, 248), (262, 243), (298, 246), (322, 250), (400, 258), (470, 268),
+           (490, 269), (514, 264), (530, 252), (554, 242)]
+PADDLE_B = [(322, 254), (334, 268), (346, 290), (358, 310), (370, 319), (394, 320), (430, 317), (454, 312), (466, 297), (474, 276)]
+
+def loft(bm, rows, n=40, ex=2.4):
+    """rows: list of rings, each a list of n Vectors; closes ends with centre fans."""
+    vs = [[bm.verts.new(p) for p in r] for r in rows]
+    for a, b in zip(vs, vs[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    for ring, rev in ((vs[0], True), (vs[-1], False)):
+        c = bm.verts.new(sum((v.co for v in ring), Vector()) / n)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((ring[j], ring[i], c) if rev else (ring[i], ring[j], c))
+
+def se(t, ex):
+    c, s_ = math.cos(t), math.sin(t)
+    return math.copysign(abs(c) ** (2 / ex), c), math.copysign(abs(s_) ** (2 / ex), s_)
+
+def hood(bm, side, yc, n=48):
+    rows = []
+    us = [130 + 3 * k for k in range(126)]
+    for u in us:
+        top, bot, hw = interp(HOOD_TOP, u), interp(HOOD_BOT, u), interp(HOOD_W, u)
+        vm, hh = (top + bot) / 2, (bot - top) / 2
+        ring = []
+        for i in range(n):
+            cy, cz = se(TAU * i / n, 2.6)
+            ring.append(lv(u, vm - cz * hh, side * (yc + cy * hw)))
+        rows.append(ring)
+    loft(bm, rows, n)
+
+def blade_rows(front, back, v0, v1, yfun, tfun, n=28, step=4):
+    rows = []
+    v = v0
+    while v <= v1:
+        uf, ub = interp(front, v), interp(back, v)
+        um, hl = (uf + ub) / 2, max((ub - uf) / 2, 2.0)
+        t = (v - v0) / (v1 - v0)
+        ring = []
+        for i in range(n):
+            cu, cy = se(TAU * i / n, 3.0)
+            ring.append((um + cu * hl, v, yfun(t) + cy * tfun(t)))
+        rows.append(ring)
+        v += step
+    return rows
+
+LEVERS = []    # (lever object name, pivot, paddle name, hinge) for the articulation set-up after assembly
 for s in (-1, 1):
     sweep(B("BarTape", "tape"), [Vector((x, s * y, z)) for x, y, z in BAR_SIDE],
           lambda t: (0.0142, 0.0142, 2.0), n=260, ring=40, up=Vector((0, 0, 1)), mod=tape_mod)
@@ -742,26 +1136,48 @@ for s in (-1, 1):
     prev = Vector(BAR_SIDE[-2]); prev.y *= s
     d = (end - prev).normalized()
     cyl(B("BarPlugs", "anod_black"), end - d * 0.002, end + d * 0.003, 0.0146, seg=32)
-    sweep(B("Hoods", "hood"), [Vector((x, s * 0.214, (top + bot) / 2)) for x, top, bot, _ in HOOD],
-          hood_prof, n=60, ring=48)
-    # brake lever blade (curved, stands proud of the drop) + shift paddle behind it
-    sweep(B("Levers", "gloss_black"), [Vector((x, s * y, z)) for x, y, z in ((0.627, 0.219, 0.692), (0.6384, 0.221, 0.6759),
-                                                                              (0.6490, 0.222, 0.6335), (0.6455, 0.224, 0.5911),
-                                                                              (0.6561, 0.226, 0.5557))],
-          lambda t: (0.0050, smooth(0.0095, 0.0065, t), 2.8), n=60, ring=28)
-    sweep(B("Paddles", "anod_black"), [Vector((x, s * 0.214, z)) for x, z in ((0.628, 0.668), (0.634, 0.635), (0.632, 0.600))],
-          lambda t: (0.0030, smooth(0.0100, 0.0075, t), 3.0), n=30, ring=20)
+    st_ = Vector(BAR_SIDE[0]); st_.y *= s
+    cyl(B("FinishTape", "gloss_black"), st_ + Vector((0, s * 0.000, 0)), st_ + Vector((0, s * 0.014, 0)), 0.0152, seg=40)
+    tag = "R" if s < 0 else "L"
+    hb_ = B("Hoods", "hood")
+    hood(hb_, s, 0.214)
+    for u0 in range(304, 470, 8):        # diagonal grip ribs on both hood flanks
+        for side_ in (-1, 1):
+            pts = []
+            for k in range(2):
+                u, f = u0 + 12 * k, (-0.15 + 0.55 * k)
+                top, bot, hw = interp(HOOD_TOP, u), interp(HOOD_BOT, u), interp(HOOD_W, u)
+                pts.append(lv(u, (top + bot) / 2 - f * (bot - top) / 2, s * (0.214 + side_ * hw * 0.99)))
+            cyl(hb_, pts[0], pts[1], 0.00055, seg=6)
+    # carbon brake blade: pivots under the nose, flares outboard toward the tip
+    by = lambda t: 0.2165 + 0.0095 * t * t
+    rows = blade_rows(BLADE_F, BLADE_B, 150, 554, by, lambda t: smooth(0.0046, 0.0034, t))
+    loft(B(f"BrakeLever_{tag}", "lever_carbon"), [[lv(u, v, s * y) for u, v, y in r] for r in rows], 28)
+    # shift paddle: textured plate behind the blade and slightly inboard; hinged at its top so it swings
+    # toward the bike's centreline, and carried by the blade when braking
+    py = lambda t: by(0.42 + 0.30 * t) - 0.0030
+    prow = blade_rows([(v, interp(BLADE_B, v) - 16) for v in range(322, 476, 4)], PADDLE_B, 324, 474, py,
+                      lambda t: 0.0021, n=24, step=3)
+    pb = B(f"ShiftPaddle_{tag}", "paddle")
+    loft(pb, [[lv(u, v, s * y) for u, v, y in r] for r in prow], 24)
+    for k in range(7):     # grip ridges on the paddle face
+        v = 380 + k * 11
+        a, b2 = lv(interp(BLADE_B, v) + 4, v, s * (py(0.5) - 0.0023)), lv(interp(PADDLE_B, v) - 6, v, s * (py(0.5) - 0.0023))
+        cyl(pb, a, b2, 0.0006, seg=8)
+    LEVERS.append((f"BrakeLever_{tag}", lv(212, 160, s * 0.2165), f"ShiftPaddle_{tag}", lv(262, 326, s * py(0))))
 
 # brake hoses: out from under the tape by the stem, down in front of the head tube
 hose = B("Hoses", "gloss_black")
 fl = V(FRONT.x, FRONT.z, 0.060)
-sweep(hose, [Vector((0.49, 0.060, 0.636)), Vector((0.522, 0.075, 0.590)), Vector((0.518, 0.072, 0.520)),
-             Vector((0.495, 0.066, 0.462)), fl + AXIS * 0.31 - FWD * 0.026 + Y * 0.008,
-             fl + AXIS * 0.16 - FWD * 0.028 + Y * 0.006, cf + cf_t * 0.035 + Y * 0.008],
-      lambda t: (0.0030, 0.0030, 2.0), n=120, ring=12)
-sweep(hose, [Vector((0.49, -0.060, 0.636)), Vector((0.520, -0.075, 0.585)), Vector((0.495, -0.055, 0.545)),
-             HT_TOP - AXIS * 0.03 + FWD * 0.026 + Y * -0.008],
-      lambda t: (0.0030, 0.0030, 2.0), n=60, ring=12)
+sweep(hose, [Vector((0.49, 0.060, 0.636)), Vector((0.515, 0.062, 0.600)), Vector((0.512, 0.030, 0.585)),
+             HT_TOP + AXIS * 0.016 + FWD * 0.024 + Y * 0.010, HT_TOP + AXIS * 0.012 + FWD * 0.016 + Y * 0.006],
+      lambda t: (0.0026, 0.0026, 2.0), n=60, ring=12)
+sweep(hose, [FORK_PORT + Vector((-0.004, 0, -0.002)), FORK_PORT + Vector((-0.016, 0.002, -0.030)),
+             cf - cf_t * 0.040 + cf_r * 0.012 + Y * 0.009],
+      lambda t: (0.0026, 0.0026, 2.0), n=40, ring=12)
+sweep(hose, [Vector((0.49, -0.060, 0.636)), Vector((0.515, -0.062, 0.600)), Vector((0.512, -0.030, 0.585)),
+             HT_TOP + AXIS * 0.016 + FWD * 0.024 + Y * -0.010, HT_TOP + AXIS * 0.012 + FWD * 0.016 + Y * -0.006],
+      lambda t: (0.0026, 0.0026, 2.0), n=60, ring=12)
 sweep(hose, [cr - cr_t * 0.035 + Y * 0.008, cr - cr_t * 0.06 + Vector((0, 0.012, 0.02)), V(REAR.x + 0.14, REAR.z - 0.004, 0.064)],
       lambda t: (0.0030, 0.0030, 2.0), n=30, ring=12)
 
@@ -774,6 +1190,8 @@ cyl(B("DropperStanchion", "stanchion"), on_st(0.580), POST_TOP - ST_DIR * 0.006,
 rbox(post, POST_TOP + Vector((0, 0, 0.003)), (0.050, 0.034, 0.016), bevel=0.005)
 for xo in (-0.018, 0.018):
     cyl(B("Bolts", "alloy"), POST_TOP + Vector((xo, 0, -0.010)), POST_TOP + Vector((xo, 0, 0.012)), 0.0032, seg=12)
+for yy in (-0.021, 0.021):
+    rbox(post, POST_TOP + Vector((0, yy, 0.0155)), (0.040, 0.010, 0.006), bevel=0.0015)
 rbox(B("DropperBattery", "anod_black"), POST_TOP + Vector((-0.040, 0, -0.016)), (0.036, 0.030, 0.032), bevel=0.005)
 
 # Selle Italia SLR Boost (S): 248 mm long, 130 mm wide, 7 mm rails
@@ -813,6 +1231,24 @@ for o in BIKE:
     me.set_sharp_from_angle(angle=math.radians(38))
     total += sum(len(p.vertices) - 2 for p in me.polygons)
 log("objects", len(BIKE), "triangles", total)
+# Brake blades rotate about their local Y axis at the lever pivot; each shift paddle is a child of its
+# blade (moves with it when braking) and swings toward the centreline about its local X axis at its top.
+def set_origin(o, p):
+    o.data.transform(Matrix.Translation(-p))
+    o.location = p
+byname = {o.name: o for o in BIKE}
+for lname, lpiv, pname, ppiv in LEVERS:
+    lo, po = byname[lname], byname[pname]
+    set_origin(lo, lpiv)
+    set_origin(po, ppiv)
+    po.parent = lo
+    po.location = ppiv - lpiv
+for name, piv in RD_PIVOTS.items():
+    set_origin(byname[name], piv)
+for child, parent in (("RD_Cage", "RD_Knuckle"), ("RD_Pulley_Upper", "RD_Cage"), ("RD_Pulley_Lower", "RD_Cage")):
+    c_, p_ = byname[child], byname[parent]
+    c_.parent = p_
+    c_.location = RD_PIVOTS[child] - RD_PIVOTS[parent]
 
 os.makedirs(MASTER, exist_ok=True)
 def select_bike():
@@ -850,6 +1286,12 @@ def studio():
         lo = bpy.data.objects.new("L", ld); lo.location = loc
         scene.collection.objects.link(lo)
         lo.rotation_euler = (Vector((0.12, 0, 0.30)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    for loc, e in (((-0.6, -2.2, 1.5), 140), ((0.9, -2.4, 0.45), 90)):
+        ld = bpy.data.lights.new("Strip", "AREA"); ld.energy = e
+        ld.shape = "RECTANGLE"; ld.size, ld.size_y = 0.12, 3.0
+        lo = bpy.data.objects.new("Strip", ld); lo.location = loc
+        scene.collection.objects.link(lo)
+        lo.rotation_euler = (Vector((0.12, 0, 0.30)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
 
 def setup_cycles():
     scene.render.engine = "CYCLES"
@@ -866,6 +1308,7 @@ def setup_cycles():
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1600, 1067
     scene.view_settings.view_transform = "AgX"
+    scene.view_settings.exposure = -0.35
     for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
         try:
             scene.view_settings.look = look; break
@@ -878,6 +1321,10 @@ VIEWS = {
     "drivetrain": ((-0.10, -1.05, 0.15), (-0.22, -0.05, -0.01), 50),
     "cockpit": ((1.20, -0.80, 1.00), (0.53, 0, 0.62), 55),
     "seat": ((0.10, -1.10, 0.85), (-0.17, 0, 0.62), 55),
+    "derailleur": ((-0.62, -0.75, -0.02), (-0.39, -0.06, -0.03), 70),
+    "rd_front34": ((REAR.x + 0.30, -0.42, REAR.z - 0.02), (REAR.x + 0.02, -0.075, REAR.z - 0.11), 85),
+    "rd_rear": ((REAR.x - 0.45, -0.20, REAR.z + 0.02), (REAR.x + 0.0, -0.075, REAR.z - 0.11), 85),
+    "rd_ortho": ((REAR.x + 0.0262, -6.0, REAR.z - 0.1026), (REAR.x + 0.0262, 0, REAR.z - 0.1026), -0.3058),
 }
 def render(names, suffix=""):
     cam_d = bpy.data.cameras.get("C") or bpy.data.cameras.new("C")
@@ -887,7 +1334,11 @@ def render(names, suffix=""):
     scene.camera = cam
     for name in names:
         loc, tgt, lens = VIEWS[name]
-        cam_d.lens = lens
+        cam_d.type = "ORTHO" if lens < 0 else "PERSP"
+        cam_d.ortho_scale = abs(lens)
+        cam_d.lens = abs(lens)
+        sq = lens < 0
+        scene.render.resolution_x, scene.render.resolution_y = (840, 840) if sq else (1600, 1067)
         cam.location = loc
         cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(RENDERS, f"{name}{suffix}.png")
@@ -902,7 +1353,9 @@ blend = os.path.join(os.path.abspath(MASTER), "gravel_bike_master.blend")
 bpy.ops.wm.save_as_mainfile(filepath=blend, compress=False)
 log("saved", blend, os.path.getsize(blend) // 1_000_000, "MB")
 if RENDERS:
-    render(list(VIEWS))
+    render(ONLY or [v for v in VIEWS if not v.startswith("rd_")])
+if ONLY:
+    log("done (views only)"); sys.exit(0)
 
 # ============================================================ web version
 ratio = min(1.0, WEB_TRIS / total)
