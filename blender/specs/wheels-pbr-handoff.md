@@ -28,12 +28,18 @@ Kevan's decisions:
 
 The URLs are on the product page. Ask Kevan before downloading them, then save them to `reference/stigmata/tyre/`.
 
-- **Size:** keep 45 mm (the current profile is about 45 mm wide) unless Kevan says 50 or 55. Silca's FAQ says measured width grows about 1 mm for every 2 mm of extra rim width, so on a 25 mm-wide rim, 45 mm is about right.
+- **Size: 700×50 (Kevan, 2026-11-09).** The current profile in `tire()` is about 45 mm wide (±0.0225), so widen it to about 50 mm and make it about 2–3 mm taller, keeping the bead seat on the rim fixed.
+  - The outside diameter grows to about 724 mm. Update `WHEEL_R` (currently 0.3595) to the new tread-top radius, so the bike still sits on the ground.
+  - Silca's FAQ says measured width grows about 1 mm for every 2 mm of extra rim width, so 50 mm on a 25 mm-wide rim is about right.
+  - **Clearance:** render a top view and a rear view, and check the 50 mm tyre clears the chainstays, seat stays and fork crown with a few millimetres to spare. Santa Cruz's published tyre clearance for the Stigmata is the limit; if the tyre hits anything, report it to Kevan rather than moving frame tubes.
 - **Tread geometry:**
   - Replace the Rambler-like knobs in `tire()` with the RCG-1 pattern: a low, ramped, directional centre (chevron or arrow-shaped pieces pointing the right way for rotation, about 1 mm tall), plus elongated, taller shoulder knobs.
   - Count the pitches around the tyre from the side photo.
   - Make sure the direction is right on both wheels: the arrow tips point forward at the top of the tyre.
-- **Sidewall:** match the colour in Silca's photos (black or tan) and confirm it with Kevan. No text or logos.
+- **Sidewall: tan (Kevan, 2026-11-09).**
+  - Only the casing sidewall is tan. The tread and the black rubber band around the bead and shoulder knobs stay black.
+  - Match where the black stops, and the exact tan, to Silca's tan-wall photos.
+  - The border should be crisp: a material boundary on the geometry, or a baked mask. No text or logos.
 
 ## Hubs: Chris King R45D style
 
@@ -85,7 +91,7 @@ Values are starting points; tune them by eye against the references below.
 | Material | Base colour (sRGB) | Metallic | Roughness | Other |
 |---|---|---|---|---|
 | Tyre tread rubber | `#2b2a29` | 0 | 0.80–0.92, varied by texture | Specular IOR level about 0.4. Knob tops slightly smoother (worn), about 0.72. |
-| Tyre sidewall | `#2f2d2b`; or tan `#b08a5c` if Kevan says tan-wall | 0 | 0.70 | Faint moulded texture in the normal map (fine radial ribbing). No text or logos. |
+| Tyre sidewall (tan) | `#b08a5c` to start; match Silca's photo | 0 | 0.70 | Faint moulded texture in the normal map (fine radial ribbing). No text or logos. |
 | Rim (carbon, matte UD) | `#2a2a2c` | 0 | 0.45 | Clear coat 0.3, coat roughness 0.3. Subtle unidirectional fibre streaks in roughness and normal. No logos. |
 | Spokes (black stainless) | `#3a3a3c` | 1 | 0.40 | |
 | Nipples (alloy, black or silver) | `#3a3a3c` or `#c8c8c8` | 1 | 0.30 | |
