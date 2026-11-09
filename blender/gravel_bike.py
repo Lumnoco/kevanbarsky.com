@@ -366,15 +366,48 @@ sweep(fb, [HT_BOT - AXIS * 0.004, HT_TOP + AXIS * 0.004],
                  smooth(0.0330, 0.0262, t) + 0.0035 * math.exp(-((t - 0.02) / 0.07) ** 2), 2.0),
       n=40, ring=56, up=Vector((0, 1, 0)))
 lathe(fb, [(0.008, -0.034), (0.0235, -0.034), (0.0235, 0.034), (0.008, 0.034)], BB, seg=64)  # 68 mm threaded BB shell
+# Rear dropout lug, traced off Santa Cruz's frame-only side photo (MY26 Stigmata CC frameset, 3200 px,
+# 0.659 mm/px; reference/stigmata/frame-only/). Both stays merge into one plate around the axle with a
+# tight curved crotch between them. mm from the axle, X forward, Z up.
+LUG = [(-2.5, -14.4), (7.4, -14.6), (25.6, -16.8), (37, -18.2), (37, 9.2), (32.2, 10.4), (27.2, 14.5),
+       (25.6, 21.1), (27.2, 27.7), (31.5, 32.0), (24.5, 38.5), (0.8, 25.2), (-7.4, 14.5), (-11.6, 6.3),
+       (-13.2, -0.3), (-9.9, -10.2)]   # the plate stops where the round stays take over
+SS_END = REAR + Vector((0.012, 0, 0.024))   # the seat stay is straight and runs ~12 mm above the axle
+
+def dropout_lug(bm, s, m=160, r_axle=0.006, y0=0.0745, y1=0.0845):
+    pts = [Vector((x / 1000, z / 1000)) for x, z in LUG]
+    for _ in range(3):   # chaikin: round the traced corners
+        pts = [q for i in range(len(pts)) for q in (pts[i].lerp(pts[(i + 1) % len(pts)], 0.25),
+                                                    pts[i].lerp(pts[(i + 1) % len(pts)], 0.75))]
+    dense = []
+    for i in range(len(pts)):
+        a_, b_ = pts[i], pts[(i + 1) % len(pts)]
+        k = max(1, int((b_ - a_).length / 0.0003))
+        dense += [a_.lerp(b_, j / k) for j in range(k)]
+    ang = [math.atan2(p.y, p.x) for p in dense]
+    outer, inner = [], []
+    for k in range(m):   # star-sample around the axle so the plate bridges quad to quad to the axle hole
+        th = -math.pi + TAU * k / m
+        i = min(range(len(dense)), key=lambda i: abs((ang[i] - th + math.pi) % TAU - math.pi))
+        outer.append((dense[i].x, dense[i].y))
+        inner.append((r_axle * math.cos(th), r_axle * math.sin(th)))
+    t = bmesh.new()
+    annulus(t, outer, inner, REAR, Vector((1, 0, 0)), Vector((0, 0, 1)), Y, s * y0, s * y1)
+    bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
+    bmesh.ops.bevel(t, geom=[e for e in t.edges if e.calc_face_angle(0) > math.radians(30)], offset=0.0032,
+                    segments=4, profile=0.5, affect="EDGES", clamp_overlap=True)
+    tm = bpy.data.meshes.new("_lug")
+    t.to_mesh(tm); t.free(); bm.from_mesh(tm); bpy.data.meshes.remove(tm)
+
 for s in (-1, 1):
     # chainstays stay inboard of the 42t ring (inner face at |y| 0.047) until they clear its radius
     sweep(fb, [V(0.004, -0.002, s * 0.020), V(-0.05, 0.002, s * 0.0265), V(-0.092, 0.012, s * 0.0355),
-               V(-0.22, 0.042, s * 0.058), V(REAR.x + 0.015, REAR.z, s * 0.074)],
-          lambda t: (smooth(0.0085, 0.0072, t), smooth(0.026, 0.011, t), smooth(3.0, 2.2, t)), n=90, ring=36)
-    sweep(fb, [V(SS_JOIN.x, SS_JOIN.z, s * 0.006), V(-0.17, 0.30, s * 0.037), V(-0.29, 0.17, s * 0.058),
-               V(REAR.x + 0.016, REAR.z + 0.016, s * 0.074)],
-          lambda t: (smooth(0.0078, 0.0064, t), smooth(0.0125, 0.0095, t), 2.8), n=90, ring=32)
-    lathe(fb, [(0.0062, -0.0055), (0.0195, -0.0055), (0.0195, 0.0055), (0.0062, 0.0055)], REAR + Vector((0, s * 0.0765, 0)), seg=48)
+               V(-0.22, 0.042, s * 0.058), V(REAR.x + 0.024, REAR.z - 0.005, s * 0.0795)],
+          lambda t: (smooth(0.0085, 0.0050, t), smooth(0.026, 0.0115, t), smooth(3.0, 2.2, t)), n=90, ring=36)
+    sweep(fb, [V(SS_JOIN.x, SS_JOIN.z, s * 0.006), V(*lerp(SS_JOIN, SS_END, 0.21).xz, s * 0.037),
+               V(*lerp(SS_JOIN, SS_END, 0.62).xz, s * 0.058), V(SS_END.x, SS_END.z, s * 0.0795)],
+          lambda t: (smooth(0.0078, 0.0050, t), smooth(0.0115, 0.0075, t), 2.8), n=90, ring=32)
+    dropout_lug(fb, s)
 frame = obj_from_bm("Frame", fb, "paint")
 prot = B("ChainstayProtector", "protector")
 sweep(prot, [V(-0.060, 0.022, -0.0395), V(-0.120, 0.035, -0.0480), V(-0.200, 0.052, -0.0585), V(-0.300, 0.066, -0.0695)],
@@ -383,6 +416,20 @@ sweep(prot, [V(-0.060, 0.022, -0.0395), V(-0.120, 0.035, -0.0480), V(-0.200, 0.0
 frame.data.materials.append(M["gloss_black"])
 log("frame remesh")
 remesh(frame, VOXEL, smooth_iter=10, factor=0.5)
+# blend the flat dropout plate into the round stays: extra smoothing that fades in 12-30 mm from the axle
+# and out again 45-75 mm along the stays, so the axle bore and the stays themselves keep their shape
+vg = frame.vertex_groups.new(name="dropout_blend")
+for v in frame.data.vertices:
+    if abs(v.co.y) < 0.055:
+        continue
+    d = math.hypot(v.co.x - REAR.x, v.co.z - REAR.z)
+    w = min(smooth(0, 1, (d - 0.012) / 0.018), smooth(1, 0, (d - 0.045) / 0.030))
+    if w > 0:
+        vg.add([v.index], w, "REPLACE")
+sm = frame.modifiers.new("DropoutBlend", "SMOOTH")
+sm.vertex_group = vg.name; sm.iterations = 60; sm.factor = 1.0
+apply_mods(frame)
+frame.vertex_groups.clear()
 # gloss black on the chainstays and around the bottom bracket, like the photo
 me = frame.data
 n = len(me.polygons)
