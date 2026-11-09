@@ -4,7 +4,59 @@ Written 2026-11-09 for a fresh session. Branch `bike-sculpt-wip`. Read `blender/
 
 ## Goal
 
-The wheels and tyres must look physically right in Cycles **and** in the exported glb (three.js). Kevan's decision: **generic rim, hub, spokes and rotor geometry is fine.** Guesstimate the shapes; don't measure or scan anything. The work is the materials.
+The wheels and tyres must look physically right in Cycles **and** in the exported glb (three.js).
+
+Kevan's decisions:
+- **Hubs:** based on Chris King hubs.
+- **Rims:** carbon, about 30 mm deep.
+- **Tyres:** Silca Protocol RCG-1 gravel tyre (https://silca.cc/products/protocol-rcg-1-gravel-tire).
+- **Spokes and rotor:** generic is fine. Guesstimate; don't measure or scan anything.
+
+## Tyres: Silca Protocol RCG-1
+
+**From Silca's page:**
+- sizes 700×45, 700×50 and 700×55 (ETRTO 45-622, 50-622, 55-622);
+- 460 g at 45 mm;
+- 120 TPI race casing with carbon bead.
+
+**Tread:** low, ramped, directional centre tread, with raised, elongated side knobs for cornering.
+
+**Not on the page:** knob dimensions, sidewall colour, and measured width. Get them from Silca's product photos:
+- `rcg1sidesquare_…png` (side view);
+- `rcg1square_…png` (3/4 view);
+- the `Protocol_RCG1-*-preview` images.
+
+The URLs are on the product page. Ask Kevan before downloading them, then save them to `reference/stigmata/tyre/`.
+
+- **Size:** keep 45 mm (the current profile is about 45 mm wide) unless Kevan says 50 or 55. Silca's FAQ says measured width grows about 1 mm for every 2 mm of extra rim width, so on a 25 mm-wide rim, 45 mm is about right.
+- **Tread geometry:**
+  - Replace the Rambler-like knobs in `tire()` with the RCG-1 pattern: a low, ramped, directional centre (chevron or arrow-shaped pieces pointing the right way for rotation, about 1 mm tall), plus elongated, taller shoulder knobs.
+  - Count the pitches around the tyre from the side photo.
+  - Make sure the direction is right on both wheels: the arrow tips point forward at the top of the tyre.
+- **Sidewall:** match the colour in Silca's photos (black or tan) and confirm it with Kevan. No text or logos.
+
+## Hubs: Chris King R45D style
+
+The right Chris King model for this bike is the **R45D**, their road and gravel disc hub. Use the centre-lock, 12×100 mm front and 12×142 mm rear thru-axle versions, with an **XD driver** (SRAM's 10–52 T-Type cassette needs one). Build the shapes in the existing `HUB_F` / `HUB_R` lathe profiles.
+
+- **Dimensions:** Chris King publishes flange diameter and centre-to-flange distances for spoke-length calculators. Use them for the flange radii and positions. Use the published spoke count (24 or 28) if one is listed; otherwise keep 24.
+- **What makes it read as a Chris King:**
+  - a slim shell that narrows smoothly from each flange to a waisted centre;
+  - crisp, thin flanges with chamfered spoke holes;
+  - a short, smooth-sided rear freehub body next to the drive-side flange;
+  - stepped, machined end caps;
+  - no logo (the bike is logo-free).
+- **Finish:** Chris King anodising is glossy and even, more like polished-then-anodised than bead-blasted. Use metallic 1 and roughness about 0.2–0.25, with the end caps in the same colour.
+- **Colour:** default to black (`#2e2e30` base). Chris King offers many colours, so make it one variable (`HUB_COLOR`) Kevan can change.
+
+## Rims: about 30 mm deep carbon
+
+The current rim profile in `rim()` already runs from radius 0.3132 at the bead hook to 0.2809 at the spoke bed: **about 32 mm deep.**
+
+- Set it to **30 mm**. Raise the spoke-bed points so the innermost radius is about 0.2832.
+- Keep a modern rounded U-shape about 25 mm wide externally. That matches the current ±0.0158 profile.
+- Move the spoke end and nipple radius (`0.2800` and the `pr` lines in `wheel()`) by the same amount, so the spokes still end inside the rim.
+- Keep the tyre's bead seat where it is, so the tyre and the wheel's outer diameter don't change.
 
 ## Constraint: another session may be editing `gravel_bike.py`
 
@@ -37,8 +89,8 @@ Values are starting points; tune them by eye against the references below.
 | Rim (carbon, matte UD) | `#2a2a2c` | 0 | 0.45 | Clear coat 0.3, coat roughness 0.3. Subtle unidirectional fibre streaks in roughness and normal. No logos. |
 | Spokes (black stainless) | `#3a3a3c` | 1 | 0.40 | |
 | Nipples (alloy, black or silver) | `#3a3a3c` or `#c8c8c8` | 1 | 0.30 | |
-| Hub shell (black anodised) | `#2e2e30` | 1 | 0.35 | |
-| Hub end caps and axle (machined alloy) | `#c8c8c8` | 1 | 0.22 | Anisotropic roughness, if the glb path allows (see below). |
+| Hub shell and end caps (Chris King anodised) | `HUB_COLOR`, default `#2e2e30` | 1 | 0.20–0.25 | Glossy, even. |
+| Thru-axle and lever (machined alloy) | `#c8c8c8` | 1 | 0.22 | Anisotropic roughness, if the glb path allows (see below). |
 | Rotor braking band (stainless) | `#b4b4b6` | 1 | 0.30 | Concentric sanded roughness pattern. An optional faint blue/gold heat tint near the inner edge. |
 | Rotor arms and carrier | `#2e2e30` | 1 | 0.35 | |
 | Valve stem | `#c0c0c0` | 1 | 0.25 | |
@@ -81,12 +133,13 @@ The web pass decimates every object over 4,000 triangles, which can smear UVs on
 
 ## Done means
 
-1. A Cycles close-up of the rear and front hubs, plus a 3/4 wheel view, looks right next to the reference crops. Add a `wheels` view to `VIEWS` for this.
-2. `npx @gltf-transform/cli inspect public/models/gravel-bike.glb` lists the wheel materials, with their textures and extensions.
-3. The glb renders correctly in a three.js viewer run locally. Use the three.js editor or a small local page with an HDR environment; don't upload the model to any website. Check the tyres aren't black voids, the rim has a soft sheen, and the rotor reads as brushed steel.
-4. Before and after screenshots are sent to Kevan.
-5. `blender/HANDOFF.md` is updated (rewritten, not appended). Commits are pushed to `bike-sculpt-wip`.
+1. The hubs read as Chris King R45Ds, and the rim is about 30 mm deep, checked by printing the profile's radii from the build log.
+2. A Cycles close-up of the rear and front hubs, plus a 3/4 wheel view, looks right next to the reference crops. Add a `wheels` view to `VIEWS` for this.
+3. `npx @gltf-transform/cli inspect public/models/gravel-bike.glb` lists the wheel materials, with their textures and extensions.
+4. The glb renders correctly in a three.js viewer run locally. Use the three.js editor or a small local page with an HDR environment; don't upload the model to any website. Check the tyres aren't black voids, the rim has a soft sheen, and the rotor reads as brushed steel.
+5. Before and after screenshots are sent to Kevan.
+6. `blender/HANDOFF.md` is updated (rewritten, not appended). Commits are pushed to `bike-sculpt-wip`.
 
 ## Out of scope
 
-Measuring real parts, tread or rim shape accuracy, spoke lacing accuracy, and any animation rigging (see `accuracy-review.md`).
+Measuring real parts, exact knob dimensions, spoke lacing accuracy, and any animation rigging (see `accuracy-review.md`).
