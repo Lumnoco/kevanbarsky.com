@@ -66,6 +66,26 @@ Object Capture is excellent for proportions and pivot locations, but poor at cri
 | Brakes | Caliper and rotor | Flat-mount caliper from SRAM's dimensions. Rotor diameter and spider from the real part. |
 | Saddle and post | Kevan's setup height | Measure from the BB centre to the top of the saddle along the seat tube. |
 
+## Wheels and tyres in detail
+
+1. **Inventory first.** Record the rim model, depth, inner and outer width, spoke count, and straight-pull or J-bend spokes. Add the hub model, how the rotor mounts (centre-lock or 6-bolt), and the tyre model and size. The bike may not be stock.
+2. **Rim.** Measure the cross-section with calipers (outer width, depth, bead shape) and lathe it around the axle. Add spoke holes and nipples.
+3. **Hub and spokes.** Take flange diameters and spacing from the hub spec or calipers. Lay the spokes out procedurally: count, cross pattern (usually 2-cross), heads in or out, leading or trailing.
+   - Model the dish. The rear drive side and the front rotor side are asymmetric, so their spoke angles differ.
+   - Check the spoke count against a photo of the real wheel.
+4. **Tyre profile.** Measure the mounted width and height at riding pressure, on Kevan's rim; a wider rim spreads the same tyre wider.
+   - **Rollout check:** chalk the tyre, roll one full turn and measure the distance. Divide by π to get the true outside diameter, and compare it with the model's 719 mm (`WHEEL_R` 0.3595).
+5. **Tread.** Replace the generic MTB knob.
+   - Model one repeat (pitch) of the pattern from a flat-on photo of the tread with a ruler beside it.
+   - Take knob height from a side photo.
+   - Count the pitches around the tyre and radial-array them.
+6. **Sidewall.** No logos. Put the moulded texture and casing colour (tan or black) in a normal map and material, not geometry.
+7. **Animation.**
+   - Each wheel's origin sits on the axle. The cassette rotates with the rear wheel (freehub).
+   - Keep tyres perfectly round: a flattened contact patch would wobble when the wheel rotates.
+   - At high RPM on the site, swap the spokes for a blurred-disc texture to avoid flicker.
+8. **Web budget.** Tyres and spokes are the heaviest geometry. Keep silhouette-visible knobs but make each one low-poly, and bake fine detail into normal maps. Instance knobs and spokes (glTF `EXT_mesh_gpu_instancing`) instead of exporting copies.
+
 ## Making it animatable (decide this now; retrofitting costs more)
 
 - **Every moving part is its own object, with its origin on the real pivot axis:** wheels and cassette (axle), crank and ring (BB axis), steering (fork, stem, bar and levers rotate about the 69.5° head-tube axis), dropper (slides along the seat tube), lever blade and shift paddle (their pivots), and the derailleur links, knuckle and cage.
