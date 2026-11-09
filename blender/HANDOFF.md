@@ -26,27 +26,22 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
   - `cassette/`: XS-1295 photos (front, 3/4, back, side) from bike-components.de.
   - `sram-manual/`: service-manual CAD views (cage, top plate, bolts and torques). `lever/`: Force lever photos and exploded views.
 
-## Done this session (2026-11-09)
+## Current approach (2026-11-09): scan-based parts
 
-- **Frame (054ac21):** seat stays are straight (they sagged ~28 mm near the dropout). Both stays fuse into one carbon dropout lug traced from the frame-only photo, blended with a local smoothing pass. Checked from six angles.
-- **Chainstays:** now the frame paint (Kevan, 2026-11-09); only the protector is black.
-- **Derailleur (second pass):** a mechanic/modeller agent wrote `blender/specs/x0-ttype-spec.md` from SRAM's images. Key finding: the Santa Cruz side photo shows a cable **Apex** derailleur, not Kevan's X0, so the old layout trace was wrong. Layout now comes from SRAM's on-bike setup-mode render (3.9 px/mm): upper pulley (10, -108) mm from the axle, cage pivot (44, -127), lower pulley (3, -205). The cage is a rigid "7" (slim head bar to the upper pulley hub, wide arm, angular guard, inner strut). The P-knuckle is a block forward of the pivot with a black cap and red ring at the pivot. Links slope ~41 degrees; the outer link is a broad plate. The hanger arm tapers with a silver front bevel; the axle bolt is a round cap with an 8 mm hex.
-- **Teeth:** new `sprocket2d()` (ISO 606 roller seat, straight flanks, flat tips) for the cogs, chainring and pulleys. The chainring is narrow-wide (1.9 / 3.0 mm teeth, 4 mm root band). Pulleys are 4.4 mm thick.
-- **Cassette:** XS-1295 lattice cogs with red spider pins.
+- Kevan scanned his derailleur and right brake lever with Apple Object Capture. The raw photos are rebuilt at full detail on the Mac with `PhotogrammetrySession` (a small Swift CLI; recreate it from Apple's docs if needed). Full scans: `reference/stigmata/<part>/scan-full/*.usdz` (gitignored).
+- **His derailleur is a SRAM GX Eagle T-Type, not X0** (the scan shows the GX plate). Cassette model unconfirmed.
+- **Derailleur:** the scan is levelled on its own lateral axis, turned 11.5 degrees about the axle per Kevan, then set so the scanned dropout's flat outer face sits on the model's (-84.5 mm). The mount is a U around the dropout end (bolt from the outer arm, through the frame, into the inner arm); the scan caught both arms.
+  - Hanger, outer link, inner link and knuckle are cut from the scan, voxel-remeshed watertight (1.2 mm solidify, 0.45 mm voxels), smoothed, decimated, and coloured from the scan texture (black, silver, red, gold). Stored in `blender/parts/rd_scan_parts.blend` (committed); origins are pivots (link and knuckle pivots are estimates). The build appends them.
+  - The cage and pulleys stay parametric in `gravel_bike.py` (the scanned cage is fused with the chain), from outlines and depths measured on the scan: upper pulley (-69.7, -134.7) mm from the axle, lower (-25.1, -213.6), pivot (-28, -117); outer plate y -55.5..-52.5, inner -40.5..-38.0.
+  - Working file with the aligned scan: `blender/master/scanwork.blend` (gitignored, scene "ScanWork").
+- The subdivision-retopology attempt failed: a thin scan shell, once thickened, tears itself when shrinkwrapped. Watertight voxel remesh plus smoothing worked instead.
+- **Not done yet:** brake lever (full scan ready, 83k triangles); cleaner materials (some silver speckle from scan reflections); the cassette, chainring and everything else are still the scripted versions.
 
 ## Verified vs not
 
-- **Verified:** frame dropout (workbench, six angles); derailleur (workbench, six angles, plus Cycles `derailleur`, `rd_front34`, `rd_rear` on the full bike); full build runs without errors.
-- **Compared side by side** with SRAM's setup-mode render (outer view). Still approximate: the cage plate split and the parallelogram's inner details come from low-res images; tooth chamfers and cassette ramp teeth aren't modelled. fSpy wasn't used (it needs hand-placed points in its GUI).
-- **Unverified:** the web glb has never been loaded in three.js.
-
-## Remaining components (reference-driven, in this order)
-
-1. Force AXS levers and flat-mount calipers (photos in `reference/stigmata/lever/`).
-2. Crank and 42T chainring (Force XPLR / T-Type), and the chain (T-Type flattop).
-3. Hubs and rotors (centre-lock), wheels.
-4. Fork, saddle (SLR Boost), Reverb AXS seatpost, Zipp bar and stem.
+- **Verified:** full build runs; Cycles renders `derailleur`, `drivetrain`, `three_quarter` show the scanned parts in place with the chain routed through both pulleys.
+- **Unverified:** link/knuckle pivot positions (needed only for the shift animation); the web glb in three.js.
 
 ## Next action
 
-Start a fresh session in `~/Developer/kevanbarsky.com` on `bike-sculpt-wip`, read this file, and continue with item 1. Kevan decides when to merge to main and when to wire the model into the site hero.
+Start a fresh session in `~/Developer/kevanbarsky.com` on `bike-sculpt-wip`, read this file, and do the brake lever the same way (scan-full/lever-full.usdz). Kevan decides when to merge to main and when to wire the model into the site hero.
