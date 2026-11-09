@@ -1181,14 +1181,16 @@ def tape_mod(t, a, s):
     return 1.0 + 0.05 * min(ph / 0.92, (1.0 - ph) / 0.08)
 # ---- SRAM Force AXS shift-brake levers: from Kevan's photogrammetry scan (2026-11-09, full detail, 83k triangles),
 # with the bar and tape cut away, split into hood, brake blade and shift paddle (blade and paddle are fused in the
-# scan and split along the blade's rear edge), made watertight and decimated. blender/parts/make_lever_parts.py
+# scan and split along the blade's rear edge), made watertight and decimated. The rubber hood is a sleeve over the
+# glossy lever body, which shows below the hood's edge on the front of the nose; the body stays put and the blade
+# swings below the pivot. blender/parts/make_lever_parts.py
 # builds blender/parts/lever_scan_parts.blend from the scan. The scan is a left lever, so the right is its mirror.
 # Origins: blade and hood on the blade pivot, paddle on its hinge (both estimated from the scan).
 LEVER_PARTS = os.path.join("blender", "parts", "lever_scan_parts.blend")
 with bpy.data.libraries.load(LEVER_PARTS) as (src, dst):
-    dst.objects = ["LeverHood_L", "BrakeLever_L", "ShiftPaddle_L"]
+    dst.objects = ["LeverHood_L", "LeverBody_L", "BrakeLever_L", "ShiftPaddle_L"]
 LV_PIV = {}
-LV_MAT = {"LeverHood": "hood", "BrakeLever": "carbon", "ShiftPaddle": "paddle"}   # matte: gloss turns the scan's small ripples into chrome
+LV_MAT = {"LeverHood": "hood", "LeverBody": "carbon", "BrakeLever": "carbon", "ShiftPaddle": "paddle"}   # matte: gloss turns the scan's small ripples into chrome
 for o in dst.objects:
     scene.collection.objects.link(o)
     o.use_fake_user = False

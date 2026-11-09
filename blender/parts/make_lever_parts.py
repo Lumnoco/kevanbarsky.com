@@ -37,12 +37,18 @@ def d_bar(p):
         best = min(best, (p - p0.lerp(p1, min(max(t, 0.0), 1.0))).length)
     return best
 
-def part_of(p):   # 0 bar, 1 hood, 2 blade, 3 paddle
+def part_of(p):   # 0 bar, 1 hood, 2 blade, 3 paddle, 4 lever body
     if d_bar(p) < R_BAR:
         return 0
     if (p.z < 0.093 and p.x < -0.035) or (p.z < 0.075 and p.x < -0.015):
         xb = -0.0413 + (-0.0466 + 0.0413) * (p.z - 0.0184) / (0.0694 - 0.0184)    # blade's rear edge
         return 3 if (0.022 < p.z < 0.071 and p.x > xb) else 2
+    # the glossy lever body under the nose belongs to the blade: the rubber hood only covers it from above, its
+    # lower edge running diagonally from the nose tip down and back to where the blade leaves the hood
+    # (traced on the scan texture; matches SRAM's product photos)
+    # (the part above the blade pivot is the fixed lever body, under the hood; below it the blade swings)
+    if p.x < -0.040 and p.z < min(0.130, 0.1325 - 1.017 * (p.x + 0.070)):
+        return 4 if p.z > 0.100 else 2
     return 1
 
 # ---- scan -> bike (left side). Tops levelled (the scan lay on a table, tops ~4.5 deg off level), nose to +X.
@@ -64,9 +70,9 @@ for o in list(bpy.data.objects):
     if o != src:
         bpy.data.objects.remove(o)
 
-PARTS = {1: ("LeverHood_L", 40000), 2: ("BrakeLever_L", 16000), 3: ("ShiftPaddle_L", 9000)}
+PARTS = {1: ("LeverHood_L", 36000), 4: ("LeverBody_L", 8000), 2: ("BrakeLever_L", 14000), 3: ("ShiftPaddle_L", 9000)}
 cls = [part_of(f.center) for f in src.data.polygons]
-print("faces per part", {k: cls.count(k) for k in range(4)})
+print("faces per part", {k: cls.count(k) for k in range(5)})
 
 def build(k, name, target):
     bm = bmesh.new()
@@ -115,12 +121,13 @@ def mean_y(o, test):
     ys = [v.co.y for v in o.data.vertices if test(v.co)]
     return sum(ys) / len(ys)
 
-# pivots (scan estimates): blade pivot high in the hood nose, paddle hinge at the paddle's top edge
-blade_piv = T @ Vector((-0.058, 0.0, 0.110))
+# pivots: blade pivot just below the hood's lower edge, ~65% of the way from the nose tip (Kevan marked it on
+# SRAM's photo); paddle hinge at the paddle's top edge (estimate)
+blade_piv = T @ Vector((-0.0536, 0.0, 0.1096))
 blade_piv.y = mean_y(objs[2], lambda c: c.z > blade_piv.z - 0.025)
 hinge = T @ Vector((-0.0434, 0.0, 0.069))
 hinge.y = mean_y(objs[3], lambda c: c.z > hinge.z - 0.008)
-for k, p in ((1, blade_piv), (2, blade_piv), (3, hinge)):
+for k, p in ((1, blade_piv), (4, blade_piv), (2, blade_piv), (3, hinge)):
     o = objs[k]
     o.data.transform(Matrix.Translation(-p))
     o.matrix_basis = Matrix.Translation(p)
