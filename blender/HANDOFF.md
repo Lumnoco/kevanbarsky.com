@@ -29,17 +29,15 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 ## Done this session (2026-11-09)
 
 - **Frame (054ac21):** seat stays are straight (they sagged ~28 mm near the dropout). Both stays fuse into one carbon dropout lug traced from the frame-only photo, blended with a local smoothing pass. Checked from six angles.
-- **Derailleur:** rebuilt as separate parts with pivots (RD_Hanger, RD_OuterLink, RD_InnerLink, RD_Knuckle, RD_Cage, RD_Pulley_Upper/Lower).
-  - Axle bolt is a round cap with a 6 mm hex socket in a silver ring.
-  - Arm with brushed-silver trim and recessed panel; battery with red release tab; faceted motor body with AXS button and LED.
-  - Parallelogram: broad angular outer link (bright top edge, window) and an inner link below it, with pins, plus the gold return spring.
-  - Cage: round cover on the knuckle drum, head plate with the red 2 N·m upper-pulley bolt, slotted arm stepping in to the chain line, inner strut, angular guard around the lower pulley (shape from SRAM's CAD), silver lower bolt. Bolts now move with the cage.
-- **Cassette:** XS-1295 style: big cogs are open lattices of rounded cells (deeper webs on the 52T), red alloy spider pins, near-black large cogs and gunmetal small cogs.
+- **Chainstays:** now the frame paint (Kevan, 2026-11-09); only the protector is black.
+- **Derailleur (second pass):** a mechanic/modeller agent wrote `blender/specs/x0-ttype-spec.md` from SRAM's images. Key finding: the Santa Cruz side photo shows a cable **Apex** derailleur, not Kevan's X0, so the old layout trace was wrong. Layout now comes from SRAM's on-bike setup-mode render (3.9 px/mm): upper pulley (10, -108) mm from the axle, cage pivot (44, -127), lower pulley (3, -205). The cage is a rigid "7" (slim head bar to the upper pulley hub, wide arm, angular guard, inner strut). The P-knuckle is a block forward of the pivot with a black cap and red ring at the pivot. Links slope ~41 degrees; the outer link is a broad plate. The hanger arm tapers with a silver front bevel; the axle bolt is a round cap with an 8 mm hex.
+- **Teeth:** new `sprocket2d()` (ISO 606 roller seat, straight flanks, flat tips) for the cogs, chainring and pulleys. The chainring is narrow-wide (1.9 / 3.0 mm teeth, 4 mm root band). Pulleys are 4.4 mm thick.
+- **Cassette:** XS-1295 lattice cogs with red spider pins.
 
 ## Verified vs not
 
 - **Verified:** frame dropout (workbench, six angles); derailleur (workbench, six angles, plus Cycles `derailleur`, `rd_front34`, `rd_rear` on the full bike); full build runs without errors.
-- **Not yet compared closely:** derailleur against the photos at matched camera angles (fSpy wasn't used: it needs hand-placed points in its GUI). The cage's inner/outer plate split is a best reading of low-res photos.
+- **Compared side by side** with SRAM's setup-mode render (outer view). Still approximate: the cage plate split and the parallelogram's inner details come from low-res images; tooth chamfers and cassette ramp teeth aren't modelled. fSpy wasn't used (it needs hand-placed points in its GUI).
 - **Unverified:** the web glb has never been loaded in three.js.
 
 ## Remaining components (reference-driven, in this order)

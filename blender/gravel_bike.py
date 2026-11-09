@@ -252,6 +252,37 @@ def gear2d(N, rp, d_in=0.0034, d_out=0.0020, per=8):
         pts.append((r * math.cos(th), r * math.sin(th)))
     return pts
 
+def sprocket2d(N, ha=0.0024, rs=0.00393, wt=0.0012, s=8, c=(0.0, 0.0)):
+    """Sprocket outline for 1/2" chain (ISO 606 seat): a roller seat of radius rs centred on the pitch circle in
+    every gap, straight flanks, and a flat tip of width wt at ha above the pitch circle. CCW, starts at angle ~0.
+    See blender/specs/x0-ttype-spec.md section D."""
+    Rp = pitch_r(N)
+    Rt = Rp + ha
+    beta = math.radians(60 - 45 / N)
+    dphi = (wt / 2) / Rt
+    pts = []
+    for i in range(N):
+        phi = TAU * i / N
+        cx, cz = Rp * math.cos(phi), Rp * math.sin(phi)
+        for k in range(s):                       # seat arc, inner side of the roller, CCW about the origin
+            t = beta - 2 * beta * k / (s - 1)
+            a = phi + math.pi + t
+            pts.append((cx + rs * math.cos(a), cz + rs * math.sin(a)))
+        pt = phi + math.pi / N                   # tooth centre: flank up to a flat, slightly rounded tip
+        for f in (-1.0, -0.55, 0.0, 0.55, 1.0):
+            a = pt + f * dphi
+            r = Rt - 0.00025 * f * f
+            pts.append((r * math.cos(a), r * math.sin(a)))
+    return [(c[0] + x, c[1] + z) for x, z in pts]
+
+def under(pts, r, c=(0.0, 0.0)):
+    """The inner ring for annulus(): each outline point pulled in to radius r along its own angle."""
+    out = []
+    for x, z in pts:
+        a = math.atan2(z - c[1], x - c[0])
+        out.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
+    return out
+
 def pitch_r(N):
     return 0.0127 / (2 * math.sin(math.pi / N))
 
@@ -415,7 +446,6 @@ prot = B("ChainstayProtector", "protector")
 sweep(prot, [V(-0.060, 0.022, -0.0395), V(-0.120, 0.035, -0.0480), V(-0.200, 0.052, -0.0585), V(-0.300, 0.066, -0.0695)],
       lambda t: (0.0022, smooth(0.0095, 0.0070, t), 3.0), n=120, ring=24,
       mod=lambda t, a, sl: 1.0 + 0.10 * (math.sin(sl / 0.004 * math.pi) > 0.6))
-frame.data.materials.append(M["gloss_black"])
 log("frame remesh")
 remesh(frame, VOXEL, smooth_iter=10, factor=0.5)
 # blend the flat dropout plate into the round stays: extra smoothing that fades in 12-30 mm from the axle
@@ -432,13 +462,9 @@ sm = frame.modifiers.new("DropoutBlend", "SMOOTH")
 sm.vertex_group = vg.name; sm.iterations = 60; sm.factor = 1.0
 apply_mods(frame)
 frame.vertex_groups.clear()
-# gloss black on the chainstays and around the bottom bracket, like the photo
+# one paint colour all over, chainstays included (Kevan, 2026-11-09)
 me = frame.data
 n = len(me.polygons)
-cen = [0.0] * (3 * n)
-me.polygons.foreach_get("center", cen)
-idx = [1 if cen[3 * i + 2] < 0.046 + max(0.0, -cen[3 * i]) * 0.085 else 0 for i in range(n)]
-me.polygons.foreach_set("material_index", idx)
 BIKE.append(frame)
 log("frame faces", n)
 
@@ -687,7 +713,8 @@ for i, N in enumerate(COGS):
     y = -0.0215 - i * 0.00385
     nxt = pitch_r(COGS[i + 1]) if i < 11 else 0.0
     r_in = max(0.0175, nxt - 0.0180) if N >= 28 else (rp - 0.009 if N >= 21 else 0.0175)
-    annulus(cas_big if N >= 28 else cas_small, gear2d(N, rp, per=8), circle2d(r_in, N * 8), REAR, EX, EZ, Y,
+    prof = sprocket2d(N, ha=0.0022 if N <= 16 else 0.0025, s=6)
+    annulus(cas_big if N >= 28 else cas_small, prof, under(prof, r_in), REAR, EX, EZ, Y,
             y - 0.0008, y + 0.0008)
     if 0 < i < 11:      # red alloy spacer ring between cogs, as seen through the open cassette
         lathe(spc, [(0.0255, y + 0.0009), (0.0285, y + 0.0009), (0.0285, y + 0.0029), (0.0255, y + 0.0029)], REAR, Y, 48)
@@ -717,8 +744,19 @@ lathe(B("CassetteCarrier", "anod_black"), [(0.0062, -0.0675), (0.0185, -0.0675),
 
 RING_N = 42
 ring_rp = pitch_r(RING_N)
-annulus(B("Chainring", "anod_black"), gear2d(RING_N, ring_rp, per=8), circle2d(ring_rp - 0.017, RING_N * 8),
-        BB, EX, EZ, Y, CHAIN_Y - 0.0016, CHAIN_Y + 0.0016)
+# X-SYNC narrow-wide teeth: the whole ring at narrow-tooth thickness (1.9 mm), every other tooth thickened to
+# 3.0 mm to fill the outer-link gap, and a 4 mm root band (spec section D2)
+ring_prof = sprocket2d(RING_N, ha=0.0026, wt=0.0014, s=8)
+annulus(B("Chainring", "anod_black"), ring_prof, under(ring_prof, ring_rp - 0.017), BB, EX, EZ, Y,
+        CHAIN_Y - 0.00095, CHAIN_Y + 0.00095)
+annulus(B("Chainring", "anod_black"), circle2d(ring_rp - 0.0050, 168), circle2d(ring_rp - 0.017, 168), BB, EX, EZ, Y,
+        CHAIN_Y - 0.0020, CHAIN_Y + 0.0020)
+per_t = len(ring_prof) // RING_N
+for i in range(0, RING_N, 2):
+    j0 = i * per_t + per_t // 2 - 2           # from mid-seat before the tooth to mid-seat after it
+    tooth = [ring_prof[(j0 + k) % len(ring_prof)] for k in range(per_t + 4)]
+    tooth = tooth + list(reversed(under(tooth, ring_rp - 0.0055)))
+    prism(B("Chainring", "anod_black"), tooth, BB, EX, EZ, Y, CHAIN_Y - 0.0015, CHAIN_Y + 0.0015)
 # four-arm direct-mount carrier, like the Force XPLR ring in the photo
 ca = B("ChainringArms", "anod_black")
 for i in range(4):
@@ -748,10 +786,12 @@ for s in (-1, 1):
 cog_i = 7
 cog_rp = pitch_r(COGS[cog_i])
 up_rp, low_rp = pitch_r(12), pitch_r(14)
-U = (REAR.x + 0.0359, REAR.z - 0.1289)     # upper pulley: its bolt is the red bolt (2 N-m in SRAM's manual)
-L = (REAR.x - 0.0162, REAR.z - 0.1888)     # lower pulley, traced
-PIV = (REAR.x + 0.0602, REAR.z - 0.1192)   # cage pivot: centre of the knuckle drum, under the round cage cover
-KN = (REAR.x + 0.0626, REAR.z - 0.115)
+# From SRAM's on-bike X0 T-Type render (setup mode, 3.9 px/mm from the pulleys). The Santa Cruz side photo used
+# before shows a cable Apex derailleur, not Kevan's X0, so its trace is not used. The cage is a rigid "7":
+# pivot -> upper pulley 39 mm, upper -> lower 97 mm (spec section B).
+U = (REAR.x + 0.0100, REAR.z - 0.1080)     # upper pulley, tucked under the motor housing
+L = (REAR.x + 0.0030, REAR.z - 0.2050)     # lower pulley
+PIV = (REAR.x + 0.0440, REAR.z - 0.1270)   # cage pivot: boss at the lower-rear of the P-knuckle (red ring)
 circles = [((REAR.x, REAR.z), cog_rp), (U, -up_rp), (L, low_rp), ((0.0, 0.0), ring_rp)]
 
 def tangent(cA, rA, cB, rB):
@@ -1031,118 +1071,124 @@ def cutter_slot(bm, a, b, w, y0, y1):
 AX = RA(0, 0)
 RD_PIVOTS = {}
 
-# ---- hanger (fixed): axle boss and bolt, silver-trimmed arm, battery, motor body with the AXS button
+# ---- hanger (fixed): axle boss and 8 mm hex bolt, tapered arm with a brushed-silver front bevel, battery, motor
+# housing (B-knuckle) with the AXS button. Outlines from SRAM's on-bike setup-mode render (3.9 px/mm, scaled from
+# the pulleys) and the studio shot; see blender/specs/x0-ttype-spec.md.
 hb = bmesh.new()
-with_mat(hb, MI["rd_black"], lambda: lathe(hb, [(0.0062, -0.0848), (0.0145, -0.0848), (0.0152, -0.0858), (0.0152, -0.0985),
-                                                 (0.0142, -0.0995), (0.0062, -0.0995)], V3(AX, 0), Y, 64))
-with_mat(hb, MI["chrome"], lambda: lathe(hb, [(0.0098, -0.0993), (0.0130, -0.0993), (0.0130, -0.1001), (0.0122, -0.1009),
-                                               (0.0098, -0.1009)], V3(AX, 0), Y, 64))
-socket_cap(hb, AX, -0.0993, -0.1042, 0.0100, 0.0030, 0.0038, MI["anod_black"])     # axle bolt: round cap, 6 mm hex
-ARM = hull2d(ring_pts(RP(0, 0), 0.0152) + ring_pts(RP(-5, -40), 0.0165) + ring_pts(RP(12, -48), 0.0090))
-plate(hb, ARM, -0.0855, -0.0972, MI["rd_black"], bevel=0.0020, segs=3)
-ARM_IN = hull2d(ring_pts(RP(-1, -17), 0.0062) + ring_pts(RP(-4, -38), 0.0110) + ring_pts(RP(8, -45), 0.0050))
-with_mat(hb, MI["chrome"], lambda: frame_ring(hb, ARM, ARM_IN, -0.0968, -0.0980, m=120, soft=0.0004))   # brushed silver trim
-plate(hb, ARM_IN, -0.0968, -0.0976, MI["gunmetal"], bevel=0.0004, segs=1)                           # recessed centre panel
-BATT = [(-56, -34), (-24, -25), (-17, -38), (-19, -62), (-47, -65), (-58, -52)]
-plate(hb, RPP(BATT), -0.0685, -0.0935, MI["rd_black"], bevel=0.0016, segs=3, rnd=1)
-plate(hb, RPP([(-51, -36), (-27, -30), (-22, -40), (-24, -58), (-46, -60), (-53, -50)]), -0.0930, -0.0942, MI["anod_black"],
-      bevel=0.0006, rnd=1)                                                                               # battery face
-with_mat(hb, MI["red"], lambda: rbox(hb, V3(RP(-58.5, -45), -0.0760), (0.0040, 0.0150, 0.0130), bevel=0.0012))   # release tab
-BODY = [(-28, -44), (18, -40), (38, -58), (34, -84), (14, -96), (-14, -91), (-28, -70)]
-plate(hb, RPP(BODY), -0.0640, -0.0905, MI["rd_black"], bevel=0.0016, segs=3, rnd=1)
-plate(hb, RPP([(-22, -50), (8, -48), (20, -60), (18, -80), (6, -88), (-12, -86), (-22, -68)]), -0.0900, -0.0912,
-      MI["anod_black"], bevel=0.0006, rnd=1)                                                             # raised outer facet
-BTN = RP(-9, -68)
-with_mat(hb, MI["anod_black"], lambda: lathe(hb, [(0.0004, -0.0926), (0.0031, -0.0926), (0.0036, -0.0914), (0.0004, -0.0914)],
+with_mat(hb, MI["rd_black"], lambda: lathe(hb, [(0.0062, -0.0848), (0.0135, -0.0848), (0.0142, -0.0858), (0.0142, -0.0985),
+                                                 (0.0132, -0.0995), (0.0062, -0.0995)], V3(AX, 0), Y, 64))
+with_mat(hb, MI["chrome"], lambda: lathe(hb, [(0.0098, -0.0993), (0.0124, -0.0993), (0.0124, -0.1001), (0.0117, -0.1008),
+                                               (0.0098, -0.1008)], V3(AX, 0), Y, 64))
+socket_cap(hb, AX, -0.0993, -0.1042, 0.0100, 0.0040, 0.0040, MI["anod_black"])     # axle bolt: round cap, 8 mm hex
+ARM = hull2d(ring_pts(RP(0, 0), 0.0142) + RPP([(-29, -24), (-31, -42), (19, -46), (16, -12)]))
+plate(hb, ARM, -0.0855, -0.0972, MI["rd_black"], bevel=0.0018, segs=3, rnd=1)
+with_mat(hb, MI["chrome"], lambda: bprism(hb, ccw(stadium_xz(RP(13.5, -8), RP(17.5, -44), 0.0034)), -0.0958, -0.0980,
+                                          bevel=0.0010, segs=2))                                  # brushed front bevel
+plate(hb, RPP([(-9, -18), (8, -16), (11, -38), (-20, -40), (-22, -30)]), -0.0968, -0.0977, MI["anod_black"],
+      bevel=0.0005, rnd=1)                                                                        # inset panel
+BATT = [(-51, -18), (-30, -14), (-26, -24), (-27, -56), (-47, -58), (-53, -47)]
+plate(hb, RPP(BATT), -0.0685, -0.0935, MI["rd_black"], bevel=0.0018, segs=3, rnd=1)
+plate(hb, RPP([(-48, -21), (-31, -18), (-29, -26), (-30, -53), (-45, -55), (-50, -46)]), -0.0930, -0.0941,
+      MI["anod_black"], bevel=0.0006, rnd=1)                                                      # battery face
+with_mat(hb, MI["red"], lambda: rbox(hb, V3(RP(-53.5, -50), -0.0780), (0.0035, 0.0110, 0.0085), bevel=0.0010))  # latch
+BODY = [(-30, -24), (20, -40), (27, -58), (20, -82), (-6, -90), (-26, -80), (-31, -52)]
+plate(hb, RPP(BODY), -0.0640, -0.0905, MI["rd_black"], bevel=0.0020, segs=3, rnd=1)
+plate(hb, RPP([(-25, -32), (12, -44), (17, -60), (12, -76), (-8, -82), (-22, -74), (-26, -52)]), -0.0900, -0.0912,
+      MI["anod_black"], bevel=0.0008, rnd=1)                                                      # raised outer panel
+BTN = RP(-19, -52)
+with_mat(hb, MI["anod_black"], lambda: lathe(hb, [(0.0004, -0.0926), (0.0028, -0.0926), (0.0032, -0.0914), (0.0004, -0.0914)],
                                              V3(BTN, 0), Y, 32))                                      # AXS button
-with_mat(hb, MI["red"], lambda: lathe(hb, [(0.0037, -0.0917), (0.0045, -0.0917), (0.0045, -0.0911), (0.0037, -0.0911)],
+with_mat(hb, MI["red"], lambda: lathe(hb, [(0.0034, -0.0917), (0.0041, -0.0917), (0.0041, -0.0911), (0.0034, -0.0911)],
                                       V3(BTN, 0), Y, 32))                                             # LED ring
 rd_obj("RD_Hanger", hb)
 
-# ---- parallelogram: outer link (outboard, upper) and inner link (inboard, lower), equal and parallel
-A_O, B_O = RP(10, -58), RP(50, -98)
-A_I, B_I = RP(0, -72), RP(40, -112)
+# ---- parallelogram: outer link (outboard, upper) and inner link (inboard, lower), equal, parallel, ~41 deg down
+A_O, B_O = RP(14, -56), RP(56, -92)
+A_I, B_I = RP(4, -70), RP(46, -106)
 LDIR = (Vector(B_O) - Vector(A_O)).normalized()
 LUP = Vector((-LDIR.y, LDIR.x))            # in-plane normal pointing up and forward
 def lp(a, f, n=0.0):
     return tuple(Vector(a) + (Vector(B_O) - Vector(A_O)) * f + LUP * n)
 lb = bmesh.new()
-OUTER_LINK = [lp(A_O, -0.18, 0.0050), lp(A_O, -0.06, 0.0140), lp(A_O, 0.95, 0.0135), lp(A_O, 1.15, 0.0040),
-              lp(A_O, 1.12, -0.0100), lp(A_O, 0.92, -0.0175), lp(A_O, 0.05, -0.0185), lp(A_O, -0.16, -0.0100)]
-plate(lb, OUTER_LINK, -0.0912, -0.0962, MI["rd_black"], bevel=0.0018, segs=3, rnd=1)
-with_mat(lb, MI["chrome"], lambda: bprism(lb, ccw(stadium_xz(lp(A_O, 0.10, 0.0098), lp(A_O, 0.90, 0.0096), 0.0034)),
-                                          -0.0958, -0.0966, bevel=0.0006, segs=2))                    # bright top edge
+OUTER_LINK = [lp(A_O, -0.18, 0.0060), lp(A_O, -0.04, 0.0120), lp(A_O, 1.02, 0.0120), lp(A_O, 1.20, 0.0040),
+              lp(A_O, 1.16, -0.0090), lp(A_O, 1.00, -0.0120), lp(A_O, 0.00, -0.0120), lp(A_O, -0.17, -0.0075)]
+plate(lb, OUTER_LINK, -0.0912, -0.0962, MI["rd_black"], bevel=0.0016, segs=3, rnd=1)
+with_mat(lb, MI["gunmetal"], lambda: bprism(lb, ccw(stadium_xz(lp(A_O, 0.06, 0.0092), lp(A_O, 0.94, 0.0092), 0.0034)),
+                                          -0.0958, -0.0966, bevel=0.0006, segs=2))                    # bevelled top edge
 for q in (A_O, B_O):
     with_mat(lb, MI["chrome"], lambda q=q: lathe(lb, [(0.0004, -0.0970), (0.0030, -0.0970), (0.0035, -0.0962), (0.0035, -0.0880),
                                                       (0.0004, -0.0880)], V3(q, 0), Y, 24))
-lo_ = rd_obj("RD_OuterLink", lb)
-c_ = bmesh.new(); bprism(c_, ccw(chaikin([lp(A_O, 0.24, -0.0070), lp(A_O, 0.76, -0.0062), lp(A_O, 0.70, 0.0022), lp(A_O, 0.30, 0.0030)], 2)),
-                         -0.11, -0.08, bevel=0.0003, segs=1); boolean_cut(lo_, c_)
+rd_obj("RD_OuterLink", lb)
 RD_PIVOTS["RD_OuterLink"] = V3(A_O, -0.0937)
 ib = bmesh.new()
-plate(ib, stadium_xz(A_I, B_I, 0.0150), -0.0665, -0.0750, MI["rd_black"], bevel=0.0014, segs=3)
+plate(ib, stadium_xz(A_I, B_I, 0.0140), -0.0665, -0.0750, MI["rd_black"], bevel=0.0014, segs=3)
 for q in (A_I, B_I):
     with_mat(ib, MI["chrome"], lambda q=q: lathe(ib, [(0.0004, -0.0760), (0.0028, -0.0760), (0.0028, -0.0640), (0.0004, -0.0640)],
                                                  V3(q, 0), Y, 24))
-li_ = rd_obj("RD_InnerLink", ib)
-c_ = bmesh.new(); cutter_slot(c_, lp(A_I, 0.30), lp(A_I, 0.70), 0.0052, -0.09, -0.05); boolean_cut(li_, c_)
+rd_obj("RD_InnerLink", ib)
 RD_PIVOTS["RD_InnerLink"] = V3(A_I, -0.0707)
 
-# ---- knuckle: drum around the cage pivot with lobes for both lower link pins, gold return spring
+# ---- P-knuckle: a rounded block up and forward of the cage pivot (not a drum on it), with lobes for both lower
+# link pins and the pivot boss; raised outboard panel, black pivot cap with a red ring, gold return spring
 kb = bmesh.new()
-plate(kb, hull2d(ring_pts(PIV, 0.0195, 64) + ring_pts(B_O, 0.0080) + ring_pts(B_I, 0.0080)), -0.0600, -0.0905,
-      MI["rd_black"], bevel=0.0035, segs=4)
+KNUCK = [(33, -99), (62, -98), (80, -101), (88, -110), (86, -126), (72, -133), (46, -136), (34, -128)]
+plate(kb, hull2d(RPP(KNUCK) + ring_pts(PIV, 0.0125) + ring_pts(B_O, 0.0075) + ring_pts(B_I, 0.0075)),
+      -0.0600, -0.0905, MI["rd_black"], bevel=0.0035, segs=4, rnd=1)
+plate(kb, RPP([(50, -103), (78, -105), (83, -112), (82, -124), (72, -129), (58, -128)]), -0.0900, -0.0914,
+      MI["anod_black"], bevel=0.0010, rnd=2)                                                      # outboard panel
+with_mat(kb, MI["rd_black"], lambda: lathe(kb, [(0.0004, -0.0900), (0.0112, -0.0900), (0.0112, -0.0940), (0.0104, -0.0950),
+                                                 (0.0004, -0.0950)], V3(PIV, 0), Y, 48))            # pivot cap
+with_mat(kb, MI["red"], lambda: lathe(kb, [(0.0040, -0.0949), (0.0052, -0.0949), (0.0052, -0.0955), (0.0040, -0.0955)],
+                                      V3(PIV, 0), Y, 36))                                             # red ring
+socket_cap(kb, PIV, -0.0948, -0.0958, 0.0036, 0.0015, 0.0008, MI["gunmetal"], m=24)
 def spring():
-    a0, a1 = Vector(lp(A_I, 0.18, 0.0085)), Vector(lp(A_I, 0.78, 0.0085))
+    a0, a1 = Vector(lp(A_I, 0.22, 0.0085)), Vector(lp(A_I, 0.80, 0.0085))
     ax_ = (a1 - a0).normalized(); nrm = Vector((-ax_.y, ax_.x))
     pts = []
-    for k in range(160):
-        t_ = k / 159; th = t_ * TAU * 8
+    for k in range(140):
+        t_ = k / 139; th = t_ * TAU * 6
         c2 = a0.lerp(a1, t_) + nrm * (0.0030 * math.cos(th))
         pts.append(Vector((c2.x, -0.0815 + 0.0030 * math.sin(th), c2.y)))
-    sweep(kb, pts, lambda t: (0.00055, 0.00055, 2.0), n=320, ring=8)
+    sweep(kb, pts, lambda t: (0.00055, 0.00055, 2.0), n=280, ring=8)
 with_mat(kb, MI["brass"], spring)
 rd_obj("RD_Knuckle", kb)
 RD_PIVOTS["RD_Knuckle"] = V3(B_O, -0.0800)
 
-# ---- cage: round cover on the drum end, head plate out to the red upper-pulley bolt, slotted arm stepping in
-# to the chain line, inner plate with a strut to the foot, and a guard foot round the lower pulley on both sides
+# ---- cage: one rigid aluminium piece shaped like a "7". The outer plate runs flat just inboard of the knuckle:
+# a head round the upper pulley and the pivot, a wide arm down to the lower pulley, and an angular guard round the
+# lower pulley. The inner plate has a near-vertical strut from the upper pulley to the guard.
 cb = bmesh.new()
-with_mat(cb, MI["rd_black"], lambda: lathe(cb, [(0.0004, -0.0903), (0.0152, -0.0903), (0.0152, -0.0942), (0.0141, -0.0955),
-                                                 (0.0004, -0.0955)], V3(PIV, 0), Y, 64))
-with_mat(cb, MI["anod_black"], lambda: lathe(cb, [(0.0004, -0.0953), (0.0112, -0.0953), (0.0112, -0.0959), (0.0004, -0.0959)],
-                                              V3(PIV, 0), Y, 64))
-plate(cb, hull2d(ring_pts(PIV, 0.0140) + ring_pts(U, 0.0095)), -0.0903, -0.0936, MI["rd_black"], bevel=0.0010)
-socket_cap(cb, U, -0.0934, -0.0966, 0.0058, 0.0020, 0.0022, MI["red"], m=36)                  # red upper-pulley bolt
-with_mat(cb, MI["gunmetal"], lambda: cyl(cb, V3(U, -0.0905), V3(U, CHAIN_Y - 0.0040), 0.0045, seg=24))
-UL = Vector(L) - Vector(U)
-def ul(f):
-    return tuple(Vector(U) + UL * f)
-with_mat(cb, MI["rd_black"], lambda: sweep(cb, [V3(U, -0.0920), V3(ul(0.14), -0.0890), V3(ul(0.34), -0.0600),
-                                                 V3(ul(0.50), -0.0565), V3(L, -0.0565)],
-                                           lambda t: (0.0016, smooth(0.0088, 0.0068, t), 5.0), n=64, ring=32, up=Y))
-FOOT = [(-66, -171), (-46, -167), (2, -174), (16, -192), (5, -223), (-38, -226), (-60, -190)]   # angular guard (SRAM CAD)
 Y_OUT = (-0.0578, -0.0552)
 Y_IN = (CHAIN_Y + 0.0062, CHAIN_Y + 0.0088)
+plate(cb, hull2d(ring_pts(U, 0.0075) + ring_pts(PIV, 0.0100)), *Y_OUT, MI["rd_black"], bevel=0.0010)       # slim head bar
+with_mat(cb, MI["rd_black"], lambda: lathe(cb, [(0.0004, Y_OUT[1]), (0.0105, Y_OUT[1]), (0.0105, Y_OUT[0]), (0.0004, Y_OUT[0])],
+                                           V3(U, 0), Y, 48))                                         # hub disc
+ARM_C = [RP(58, -140), RP(10, -201)]
+plate(cb, hull2d(ring_pts(PIV, 0.0125) + ring_pts(ARM_C[0], 0.0125) + ring_pts(ARM_C[1], 0.0130)), *Y_OUT,
+      MI["rd_black"], bevel=0.0010)                                                                         # arm
+FOOT = [(-56, -193), (-40, -189), (-14, -183), (16, -192), (33, -208), (36, -233), (28, -247), (-4, -241),
+        (-38, -222), (-58, -200)]
 plate(cb, RPP(FOOT), *Y_OUT, MI["rd_black"], bevel=0.0010, rnd=1)
 plate(cb, RPP(FOOT), *Y_IN, MI["rd_black"], bevel=0.0010, rnd=1)
-STRUT_END = RP(2, -174)
-plate(cb, hull2d(ring_pts(U, 0.0090) + ring_pts(STRUT_END, 0.0065)), *Y_IN, MI["rd_black"], bevel=0.0010)   # inner strut
-for q in (RP(-60, -172), RP(6, -217), RP(-46, -214)):                                         # spacer pins
-    with_mat(cb, MI["gunmetal"], lambda q=q: cyl(cb, V3(q, Y_OUT[1]), V3(q, Y_IN[0]), 0.0026, seg=16))
-socket_cap(cb, L, Y_OUT[0] + 0.0004, Y_OUT[0] - 0.0024, 0.0050, 0.0016, 0.0016, MI["chrome"], m=36)      # lower pulley bolt
-with_mat(cb, MI["chrome"], lambda: lathe(cb, [(0.0004, Y_IN[1] - 0.0004), (0.0050, Y_IN[1] - 0.0004), (0.0050, Y_IN[1] + 0.0016),
-                                               (0.0004, Y_IN[1] + 0.0016)], V3(L, 0), Y, 36))
+plate(cb, hull2d(ring_pts(U, 0.0100) + ring_pts(RP(-1, -184), 0.0065)), *Y_IN, MI["rd_black"], bevel=0.0010)  # strut
+with_mat(cb, MI["rd_black"], lambda: bprism(cb, ccw(chaikin(RPP([(56, -132), (64, -150), (46, -166), (36, -150)]), 1)),
+                                            Y_OUT[0] - 0.0012, Y_OUT[0], bevel=0.0008, segs=2))     # raised facet
+for q in (RP(-50, -196), RP(28, -238), RP(-30, -224), RP(30, -200)):                          # spacer pins
+    with_mat(cb, MI["gunmetal"], lambda q=q: cyl(cb, V3(q, Y_OUT[1]), V3(q, Y_IN[0]), 0.0024, seg=16))
+socket_cap(cb, U, Y_OUT[0] + 0.0004, Y_OUT[0] - 0.0020, 0.0052, 0.0020, 0.0014, MI["anod_black"], m=36)  # upper bolt
+socket_cap(cb, L, Y_OUT[0] + 0.0004, Y_OUT[0] - 0.0024, 0.0052, 0.0016, 0.0016, MI["chrome"], m=36)      # lower bolt
+for q in (U, L):
+    with_mat(cb, MI["chrome"], lambda q=q: lathe(cb, [(0.0004, Y_IN[1] - 0.0004), (0.0048, Y_IN[1] - 0.0004),
+                                                      (0.0048, Y_IN[1] + 0.0014), (0.0004, Y_IN[1] + 0.0014)], V3(q, 0), Y, 36))
 cage_o = rd_obj("RD_Cage", cb)
 win = bmesh.new()
-for k in range(3):                         # three windows between the lower hub spokes
-    a0 = math.radians(20 + 120 * k)
+for k in range(3):                         # three windows between the lower hub spokes, through both guard plates
+    a0 = math.radians(-100 + 120 * k)
     wedge = [(L[0] + r * math.cos(a0 + da), L[1] + r * math.sin(a0 + da)) for r, da in ((0.0105, 0.18), (0.0105, 1.55))] + \
             [(L[0] + 0.0215 * math.cos(a0 + da), L[1] + 0.0215 * math.sin(a0 + da)) for da in (1.62, 1.2, 0.8, 0.4, 0.1)]
     bprism(win, ccw(chaikin(wedge, 2)), CHAIN_Y - 0.02, CHAIN_Y + 0.02, bevel=0.0003, segs=1)
-bprism(win, ccw(chaikin(RPP([(-60, -174.5), (-45, -171.5), (-51, -188)]), 2)), CHAIN_Y - 0.02, CHAIN_Y + 0.02, bevel=0.0003, segs=1)
-for f in (0.45, 0.68):                     # two slots along the arm
-    cutter_slot(win, ul(f - 0.07), ul(f + 0.07), 0.0062, -0.0620, -0.0500)
+bprism(win, ccw(chaikin(RPP([(-50, -192), (-30, -190), (-38, -210)]), 2)), CHAIN_Y - 0.02, CHAIN_Y + 0.02, bevel=0.0003, segs=1)
+cutter_slot(win, RP(46, -158), RP(24, -186), 0.0058, Y_OUT[0] - 0.003, Y_OUT[1] + 0.003)                   # arm slot
 boolean_cut(cage_o, win)
 RD_PIVOTS["RD_Cage"] = V3(PIV, CHAIN_Y)
 
@@ -1150,14 +1196,14 @@ RD_PIVOTS["RD_Cage"] = V3(PIV, CHAIN_Y)
 def pulley(name, cxz, n_t, rp_):
     pb = bmesh.new()
     c3 = V3(cxz, CHAIN_Y)
-    with_mat(pb, MI["anod_black"], lambda: annulus(pb, gear2d(n_t, rp_, d_in=0.0032, d_out=0.0020, per=8),
-                                                   circle2d(rp_ - 0.0058, n_t * 8), c3, EX, EZ, Y, -0.0014, 0.0014))
+    prof_p = sprocket2d(n_t, ha=0.0032, wt=0.0016, s=6)
+    with_mat(pb, MI["anod_black"], lambda: annulus(pb, prof_p, under(prof_p, rp_ - 0.0062), c3, EX, EZ, Y, -0.0022, 0.0022))
     for k in range(5):
         a_ = TAU * k / 5 + 0.3
         d2 = Vector((math.cos(a_), math.sin(a_)))
         q0, q1 = d2 * 0.0080, d2 * (rp_ - 0.0050)
         with_mat(pb, MI["anod_black"], lambda q0=q0, q1=q1: sweep(pb, [c3 + Vector((q0.x, 0, q0.y)), c3 + Vector((q1.x, 0, q1.y))],
-                                                                  lambda t: (0.0011, 0.0016, 3.0), n=8, ring=12, up=Y))
+                                                                  lambda t: (0.0016, 0.0022, 3.0), n=8, ring=12, up=Y))
     with_mat(pb, MI["anod_black"], lambda: lathe(pb, [(0.0040, -0.0040), (0.0088, -0.0040), (0.0088, 0.0040), (0.0040, 0.0040)], c3, Y, 32))
     for sy in (-1, 1):
         with_mat(pb, MI["gunmetal"], lambda sy=sy: lathe(pb, [(0.0040, 0.0), (0.0076, 0.0), (0.0076, 0.0012), (0.0040, 0.0012)],
