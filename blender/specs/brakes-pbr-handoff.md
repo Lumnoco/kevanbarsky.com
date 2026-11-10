@@ -51,7 +51,7 @@ Pull the rotor out of `wheel()` into `rotor(c, label, rotor_y, diameter)` and ca
 
 Rebuild `caliper()` from manufacturer photos, the same way the derailleur and cassette were done.
 
-- **Which Rival?** There are two generations: Rival eTap AXS (D1, 2021) and the newer Rival AXS (E1). Default to D1. Ask Kevan for one phone photo of his rear caliper to confirm; it also gives a second viewing angle.
+- **Which Rival: Rival eTap AXS, D1 (2021)** (Kevan, 2026-11-09). Not the newer E1. A phone photo of his rear caliper is optional, as a second viewing angle.
 - **References.** SRAM's product photos plus bike-components.de's (outer, inner and top views), saved to `reference/stigmata/caliper/`. SRAM's service manual has an exploded view showing the two halves, pistons, pads and bolts. Ask Kevan before downloading.
 - **What makes it read as a Rival caliper** (confirm against the photos):
   - a compact two-piece body, rounder and plainer than the faceted Force block, joined by two silver body bolts on the outboard face;
