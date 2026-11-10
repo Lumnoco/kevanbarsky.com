@@ -1071,39 +1071,47 @@ def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False, platform=False):
     rotor_r = ROTOR_D[label] / 2 + 0.0003
     def P(u, v, w=0.0):                     # mount-frame mm -> world; w is across the rotor, outboard positive
         return o + U * (u / 1000) + Vn * (v / 1000) + Y * (rotor_y + w / 1000)
+    def Pw(u, v, w):                        # the body's depth is not uniform: it narrows to the deck that carries the pad
+        d = (u - 4.7) * 0.81 + (v - 20.0) * 0.59      # pin (distance outward from the pads), and to two outboard feet at the mount face
+        f = 1.0 - 0.42 * smooth(0, 1, (d - 2.0) / 14.0)
+        foot = smooth(0, 1, (7.0 - v) / 7.0)
+        return P(u, v, 2.0 + 8.0 * foot + (w - 2.0) * f * (1.0 - 0.45 * foot))
     body = bmesh.new()
     loft_outline(body, CAL_MAIN, [(-16.5, 0.74), (-15.5, 0.88), (-13.0, 0.97), (-10.0, 1.0), (10.0, 1.0), (14.0, 0.97), (17.5, 0.90),
-                                  (20.0, 0.80), (21.0, 0.66)], P)
+                                  (20.0, 0.80), (21.0, 0.66)], Pw)
+    # the raised, flat outboard panel with its diagonal upper edge (where SRAM prints the name)
+    loft_outline(body, [(27.0, 7.0), (22.0, 24.0), (12.0, 36.0), (-9.0, 38.0), (-13.0, 20.0), (-14.0, 8.0), (8.0, 5.0)],
+                 [(15.0, 1.0), (21.6, 0.95), (22.8, 0.84)], Pw)
     loft_outline(body, CAL_NOSE, [(-8.5, 0.62), (-7.8, 0.86), (-6.0, 0.97), (-4.0, 1.0), (6.0, 1.0), (8.0, 0.97), (9.6, 0.86), (10.4, 0.62)], P)
     cyl(body, pc + Y * (rotor_y - 0.0185), pc + Y * (rotor_y - 0.0140), 0.0105, 0.0122, seg=40)          # piston bore boss, inboard
-    cyl(body, P(*CAL_PIN, -15.5), P(*CAL_PIN, 19.5), 0.0046, seg=24)                                     # pin lugs
+    cyl(body, P(*CAL_PIN, -9.5), P(*CAL_PIN, 13.5), 0.0058, seg=24)                                      # pin lugs standing proud of the deck
     cyl(body, P(-8.0, 55.0, 3.0), P(-8.0, 61.0, 3.0), 0.0040, 0.0036, seg=24)                            # bleed port cap
     hd = U                                  # the hose leaves straight along the mount face
     b0 = P(32.0, 6.0, 8.0)
     cyl(body, b0 - hd * 0.006, b0 + hd * 0.004, 0.0062, 0.0052, seg=24)                                  # banjo boss
     bo = obj_from_bm(f"Caliper_{label}", body, "brake_caliper")
-    remesh(bo, 0.0007, smooth_iter=6, factor=0.5)
+    remesh(bo, 0.0006, smooth_iter=3, factor=0.5)
     cut = bmesh.new()
     cyl(cut, c + Y * (rotor_y - 0.0024), c + Y * (rotor_y + 0.0024), rotor_r + 0.0020, seg=128)          # rotor slot
-    prism(cut, [(-0.0165, -0.0095), (0.0165, -0.0095), (0.0165, 0.040), (-0.0165, 0.040)], pc, Tg, Rad, Y,
-          rotor_y - 0.0066, rotor_y + 0.0066)                                                            # pad pocket, open on top
+    prism(cut, [(-0.0140, -0.0095), (0.0140, -0.0095), (0.0140, 0.040), (-0.0140, 0.040)], pc, Tg, Rad, Y,
+          rotor_y - 0.0063, rotor_y + 0.0063)                                                            # pad pocket, open on top
     boolean_cut(bo, cut)
-    dec = bo.modifiers.new("Dec", "DECIMATE"); dec.ratio = 0.3
+    dec = bo.modifiers.new("Dec", "DECIMATE"); dec.ratio = 0.22
     apply_mods(bo)
     BIKE.append(bo)
     # pads: steel backing plate with the pin tab, friction block 0.3 mm off the rotor
     plates, blocks, steel = B("BrakePadPlates", "brake_pad_plate"), B("BrakePads", "brake_pad"), B("BrakeSteel", "brake_steel")
-    tab = [(-0.0150, -0.0080), (0.0150, -0.0080), (0.0150, 0.0085), (0.0055, 0.0085), (0.0055, 0.0138), (-0.0055, 0.0138),
-           (-0.0055, 0.0085), (-0.0150, 0.0085)]
-    blk = [(-0.0140, -0.0075), (0.0140, -0.0075), (0.0140, 0.0075), (-0.0140, 0.0075)]
+    tab = [(-0.0130, -0.0080), (0.0130, -0.0080), (0.0130, 0.0085), (0.0055, 0.0085), (0.0055, 0.0138), (-0.0055, 0.0138),
+           (-0.0055, 0.0085), (-0.0130, 0.0085)]
+    blk = [(-0.0122, -0.0075), (0.0122, -0.0075), (0.0122, 0.0075), (-0.0122, 0.0075)]
     for s in (-1, 1):
         y0, y1, y2 = rotor_y + s * 0.0013, rotor_y + s * 0.0043, rotor_y + s * 0.0061
         prism(blocks, blk, pc, Tg, Rad, Y, min(y0, y1), max(y0, y1))
         prism(plates, tab, pc, Tg, Rad, Y, min(y1, y2), max(y1, y2))
     prism(steel, [(-0.0100, 0.0102), (0.0100, 0.0102), (0.0100, 0.0108), (-0.0100, 0.0108)], pc, Tg, Rad, Y,
           rotor_y - 0.0060, rotor_y + 0.0060)                                                            # pad spring
-    cyl(steel, P(*CAL_PIN, -16.5), P(*CAL_PIN, 20.0), 0.0016, seg=12)                                    # pad retention pin
-    cap_screw(B("BoltsBlack", "bolt_black"), P(*CAL_PIN, 19.5), Y, r=0.0036, h=0.0026, flat=0.0016, depth=0.0018, socket="torx")   # its T25 head, outboard
+    cyl(steel, P(*CAL_PIN, -10.5), P(*CAL_PIN, 13.5), 0.0016, seg=12)                                    # pad retention pin
+    cap_screw(B("BoltsBlack", "bolt_black"), P(*CAL_PIN, 13.5), Y, r=0.0036, h=0.0026, flat=0.0016, depth=0.0018, socket="torx")   # its T25 head, outboard
     cyl(steel, P(-8.0, 61.0, 3.0), P(-8.0, 62.2, 3.0), 0.0022, seg=6)                                    # bleed screw
     cyl(steel, b0 + hd * 0.004, b0 + hd * 0.013, 0.0040, seg=6)                                          # hose nut
     cyl(B("Hoses", "gloss_black"), b0 + hd * 0.013, b0 + hd * 0.020, 0.0036, 0.0030, seg=20)
