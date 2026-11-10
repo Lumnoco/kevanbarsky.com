@@ -241,6 +241,10 @@ def annulus(bm, outer, inner, origin, ex, ey, ez, z0, z1):
 def circle2d(r, m, c=(0, 0)):
     return [(c[0] + r * math.cos(TAU * i / m), c[1] + r * math.sin(TAU * i / m)) for i in range(m)]
 
+def capsule2d(r0, r1, L, m=20, x0=0.0):
+    pts = [(x0 + r0 * math.cos(math.pi / 2 + math.pi * k / m), r0 * math.sin(math.pi / 2 + math.pi * k / m)) for k in range(m + 1)]
+    return pts + [(x0 + L + r1 * math.cos(-math.pi / 2 + math.pi * k / m), r1 * math.sin(-math.pi / 2 + math.pi * k / m)) for k in range(m + 1)]
+
 def gear2d(N, rp, d_in=0.0034, d_out=0.0020, per=8):
     pts = []
     for i in range(N * per):
@@ -312,8 +316,9 @@ def rbox(bm, center, size, basis=None, bevel=0.003, segs=3):
     es = list({e for v in vs for e in v.link_edges})
     bmesh.ops.bevel(bm, geom=vs + es, offset=bevel, segments=segs, profile=0.5, affect="EDGES", clamp_overlap=True)
 
-def cap_screw(bm, p, axis, r=0.0035, h=0.0032, flat=0.0015, depth=0.0020, m=24):
-    """Socket-head screw head sitting on p, facing along axis: a round head with a hex socket (flat = across-flats / 2)."""
+def cap_screw(bm, p, axis, r=0.0035, h=0.0032, flat=0.0015, depth=0.0020, m=24, socket="hex"):
+    """Socket-head screw head sitting on p, facing along axis: a round head with a hex socket (flat = across-flats / 2)
+    or, with socket="torx", a six-lobe socket whose lobes reach 1.35 x flat."""
     ax = Vector(axis).normalized()
     ex = ax.orthogonal().normalized()
     ey = ax.cross(ex)
@@ -323,6 +328,10 @@ def cap_screw(bm, p, axis, r=0.0035, h=0.0032, flat=0.0015, depth=0.0020, m=24):
         th = TAU * i / m
         hexo.append((flat / math.cos((th + math.pi / 6) % (math.pi / 3) - math.pi / 6) * math.cos(th),
                      flat / math.cos((th + math.pi / 6) % (math.pi / 3) - math.pi / 6) * math.sin(th)))
+    if socket == "torx":
+        m = 48
+        hexo = [(flat * (1.12 + 0.23 * math.cos(6 * TAU * i / m)) * math.cos(TAU * i / m),
+                 flat * (1.12 + 0.23 * math.cos(6 * TAU * i / m)) * math.sin(TAU * i / m)) for i in range(m)]
     if h > depth:
         cyl(bm, p, p + ax * (h - depth), r, seg=m)
     annulus(bm, circle2d(r, m), hexo, p, ex, ey, ax, h - depth, h)
@@ -615,10 +624,12 @@ def cal_frame(c, label, pad_ang, u_ang):
     Vn = Vector((-math.sin(u_ang), 0, math.cos(u_ang)))
     pc = c + Vector((math.cos(pad_ang), 0, math.sin(pad_ang))) * (ROTOR_D[label] / 2 + 0.0003 - 0.0085)
     return pc - U * 0.0047 - Vn * 0.020, U, Vn, pc
-CAL_F_ANG, CAL_F_U = math.radians(152), math.radians(115)    # pad angle about the axle; mount face runs up the leg's rear face
-# flat-mount pad on the left leg's rear face, meeting the bracket's fork side (8.5 mm behind the caliper mount face)
-_o, _u, _vn, _ = cal_frame(FRONT, "Front", CAL_F_ANG, CAL_F_U)
-rbox(fork_b, _o + _u * 0.002 - _vn * 0.0140 + Y * 0.0552, (0.080, 0.014, 0.012), (_u, Y, _vn), bevel=0.003)
+# Front caliper: SRAM's bracket bolts straight onto the flat rear face of the left leg, so the caliper's mount face is
+# parallel to the leg, one bracket thickness (8.5 mm) behind it, and the pads (20 mm off the mount face) sit on the track.
+CAL_F_U = math.atan2(LD.z, LD.x)
+_nf = leg_depth(0.066 / 0.345) / 2 + 0.0085 + 0.020
+_rp = ROTOR_D["Front"] / 2 + 0.0003 - 0.0085
+CAL_F_ANG = CAL_F_U + math.atan2(_nf, math.sqrt(_rp ** 2 - _nf ** 2))
 fork = obj_from_bm("Fork", fork_b, "paint")
 remesh(fork, VOXEL, 8)
 # blend the legs into the crown: heavy extra smoothing in a band around the joint, fading out above and below it
@@ -647,7 +658,7 @@ lathe(B("Grommets", "rubber"), [(0.0, -0.006), (0.0058, -0.006), (0.0058, 0.0015
 DT_PORT = DT_FRONT - DT_DIR * 0.040 + Y * 0.0240
 DT_PORT_DIR = (DT_DIR * 0.75 + Y * 0.66).normalized()
 lathe(B("Grommets", "rubber"), [(0.0, -0.004), (0.0058, -0.004), (0.0058, 0.0015), (0.0042, 0.0035), (0.0, 0.0035)], DT_PORT, DT_PORT_DIR, 24)
-FORK_EXIT = leg_pt(0.150, -leg_depth(0.150 / 0.345) / 2 + 0.001, tab(LEG_OUT, 0.150) - tab(LEG_W, 0.150))
+FORK_EXIT = leg_pt(0.162, -leg_depth(0.162 / 0.345) / 2 + 0.001, tab(LEG_OUT, 0.162) - tab(LEG_W, 0.162))
 lathe(B("Grommets", "rubber"), [(0.0, -0.002), (0.0045, -0.002), (0.0045, 0.002), (0.0, 0.002)], FORK_EXIT, -LN, 24)
 
 # ============================================================ wheels
@@ -1050,7 +1061,7 @@ def loft_outline(bm, pts, layers, to_world):
             bm.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
     bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
 
-def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False):
+def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False, platform=False):
     """One sculpted black body (voxel-fused and smoothed, then cut for the rotor slot and the pad window), pads, pad
     spring, retention pin, bleed port, banjo and hose. Returns the hose start and its direction. bracket=True adds
     SRAM's long front bracket between the caliper and the fork."""
@@ -1061,13 +1072,14 @@ def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False):
     def P(u, v, w=0.0):                     # mount-frame mm -> world; w is across the rotor, outboard positive
         return o + U * (u / 1000) + Vn * (v / 1000) + Y * (rotor_y + w / 1000)
     body = bmesh.new()
-    loft_outline(body, CAL_MAIN, [(-16.5, 0.78), (-15.0, 0.92), (-12.0, 1.0), (12.0, 1.0), (16.5, 0.95), (19.5, 0.86), (21.0, 0.70)], P)
-    loft_outline(body, CAL_NOSE, [(-10.5, 0.80), (-8.5, 1.0), (10.5, 1.0), (12.5, 0.80)], P)
+    loft_outline(body, CAL_MAIN, [(-16.5, 0.74), (-15.5, 0.88), (-13.0, 0.97), (-10.0, 1.0), (10.0, 1.0), (14.0, 0.97), (17.5, 0.90),
+                                  (20.0, 0.80), (21.0, 0.66)], P)
+    loft_outline(body, CAL_NOSE, [(-8.5, 0.62), (-7.8, 0.86), (-6.0, 0.97), (-4.0, 1.0), (6.0, 1.0), (8.0, 0.97), (9.6, 0.86), (10.4, 0.62)], P)
     cyl(body, pc + Y * (rotor_y - 0.0185), pc + Y * (rotor_y - 0.0140), 0.0105, 0.0122, seg=40)          # piston bore boss, inboard
     cyl(body, P(*CAL_PIN, -15.5), P(*CAL_PIN, 19.5), 0.0046, seg=24)                                     # pin lugs
     cyl(body, P(-8.0, 55.0, 3.0), P(-8.0, 61.0, 3.0), 0.0040, 0.0036, seg=24)                            # bleed port cap
-    hd = (U * 0.95 - Vn * 0.30).normalized()
-    b0 = P(32.0, 6.0, 1.0)
+    hd = U                                  # the hose leaves straight along the mount face
+    b0 = P(32.0, 6.0, 8.0)
     cyl(body, b0 - hd * 0.006, b0 + hd * 0.004, 0.0062, 0.0052, seg=24)                                  # banjo boss
     bo = obj_from_bm(f"Caliper_{label}", body, "brake_caliper")
     remesh(bo, 0.0007, smooth_iter=6, factor=0.5)
@@ -1091,19 +1103,28 @@ def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False):
     prism(steel, [(-0.0100, 0.0102), (0.0100, 0.0102), (0.0100, 0.0108), (-0.0100, 0.0108)], pc, Tg, Rad, Y,
           rotor_y - 0.0060, rotor_y + 0.0060)                                                            # pad spring
     cyl(steel, P(*CAL_PIN, -16.5), P(*CAL_PIN, 20.0), 0.0016, seg=12)                                    # pad retention pin
-    cyl(steel, P(*CAL_PIN, 19.5), P(*CAL_PIN, 22.0), 0.0032, seg=6)                                      # its hex head, outboard
+    cap_screw(B("BoltsBlack", "bolt_black"), P(*CAL_PIN, 19.5), Y, r=0.0036, h=0.0026, flat=0.0016, depth=0.0018, socket="torx")   # its T25 head, outboard
     cyl(steel, P(-8.0, 61.0, 3.0), P(-8.0, 62.2, 3.0), 0.0022, seg=6)                                    # bleed screw
     cyl(steel, b0 + hd * 0.004, b0 + hd * 0.013, 0.0040, seg=6)                                          # hose nut
     cyl(B("Hoses", "gloss_black"), b0 + hd * 0.013, b0 + hd * 0.020, 0.0036, 0.0030, seg=20)
     if bracket:                             # SRAM's long front bracket: bolted to the caliper feet, and to the fork at both ends
         rbox(B("BrakeAdapter", "brake_adapter"), P(2.0, -4.25, 11), (0.086, 0.014, 0.0085), (U, Y, Vn), bevel=0.0015)
         for k in (-1, 1):
-            cap_screw(steel, P(2.0 + 37 * k, -0.2, 11), Vn, r=0.0040, h=0.0032, flat=0.0020)
+            cap_screw(B("BoltsBlack", "bolt_black"), P(2.0 + 37 * k, -0.2, 11), Vn, r=0.0040, h=0.0032, flat=0.0017, socket="torx")
+    if platform:                            # rear: frame's flat-mount boss on the chainstay, bolts up through it from below
+        rbox(B("BrakeMountRear", "paint"), P(0.0, -3.4, 15.0), (0.050, 0.026, 0.0068), (U, Y, Vn), bevel=0.002)
+        for k in (-1, 1):
+            cap_screw(B("BoltsBlack", "bolt_black"), P(17 * k, -6.8, 11), -Vn, r=0.0040, h=0.0032, flat=0.0017, socket="torx")
     return b0 + hd * 0.020, hd
 
 cf, cf_h = caliper(FRONT, 0.0442, "Front", CAL_F_ANG, CAL_F_U, bracket=True)
-# rear: the mount face is the chainstay top, 2 mm below the axle and level, so the pad centre sits 18 mm above the axle
-cr, cr_h = caliper(REAR, 0.0512, "Rear", math.asin(0.018 / (ROTOR_D["Rear"] / 2 + 0.0003 - 0.0085)), 0.0)
+# rear: the caliper stands on top of the left chainstay just ahead of the axle, inside the rear triangle, hose end forward
+_c0 = Vector((REAR.x + 0.024, 0, REAR.z - 0.005))                       # chainstay centreline at the dropout
+_sd = (Vector((CS_CTRL[-2][0], 0, CS_CTRL[-2][1])) - _c0).normalized()   # along the stay, forward
+CAL_R_U = math.atan2(_sd.z, _sd.x)
+_nr = (_c0 - REAR).dot(Vector((-_sd.z, 0, _sd.x))) + 0.0125 + 0.020     # stay top (half-height 12.5 mm) plus 20 mm to the pads
+_rp = ROTOR_D["Rear"] / 2 + 0.0003 - 0.0085
+cr, cr_h = caliper(REAR, 0.0512, "Rear", CAL_R_U + math.atan2(_nr, math.sqrt(_rp ** 2 - _nr ** 2)), CAL_R_U, platform=True)
 
 # ============================================================ drivetrain (Force XPLR 42t / 170 mm, X0 T-Type 10-52, X0 T-Type derailleur)
 log("drivetrain")
@@ -1180,25 +1201,26 @@ for i in range(0, RING_N, 2):
     tooth = [ring_prof[(j0 + k) % len(ring_prof)] for k in range(per_t + 4)]
     tooth = tooth + list(reversed(under(tooth, ring_rp - 0.0055)))
     prism(B("Chainring", "anod_black"), tooth, BB, EX, EZ, Y, CHAIN_Y - 0.0015, CHAIN_Y + 0.0015)
-# four-arm direct-mount carrier, like the Force XPLR ring in the photo
-ca = B("ChainringArms", "anod_black")
+# Direct-mount spider of the Rival XPLR ring, from SRAM's drive-side photo: four broad arms in an X about the crank
+# arm, each tapering out to the tooth band with a slot along it, on a round hub. Proportions by eye from the photo.
+sp_b = bmesh.new()
+sp_cut = bmesh.new()
 for i in range(4):
-    a0 = TAU * i / 4 + math.radians(20)
-    cl = [(0.024 + (ring_rp - 0.034) * u, a0 + 0.30 * u) for u in [j / 10 for j in range(11)]]
-    wd = lambda u: 0.0175 - 0.008 * u
-    left = [(r * math.cos(a) - wd(k / 10) * math.sin(a), r * math.sin(a) + wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
-    right = [(r * math.cos(a) + wd(k / 10) * math.sin(a), r * math.sin(a) - wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
-    prism(ca, right + list(reversed(left)), BB, EX, EZ, Y, CHAIN_Y - 0.0055, CHAIN_Y - 0.0005)
-lathe(ca, [(0.010, CHAIN_Y - 0.010), (0.0265, CHAIN_Y - 0.010), (0.0265, CHAIN_Y - 0.002), (0.010, CHAIN_Y - 0.002)], BB, Y, 64)
+    a0 = math.radians(-8 + 45) + TAU * i / 4
+    e_r, e_t = Vector((math.cos(a0), 0, math.sin(a0))), Vector((-math.sin(a0), 0, math.cos(a0)))
+    prism(sp_b, [(0.012, -0.0150), (ring_rp - 0.012, -0.0100), (ring_rp - 0.012, 0.0100), (0.012, 0.0150)], BB, e_r, e_t, Y,
+          CHAIN_Y - 0.0050, CHAIN_Y - 0.0006)
+    prism(sp_cut, capsule2d(0.0030, 0.0030, 0.021, x0=ring_rp - 0.041), BB, e_r, e_t, Y, CHAIN_Y - 0.01, CHAIN_Y + 0.01)
+cyl(sp_b, BB + Y * (CHAIN_Y - 0.0075), BB + Y * (CHAIN_Y - 0.0006), 0.0270, seg=64)
+sp_o = obj_from_bm("ChainringArms", sp_b, "anod_black")
+boolean_cut(sp_o, sp_cut)
+BIKE.append(sp_o)
 
 CRANK = 0.170
 # SRAM Rival XPLR (FC-RIV-1W-E1) arms, from SRAM's drive-side photo (reference/stigmata/crank, 0.30 mm/px): a flat black
 # alloy arm 39 mm across at the spindle tapering to 25 mm at the pedal eye, chamfered edges, a 44 x 14 mm window
 # through it next to the spindle, an open 9/16" pedal eye, and a silver self-extracting bolt cap with an 8 mm hex.
 # Thickness (13.5 mm) is an estimate from the 3/4 photo.
-def capsule2d(r0, r1, L, m=20, x0=0.0):
-    pts = [(x0 + r0 * math.cos(math.pi / 2 + math.pi * k / m), r0 * math.sin(math.pi / 2 + math.pi * k / m)) for k in range(m + 1)]
-    return pts + [(x0 + L + r1 * math.cos(-math.pi / 2 + math.pi * k / m), r1 * math.sin(-math.pi / 2 + math.pi * k / m)) for k in range(m + 1)]
 cr_b = B("Cranks", "crank_black")
 for s, ang in ((-1, math.radians(-8)), (1, math.radians(172))):
     d = Vector((math.cos(ang), 0, math.sin(ang)))
@@ -1219,7 +1241,12 @@ for s, ang in ((-1, math.radians(-8)), (1, math.radians(172))):
             arm.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
     arm.faces.new(list(reversed(rings[0]))); arm.faces.new(rings[-1])
     cut = bmesh.new()
-    prism(cut, capsule2d(0.0070, 0.0070, 0.030, x0=0.0412), org, a_x, a_y, a_z, -0.02, 0.02)      # window by the spindle
+    # window by the spindle: round toward the spindle, drawn out to a blunt point toward the pedal, with a shallow
+    # recess round it on the outer face
+    win = [(0.0425 + 0.0088 * math.cos(math.pi / 2 + math.pi * k / 16), 0.0088 * math.sin(math.pi / 2 + math.pi * k / 16)) for k in range(17)]
+    win += [(0.0640, -0.0088), (0.0760, -0.0030), (0.0780, 0.0), (0.0760, 0.0030), (0.0640, 0.0088)]
+    prism(cut, win, org, a_x, a_y, a_z, -0.02, 0.02)
+    prism(cut, [(0.0425 + (u - 0.0425) * 1.16 + 0.0012, v * 1.22) for u, v in win], org, a_x, a_y, a_z, 0.0052, 0.02)
     cyl(cut, end - a_z * 0.02, end + a_z * 0.02, 0.0071, seg=32)                                  # pedal eye
     ao = obj_from_bm("_arm", arm, None)
     boolean_cut(ao, cut)
@@ -1309,14 +1336,16 @@ for k in range(NL):
     ex = (p1 - p0).normalized()
     ey = Y.cross(ex).normalized()
     inner = k % 2 == 0
-    r = 0.0043 if inner else 0.0040
-    lo, hi = (0.0028, 0.0037) if inner else (0.0039, 0.0048)
+    # 12-speed chain: 1/2" pitch, 7.65 mm rollers, 2.18 mm between the inner plates, 5.25 mm over the outer plates,
+    # plates about 0.75 mm thick and 8.3 / 7.6 mm tall (bikegremlin's chain standards table; SRAM lists 5.25 mm)
+    r = 0.00415 if inner else 0.0038
+    lo, hi = (0.00109, 0.00185) if inner else (0.00187, 0.002625)
     out2 = hourglass((p1 - p0).length, r, 0.0030 if inner else 0.0028)
     for s in (-1, 1):
         z0, z1 = (lo, hi) if s > 0 else (-hi, -lo)
         prism(plates, out2, p0, ex, ey, Y, z0, z1)
-    cyl(rollers, p0 + Y * -0.0028, p0 + Y * 0.0028, 0.0039, seg=14)
-    cyl(rollers, p0 + Y * -0.0052, p0 + Y * 0.0052, 0.0018, seg=10)
+    cyl(rollers, p0 + Y * -0.00109, p0 + Y * 0.00109, 0.003825, seg=14)
+    cyl(rollers, p0 + Y * -0.00275, p0 + Y * 0.00275, 0.0018, seg=10)
 log("chain links", NL)
 
 # X0 T-Type, from the Santa Cruz side photo plus SRAM's manual CAD views: a tall hanger arm hugging the
@@ -1681,7 +1710,7 @@ sweep(hose, [Vector((0.490, 0.060, 0.636)), Vector((0.528, 0.040, 0.632)), Vecto
              Vector((0.556, -0.002, 0.562)), Vector((0.548, 0.012, 0.522)), Vector((0.524, 0.032, 0.492)),
              FORK_PORT + PORT_DIR * 0.028, FORK_PORT - PORT_DIR * 0.003],
       lambda t: (0.0026, 0.0026, 2.0), n=90, ring=12)
-sweep(hose, [FORK_EXIT + LN * 0.002, FORK_EXIT - LN * 0.010 - LD * 0.012, cf + cf_h * 0.018, cf - cf_h * 0.002],
+sweep(hose, [cf - cf_h * 0.002, cf + cf_h * 0.016, FORK_EXIT - LN * 0.008 - LD * 0.014, FORK_EXIT + LN * 0.002],   # straight up from the caliper into the leg
       lambda t: (0.0026, 0.0026, 2.0), n=40, ring=12)
 # rear (right lever): out of the tape on the right, across in front of the head tube but behind the front hose,
 # into the left side of the down tube
@@ -1776,6 +1805,10 @@ select_bike()
 full = os.path.join(MASTER, "gravel-bike-full.glb")
 bpy.ops.export_scene.gltf(filepath=full, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
 log("exported", full, os.path.getsize(full) // 1_000_000, "MB")
+USD = arg("--usd", "")       # optional full-resolution USD/USDZ of the bike alone (e.g. blender/master/gravel-bike-full.usdz)
+if USD:
+    bpy.ops.wm.usd_export(filepath=os.path.abspath(USD), selected_objects_only=True, export_materials=True)
+    log("exported", USD, os.path.getsize(USD) // 1_000_000, "MB")
 
 # ============================================================ studio + renders
 def studio():
