@@ -1,6 +1,6 @@
 # Bike model handoff
 
-Last updated 2026-11-10 (brakes). This file holds the current state only; rewrite it, don't append.
+Last updated 2026-11-10 (review and merge of levers, frame fit and brakes). This file holds the current state only; rewrite it, don't append.
 
 ## Goal
 
@@ -8,12 +8,12 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 
 - **Frame:** size L geometry from Santa Cruz's chart. Paint is Gloss Purple Granite.
 - **Fork:** rigid carbon, axle-to-crown 430 mm, offset 45 mm.
-- **Parts:** Force AXS shift/brake levers, SRAM Rival eTap AXS D1 flat-mount calipers, SRAM HS2 centre-lock rotors (180 mm front, 160 mm rear), X0 T-Type 10-52 cassette (XS-1295) and derailleur, 42T ring with 170 mm cranks, Selle Italia SLR Boost saddle, Zipp bar and 70 mm stem, Reverb AXS dropper.
+- **Parts:** SRAM Rival eTap AXS HRD shift/brake levers (ED-RIV-D1), SRAM Rival eTap AXS D1 flat-mount calipers, SRAM HS2 centre-lock rotors (180 mm front, 160 mm rear), X0 T-Type 10-52 cassette (XS-1295) and derailleur, 42T ring with 170 mm cranks, Selle Italia SLR Boost saddle, Zipp bar and 70 mm stem, Reverb AXS dropper.
 - **Kevan's direction (2026-11-09):** model every component as accurately as possible from manufacturer images and docs found online; don't stop after the derailleur.
 
 ## Where things are
 
-- **Branch:** `bike-sculpt-wip`, pushed. Not merged to main (needs Kevan's OK). Main has the older v4 model (a38296f).
+- **Branch:** `bike-sculpt-wip`, pushed (7146eac holds levers, frame fit and brakes together; the side branches are merged and deleted). Not merged to main (needs Kevan's OK). Main has the older v4 model (a38296f).
 - **Build script:** `blender/gravel_bike.py`.
   - Full build: `blender -b -P blender/gravel_bike.py -- --renders blender/renders` (about 5 minutes).
   - `--views a,b` renders only those views and skips the web export. Derailleur views: `derailleur`, `rd_front34`, `rd_rear`; drivetrain: `drivetrain`.
@@ -24,7 +24,7 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
   - `frame-only/`: Santa Cruz frameset photos (MY26/27, 3200 px, 0.659 mm/px), UDH hanger, chainstay protector. The black UDH hanger in these photos is removed on Kevan's bike (the X0 full-mount replaces it), so it isn't modelled.
   - `derailleur/`: SRAM studio shot plus `bc/` (outer, inner and rear-3/4 photos from bike-components.de).
   - `cassette/`: XS-1295 photos (front, 3/4, back, side) from bike-components.de.
-  - `sram-manual/`: service-manual CAD views (cage, top plate, bolts and torques). `lever/`: Force lever photos and exploded views.
+  - `sram-manual/`: service-manual CAD views (cage, top plate, bolts and torques). `lever/`: lever photos and exploded views; `lever/sram-rival-d1/`: SRAM's four Rival lever product images. `rotor/`, `caliper/`: SRAM HS2 and Rival D1 caliper product images.
 
 ## Current approach (2026-11-09): scan-based parts
 
@@ -35,7 +35,15 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
   - The cage and pulleys stay parametric in `gravel_bike.py` (the scanned cage is fused with the chain), from outlines and depths measured on the scan: upper pulley (-69.7, -134.7) mm from the axle, lower (-25.1, -213.6), pivot (-28, -117); outer plate y -55.5..-52.5, inner -40.5..-38.0.
   - Working file with the aligned scan: `blender/master/scanwork.blend` (gitignored, scene "ScanWork").
 - The subdivision-retopology attempt failed: a thin scan shell, once thickened, tears itself when shrinkwrapped. Watertight voxel remesh plus smoothing worked instead.
-- **Not done yet:** brake lever (full scan ready, 83k triangles); cleaner materials (some silver speckle from scan reflections); the cassette, chainring and everything else are still the scripted versions.
+- **Brake/shift levers (KEV-408, merged 2026-11-10): modelled clean, scan is the ruler only.** `blender/lever.py` draws the hood, body, blade and paddle as smooth lofts in the lever's own frame (x forward, y outboard, z up, mm) and places them with the frame fitted to the scan (rolled 21.8 degrees outboard, yawed 2.2). The right lever is the mirror.
+  - Sources: side outlines from the silhouette of SRAM's side photo registered to the scan's side silhouette (6.6 px/mm, IoU 0.87); hood and body widths from the scan. Blade and paddle widths/thicknesses, the blade pivot and the paddle hinge are estimates.
+  - Hood: a sleeve 0.6 mm outside the envelope, cut open along the hem so the body shows at the front, with SRAM's diagonal grip ribs as low ridges. About 13.6k triangles per lever (the scan-cut version was 67k).
+  - Tools: `blender/tools/lever_scan_prep.py <usdz> <dir>` puts the scan in bike coordinates (`lever_scan.npz` plus four pictures); `blender/tools/lever_check.py <npz> <dir>` builds the lever alone in ~5 s, prints scan-to-model distances and renders check views, including a pull pose.
+  - Shift lever (`ShiftPaddle_L/R`, per SRAM's service manual picture, `reference/stigmata/lever/manual-shift-lever.png`): a separate full-length lever. Its arm nests in a 3.2 mm channel in the back of the brake blade, from a hinge under the hood down to the paddle plate, which stands 1.6 mm clear behind the blade's rear edge.
+  - Articulation: blade and shift lever objects carry the lever frame as their rotation. Blade: rotate about local Y at its origin, positive pulls toward the bar (both sides). Shift lever (child of the blade, so it follows under braking): about local X at its top, `lever.SHIFT_DEG` (about 3.3 degrees = 4 mm inboard at the paddle, per Kevan: it only presses a button); negative on the left lever, positive on the right.
+  - The scan-cut parts (`lever_scan_parts.blend`, `make_lever_parts.py`) are deleted; they are in git history (14837df, 41e9684).
+  - The bar bend and drop in `BAR_SIDE` follow the scanned bar (44 cm c-c at the hoods; scanned drop ~97 mm and reach ~55 mm, less than Zipp's listed 115/70: needs a tape-measure check).
+- **Not done yet:** lever materials (hood is too light a grey, the blade is silver where SRAM's is gloss dark grey; hood ribs are thin ridges, SRAM's are wide bands); cleaner derailleur materials; the cassette, chainring and everything else are still the scripted versions.
 
 ## Wheels and tyres (2026-11-09)
 
@@ -44,10 +52,26 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 - **Tyres:** Silca Protocol RCG-1 700x50, about 50 mm wide, crown radius 0.3590, `WHEEL_R` 0.3600 (about 720 mm outside diameter). Tan sidewall (`TAN_COLOR` `9a7347`, eyeballed) with black bead band and shoulder as separate meshes (`Tire_*` black, `TireWall_*` tan). Tread: five columns of chevrons plus ramped shoulder blocks, tips forward at the top of the tyre; the pitches (360 rows, 180 shoulder blocks) are guesses, not counted from photos. Silca photos are in `reference/stigmata/tyre/` (gitignored).
 - **Materials:** `wheel_*` entries with physically sane values; textures are baked by the build with numpy to `blender/textures/` (6 PNGs, about 780 kB) and pack into the glb. UVs: tyre and rim wrap around the wheel, rotor band is planar. The web decimation skips `Tire*` and `Rim_*` objects.
 - **Verified:** build runs; Cycles views `hub_rear`, `hub_front`, `wheels`, `tread`, `rear_view`; `gltf-transform inspect` lists all 12 `Wheel_*` materials with normal and metallicRoughness textures and the clearcoat and specular extensions; the web glb (2.8 MB, was 1.3) loads and looks right in a local three.js page (Draco, RoomEnvironment).
-- **Frame fit (2026-11-10, KEV-414, branch `bike-frame-fit`):** chainstays are now a 12 mm plate between tyre and 42T ring, the seat tube has a tyre scallop (`TYRE_ENV`, `TYRE_CLEAR` 6 mm), seat stays moved out 3 mm. Measured on the build: rear tyre clears the frame by 5.6 mm or more everywhere, chainring to stay 3.2 mm. Fork: one-piece crown, legs 118 mm outside at the top with a 68 mm gap (lateral widths are estimates, no front-on photo; Kevan to measure crown width, gap at tyre, dropout width), `LOWER_STACK` 3.6 mm levels the axles (wheelbase 1080.1). Not done: rear dropout faces are still at +/-74.5 mm (should be 71; tied to the derailleur scan alignment); the fork's flat-mount pad and hose port were left where they were for the brakes work (KEV-410) to place.
+- **Frame fit (2026-11-10, KEV-414, merged):** chainstays are now a 12 mm plate between tyre and 42T ring, the seat tube has a tyre scallop (`TYRE_ENV`, `TYRE_CLEAR` 6 mm), seat stays moved out 3 mm. Measured on the build: rear tyre clears the frame by 5.6 mm or more everywhere, chainring to stay 3.2 mm. Fork: one-piece crown, legs 118 mm outside at the top with a 68 mm gap (lateral widths are estimates, no front-on photo; Kevan to measure crown width, gap at tyre, dropout width), `LOWER_STACK` 3.6 mm levels the axles (wheelbase 1080.1). Not done: rear dropout faces are still at +/-74.5 mm (should be 71; tied to the derailleur scan alignment); the fork legs moved inboard about 3 mm after the brakes' flat-mount pad was placed, so the pad-to-leg joint needs re-placing in the brake rework (UNVERIFIED fit, `brake_front_back`).
 - **Not done:** hub close-up from the non-disc side is hidden by the cassette on the rear.
 
-## Brakes (2026-11-10, KEV-410)
+## Brakes (2026-11-10, KEV-410): built, NOT accepted, needs rework
+
+**Review 2026-11-10 (Kevan and a side-by-side with SRAM's photos): the rotor and caliper shapes do not match the sources.** Sizes, placement, pads, materials, views and the function structure below are sound and reusable; the outlines are not.
+
+- **Rotor vs `rotor/hs2-160-cl.png`, `hs2-180-cl.png`:**
+  - Outer edge is modelled as a plain circle. SRAM's is stepped: it drops inward in a notch wherever a slot runs out through the edge, giving a saw-tooth outline.
+  - The six steel arms are modelled as thin straight strips. SRAM's are broad, curved, and flare smoothly into the track with large fillets, leaving rounded triangular windows.
+  - The black recessed blades are straight strips; SRAM's are wide swept fins that fill most of each window.
+  - Slots are one length on an even pitch; SRAM's alternate long and short and sit at two radii.
+  - The band renders flat white in Cycles; it should read as brushed steel.
+- **Caliper vs `caliper/rival-d1-*`:**
+  - The body is one 2D outline extruded 35 mm with a scaled copy as a "facet", so it reads as a box. SRAM's is a sculpted casting: sloped and crowned faces, a waist, two rounded mount bosses, a cylindrical piston bulge on the inboard side.
+  - The banjo and hose leave the top of the body pointing up the fork leg in SRAM's photos; the model's leaves the end.
+  - The pad window, pad-pin boss and hex-head pin are far simpler than the photos.
+- **How to redo it (lesson from this attempt):** a single traced side outline is not enough for these parts. Trace from the real pixels, not by eye: threshold the rotor PNG's alpha channel into outer edge, windows and slots, and build the band from those contours. For the caliper, build it as a lofted or subdivision-sculpted body checked against both the side and 3/4 photos (camera matched with fSpy), then compare overlays (`blender/tools/overlay_ref.py`) before calling it done. Done means an overlay on the SRAM photo, not "the build ran".
+
+What was built:
 
 Spec: `blender/specs/brakes-pbr-handoff.md`. References (gitignored): `reference/stigmata/rotor/` (SRAM HS2 160 and 180 mm photos), `reference/stigmata/caliper/` (SRAM Rival D1 caliper with short and long bracket, side and 3/4).
 
@@ -66,9 +90,9 @@ Spec: `blender/specs/brakes-pbr-handoff.md`. References (gitignored): `reference
 
 ## Verified vs not
 
-- **Verified:** full build runs; Cycles renders `derailleur`, `drivetrain`, `three_quarter` show the scanned parts in place with the chain routed through both pulleys.
-- **Unverified:** link/knuckle pivot positions (needed only for the shift animation); the web glb in three.js.
+- **Verified 2026-11-10 on the merged branch (7146eac):** full build and web export run (`objects 73 triangles 2772368`, `exported web public/models/gravel-bike.glb 2.9 MB`, axles both at 76.0 mm, wheelbase 1080.1); Cycles renders at 32 samples of every default view plus `lv_*` were looked at: levers read as Rival eTap AXS next to SRAM's photos, rear tyre clears the seat tube and stays, one-piece fork crown, chain routed through both pulleys.
+- **Unverified:** the merged web glb in three.js (each part was checked there separately before the merge, not together); lever articulation in the glb; blade and paddle widths (estimates); fork lateral widths (estimates); front caliper pad-to-fork joint after the fork legs moved; link/knuckle pivot positions.
 
 ## Next action
 
-Start a fresh session in `~/Developer/kevanbarsky.com` on `bike-sculpt-wip`, read this file, and do the brake lever the same way (scan-full/lever-full.usdz). Kevan decides when to merge to main and when to wire the model into the site hero.
+Rework the rotor and caliper geometry against SRAM's photos (see the review list under Brakes), in a fresh session on `bike-sculpt-wip`, with the strongest model available: the first attempt followed the spec but could not match shape from photos. Keep `ROTOR_D`, `cal_frame()`, the pads, the `brake_*` materials and the views; replace the outlines inside `rotor()` and the body in `caliper()`. Kevan decides when to merge to main and when to wire the model into the site hero.
