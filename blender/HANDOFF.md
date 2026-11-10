@@ -45,6 +45,7 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 - **Materials:** `wheel_*` entries with physically sane values; textures are baked by the build with numpy to `blender/textures/` (6 PNGs, about 780 kB) and pack into the glb. UVs: tyre and rim wrap around the wheel, rotor band is planar. The web decimation skips `Tire*` and `Rim_*` objects.
 - **Verified:** build runs; Cycles views `hub_rear`, `hub_front`, `wheels`, `tread`, `rear_view`; `gltf-transform inspect` lists all 12 `Wheel_*` materials with normal and metallicRoughness textures and the clearcoat and specular extensions; the web glb (2.8 MB, was 1.3) loads and looks right in a local three.js page (Draco, RoomEnvironment).
 - **OPEN, needs Kevan:** the 50 mm tyre now touches the frame's fused fillet near the bottom bracket (about 0 mm; the old 45 mm tyre had 4 mm). Fork and stays have 14 to 15 mm. I did not move frame tubes. Options: accept (the real frame clears 700x50), run a 48 mm tyre, or reshape that fillet.
+- **Rotors:** SRAM HS2 160 mm centre-lock, rebuilt from SRAM's product photo (`reference/stigmata/rotor/`, gitignored): 2.0 mm track with wavy edge, 24 slanted slots, 3 small holes, 6 swept painted arms, hex carrier with rivets. Outline traced by eye, so tilt and arm shape are approximate; Cycles-checked, not three.js-checked.
 - **Not done:** thin-film heat tint on the rotor; hub close-up from the non-disc side is hidden by the cassette on the rear.
 
 

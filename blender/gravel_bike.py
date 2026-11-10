@@ -638,8 +638,8 @@ M["wheel_nipple"] = mat("Wheel_Nipple", "3a3a3c", 1.0, 0.30)
 M["wheel_hub"] = mat("Wheel_HubAnodised", HUB_COLOR, 1.0, 0.22)
 M["wheel_axle"] = mat("Wheel_AxleAlloy", "c8c8c8", 1.0, 0.22)
 M["wheel_hole"] = mat("Wheel_HubHole", "0a0a0a", 0.0, 0.6)
-M["wheel_rotor_band"] = wheel_mat("Wheel_RotorBand", "b4b4b6", 1.0, 0.30, mr=WT["rotor_mr"])
-M["wheel_rotor_arm"] = mat("Wheel_RotorArm", "2e2e30", 1.0, 0.35)
+M["wheel_rotor_band"] = wheel_mat("Wheel_RotorBand", "b8b8ba", 1.0, 0.30, mr=WT["rotor_mr"])
+M["wheel_rotor_arm"] = mat("Wheel_RotorArm", "26262a", 0.0, 0.42, spec=0.4)    # thermal-dissipating black paint
 M["wheel_valve"] = mat("Wheel_Valve", "c0c0c0", 1.0, 0.25)
 M["wheel_valve_cap"] = mat("Wheel_ValveCap", "c4161c", 0.0, 0.40)
 
@@ -825,16 +825,38 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
             cyl(sp, ph - d * 0.0035, ph - d * 0.0015, 0.0022, seg=10)
             cyl(nip, pr - d * 0.013, pr + d * 0.001, 0.0016, seg=10)
             cyl(holes, ph - Y * 0.0012, ph + Y * 0.0012, 0.0024, seg=12)    # chamfered spoke hole in the flange
-    # rotor: braking band with holes, curved arms, centre-lock carrier
+    # rotor: SRAM HS2 160 mm centre-lock (2.0 mm stainless track, wavy outer edge, slanted slots + 3 small round
+    # holes, 6 swept painted arms, hex carrier with rivets). Outline traced by eye from SRAM's product photo.
+    ex_, ez_ = Vector((1, 0, 0)), Vector((0, 0, 1))
+    def img2xz(u_, v_):             # SRAM's photo is mirrored relative to our +Y-side view
+        return (-u_, v_)
     rb = bmesh.new()
-    annulus(rb, circle2d(0.080, 160), circle2d(0.0605, 160), c, Vector((1, 0, 0)), Vector((0, 0, 1)), Y,
-            rotor_y - 0.0009, rotor_y + 0.0009)
+    outer = [(0.0792 + 0.0008 * math.cos(6 * TAU * i / 160 + 0.4)) * Vector((math.cos(TAU * i / 160), math.sin(TAU * i / 160), 0))
+             for i in range(160)]
+    annulus(rb, [(v.x, v.y) for v in outer], circle2d(0.0585, 160), c, ex_, ez_, Y,
+            rotor_y - 0.0010, rotor_y + 0.0010)
     cut = bmesh.new()
-    for i in range(48):
-        a = TAU * i / 48
-        r = (0.0665, 0.0715, 0.0760)[i % 3]
-        p = c + Vector((r * math.cos(a), 0, r * math.sin(a)))
-        cyl(cut, p + Y * (rotor_y - 0.004), p + Y * (rotor_y + 0.004), 0.0021, seg=12)
+    NSLOT = 24
+    for i in range(NSLOT):
+        a_ = TAU * (i + 0.5) / NSLOT
+        r_c = 0.0715
+        ang = a_ + math.radians(52)                     # slot axis tilted from radial
+        cu, cv = r_c * math.cos(a_), r_c * math.sin(a_)
+        L, W = 0.0050, 0.00135
+        du, dv = math.cos(ang), math.sin(ang)
+        pts = []
+        for k in range(9):                              # capsule outline
+            t = math.pi * k / 8
+            pts.append((L * du - 0 + W * math.cos(t + ang - math.pi / 2) , L * dv + W * math.sin(t + ang - math.pi / 2)))
+        for k in range(9):
+            t = math.pi * k / 8
+            pts.append((-L * du + W * math.cos(t + ang + math.pi / 2), -L * dv + W * math.sin(t + ang + math.pi / 2)))
+        pts = [img2xz(cu + pu, cv + pv) for pu, pv in pts]
+        prism(cut, pts, c, ex_, ez_, Y, rotor_y - 0.004, rotor_y + 0.004)
+    for a_deg in (38, 163, 292):                        # three small round holes
+        a_ = math.radians(a_deg)
+        px, pz = img2xz(0.0735 * math.cos(a_), 0.0735 * math.sin(a_))
+        cyl(cut, c + Vector((px, rotor_y - 0.004, pz)), c + Vector((px, rotor_y + 0.004, pz)), 0.0017, seg=12)
     band = obj_from_bm(f"RotorBand_{label}", rb, "wheel_rotor_band")
     boolean_cut(band, cut)
     planar_uv_obj(band, c, 0.082)
@@ -843,18 +865,19 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
     rv = B("Bolts", "alloy")
     for i in range(6):
         base = TAU * i / 6
-        cl = [(0.026 + 0.039 * u, base + 0.36 * u) for u in [j / 10 for j in range(11)]]
-        wd = lambda u: 0.0062 - 0.0020 * u
+        cl = [(0.030 + 0.031 * u, base + 0.42 * u) for u in [j / 10 for j in range(11)]]
+        wd = lambda u: 0.0042 + 0.0048 * u              # arms flare toward the track
         left = [(r * math.cos(a) + wd(k / 10) * -math.sin(a), r * math.sin(a) + wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
         right = [(r * math.cos(a) - wd(k / 10) * -math.sin(a), r * math.sin(a) - wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
-        prism(arms, right + list(reversed(left)), c, Vector((1, 0, 0)), Vector((0, 0, 1)), Y, rotor_y - 0.0012, rotor_y + 0.0012)
-        r_, a_ = cl[-1]
-        q = c + Vector((r_ * math.cos(a_), 0, r_ * math.sin(a_)))
-        cyl(rv, q + Y * (rotor_y - 0.0016), q + Y * (rotor_y + 0.0016), 0.0024, seg=12)
-    lathe(B(f"Lockring_{label}", "wheel_rotor_arm"), [(0.0155, 0.0), (0.0205, 0.0), (0.0205, 0.0035), (0.0180, 0.0045), (0.0155, 0.0045)],
-          c + Y * (rotor_y + 0.0015), Y, 24)
-    annulus(B(f"RotorCarrier_{label}", "wheel_rotor_arm"), circle2d(0.029, 64), circle2d(0.0175, 64), c,
-            Vector((1, 0, 0)), Vector((0, 0, 1)), Y, rotor_y - 0.0025, rotor_y + 0.0015)
+        prism(arms, right + list(reversed(left)), c, ex_, ez_, Y, rotor_y - 0.0011, rotor_y + 0.0011)
+    # hex carrier plate (corners 34 mm out) with a rivet at each corner, centre-lock ring and lockring
+    hexo = [(0.0340 * math.cos(TAU * k / 6 + math.pi / 2), 0.0340 * math.sin(TAU * k / 6 + math.pi / 2)) for k in range(6)]
+    annulus(B(f"RotorCarrier_{label}", "wheel_rotor_arm"), hexo, circle2d(0.0175, 64), c, ex_, ez_, Y,
+            rotor_y - 0.0020, rotor_y + 0.0010)
+    for hx, hz in hexo:
+        cyl(rv, c + Vector((hx * 0.93, rotor_y - 0.0022, hz * 0.93)), c + Vector((hx * 0.93, rotor_y + 0.0016, hz * 0.93)), 0.0030, seg=12)
+    lathe(B(f"Lockring_{label}", "wheel_rotor_arm"), [(0.0155, 0.0), (0.0225, 0.0), (0.0225, 0.0035), (0.0200, 0.0048), (0.0155, 0.0048)],
+          c + Y * (rotor_y + 0.0010), Y, 48)
     # valve with red cap, at the bottom like the photo (moved out by the rim-depth change)
     a = math.radians(-90 + 7.5)
     R = Vector((math.cos(a), 0, math.sin(a)))
