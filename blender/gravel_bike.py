@@ -375,7 +375,7 @@ TT_REAR = on_st(0.448)
 SS_JOIN = on_st(0.375)
 DT_FRONT = HT_TOP - AXIS * 0.115
 DT_DIR = (DT_FRONT - BB).normalized()
-WHEEL_R = 0.3595
+WHEEL_R = 0.3600          # tread-top radius of the 700x50 RCG-1 (carcass crown 0.3590 + 1 mm centre tread; ~1 mm clear of the seat-tube base)
 CHAIN_Y = -0.0485
 
 def lerp(a, b, t):
@@ -530,75 +530,301 @@ lathe(B("Grommets", "rubber"), [(0.0, -0.002), (0.0045, -0.002), (0.0045, 0.002)
       Vector((-0.906, 0, -0.423)), 24)
 
 # ============================================================ wheels
+# Chris King R45D hubs, ~30 mm carbon rims, Silca Protocol RCG-1 700x50 tan-wall tyres. Wheel materials are wheel_*
+# and use baked PNG textures (numpy, seeded, written to blender/textures/) so they survive glTF export.
 log("wheels")
+import numpy as np
+
+HUB_COLOR = "2e2e30"      # Chris King anodising colour (sRGB hex). Change this one value to recolour hubs and end caps.
+TAN_COLOR = "9a7347"      # RCG-1 tan sidewall (matched by eye to Silca tan-wall photo)
+TEX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+os.makedirs(TEX_DIR, exist_ok=True)
+
+# ---- baked textures ---------------------------------------------------------------------------------------------
+def _noise(h, w, su, sv, seed):
+    """Periodic gaussian-blurred noise in 0..1 (tiles in both directions); su/sv are blur sigmas in pixels."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.fft2(rng.standard_normal((h, w)))
+    fy = np.fft.fftfreq(h)[:, None]
+    fx = np.fft.fftfreq(w)[None, :]
+    f *= np.exp(-2 * (np.pi ** 2) * ((su * fx) ** 2 + (sv * fy) ** 2))
+    n = np.real(np.fft.ifft2(f))
+    n -= n.mean()
+    return n / (np.abs(n).max() + 1e-9)
+
+def _normal(height, strength):
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 0.5
+    n = np.dstack([-dx * strength, -dy * strength, np.ones_like(height)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    return n * 0.5 + 0.5
+
+def _save_tex(name, rgb):
+    """Write an HxWx3 float array (0..1) to blender/textures/<name>.png and return it as a Non-Color image."""
+    h, w = rgb.shape[:2]
+    path = os.path.join(TEX_DIR, name + ".png")
+    img = bpy.data.images.new(name, w, h, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    px = np.ones((h, w, 4), dtype=np.float32)
+    px[..., :3] = np.clip(rgb, 0, 1)
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    img.pack()
+    log("texture", name, f"{w}x{h}", os.path.getsize(path) // 1000, "kB")
+    return img
+
+def _mr(rough):
+    """glTF metallic-roughness packing: R occlusion (white), G roughness, B metallic (0)."""
+    return np.dstack([np.ones_like(rough), rough, np.zeros_like(rough)])
+
+def wheel_textures():
+    T = {}
+    # tyre tread rubber, 1024x128 strip repeated 8x around the wheel: fine moulded grain
+    g = _noise(128, 1024, 0.8, 0.8, 1)
+    g2 = _noise(128, 1024, 5, 5, 2)
+    T["tread_mr"] = _save_tex("wheel_tread_mr", _mr(np.clip(0.87 + 0.06 * g + 0.04 * g2, 0, 1)))
+    T["tread_n"] = _save_tex("wheel_tread_n", _normal(0.6 * g + 0.4 * g2, 1.4))
+    # tan sidewall, 512x128: fine radial ribbing (U runs around the wheel) over a fabric grain
+    u = np.arange(512)[None, :] / 512.0
+    ribs = 0.5 + 0.5 * np.sin(TAU * 64 * u) * np.ones((128, 1))
+    gw = _noise(128, 512, 0.7, 0.7, 3)
+    T["wall_n"] = _save_tex("wheel_wall_n", _normal(0.55 * ribs + 0.25 * gw, 1.1))
+    # carbon rim, 1024x128, repeated 4x: unidirectional fibre streaks run around the rim (along U)
+    f1 = _noise(128, 1024, 60, 0.7, 4)
+    f2 = _noise(128, 1024, 18, 0.5, 5)
+    T["rim_mr"] = _save_tex("wheel_rim_mr", _mr(np.clip(0.45 + 0.09 * f1 + 0.05 * f2, 0, 1)))
+    T["rim_n"] = _save_tex("wheel_rim_n", _normal(0.7 * f1 + 0.3 * f2, 0.9))
+    # rotor braking band, 512x512 planar: concentric sanded rings, rough varying with radius
+    yy, xx = np.mgrid[0:512, 0:512]
+    rr = np.hypot(xx - 255.5, yy - 255.5)
+    ring = _noise(1, 512, 0.9, 0.0, 6)[0]
+    idx = np.clip(rr.astype(int), 0, 511)
+    rough = 0.30 + 0.07 * ring[idx] + 0.015 * _noise(512, 512, 1.0, 1.0, 7)
+    T["rotor_mr"] = _save_tex("wheel_rotor_mr", _mr(rough))
+    return T
+
+def wheel_mat(name, hexcol, metal, rough, coat=0.0, coat_rough=0.03, spec=0.5, mr=None, normal=None, nstrength=1.0,
+              uvscale=None):
+    """Principled material; mr/normal are baked images (G channel = roughness) wired the way the glTF exporter reads."""
+    m = mat(name, hexcol, metal, rough, coat=coat, coat_rough=coat_rough, spec=spec)
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    def tex(img):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        t.extension = "REPEAT"
+        return t
+    if mr is not None:
+        t = tex(mr)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(t.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], b.inputs["Roughness"])
+    if normal is not None:
+        t = tex(normal)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = nstrength
+        nt.links.new(t.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+WT = wheel_textures()
+M["wheel_tread"] = wheel_mat("Wheel_TyreTread", "2b2a29", 0.0, 0.87, spec=0.4, mr=WT["tread_mr"], normal=WT["tread_n"], nstrength=0.3)
+M["wheel_wall"] = wheel_mat("Wheel_TyreSidewall", TAN_COLOR, 0.0, 0.70, spec=0.45, normal=WT["wall_n"], nstrength=0.5)
+M["wheel_rim"] = wheel_mat("Wheel_RimCarbon", "2a2a2c", 0.0, 0.45, coat=0.3, coat_rough=0.3, mr=WT["rim_mr"], normal=WT["rim_n"], nstrength=0.4)
+M["wheel_spoke"] = mat("Wheel_Spoke", "3a3a3c", 1.0, 0.40)
+M["wheel_nipple"] = mat("Wheel_Nipple", "3a3a3c", 1.0, 0.30)
+M["wheel_hub"] = mat("Wheel_HubAnodised", HUB_COLOR, 1.0, 0.22)
+M["wheel_axle"] = mat("Wheel_AxleAlloy", "c8c8c8", 1.0, 0.22)
+M["wheel_hole"] = mat("Wheel_HubHole", "0a0a0a", 0.0, 0.6)
+M["wheel_rotor_band"] = wheel_mat("Wheel_RotorBand", "b4b4b6", 1.0, 0.30, mr=WT["rotor_mr"])
+M["wheel_rotor_arm"] = mat("Wheel_RotorArm", "2e2e30", 1.0, 0.35)
+M["wheel_valve"] = mat("Wheel_Valve", "c0c0c0", 1.0, 0.25)
+M["wheel_valve_cap"] = mat("Wheel_ValveCap", "c4161c", 0.0, 0.40)
+
+# ---- UV-emitting lathe -------------------------------------------------------------------------------------------
+def lathe_uv(bm, pts, vs, c, seg, rep, closed=False):
+    """Revolve the (radius, y) polyline pts about Y through c. U = angle/2pi * rep (around the wheel),
+    V = vs[i] (profile position). closed=True also joins last point to first."""
+    ax = Y
+    u_ax = ax.orthogonal().normalized()
+    v_ax = ax.cross(u_ax)
+    rings = []
+    for j in range(seg):
+        a = TAU * j / seg
+        d = u_ax * math.cos(a) + v_ax * math.sin(a)
+        rings.append([bm.verts.new(c + d * r + ax * y) for r, y in pts])
+    uv = bm.loops.layers.uv.verify()
+    m = len(pts)
+    for j in range(seg):
+        A, Bq = rings[j], rings[(j + 1) % seg]
+        u0, u1 = rep * j / seg, rep * (j + 1) / seg
+        for i in range(m if closed else m - 1):
+            i2 = (i + 1) % m
+            f = bm.faces.new((A[i], A[i2], Bq[i2], Bq[i]))
+            for lp, (uu, vv) in zip(f.loops, ((u0, vs[i]), (u0, vs[i2]), (u1, vs[i2]), (u1, vs[i]))):
+                lp[uv].uv = (uu, vv)
+
+def planar_uv_obj(o, c, half):
+    """Planar XZ UVs on a finished object, centred on c, 0..1 across +-half."""
+    me = o.data
+    uvl = me.uv_layers.new(name="UVMap")
+    for lp in me.loops:
+        p = me.vertices[lp.vertex_index].co
+        uvl.data[lp.index].uv = (0.5 + (p.x - c.x) / (2 * half), 0.5 + (p.z - c.z) / (2 * half))
+
+def cyl_uv(bm, c, arc_total, rep):
+    """Cylindrical UVs for loops that have none yet (tread knobs): U from angle about the axle, V from lateral y."""
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        us = []
+        for lp in f.loops:
+            p = lp.vert.co - c
+            us.append(math.atan2(p.z, p.x) / TAU)
+        if max(us) - min(us) > 0.5:
+            us = [u + 1 if u < 0 else u for u in us]
+        for lp, u in zip(f.loops, us):
+            if lp[uv].uv.length_squared == 0:
+                lp[uv].uv = (u * rep, 0.5 + (lp.vert.co.y - c.y) / arc_total)
+
+# ---- tyre: Silca Protocol RCG-1 700x50, tan sidewall ---------------------------------------------------------------
+TIRE_REP = 8
+TIRE_HALF = [(0.3115, 0.0125), (0.3165, 0.0200), (0.3270, 0.0247), (0.3400, 0.0250), (0.3510, 0.0218),
+             (0.3562, 0.0140), (0.3583, 0.0055), (0.3590, 0.0)]
+TIRE_CROWN = 0.3590
+TIRE_PROF = [(r, -y) for r, y in TIRE_HALF] + [(r, y) for r, y in reversed(TIRE_HALF[:-1])]
+_dense = resample(catmull([Vector((r, y, 0)) for r, y in TIRE_PROF], 300), 61)
+TIRE_DENSE = [(p.x, p.y) for p in _dense]
+_arc = [0.0]
+for (r0, y0), (r1, y1) in zip(TIRE_DENSE, TIRE_DENSE[1:]):
+    _arc.append(_arc[-1] + math.hypot(r1 - r0, y1 - y0))
+TIRE_ARC = _arc[-1]
+TIRE_V = [a / TIRE_ARC for a in _arc]
+
+def tire_surface(y):
+    """Carcass radius and dr/dy at lateral position y (crown region, |y| < 0.0245)."""
+    best = None
+    for (r0, y0), (r1, y1) in zip(TIRE_DENSE, TIRE_DENSE[1:]):
+        if min(y0, y1) <= y <= max(y0, y1) and (r0 + r1) / 2 > 0.33:
+            t = (y - y0) / (y1 - y0) if y1 != y0 else 0
+            best = (r0 + (r1 - r0) * t, (r1 - r0) / (y1 - y0) if y1 != y0 else 0)
+            break
+    return best
+
 def tire(c, label):
-    prof2 = [(0.3115, -0.0125), (0.316, -0.0190), (0.325, -0.0225), (0.336, -0.0222), (0.346, -0.0190),
-             (0.3530, -0.0120), (0.3562, -0.0045), (0.3568, 0.0), (0.3562, 0.0045), (0.3530, 0.0120),
-             (0.346, 0.0190), (0.336, 0.0222), (0.325, 0.0225), (0.316, 0.0190), (0.3115, 0.0125)]
-    dense = resample(catmull([Vector((r, y, 0)) for r, y in prof2], 200), 44)
-    prof = [(p.x, p.y) for p in dense] + [(0.3090, 0.0125), (0.3090, -0.0125)]
-    bm = B(f"Tire_{label}", "rubber")
-    lathe(bm, prof, c, Y, 256)
-    # tread: dense, low file-style centre, a transition row and small ramped shoulder knobs (Rambler-like)
-    def knob(hx, hy):
-        return [(-hx, -hy), (hx, -hy), (hx * 1.12, 0.0), (hx, hy), (-hx, hy), (-hx * 1.12, 0.0)]
-    cen, tra, sho = knob(0.0024, 0.0016), knob(0.0022, 0.0019), knob(0.0030, 0.0024)
-    NK = 240
-    for i in range(NK):
-        th = TAU * i / NK
-        R = Vector((math.cos(th), 0, math.sin(th)))
-        Tn = Vector((-math.sin(th), 0, math.cos(th)))
-        yo = 0.0040 if i % 2 else -0.0040
-        prism(bm, cen, c + R * 0.3562 + Y * yo, Tn, Y, R, -0.0006, 0.0009)
-        sgn = 1 if i % 2 else -1
-        nrm = (R * 0.96 + Y * sgn * 0.28).normalized()
-        prism(bm, tra, c + R * 0.3548 + Y * sgn * 0.0088, Tn, (Y - R * 0.28 * sgn).normalized(), nrm, -0.0006, 0.0010)
+    # split the carcass into black (bead band, shoulder and crown) and tan (sidewall) strips by radius
+    TAN_LO, TAN_HI = 0.3175, 0.3400
+    tread = B(f"Tire_{label}", "wheel_tread")
+    wall = B(f"TireWall_{label}", "wheel_wall")
+    n = len(TIRE_DENSE)
+    def seg_cls(k):      # tan if the segment's mid radius lies in the sidewall band, else black
+        return "w" if TAN_LO < (TIRE_DENSE[k][0] + TIRE_DENSE[k + 1][0]) / 2 < TAN_HI else "t"
+    i = 0
+    while i < n - 1:
+        kind = seg_cls(i)
+        j = i
+        while j < n - 1 and seg_cls(j) == kind:
+            j += 1
+        lathe_uv(wall if kind == "w" else tread, TIRE_DENSE[i:j + 1], TIRE_V[i:j + 1], c, 192, TIRE_REP)
+        i = j
+    # inner bead seat (never seen, closes the mesh)
+    r_in = 0.3090
+    lathe_uv(tread, [TIRE_DENSE[-1], (r_in, TIRE_DENSE[-1][1]), (r_in, TIRE_DENSE[0][1]), TIRE_DENSE[0]],
+             [1.0, 1.0, 0.0, 0.0], c, 192, TIRE_REP)
+    # tread: five columns of small forward-pointing chevrons (tip toward the direction of rotation) plus ramped
+    # shoulder blocks; at the top of the tyre forward is -Tn.
+    def chev(a, w, t):
+        return [(a, 0.0), (-a, w), (-a - t, w), (a - t, 0.0), (-a - t, -w), (-a, -w)]
+    cen = chev(0.0013, 0.0020, 0.0009)
+    NR = 360
+    cols = (0.0, 0.0046, -0.0046, 0.0092, -0.0092)
+    for i in range(NR):
+        for k, yc in enumerate(cols):
+            th = TAU * (i + (0.5 if k % 2 else 0.0)) / NR
+            R = Vector((math.cos(th), 0, math.sin(th)))
+            Tn = Vector((-math.sin(th), 0, math.cos(th)))
+            r0, sl = tire_surface(yc)
+            nrm = (R - Y * sl).normalized()
+            lat = (Y + R * sl).normalized()
+            prism(tread, cen, c + R * r0 + Y * yc, -Tn, lat, nrm, -0.0005, 0.0010)
+    NS = 180
+    shoulder = [(0.0030, 0.0), (-0.0020, 0.0070), (-0.0058, 0.0070), (-0.0008, 0.0), (-0.0008, -0.0006), (0.0030, -0.0006)]
+    for i in range(NS):
         for sd in (-1, 1):
-            if (i + (sd > 0)) % 2:
-                nrm = (R * 0.80 + Y * sd * 0.60).normalized()
-                across = (Y * 0.80 - R * 0.60 * sd).normalized()
-                prism(bm, sho, c + R * 0.3522 + Y * sd * 0.0138, Tn, across, nrm, -0.0007, 0.0016)
+            th = TAU * (i + (0.5 if sd > 0 else 0.0)) / NS
+            R = Vector((math.cos(th), 0, math.sin(th)))
+            Tn = Vector((-math.sin(th), 0, math.cos(th)))
+            y0 = sd * 0.0150
+            r0, sl = tire_surface(y0)
+            nrm = (R - Y * sl).normalized()
+            lat = (Y + R * sl).normalized() * sd
+            prism(tread, shoulder, c + R * r0 + Y * y0, -Tn, lat, nrm, -0.0005, 0.0019)
+    cyl_uv(tread, c, TIRE_ARC, TIRE_REP)
 
+# ---- rim: carbon, 30 mm deep, 25 mm wide ------------------------------------------------------------------------
+RIM_DEPTH = 0.030
+RIM_OUT = 0.3132          # bead hook
 def rim(c, label):
-    prof = [(0.3125, 0.0125), (0.3132, 0.0146), (0.3115, 0.0158), (0.3000, 0.0157), (0.2900, 0.0150),
-            (0.2845, 0.0128), (0.2818, 0.0085), (0.2810, 0.0030), (0.2809, 0.0), (0.2810, -0.0030), (0.2818, -0.0085),
-            (0.2845, -0.0128), (0.2900, -0.0150), (0.3000, -0.0157), (0.3115, -0.0158), (0.3132, -0.0146), (0.3125, -0.0125),
-            (0.3085, -0.0115), (0.3045, -0.0040), (0.3045, 0.0040), (0.3085, 0.0115)]
-    lathe(B(f"Rim_{label}", "rim_carbon"), prof, c, Y, 192)
+    base = [(0.3125, 0.0125), (0.3132, 0.0146), (0.3115, 0.0158), (0.3000, 0.0157), (0.2900, 0.0150),
+            (0.2845, 0.0128), (0.2818, 0.0085), (0.2810, 0.0030), (0.2809, 0.0)]
+    k = RIM_DEPTH / (RIM_OUT - 0.2809)
+    half = [(RIM_OUT - (RIM_OUT - r) * k if r < 0.3115 else r, y) for r, y in base]
+    prof = [(r, -y) for r, y in half] + [(r, y) for r, y in reversed(half[:-1])]
+    inner = [(0.3085, 0.0115), (0.3045, 0.0040), (0.3045, -0.0040), (0.3085, -0.0115)]
+    # profile order: sweep from bead hook on -y round the spoke bed to the +y hook, then the bead seat well
+    prof = prof + inner
+    vs = [i / (len(prof) - 1) for i in range(len(prof))]
+    lathe_uv(B(f"Rim_{label}", "wheel_rim"), prof, vs, c, 192, 4, closed=True)
+    log("rim profile radii", f"hook {RIM_OUT:.4f}", f"bed {min(r for r, y in prof):.4f}", f"depth {1000 * (RIM_OUT - min(r for r, y in prof)):.1f} mm")
 
-HUB_F = [(0.0065, -0.050), (0.0115, -0.050), (0.0115, -0.040), (0.0160, -0.034), (0.0275, -0.0315),
-         (0.0275, -0.0285), (0.0160, -0.026), (0.0135, 0.0), (0.0160, 0.026), (0.0275, 0.0285),
-         (0.0275, 0.0315), (0.0180, 0.034), (0.0180, 0.040), (0.0215, 0.0405), (0.0215, 0.045),
-         (0.0115, 0.047), (0.0115, 0.050), (0.0065, 0.050)]
-HUB_R = [(0.0065, -0.071), (0.0115, -0.071), (0.0115, -0.066), (0.0170, -0.064), (0.0170, -0.0215),
-         (0.0190, -0.0210), (0.0275, -0.0205), (0.0275, -0.0175), (0.0160, -0.0150), (0.0140, 0.010),
-         (0.0160, 0.031), (0.0275, 0.0325), (0.0275, 0.0355), (0.0180, 0.037), (0.0180, 0.047),
-         (0.0215, 0.0475), (0.0215, 0.0525), (0.0115, 0.055), (0.0115, 0.071), (0.0065, 0.071)]
+# ---- hubs: Chris King R45D (centre-lock disc, 12x100 front / 12x142 rear, XD driver) -------------------------------
+# Slim shell narrowing from each flange to a waisted centre, thin chamfered flanges, short smooth-sided driver
+# body on the rear drive (-Y) side, stepped end caps. (radius, axial) loop. Flange diameters estimated, not measured.
+HUB_F = [(0.0065, -0.050), (0.0112, -0.050), (0.0112, -0.0470), (0.0138, -0.0470), (0.0138, -0.0410),
+         (0.0172, -0.0372), (0.0205, -0.0338), (0.0268, -0.0316), (0.0282, -0.0310), (0.0282, -0.0290),
+         (0.0268, -0.0284), (0.0200, -0.0258), (0.0156, -0.0170), (0.0138, -0.0070), (0.0132, 0.0),
+         (0.0138, 0.0070), (0.0156, 0.0170), (0.0200, 0.0258), (0.0268, 0.0284), (0.0282, 0.0290),
+         (0.0282, 0.0310), (0.0268, 0.0316), (0.0205, 0.0338), (0.0182, 0.0362), (0.0182, 0.0385),
+         (0.0205, 0.0390), (0.0205, 0.0455), (0.0150, 0.0462), (0.0112, 0.0470), (0.0112, 0.0500),
+         (0.0065, 0.0500)]
+HUB_R = [(0.0065, -0.071), (0.0112, -0.071), (0.0112, -0.0675), (0.0150, -0.0675), (0.0150, -0.0655),
+         (0.0166, -0.0655), (0.0166, -0.0225), (0.0200, -0.0215), (0.0268, -0.0208), (0.0280, -0.0202),
+         (0.0280, -0.0178), (0.0268, -0.0172), (0.0190, -0.0152), (0.0150, -0.0070), (0.0135, 0.0100),
+         (0.0152, 0.0250), (0.0200, 0.0300), (0.0268, 0.0322), (0.0280, 0.0328), (0.0280, 0.0352),
+         (0.0268, 0.0358), (0.0200, 0.0375), (0.0185, 0.0385), (0.0185, 0.0470), (0.0215, 0.0475),
+         (0.0215, 0.0525), (0.0150, 0.0535), (0.0112, 0.0545), (0.0112, 0.0710), (0.0065, 0.0710)]
+
+RIM_SHIFT = RIM_OUT - RIM_DEPTH - 0.2809       # spoke bed is raised by this much versus the old 32 mm rim
 
 def wheel(c, label, hub, flanges, rotor_y, axle_half):
     tire(c, label)
     rim(c, label)
-    lathe(B(f"Hub_{label}", "anod_black"), hub, c, Y, 64)
-    for s in (-1, 1):     # machined alloy end caps
+    lathe(B(f"Hub_{label}", "wheel_hub"), hub, c, Y, 96)
+    for s in (-1, 1):     # stepped machined end caps in the hub colour
         e = hub[0][1] if s < 0 else hub[-1][1]
-        lathe(B("HubCaps", "alloy"), [(0.0065, 0.0), (0.0118, 0.0), (0.0118, 0.004 * s), (0.0065, 0.004 * s)] if s > 0 else
-              [(0.0065, -0.004), (0.0118, -0.004), (0.0118, 0.0), (0.0065, 0.0)], c + Y * e, Y, 32)
-    cyl(B("Axles", "anod_black"), c + Y * -axle_half, c + Y * axle_half, 0.0062, seg=24)
+        cap = [(0.0065, 0.0), (0.0124, 0.0), (0.0124, 0.0025 * s), (0.0106, 0.0025 * s), (0.0106, 0.0042 * s),
+               (0.0065, 0.0042 * s)]
+        lathe(B("HubCaps", "wheel_hub"), cap, c + Y * e, Y, 48)
+    cyl(B("Axles", "wheel_axle"), c + Y * -axle_half, c + Y * axle_half, 0.0062, seg=24)
     for s in (-1, 1):
-        lathe(B("Axles", "anod_black"), [(0.0062, 0.0), (0.0105, 0.0), (0.0105, 0.006), (0.0062, 0.006)],
+        lathe(B("Axles", "wheel_axle"), [(0.0062, 0.0), (0.0105, 0.0), (0.0105, 0.006), (0.0062, 0.006)],
               c + Y * (s * axle_half - (0.006 if s > 0 else 0)), Y, 32)
-    sp = B(f"Spokes_{label}", "anod_black")
-    nip = B(f"Nipples_{label}", "alloy")
+    sp = B(f"Spokes_{label}", "wheel_spoke")
+    nip = B(f"Nipples_{label}", "wheel_nipple")
+    holes = B(f"HubHoles_{label}", "wheel_hole")
+    r_end = 0.2800 + RIM_SHIFT
     for side, fy in ((1, flanges[1]), (-1, flanges[0])):
         for k in range(12):
             th_h = math.radians(k * 30 + (0 if side > 0 else 15))
             th_r = th_h + math.radians(60 if k % 2 == 0 else -60)
             ph = c + Vector((0.0262 * math.cos(th_h), fy, 0.0262 * math.sin(th_h)))
-            pr = c + Vector((0.2800 * math.cos(th_r), side * 0.0022, 0.2800 * math.sin(th_r)))
+            pr = c + Vector((r_end * math.cos(th_r), side * 0.0022, r_end * math.sin(th_r)))
             d = (pr - ph).normalized()
             cyl(sp, ph - d * 0.002, pr - d * 0.010, 0.0009, seg=8)
             cyl(sp, ph - d * 0.0035, ph - d * 0.0015, 0.0022, seg=10)
             cyl(nip, pr - d * 0.013, pr + d * 0.001, 0.0016, seg=10)
+            cyl(holes, ph - Y * 0.0012, ph + Y * 0.0012, 0.0024, seg=12)    # chamfered spoke hole in the flange
     # rotor: braking band with holes, curved arms, centre-lock carrier
     rb = bmesh.new()
     annulus(rb, circle2d(0.080, 160), circle2d(0.0605, 160), c, Vector((1, 0, 0)), Vector((0, 0, 1)), Y,
@@ -609,10 +835,11 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
         r = (0.0665, 0.0715, 0.0760)[i % 3]
         p = c + Vector((r * math.cos(a), 0, r * math.sin(a)))
         cyl(cut, p + Y * (rotor_y - 0.004), p + Y * (rotor_y + 0.004), 0.0021, seg=12)
-    band = obj_from_bm(f"RotorBand_{label}", rb, "steel")
+    band = obj_from_bm(f"RotorBand_{label}", rb, "wheel_rotor_band")
     boolean_cut(band, cut)
+    planar_uv_obj(band, c, 0.082)
     BIKE.append(band)
-    arms = B(f"RotorArms_{label}", "anod_black")
+    arms = B(f"RotorArms_{label}", "wheel_rotor_arm")
     rv = B("Bolts", "alloy")
     for i in range(6):
         base = TAU * i / 6
@@ -624,16 +851,17 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
         r_, a_ = cl[-1]
         q = c + Vector((r_ * math.cos(a_), 0, r_ * math.sin(a_)))
         cyl(rv, q + Y * (rotor_y - 0.0016), q + Y * (rotor_y + 0.0016), 0.0024, seg=12)
-    lathe(B(f"Lockring_{label}", "anod_black"), [(0.0155, 0.0), (0.0205, 0.0), (0.0205, 0.0035), (0.0180, 0.0045), (0.0155, 0.0045)],
+    lathe(B(f"Lockring_{label}", "wheel_rotor_arm"), [(0.0155, 0.0), (0.0205, 0.0), (0.0205, 0.0035), (0.0180, 0.0045), (0.0155, 0.0045)],
           c + Y * (rotor_y + 0.0015), Y, 24)
-    annulus(B(f"RotorCarrier_{label}", "anod_black"), circle2d(0.029, 64), circle2d(0.0175, 64), c,
+    annulus(B(f"RotorCarrier_{label}", "wheel_rotor_arm"), circle2d(0.029, 64), circle2d(0.0175, 64), c,
             Vector((1, 0, 0)), Vector((0, 0, 1)), Y, rotor_y - 0.0025, rotor_y + 0.0015)
-    # valve with red cap, at the bottom like the photo
+    # valve with red cap, at the bottom like the photo (moved out by the rim-depth change)
     a = math.radians(-90 + 7.5)
     R = Vector((math.cos(a), 0, math.sin(a)))
-    cyl(B("Valves", "alloy"), c + R * 0.281, c + R * 0.262, 0.0032, seg=16)
-    cyl(B("Valves", "anod_black"), c + R * 0.2812, c + R * 0.2775, 0.0060, seg=6)     # hex lock nut
-    cyl(B("ValveCaps", "red"), c + R * 0.262, c + R * 0.250, 0.0042, seg=16)
+    s_ = RIM_SHIFT
+    cyl(B("Valves", "wheel_valve"), c + R * (0.281 + s_), c + R * (0.262 + s_), 0.0032, seg=16)
+    cyl(B("Valves", "wheel_valve"), c + R * (0.2812 + s_), c + R * (0.2775 + s_), 0.0060, seg=6)     # hex lock nut
+    cyl(B("ValveCaps", "wheel_valve_cap"), c + R * (0.262 + s_), c + R * (0.250 + s_), 0.0042, seg=16)
 
 wheel(FRONT, "Front", HUB_F, (-0.030, 0.030), 0.0442, 0.056)
 wheel(REAR, "Rear", HUB_R, (-0.019, 0.034), 0.0512, 0.080)
@@ -1378,7 +1606,7 @@ log("exported", full, os.path.getsize(full) // 1_000_000, "MB")
 
 # ============================================================ studio + renders
 def studio():
-    floor_z = min(FRONT.z, REAR.z) - 0.3595
+    floor_z = min(FRONT.z, REAR.z) - WHEEL_R
     sb = bmesh.new()
     # cyclorama: floor curving up into a back wall behind the bike (+Y)
     prof = [Vector((0, -6 + i * 0.1, floor_z)) for i in range(70)]
@@ -1433,6 +1661,11 @@ def setup_cycles():
             pass
 
 VIEWS = {
+    "hub_rear": ((REAR.x - 0.22, 0.34, REAR.z + 0.08), (REAR.x, 0.03, REAR.z), 85),
+    "hub_front": ((FRONT.x + 0.22, 0.34, FRONT.z + 0.08), (FRONT.x, 0.03, FRONT.z), 85),
+    "wheels": ((FRONT.x + 0.80, -0.95, FRONT.z + 0.28), (FRONT.x - 0.05, -0.02, FRONT.z + 0.02), 60),
+    "tread": ((FRONT.x + 0.12, -0.42, FRONT.z + 0.52), (FRONT.x - 0.02, 0.0, FRONT.z + 0.355), 90),
+    "rear_view": ((REAR.x - 1.3, 0.0, REAR.z + 0.15), (REAR.x, 0.0, REAR.z + 0.1), 70),
     "side": ((0.127, -6.0, 0.36), (0.127, 0, 0.36), 85),
     "three_quarter": ((2.3, -2.9, 1.05), (0.13, 0, 0.30), 60),
     "drivetrain": ((-0.10, -1.05, 0.15), (-0.22, -0.05, -0.01), 50),
@@ -1479,7 +1712,7 @@ ratio = min(1.0, WEB_TRIS / total)
 log("decimate ratio", round(ratio, 3))
 for o in BIKE:
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-    if tris > 4000 and ratio < 1:
+    if tris > 4000 and ratio < 1 and not o.name.startswith(("Tire", "Rim_")):   # keep tyre/rim UVs intact
         d = o.modifiers.new("Dec", "DECIMATE")
         d.ratio = ratio
         apply_mods(o)

@@ -1,6 +1,6 @@
 # Bike model handoff
 
-Last updated 2026-11-09. This file holds the current state only; rewrite it, don't append.
+Last updated 2026-11-09 (wheels). This file holds the current state only; rewrite it, don't append.
 
 ## Goal
 
@@ -36,6 +36,17 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
   - Working file with the aligned scan: `blender/master/scanwork.blend` (gitignored, scene "ScanWork").
 - The subdivision-retopology attempt failed: a thin scan shell, once thickened, tears itself when shrinkwrapped. Watertight voxel remesh plus smoothing worked instead.
 - **Not done yet:** brake lever (full scan ready, 83k triangles); cleaner materials (some silver speckle from scan reflections); the cassette, chainring and everything else are still the scripted versions.
+
+## Wheels and tyres (2026-11-09)
+
+- **Hubs:** Chris King R45D style (centre-lock, 12x100 / 12x142, XD driver body on the drive side): slim waisted shell, thin flanges with dark spoke-hole inserts, stepped end caps. Colour is `HUB_COLOR` (default `2e2e30` black, Kevan confirmed). Flange sizes are estimates, not Chris King's published numbers; spokes stay 24 per wheel. UNVERIFIED against CK's spoke-calculator dimensions.
+- **Rims:** 30.0 mm deep (build log prints `rim profile radii hook 0.3132 bed 0.2832`), spokes, nipples and valves moved to match.
+- **Tyres:** Silca Protocol RCG-1 700x50, about 50 mm wide, crown radius 0.3590, `WHEEL_R` 0.3600 (about 720 mm outside diameter). Tan sidewall (`TAN_COLOR` `9a7347`, eyeballed) with black bead band and shoulder as separate meshes (`Tire_*` black, `TireWall_*` tan). Tread: five columns of chevrons plus ramped shoulder blocks, tips forward at the top of the tyre; the pitches (360 rows, 180 shoulder blocks) are guesses, not counted from photos. Silca photos are in `reference/stigmata/tyre/` (gitignored).
+- **Materials:** `wheel_*` entries with physically sane values; textures are baked by the build with numpy to `blender/textures/` (6 PNGs, about 780 kB) and pack into the glb. UVs: tyre and rim wrap around the wheel, rotor band is planar. The web decimation skips `Tire*` and `Rim_*` objects.
+- **Verified:** build runs; Cycles views `hub_rear`, `hub_front`, `wheels`, `tread`, `rear_view`; `gltf-transform inspect` lists all 12 `Wheel_*` materials with normal and metallicRoughness textures and the clearcoat and specular extensions; the web glb (2.8 MB, was 1.3) loads and looks right in a local three.js page (Draco, RoomEnvironment).
+- **OPEN, needs Kevan:** the 50 mm tyre now touches the frame's fused fillet near the bottom bracket (about 0 mm; the old 45 mm tyre had 4 mm). Fork and stays have 14 to 15 mm. I did not move frame tubes. Options: accept (the real frame clears 700x50), run a 48 mm tyre, or reshape that fillet.
+- **Not done:** thin-film heat tint on the rotor; hub close-up from the non-disc side is hidden by the cassette on the rear.
+
 
 ## Verified vs not
 
