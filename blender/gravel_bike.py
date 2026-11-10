@@ -357,13 +357,15 @@ BIKE = []   # every exported object
 REACH, STACK, HA_DEG, HT_LEN = 0.420, 0.600, 69.5, 0.145
 STA_DEG, ST_LEN, BB_DROP, CS = 74.0, 0.515, 0.076, 0.423
 A2C, OFFSET = 0.430, 0.045
+LOWER_STACK = 0.0036      # crown seat below the head tube's bottom face (integrated lower bearing); this puts both axles level
 BB = V(0, 0)
 HA = math.radians(HA_DEG)
 AXIS = Vector((-math.cos(HA), 0, math.sin(HA)))     # steering axis, up
 FWD = Vector((math.sin(HA), 0, math.cos(HA)))       # perpendicular to AXIS, forward
 HT_TOP = V(REACH, STACK)
 HT_BOT = HT_TOP - AXIS * HT_LEN
-FRONT = HT_BOT - AXIS * math.sqrt(A2C ** 2 - OFFSET ** 2) + FWD * OFFSET
+CROWN = HT_BOT - AXIS * LOWER_STACK                  # fork crown seat; axle-to-crown is measured from here
+FRONT = CROWN - AXIS * math.sqrt(A2C ** 2 - OFFSET ** 2) + FWD * OFFSET
 REAR = V(-math.sqrt(CS ** 2 - BB_DROP ** 2), BB_DROP)
 STA = math.radians(STA_DEG)
 ST_DIR = Vector((-math.cos(STA), 0, math.sin(STA)))
@@ -376,7 +378,16 @@ TT_REAR = on_st(0.448)
 SS_JOIN = on_st(0.375)
 DT_FRONT = HT_TOP - AXIS * 0.115
 DT_DIR = (DT_FRONT - BB).normalized()
-WHEEL_R = 0.3600          # tread-top radius of the 700x50 RCG-1 (carcass crown 0.3590 + 1 mm centre tread; ~1 mm clear of the seat-tube base)
+WHEEL_R = 0.3600          # tread-top radius of the 700x50 RCG-1 (carcass crown 0.3590 + 1 mm centre tread)
+# Rear tyre clearance envelope, (|y|, tread-top radius): the seat tube is scalloped to stay TYRE_CLEAR outside it
+TYRE_ENV = [(0.0, 0.3600), (0.0055, 0.3593), (0.0140, 0.3572), (0.0218, 0.3520), (0.0253, 0.3400)]
+TYRE_CLEAR = 0.006
+def tyre_env(y):
+    y = abs(y)
+    for (y0, r0), (y1, r1) in zip(TYRE_ENV, TYRE_ENV[1:]):
+        if y0 <= y <= y1:
+            return r0 + (r1 - r0) * (y - y0) / (y1 - y0) + TYRE_CLEAR
+    return 0.0
 CHAIN_Y = -0.0485
 
 def lerp(a, b, t):
@@ -395,7 +406,7 @@ sweep(fb, [BB - ST_DIR * 0.01, lerp(BB, ST_TOP, 0.5), ST_TOP],
       lambda t: (smooth(0.029, 0.0165, t * 2.2), smooth(0.024, 0.0165, t * 2.2), smooth(3.0, 2.0, t * 2)), n=80, ring=48)
 sweep(fb, [TT_FRONT, lerp(TT_FRONT, TT_REAR, 0.5), TT_REAR],
       lambda t: (smooth(0.0220, 0.0170, t), smooth(0.0185, 0.0128, t), smooth(2.6, 3.2, t)), n=80, ring=48)
-sweep(fb, [HT_BOT - AXIS * 0.004, HT_TOP + AXIS * 0.004],
+sweep(fb, [HT_BOT, HT_TOP + AXIS * 0.004],
       lambda t: (smooth(0.0330, 0.0262, t) + 0.0035 * math.exp(-((t - 0.02) / 0.07) ** 2),
                  smooth(0.0330, 0.0262, t) + 0.0035 * math.exp(-((t - 0.02) / 0.07) ** 2), 2.0),
       n=40, ring=56, up=Vector((0, 1, 0)))
@@ -433,22 +444,42 @@ def dropout_lug(bm, s, m=160, r_axle=0.006, y0=0.0745, y1=0.0845):
     tm = bpy.data.meshes.new("_lug")
     t.to_mesh(tm); t.free(); bm.from_mesh(tm); bpy.data.meshes.remove(tm)
 
+# Chainstays, (x, z, |y|): a thin tall plate (12 mm wide) threading the ~21 mm slot between the 50 mm tyre
+# (half-width 25.3) and the 42t ring (inner face at |y| 0.0465), ~6 mm off the tyre and ~3 mm off the ring.
+CS_CTRL = [(0.004, -0.002, 0.022), (-0.045, 0.001, 0.030), (-0.085, 0.010, 0.0375), (-0.22, 0.042, 0.058),
+           (REAR.x + 0.024, REAR.z - 0.005, 0.0795)]
+def cs_w(t):
+    return smooth(0.0060, 0.0050, t)
 for s in (-1, 1):
-    # chainstays stay inboard of the 42t ring (inner face at |y| 0.047) until they clear its radius
-    sweep(fb, [V(0.004, -0.002, s * 0.020), V(-0.05, 0.002, s * 0.0265), V(-0.092, 0.012, s * 0.0355),
-               V(-0.22, 0.042, s * 0.058), V(REAR.x + 0.024, REAR.z - 0.005, s * 0.0795)],
-          lambda t: (smooth(0.0085, 0.0050, t), smooth(0.026, 0.0115, t), smooth(3.0, 2.2, t)), n=90, ring=36)
-    sweep(fb, [V(SS_JOIN.x, SS_JOIN.z, s * 0.006), V(*lerp(SS_JOIN, SS_END, 0.21).xz, s * 0.037),
-               V(*lerp(SS_JOIN, SS_END, 0.62).xz, s * 0.058), V(SS_END.x, SS_END.z, s * 0.0795)],
+    sweep(fb, [V(x, z, s * y) for x, z, y in CS_CTRL],
+          lambda t: (cs_w(t), smooth(0.026, 0.0115, t), smooth(3.0, 2.2, t)), n=90, ring=36)
+    sweep(fb, [V(SS_JOIN.x, SS_JOIN.z, s * 0.006), V(*lerp(SS_JOIN, SS_END, 0.21).xz, s * 0.040),
+               V(*lerp(SS_JOIN, SS_END, 0.62).xz, s * 0.059), V(SS_END.x, SS_END.z, s * 0.0795)],
           lambda t: (smooth(0.0078, 0.0050, t), smooth(0.0115, 0.0075, t), 2.8), n=90, ring=32)
     dropout_lug(fb, s)
 frame = obj_from_bm("Frame", fb, "paint")
 prot = B("ChainstayProtector", "protector")
-sweep(prot, [V(-0.060, 0.022, -0.0395), V(-0.120, 0.035, -0.0480), V(-0.200, 0.052, -0.0585), V(-0.300, 0.066, -0.0695)],
+# the protector rides the drive-side stay's outer face, starting behind the chainring
+_cs = resample(catmull([V(x, z, -y) for x, z, y in CS_CTRL], 540), 90)
+def cs_face(x, dz):
+    i = min(range(len(_cs)), key=lambda i: abs(_cs[i].x - x))
+    return Vector((x, _cs[i].y - cs_w(i / (len(_cs) - 1)) - 0.0012, _cs[i].z + dz))
+sweep(prot, [cs_face(-0.100, 0.016), cs_face(-0.150, 0.016), cs_face(-0.220, 0.012), cs_face(-0.300, 0.006)],
       lambda t: (0.0022, smooth(0.0095, 0.0070, t), 3.0), n=120, ring=24,
       mod=lambda t, a, sl: 1.0 + 0.10 * (math.sin(sl / 0.004 * math.pi) > 0.6))
 log("frame remesh")
 remesh(frame, VOXEL, smooth_iter=10, factor=0.5)
+# tyre scallop: push the seat tube's rear face radially out of the rear tyre's clearance envelope
+_moved = 0
+for v in frame.data.vertices:
+    if v.co.x < -0.14 or v.co.z < 0.08:      # seat tube only; the stays clear the tyre by their paths
+        continue
+    d = Vector((v.co.x - REAR.x, 0, v.co.z - REAR.z))
+    R = tyre_env(v.co.y)
+    if d.length < R:
+        v.co += d * (R / d.length - 1); _moved += 1
+frame.data.update()
+log("tyre scallop moved", _moved, "verts")
 # blend the flat dropout plate into the round stays: extra smoothing that fades in 12-30 mm from the axle
 # and out again 45-75 mm along the stays, so the axle bore and the stays themselves keep their shape
 vg = frame.vertex_groups.new(name="dropout_blend")
@@ -481,7 +512,7 @@ for d in (0.21, 0.274):
 
 # headset + seat collar
 hs = B("Headset", "gloss_black")
-lathe(hs, [(0.0145, -0.010), (0.0300, -0.010), (0.0318, 0.0), (0.0145, 0.0)], HT_BOT, AXIS, 64)
+lathe(hs, [(0.0145, -LOWER_STACK), (0.0338, -LOWER_STACK), (0.0345, 0.0), (0.0145, 0.0)], HT_BOT, AXIS, 64)   # thin seal ring
 lathe(hs, [(0.0145, 0.0), (0.0268, 0.0), (0.0250, 0.006), (0.0145, 0.006)], HT_TOP + AXIS * 0.004, AXIS, 64)
 for i in range(1):
     lathe(hs, [(0.0145, 0.0), (0.0208, 0.0), (0.0208, 0.0092), (0.0145, 0.0092)], HT_TOP + AXIS * (0.010 + i * 0.0098), AXIS, 64)
@@ -494,7 +525,7 @@ cyl(B("Bolts", "alloy"), ST_TOP + st_n * 0.019 - ST_DIR * 0.004 + Vector((0, -0.
 # Side profile measured off the 3000 px Stigmata Apex photo (leg edges per row, scaled so A2C = 430 mm):
 # straight legs 25 deg from vertical, fore-aft depth 26 mm at the dropout -> 46 mm high up -> 54 mm into the crown.
 log("fork")
-CROWN = HT_BOT - AXIS * 0.012
+CR_BOT = CROWN - AXIS * 0.034 + FWD * 0.008   # underside of the crown, leaning forward onto the leg line
 F_TOP = Vector((-0.157, 0, 0.332))            # leg centre where it turns into the crown, relative to the axle
 def fk(dx, dz, y=0.0):
     return Vector((FRONT.x + dx, y, FRONT.z + dz))
@@ -506,18 +537,19 @@ def leg_depth(t):
             return d0 + (d1 - d0) * (t - t0) / (t1 - t0)
     return LEG_DEPTH[-1][1]
 for s_ in (-1, 1):
-    pts = [fk(0.004 * 0.42, -0.004, s_ * 0.0605), fk(F_TOP.x * 0.5, F_TOP.z * 0.5, s_ * 0.0565),
-           fk(F_TOP.x, F_TOP.z, s_ * 0.0505), fk(-0.172, 0.362, s_ * 0.042)]
-    sweep(fork_b, pts, lambda t: (smooth(0.0095, 0.0145, t), leg_depth(min(1.0, t * 1.12)) / 2, smooth(2.4, 2.9, t)),
+    # legs: 50.6 mm inside at the dropout (100 mm hub), ~66 mm gap at tyre height, curving in to end inside the crown.
+    # Lateral widths are estimates (no front-on reference photo); the side profile is the measured one.
+    pts = [fk(0.004 * 0.42, -0.004, s_ * 0.0578), fk(F_TOP.x * 0.5, F_TOP.z * 0.5, s_ * 0.0525),
+           fk(F_TOP.x, F_TOP.z, s_ * 0.0455), CR_BOT + AXIS * 0.008 + Y * (s_ * 0.030)]
+    sweep(fork_b, pts, lambda t: (smooth(0.0072, 0.0125, t), leg_depth(min(1.0, t * 1.12)) / 2, smooth(2.4, 2.9, t)),
           n=90, ring=40, up=Y)
     # dropout boss around the 12 mm thru-axle
     lathe(fork_b, [(0.0064, -0.0060), (0.0128, -0.0060), (0.0135, 0.0), (0.0128, 0.0060), (0.0064, 0.0060)],
           fk(0, 0, s_ * 0.0565), Y, 48)
 # crown: bridge over the tyre joining the legs, blending up into the integrated lower headset cup
-sweep(fork_b, [fk(-0.170, 0.360, -0.046), fk(-0.184, 0.378, -0.020), fk(-0.188, 0.383, 0.0),
-               fk(-0.184, 0.378, 0.020), fk(-0.170, 0.360, 0.046)],
-      lambda t: (0.0290, 0.0130, 2.6), n=60, ring=36, up=FWD)
-lathe(fork_b, [(0.0143, -0.016), (0.0300, -0.016), (0.0345, -0.004), (0.0340, 0.0), (0.0143, 0.0)], CROWN, AXIS, 64)
+# crown: one piece that leaves the crown seat round at head-tube diameter and spreads down into shoulders over the legs
+sweep(fork_b, [CROWN, lerp(CROWN, CR_BOT, 0.5) - FWD * 0.001, CR_BOT],
+      lambda t: (smooth(0.0345, 0.0520, t), smooth(0.0335, 0.0280, t), smooth(2.0, 2.6, t)), n=40, ring=56, up=Y)
 # Brakes: rotor sizes and the caliper mount frame, needed here to place the fork's flat-mount pad
 ROTOR_D = {"Front": 0.180, "Rear": 0.160}
 def cal_frame(c, label, pad_ang, u_ang):
