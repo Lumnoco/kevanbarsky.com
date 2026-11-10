@@ -73,6 +73,7 @@ M = {
     "hood": mat("Hood_Rubber", "2a2a2a", 0.0, 0.62, spec=0.4),
     "paddle": mat("Paddle_Rubber", "0b0b0b", 0.0, 0.72, spec=0.35),
     "lever_carbon": mat("Lever_Carbon", "141416", 0.0, 0.24, coat=0.8, coat_rough=0.05),
+    "lever_blade": mat("Lever_Blade", "1a1a1c", 0.0, 0.42, coat=0.25, coat_rough=0.18),   # Rival blade: satin dark grey, not mirror gloss
     "chrome": mat("Polished_Alloy", "d8d8d8", 1.0, 0.07),
     "rd_black": mat("Derailleur_Black", "060607", 0.10, 0.50, coat=0.15, coat_rough=0.35),
     "brass": mat("Spring_Brass", "b08a3a", 1.0, 0.30),
@@ -1482,88 +1483,28 @@ for k in (-1, 1):
 sweep(B("BarCenter", "carbon"), [BAR + Y * -0.072, BAR + Y * 0.072],
       lambda t: (smooth(0.0125, 0.0159, (0.5 - abs(t - 0.5)) * 6), smooth(0.0125, 0.0159, (0.5 - abs(t - 0.5)) * 6), 2.0),
       n=60, ring=40, up=Vector((1, 0, 0)))
-# side-view path traced off the photo; width 44 cm at the hoods, 25-degree flare to ~55 cm at the drops
-BAR_SIDE = [(0.483, 0.060, 0.6476), (0.485, 0.150, 0.6476), (0.503, 0.195, 0.6472), (0.536, 0.214, 0.6441),
-            (0.5642, 0.222, 0.6193), (0.5748, 0.232, 0.5840), (0.5642, 0.248, 0.5486), (0.5359, 0.262, 0.5274),
-            (0.4475, 0.275, 0.5288)]
+# bar path (left side): tops from the stem clamp, then the bend and drop as measured on Kevan's lever scan
+# (tube centres of the scanned taped bar, in bike coordinates; 44 cm centre to centre at the hoods), extended
+# rearward past the end of the scan. The scanned hood clamps onto this bend.
+BAR_SIDE = [(0.483, 0.060, 0.6476), (0.485, 0.150, 0.6476), (0.500, 0.2017, 0.6476), (0.5049, 0.2068, 0.6448),
+            (0.5109, 0.2113, 0.6426), (0.5204, 0.2169, 0.6386), (0.5358, 0.2200, 0.6216), (0.5465, 0.2249, 0.6037),
+            (0.5462, 0.2264, 0.5970), (0.5441, 0.2287, 0.5859), (0.5394, 0.2316, 0.5757), (0.5304, 0.2339, 0.5651), (0.5201, 0.2355, 0.5573),
+            (0.5102, 0.2366, 0.5536), (0.5003, 0.2368, 0.5512), (0.4917, 0.2376, 0.5507), (0.4475, 0.2400, 0.5495)]
+TAPE_R = 0.0150                              # taped bar radius on the scan
 def tape_mod(t, a, s):
     # overlapping wrap: each turn ramps up and drops at the overlap edge (~0.7 mm step, 22 mm pitch)
     ph = (s / 0.022 - a / TAU) % 1.0
     return 1.0 + 0.05 * min(ph / 0.92, (1.0 - ph) / 0.08)
-# Force AXS shift-brake, traced from SRAM's side-view product photo (outboard side, nose left, 600 px)
-# and placed so the photo's hood peak and lever tip land where the Santa Cruz photo puts them.
-# Photo px (u right = rearward, v down) -> bike, 0.32 mm/px, rotated about the bar clamp (photo px 488,160)
-# so the hood's grip section rises ~5 deg (the photo's grip top falls 6.5 deg toward the nose).
-LV_P0, LV_S, LV_TH = V(0.540, 0.643), 0.00032, math.radians(11.5)
-def lv(u, v, y):
-    a, b = -(u - 488) * LV_S, -(v - 160) * LV_S
-    return Vector((LV_P0.x + a * math.cos(LV_TH) - b * math.sin(LV_TH), y, LV_P0.z + a * math.sin(LV_TH) + b * math.cos(LV_TH)))
-def interp(tab, x):
-    for (x0, y0), (x1, y1) in zip(tab, tab[1:]):
-        if x0 <= x <= x1:
-            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-    return tab[0][1] if x < tab[0][0] else tab[-1][1]
-HOOD_TOP = [(130, 91), (142, 73), (154, 57), (166, 43), (178, 35), (190, 34), (214, 33), (226, 33), (238, 40), (250, 57),
-            (262, 74), (274, 89), (286, 101), (298, 109), (310, 115), (322, 118), (334, 121), (370, 121), (394, 119),
-            (418, 116), (442, 113), (466, 109), (490, 104), (506, 101)]
-HOOD_BOT = [(130, 104), (150, 138), (180, 168), (210, 192), (240, 204), (270, 211), (290, 215), (314, 229), (338, 237),
-            (362, 245), (386, 249), (410, 250), (434, 243), (458, 225), (482, 198), (494, 165), (506, 137)]
-HOOD_W = [(130, 0.0085), (150, 0.0105), (190, 0.0118), (240, 0.0130), (300, 0.0152), (360, 0.0165), (430, 0.0168), (506, 0.0160)]
-BLADE_F = [(150, 157), (166, 166), (190, 184), (214, 194), (238, 204), (262, 207), (322, 208), (358, 213), (406, 224),
-           (454, 235), (490, 242), (514, 239), (538, 229), (554, 228)]
-BLADE_B = [(150, 197), (190, 222), (214, 236), (238, 248), (262, 243), (298, 246), (322, 250), (400, 258), (470, 268),
-           (490, 269), (514, 264), (530, 252), (554, 242)]
-PADDLE_B = [(322, 254), (334, 268), (346, 290), (358, 310), (370, 319), (394, 320), (430, 317), (454, 312), (466, 297), (474, 276)]
-
-def loft(bm, rows, n=40, ex=2.4):
-    """rows: list of rings, each a list of n Vectors; closes ends with centre fans."""
-    vs = [[bm.verts.new(p) for p in r] for r in rows]
-    for a, b in zip(vs, vs[1:]):
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new((a[i], a[j], b[j], b[i]))
-    for ring, rev in ((vs[0], True), (vs[-1], False)):
-        c = bm.verts.new(sum((v.co for v in ring), Vector()) / n)
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new((ring[j], ring[i], c) if rev else (ring[i], ring[j], c))
-
-def se(t, ex):
-    c, s_ = math.cos(t), math.sin(t)
-    return math.copysign(abs(c) ** (2 / ex), c), math.copysign(abs(s_) ** (2 / ex), s_)
-
-def hood(bm, side, yc, n=48):
-    rows = []
-    us = [130 + 3 * k for k in range(126)]
-    for u in us:
-        top, bot, hw = interp(HOOD_TOP, u), interp(HOOD_BOT, u), interp(HOOD_W, u)
-        vm, hh = (top + bot) / 2, (bot - top) / 2
-        ring = []
-        for i in range(n):
-            cy, cz = se(TAU * i / n, 2.6)
-            ring.append(lv(u, vm - cz * hh, side * (yc + cy * hw)))
-        rows.append(ring)
-    loft(bm, rows, n)
-
-def blade_rows(front, back, v0, v1, yfun, tfun, n=28, step=4):
-    rows = []
-    v = v0
-    while v <= v1:
-        uf, ub = interp(front, v), interp(back, v)
-        um, hl = (uf + ub) / 2, max((ub - uf) / 2, 2.0)
-        t = (v - v0) / (v1 - v0)
-        ring = []
-        for i in range(n):
-            cu, cy = se(TAU * i / n, 3.0)
-            ring.append((um + cu * hl, v, yfun(t) + cy * tfun(t)))
-        rows.append(ring)
-        v += step
-    return rows
-
-LEVERS = []    # (lever object name, pivot, paddle name, hinge) for the articulation set-up after assembly
+# ---- SRAM Rival eTap AXS HRD shift-brake levers: modelled clean in blender/lever.py (hood, body, blade, paddle),
+# in the lever's own frame and placed by the frame fitted to Kevan's lever scan. The scan is only the ruler (side
+# outlines come from SRAM's side photo registered to it, widths from the scan); no scan geometry ships.
+# The right lever is the mirror of the left.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lever
+LEVERS = []    # (lever object name, pivot, paddle name, hinge, lever frame) for the articulation set-up after assembly
 for s in (-1, 1):
     sweep(B("BarTape", "tape"), [Vector((x, s * y, z)) for x, y, z in BAR_SIDE],
-          lambda t: (0.0142, 0.0142, 2.0), n=260, ring=40, up=Vector((0, 0, 1)), mod=tape_mod)
+          lambda t: (TAPE_R, TAPE_R, 2.0), n=260, ring=40, up=Vector((0, 0, 1)), mod=tape_mod)
     end = Vector(BAR_SIDE[-1]); end.y *= s
     prev = Vector(BAR_SIDE[-2]); prev.y *= s
     d = (end - prev).normalized()
@@ -1571,32 +1512,8 @@ for s in (-1, 1):
     st_ = Vector(BAR_SIDE[0]); st_.y *= s
     cyl(B("FinishTape", "gloss_black"), st_ + Vector((0, s * 0.000, 0)), st_ + Vector((0, s * 0.014, 0)), 0.0152, seg=40)
     tag = "R" if s < 0 else "L"
-    hb_ = B("Hoods", "hood")
-    hood(hb_, s, 0.214)
-    for u0 in range(304, 470, 8):        # diagonal grip ribs on both hood flanks
-        for side_ in (-1, 1):
-            pts = []
-            for k in range(2):
-                u, f = u0 + 12 * k, (-0.15 + 0.55 * k)
-                top, bot, hw = interp(HOOD_TOP, u), interp(HOOD_BOT, u), interp(HOOD_W, u)
-                pts.append(lv(u, (top + bot) / 2 - f * (bot - top) / 2, s * (0.214 + side_ * hw * 0.99)))
-            cyl(hb_, pts[0], pts[1], 0.00055, seg=6)
-    # carbon brake blade: pivots under the nose, flares outboard toward the tip
-    by = lambda t: 0.2165 + 0.0095 * t * t
-    rows = blade_rows(BLADE_F, BLADE_B, 150, 554, by, lambda t: smooth(0.0046, 0.0034, t))
-    loft(B(f"BrakeLever_{tag}", "lever_carbon"), [[lv(u, v, s * y) for u, v, y in r] for r in rows], 28)
-    # shift paddle: textured plate behind the blade and slightly inboard; hinged at its top so it swings
-    # toward the bike's centreline, and carried by the blade when braking
-    py = lambda t: by(0.42 + 0.30 * t) - 0.0030
-    prow = blade_rows([(v, interp(BLADE_B, v) - 16) for v in range(322, 476, 4)], PADDLE_B, 324, 474, py,
-                      lambda t: 0.0021, n=24, step=3)
-    pb = B(f"ShiftPaddle_{tag}", "paddle")
-    loft(pb, [[lv(u, v, s * y) for u, v, y in r] for r in prow], 24)
-    for k in range(7):     # grip ridges on the paddle face
-        v = 380 + k * 11
-        a, b2 = lv(interp(BLADE_B, v) + 4, v, s * (py(0.5) - 0.0023)), lv(interp(PADDLE_B, v) - 6, v, s * (py(0.5) - 0.0023))
-        cyl(pb, a, b2, 0.0006, seg=8)
-    LEVERS.append((f"BrakeLever_{tag}", lv(212, 160, s * 0.2165), f"ShiftPaddle_{tag}", lv(262, 326, s * py(0))))
+    lpiv, lhinge = lever.build(B, s, tag)
+    LEVERS.append((f"BrakeLever_{tag}", lpiv, f"ShiftPaddle_{tag}", lhinge, lever.frame(s)))
 
 # brake hoses: out from under the tape by the stem, down in front of the head tube
 hose = B("Hoses", "gloss_black")
@@ -1662,18 +1579,25 @@ for o in BIKE:
     me.set_sharp_from_angle(angle=math.radians(38))
     total += sum(len(p.vertices) - 2 for p in me.polygons)
 log("objects", len(BIKE), "triangles", total)
-# Brake blades rotate about their local Y axis at the lever pivot; each shift paddle is a child of its
-# blade (moves with it when braking) and swings toward the centreline about its local X axis at its top.
+# Brake blades rotate about their local Y axis at the lever pivot (positive pulls the blade toward the bar, on
+# both sides); each shift lever (ShiftPaddle_*: arm plus paddle) is a child of its blade (moves with it when braking)
+# and swings about its local X axis at its top, toward the bike's centreline: lever.SHIFT_DEG (about 3.3 degrees,
+# 4 mm at the paddle), negative on the left lever and positive on the right. The levers sit rolled outboard on the flared bar, so both objects carry the lever's frame as
+# their rotation: local X is forward along the hood, Y the pivot axis, Z up the lever.
 def set_origin(o, p):
     o.data.transform(Matrix.Translation(-p))
     o.location = p
 byname = {o.name: o for o in BIKE}
-for lname, lpiv, pname, ppiv in LEVERS:
+for lname, lpiv, pname, ppiv, lrot in LEVERS:
     lo, po = byname[lname], byname[pname]
     set_origin(lo, lpiv)
     set_origin(po, ppiv)
+    inv = lrot.inverted()
+    for o in (lo, po):
+        o.data.transform(inv.to_4x4())
+    lo.rotation_euler = lrot.to_euler()
     po.parent = lo
-    po.location = ppiv - lpiv
+    po.location = inv @ (ppiv - lpiv)
 for name, piv in RD_PIVOTS.items():
     set_origin(byname[name], piv)
 for child, parent in (("RD_Cage", "RD_Knuckle"), ("RD_Pulley_Upper", "RD_Cage"), ("RD_Pulley_Lower", "RD_Cage")):
@@ -1765,6 +1689,10 @@ VIEWS = {
     "rd_front34": ((REAR.x + 0.30, -0.42, REAR.z - 0.02), (REAR.x + 0.02, -0.075, REAR.z - 0.11), 85),
     "rd_rear": ((REAR.x - 0.45, -0.20, REAR.z + 0.02), (REAR.x + 0.0, -0.075, REAR.z - 0.11), 85),
     "rd_ortho": ((REAR.x + 0.0262, -6.0, REAR.z - 0.1026), (REAR.x + 0.0262, 0, REAR.z - 0.1026), -0.3058),
+    # levers, close up (not in the default set)
+    "lv_right": ((0.80, -0.72, 0.78), (0.57, -0.22, 0.61), 60),
+    "lv_front": ((1.35, 0.0, 0.76), (0.55, 0.0, 0.62), 45),
+    "lv_left_top": ((0.38, 0.50, 0.98), (0.57, 0.22, 0.61), 55),
 }
 def render(names, suffix=""):
     cam_d = bpy.data.cameras.get("C") or bpy.data.cameras.new("C")
@@ -1793,7 +1721,7 @@ blend = os.path.join(os.path.abspath(MASTER), "gravel_bike_master.blend")
 bpy.ops.wm.save_as_mainfile(filepath=blend, compress=False)
 log("saved", blend, os.path.getsize(blend) // 1_000_000, "MB")
 if RENDERS:
-    render(ONLY or [v for v in VIEWS if not v.startswith("rd_")])
+    render(ONLY or [v for v in VIEWS if not v.startswith(("rd_", "lv_"))])
 if ONLY:
     log("done (views only)"); sys.exit(0)
 
