@@ -9,3 +9,5 @@ dist/
 reference/
 blender/renders/
 blender/master/
+
+__pycache__/
