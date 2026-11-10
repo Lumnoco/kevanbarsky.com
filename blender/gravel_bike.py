@@ -517,9 +517,19 @@ sweep(fork_b, [fk(-0.170, 0.360, -0.046), fk(-0.184, 0.378, -0.020), fk(-0.188, 
                fk(-0.184, 0.378, 0.020), fk(-0.170, 0.360, 0.046)],
       lambda t: (0.0290, 0.0130, 2.6), n=60, ring=36, up=FWD)
 lathe(fork_b, [(0.0143, -0.016), (0.0300, -0.016), (0.0345, -0.004), (0.0340, 0.0), (0.0143, 0.0)], CROWN, AXIS, 64)
-# flat-mount caliper tab on the left leg, behind and above the axle
-rbox(fork_b, fk(-0.036, 0.040, 0.0585), (0.034, 0.010, 0.020), (Vector((math.cos(math.radians(-65)), 0, math.sin(math.radians(-65)))), Y,
-                                                                 Vector((math.cos(math.radians(25)), 0, math.sin(math.radians(25))))), bevel=0.003)
+# Brakes: rotor sizes and the caliper mount frame, needed here to place the fork's flat-mount pad
+ROTOR_D = {"Front": 0.180, "Rear": 0.160}
+def cal_frame(c, label, pad_ang, u_ang):
+    """Origin on the caliper's mount face midway between the flat-mount bolts, U along the face (towards the hose),
+    Vn away from it, and the pad centre (middle of the braking track, 20 mm off the mount face)."""
+    U = Vector((math.cos(u_ang), 0, math.sin(u_ang)))
+    Vn = Vector((-math.sin(u_ang), 0, math.cos(u_ang)))
+    pc = c + Vector((math.cos(pad_ang), 0, math.sin(pad_ang))) * (ROTOR_D[label] / 2 + 0.0003 - 0.0085)
+    return pc - U * 0.0047 - Vn * 0.020, U, Vn, pc
+CAL_F_ANG, CAL_F_U = math.radians(152), math.radians(115)    # pad angle about the axle; mount face runs up the leg's rear face
+# flat-mount pad on the left leg's rear face, meeting the adapter plate's fork side (7.5 mm behind the caliper mount face)
+_o, _u, _vn, _ = cal_frame(FRONT, "Front", CAL_F_ANG, CAL_F_U)
+rbox(fork_b, _o + _u * 0.002 - _vn * 0.0135 + Y * 0.0552, (0.080, 0.014, 0.012), (_u, Y, _vn), bevel=0.003)
 fork = obj_from_bm("Fork", fork_b, "paint")
 remesh(fork, VOXEL, 8)
 BIKE.append(fork)
@@ -639,7 +649,14 @@ M["wheel_hub"] = mat("Wheel_HubAnodised", HUB_COLOR, 1.0, 0.22)
 M["wheel_axle"] = mat("Wheel_AxleAlloy", "c8c8c8", 1.0, 0.22)
 M["wheel_hole"] = mat("Wheel_HubHole", "0a0a0a", 0.0, 0.6)
 M["wheel_rotor_band"] = wheel_mat("Wheel_RotorBand", "b8b8ba", 1.0, 0.30, mr=WT["rotor_mr"])
-M["wheel_rotor_arm"] = mat("Wheel_RotorArm", "26262a", 0.0, 0.42, spec=0.4)    # thermal-dissipating black paint
+M["wheel_rotor_arm"] = mat("Wheel_RotorArm", "26262a", 0.0, 0.60, spec=0.4)    # thermal-dissipating matt black paint
+M["brake_rotor_carrier"] = mat("Brake_RotorCarrier", "2a2a2c", 1.0, 0.40)       # black anodised aluminium
+M["brake_lockring"] = mat("Brake_Lockring", "2e2e30", 1.0, 0.35)
+M["brake_steel"] = mat("Brake_Steel", "c2c2c4", 1.0, 0.30)                      # rivets, pin, banjo, bleed screw, bolts, pad spring
+M["brake_caliper"] = mat("Brake_Caliper", "202022", 0.0, 0.30)                  # SRAM's photos show gloss-black paint, not bare anodising
+M["brake_adapter"] = mat("Brake_Adapter", "2a2a2c", 1.0, 0.40)
+M["brake_pad_plate"] = mat("Brake_PadPlate", "8c8c8e", 1.0, 0.45)
+M["brake_pad"] = mat("Brake_Pad", "3a3632", 0.0, 0.90)
 M["wheel_valve"] = mat("Wheel_Valve", "c0c0c0", 1.0, 0.25)
 M["wheel_valve_cap"] = mat("Wheel_ValveCap", "c4161c", 0.0, 0.40)
 
@@ -797,6 +814,75 @@ HUB_R = [(0.0065, -0.071), (0.0112, -0.071), (0.0112, -0.0675), (0.0150, -0.0675
 
 RIM_SHIFT = RIM_OUT - RIM_DEPTH - 0.2809       # spoke bed is raised by this much versus the old 32 mm rim
 
+def rotor(c, label, rotor_y, diameter):
+    """SRAM HS2 centre-lock rotor, 160 or 180 mm. Radii, slot count and hole positions are measured off the alpha
+    channel of SRAM's product photos (reference/stigmata/rotor, 0.146 mm/px): 16 mm braking track, 24 slanted
+    slots, 3 small holes where every other arm lands, steel arms and hex ring with 6 rivets, recessed black-painted
+    blades, black alloy carrier and lockring in the middle. Arm and blade outlines are by eye."""
+    ex_, ez_ = Vector((1, 0, 0)), Vector((0, 0, 1))
+    Ro = diameter / 2 + 0.0003
+    Ri = Ro - 0.0160
+    big = diameter > 0.17
+    log("rotor", label, "outer", round(Ro, 4), "inner", round(Ri, 4))
+    def img2xz(u_, v_):             # SRAM's photo is mirrored relative to our +Y-side view
+        return (-u_, v_)
+    def pol(r, deg):
+        return Vector((r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))))
+    def blade(p0, p1, w0, w1):      # straight tapered strip from p0 to p1 with half-widths w0, w1
+        d = (p1 - p0).normalized()
+        n = Vector((-d.y, d.x))
+        return [img2xz(*q) for q in (p0 + n * w0, p1 + n * w1, p1 - n * w1, p0 - n * w0)]
+    rb = bmesh.new()
+    annulus(rb, circle2d(Ro, 192), circle2d(Ri, 192), c, ex_, ez_, Y, rotor_y - 0.0010, rotor_y + 0.0010)
+    # steel hex ring that carries the rivets, and the six steel arms leaving its corners for the track
+    hexa = [90 + 60 * k for k in range(6)]
+    annulus(rb, [img2xz(*pol(0.0352, a)) for a in hexa], [img2xz(*pol(0.0262, a)) for a in hexa], c, ex_, ez_, Y,
+            rotor_y - 0.00095, rotor_y + 0.00095)
+    sweep_deg = -30 if big else -32.5
+    for a in hexa:
+        prism(rb, blade(pol(0.0310, a), pol(Ri + 0.0030, a + sweep_deg), 0.0030, 0.0062), c, ex_, ez_, Y,
+              rotor_y - 0.00095, rotor_y + 0.00095)
+    cut = bmesh.new()
+    L, W, tilt = (0.0063 if big else 0.0054), 0.00135, math.radians(47)
+    for i in range(24):
+        a_ = math.radians((8.2 if big else 10.3) + 15 * i)
+        r_c = Ro - 0.0079
+        if (i % 8 == 0) if big else (i % 2 == 0):       # these slots run out through the outer edge
+            r_c += 0.0038
+        ang = a_ + tilt                                 # slot axis tilted from radial
+        cu, cv = r_c * math.cos(a_), r_c * math.sin(a_)
+        du, dv = math.cos(ang), math.sin(ang)
+        pts = []
+        for k in range(9):                              # capsule outline
+            t = math.pi * k / 8
+            pts.append((L * du + W * math.cos(t + ang - math.pi / 2), L * dv + W * math.sin(t + ang - math.pi / 2)))
+        for k in range(9):
+            t = math.pi * k / 8
+            pts.append((-L * du + W * math.cos(t + ang + math.pi / 2), -L * dv + W * math.sin(t + ang + math.pi / 2)))
+        prism(cut, [img2xz(cu + pu, cv + pv) for pu, pv in pts], c, ex_, ez_, Y, rotor_y - 0.004, rotor_y + 0.004)
+    for a_deg in ((60, 180, 300) if big else (57.5, 177.5, 297.5)):     # small round holes at the arm roots
+        px, pz = img2xz(*pol(Ri + 0.0019, a_deg))
+        cyl(cut, c + Vector((px, rotor_y - 0.004, pz)), c + Vector((px, rotor_y + 0.004, pz)), 0.0017, seg=12)
+    band = obj_from_bm(f"RotorBand_{label}", rb, "wheel_rotor_band")
+    boolean_cut(band, cut)
+    planar_uv_obj(band, c, Ro + 0.002)
+    BIKE.append(band)
+    # recessed blades in thermal paint: 1.6 mm thick, so the 2.0 mm steel stands proud on both faces
+    arms = B(f"RotorArms_{label}", "wheel_rotor_arm")
+    for a in hexa:
+        prism(arms, blade(pol(0.0300, a), pol(Ri + 0.0012, a + 62), 0.0012, 0.0068), c, ex_, ez_, Y,
+              rotor_y - 0.0008, rotor_y + 0.0008)
+    rv = B("BrakeSteel", "brake_steel")
+    for a in hexa:
+        px, pz = img2xz(*pol(0.0304, a))
+        cyl(rv, c + Vector((px, rotor_y - 0.0024, pz)), c + Vector((px, rotor_y + 0.0016, pz)), 0.0031, seg=16)
+    # black alloy carrier inside the steel ring, then the lockring (35 mm across, 25 mm bore)
+    annulus(B(f"RotorCarrier_{label}", "brake_rotor_carrier"), [img2xz(*pol(0.0275, a)) for a in hexa], circle2d(0.0170, 64),
+            c, ex_, ez_, Y, rotor_y - 0.0024, rotor_y + 0.0006)
+    lathe(B(f"Lockring_{label}", "brake_lockring"),
+          [(0.0126, 0.0), (0.0186, 0.0), (0.0186, 0.0012), (0.0175, 0.0016), (0.0175, 0.0034), (0.0166, 0.0042), (0.0138, 0.0042),
+           (0.0132, 0.0034), (0.0126, 0.0034)], c + Y * (rotor_y + 0.0006), Y, 64)
+
 def wheel(c, label, hub, flanges, rotor_y, axle_half):
     tire(c, label)
     rim(c, label)
@@ -825,59 +911,7 @@ def wheel(c, label, hub, flanges, rotor_y, axle_half):
             cyl(sp, ph - d * 0.0035, ph - d * 0.0015, 0.0022, seg=10)
             cyl(nip, pr - d * 0.013, pr + d * 0.001, 0.0016, seg=10)
             cyl(holes, ph - Y * 0.0012, ph + Y * 0.0012, 0.0024, seg=12)    # chamfered spoke hole in the flange
-    # rotor: SRAM HS2 160 mm centre-lock (2.0 mm stainless track, wavy outer edge, slanted slots + 3 small round
-    # holes, 6 swept painted arms, hex carrier with rivets). Outline traced by eye from SRAM's product photo.
-    ex_, ez_ = Vector((1, 0, 0)), Vector((0, 0, 1))
-    def img2xz(u_, v_):             # SRAM's photo is mirrored relative to our +Y-side view
-        return (-u_, v_)
-    rb = bmesh.new()
-    outer = [(0.0792 + 0.0008 * math.cos(6 * TAU * i / 160 + 0.4)) * Vector((math.cos(TAU * i / 160), math.sin(TAU * i / 160), 0))
-             for i in range(160)]
-    annulus(rb, [(v.x, v.y) for v in outer], circle2d(0.0585, 160), c, ex_, ez_, Y,
-            rotor_y - 0.0010, rotor_y + 0.0010)
-    cut = bmesh.new()
-    NSLOT = 24
-    for i in range(NSLOT):
-        a_ = TAU * (i + 0.5) / NSLOT
-        r_c = 0.0715
-        ang = a_ + math.radians(52)                     # slot axis tilted from radial
-        cu, cv = r_c * math.cos(a_), r_c * math.sin(a_)
-        L, W = 0.0050, 0.00135
-        du, dv = math.cos(ang), math.sin(ang)
-        pts = []
-        for k in range(9):                              # capsule outline
-            t = math.pi * k / 8
-            pts.append((L * du - 0 + W * math.cos(t + ang - math.pi / 2) , L * dv + W * math.sin(t + ang - math.pi / 2)))
-        for k in range(9):
-            t = math.pi * k / 8
-            pts.append((-L * du + W * math.cos(t + ang + math.pi / 2), -L * dv + W * math.sin(t + ang + math.pi / 2)))
-        pts = [img2xz(cu + pu, cv + pv) for pu, pv in pts]
-        prism(cut, pts, c, ex_, ez_, Y, rotor_y - 0.004, rotor_y + 0.004)
-    for a_deg in (38, 163, 292):                        # three small round holes
-        a_ = math.radians(a_deg)
-        px, pz = img2xz(0.0735 * math.cos(a_), 0.0735 * math.sin(a_))
-        cyl(cut, c + Vector((px, rotor_y - 0.004, pz)), c + Vector((px, rotor_y + 0.004, pz)), 0.0017, seg=12)
-    band = obj_from_bm(f"RotorBand_{label}", rb, "wheel_rotor_band")
-    boolean_cut(band, cut)
-    planar_uv_obj(band, c, 0.082)
-    BIKE.append(band)
-    arms = B(f"RotorArms_{label}", "wheel_rotor_arm")
-    rv = B("Bolts", "alloy")
-    for i in range(6):
-        base = TAU * i / 6
-        cl = [(0.030 + 0.031 * u, base + 0.42 * u) for u in [j / 10 for j in range(11)]]
-        wd = lambda u: 0.0042 + 0.0048 * u              # arms flare toward the track
-        left = [(r * math.cos(a) + wd(k / 10) * -math.sin(a), r * math.sin(a) + wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
-        right = [(r * math.cos(a) - wd(k / 10) * -math.sin(a), r * math.sin(a) - wd(k / 10) * math.cos(a)) for k, (r, a) in enumerate(cl)]
-        prism(arms, right + list(reversed(left)), c, ex_, ez_, Y, rotor_y - 0.0011, rotor_y + 0.0011)
-    # hex carrier plate (corners 34 mm out) with a rivet at each corner, centre-lock ring and lockring
-    hexo = [(0.0340 * math.cos(TAU * k / 6 + math.pi / 2), 0.0340 * math.sin(TAU * k / 6 + math.pi / 2)) for k in range(6)]
-    annulus(B(f"RotorCarrier_{label}", "wheel_rotor_arm"), hexo, circle2d(0.0175, 64), c, ex_, ez_, Y,
-            rotor_y - 0.0020, rotor_y + 0.0010)
-    for hx, hz in hexo:
-        cyl(rv, c + Vector((hx * 0.93, rotor_y - 0.0022, hz * 0.93)), c + Vector((hx * 0.93, rotor_y + 0.0016, hz * 0.93)), 0.0030, seg=12)
-    lathe(B(f"Lockring_{label}", "wheel_rotor_arm"), [(0.0155, 0.0), (0.0225, 0.0), (0.0225, 0.0035), (0.0200, 0.0048), (0.0155, 0.0048)],
-          c + Y * (rotor_y + 0.0010), Y, 48)
+    rotor(c, label, rotor_y, ROTOR_D[label])
     # valve with red cap, at the bottom like the photo (moved out by the rim-depth change)
     a = math.radians(-90 + 7.5)
     R = Vector((math.cos(a), 0, math.sin(a)))
@@ -905,33 +939,63 @@ def bprism(bm, outline, y0, y1, bevel=0.0015, segs=2):
     bmesh.ops.bevel(t, geom=cap, offset=bevel, segments=segs, profile=0.5, affect="EDGES", clamp_overlap=True)
     t.to_mesh(TMP_ME); t.free(); bm.from_mesh(TMP_ME)
 
-def caliper(c, rotor_y, ang, label):
-    """Flat-mount road caliper (Force style): faceted two-piece body straddling the rotor, bridge over the top."""
-    R = Vector((math.cos(ang), 0, math.sin(ang)))
-    Tn = Vector((-math.sin(ang), 0, math.cos(ang)))
-    p = c + R * 0.066 + Y * (rotor_y + 0.003)
-    o = c + R * 0.066
-    loc = lambda pts: [((o + Tn * t + R * r).x, (o + Tn * t + R * r).z) for t, r in pts]
-    body = loc([(-0.033, -0.006), (-0.031, 0.011), (-0.020, 0.019), (0.021, 0.019), (0.033, 0.009),
-                (0.032, -0.010), (0.014, -0.015), (-0.020, -0.014)])
-    facet = loc([(-0.024, -0.004), (-0.022, 0.009), (-0.012, 0.014), (0.016, 0.014), (0.025, 0.006),
-                 (0.024, -0.007), (0.010, -0.010), (-0.016, -0.009)])
-    bridge = loc([(-0.026, 0.008), (-0.018, 0.018), (0.020, 0.018), (0.028, 0.008)])
-    bm = B("Calipers", "anod_black")
-    bprism(bm, body, rotor_y + 0.0028, rotor_y + 0.021, bevel=0.003, segs=3)
-    bprism(bm, facet, rotor_y + 0.020, rotor_y + 0.0245, bevel=0.002, segs=2)
-    bprism(bm, body, rotor_y - 0.016, rotor_y - 0.0028, bevel=0.003, segs=3)
-    bprism(bm, bridge, rotor_y - 0.010, rotor_y + 0.012, bevel=0.002, segs=2)
-    # hose boot at the trailing upper corner and flat-mount bolts through the body
-    hb = o + Tn * (-0.030) + R * 0.012 + Y * (rotor_y + 0.012)
-    cyl(B("Hoses", "gloss_black"), hb, hb - Tn * 0.016 + R * 0.004, 0.0055, 0.0035, seg=20)
-    for k in (-1, 1):
-        q = o + Tn * (k * 0.020) + R * (-0.004)
-        cyl(B("Bolts", "alloy"), q + Y * (rotor_y + 0.024), q + Y * (rotor_y + 0.027), 0.0032, seg=16)
-    return p, Tn, R
+# Rival eTap AXS D1 caliper outlines in the mount frame (mm): u along the mount face towards the hose, v away from it.
+# Traced off SRAM's side photo (reference/stigmata/caliper), scaled so the flat-mount bolts are 34 mm apart.
+CAL_BODY = [(26, 0), (30.5, 2), (30.5, 11), (26, 16), (20, 22), (16, 31), (10, 35), (9, 48), (6, 52), (-6, 52), (-8, 54.5),
+            (-12.5, 53), (-13, 49), (-10.5, 46), (-14.5, 25), (-19, 8), (-21.5, 4), (-21, 0)]
+def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False):
+    """SRAM Rival eTap AXS D1 flat-mount caliper: one rounded black body slotted for the rotor, an open window over
+    the pads with the retention pin across it, banjo and hose at the leading end. Returns the hose start and its
+    direction. bracket=True adds the front adapter plate between the caliper and the fork."""
+    o, U, Vn, pc = cal_frame(c, label, pad_ang, u_ang)
+    Rad = Vector((math.cos(pad_ang), 0, math.sin(pad_ang)))
+    Tg = Vector((-math.sin(pad_ang), 0, math.cos(pad_ang)))
+    rotor_r = ROTOR_D[label] / 2 + 0.0003
+    def P(u, v, y=0.0):                     # mount-frame mm -> world
+        return o + U * (u / 1000) + Vn * (v / 1000) + Y * (rotor_y + y / 1000)
+    loc = lambda pts: [(P(u, v).x, P(u, v).z) for u, v in pts]
+    cu = sum(p[0] for p in CAL_BODY) / len(CAL_BODY); cv = sum(p[1] for p in CAL_BODY) / len(CAL_BODY)
+    facet = [(cu + (u - cu) * 0.74, cv + (v - cv) * 0.74) for u, v in CAL_BODY]
+    body = bmesh.new()
+    bprism(body, loc(CAL_BODY), rotor_y - 0.0150, rotor_y + 0.0200, bevel=0.0028, segs=3)
+    bprism(body, loc(facet), rotor_y + 0.0190, rotor_y + 0.0225, bevel=0.0022, segs=2)
+    cyl(body, pc + Y * (rotor_y - 0.0166), pc + Y * (rotor_y - 0.0140), 0.0115, 0.0125, seg=40)    # piston bore boss, inboard
+    for k in (-1, 1):                       # flat-mount bosses on the outboard half
+        cyl(body, P(17 * k, -2.0, 11), P(17 * k, 4.0, 11), 0.0060, seg=24)
+    cut = bmesh.new()
+    cyl(cut, c + Y * (rotor_y - 0.0024), c + Y * (rotor_y + 0.0024), rotor_r + 0.0020, seg=128)   # rotor slot
+    prism(cut, [(-0.0165, -0.0095), (0.0165, -0.0095), (0.0165, 0.040), (-0.0165, 0.040)], pc, Tg, Rad, Y,
+          rotor_y - 0.0066, rotor_y + 0.0066)                                                    # pad pocket, open on top
+    bo = obj_from_bm(f"Caliper_{label}", body, "brake_caliper")
+    boolean_cut(bo, cut)
+    BIKE.append(bo)
+    # pads: steel backing plate with the pin tab, friction block 0.3 mm off the rotor
+    plates, blocks, steel = B("BrakePadPlates", "brake_pad_plate"), B("BrakePads", "brake_pad"), B("BrakeSteel", "brake_steel")
+    tab = [(-0.0150, -0.0080), (0.0150, -0.0080), (0.0150, 0.0085), (0.0055, 0.0085), (0.0055, 0.0138), (-0.0055, 0.0138),
+           (-0.0055, 0.0085), (-0.0150, 0.0085)]
+    blk = [(-0.0140, -0.0075), (0.0140, -0.0075), (0.0140, 0.0075), (-0.0140, 0.0075)]
+    for s in (-1, 1):
+        y0, y1, y2 = rotor_y + s * 0.0013, rotor_y + s * 0.0043, rotor_y + s * 0.0061
+        prism(blocks, blk, pc, Tg, Rad, Y, min(y0, y1), max(y0, y1))
+        prism(plates, tab, pc, Tg, Rad, Y, min(y1, y2), max(y1, y2))
+    prism(steel, [(-0.0100, 0.0102), (0.0100, 0.0102), (0.0100, 0.0108), (-0.0100, 0.0108)], pc, Tg, Rad, Y,
+          rotor_y - 0.0060, rotor_y + 0.0060)                                                    # pad spring
+    cyl(steel, P(14.9, 27.6, -11.5), P(14.9, 27.6, 20.5), 0.0016, seg=12)                        # pad retention pin
+    cyl(steel, P(14.9, 27.6, 19.5), P(14.9, 27.6, 21.6), 0.0030, seg=6)
+    cyl(steel, P(-9.0, 49.5, -17.6), P(-9.0, 49.5, -14.0), 0.0028, seg=6)                        # bleed screw
+    hd = (U * 0.96 - Vn * 0.28).normalized()
+    b0 = P(27.0, 4.5, -7.0)
+    cyl(steel, b0 - hd * 0.002, b0 + hd * 0.009, 0.0040, seg=6)                                  # banjo / hose nut
+    cyl(B("Hoses", "gloss_black"), b0 + hd * 0.009, b0 + hd * 0.017, 0.0036, 0.0030, seg=20)
+    if bracket:                             # front adapter plate (SRAM's long bracket), bolted to the fork at both ends
+        rbox(B("BrakeAdapter", "brake_adapter"), P(2.0, -3.75, 11), (0.086, 0.014, 0.0075), (U, Y, Vn), bevel=0.0015)
+        for k in (-1, 1):
+            cyl(steel, P(2.0 + 35 * k, -0.2, 11), P(2.0 + 35 * k, 2.6, 11), 0.0036, seg=20)
+    return b0 + hd * 0.017, hd
 
-cf, cf_t, cf_r = caliper(FRONT, 0.0442, math.radians(152), "Front")
-cr, cr_t, cr_r = caliper(REAR, 0.0512, math.radians(9), "Rear")
+cf, cf_h = caliper(FRONT, 0.0442, "Front", CAL_F_ANG, CAL_F_U, bracket=True)
+# rear: the mount face is the chainstay top, 2 mm below the axle and level, so the pad centre sits 18 mm above the axle
+cr, cr_h = caliper(REAR, 0.0512, "Rear", math.asin(0.018 / (ROTOR_D["Rear"] / 2 + 0.0003 - 0.0085)), 0.0)
 
 # ============================================================ drivetrain (Force XPLR 42t / 170 mm, X0 T-Type 10-52, X0 T-Type derailleur)
 log("drivetrain")
@@ -1540,13 +1604,12 @@ fl = V(FRONT.x, FRONT.z, 0.060)
 sweep(hose, [Vector((0.49, 0.060, 0.636)), Vector((0.515, 0.062, 0.600)), Vector((0.512, 0.030, 0.585)),
              HT_TOP + AXIS * 0.016 + FWD * 0.024 + Y * 0.010, HT_TOP + AXIS * 0.012 + FWD * 0.016 + Y * 0.006],
       lambda t: (0.0026, 0.0026, 2.0), n=60, ring=12)
-sweep(hose, [FORK_PORT + Vector((-0.004, 0, -0.002)), FORK_PORT + Vector((-0.016, 0.002, -0.030)),
-             cf - cf_t * 0.040 + cf_r * 0.012 + Y * 0.009],
+sweep(hose, [FORK_PORT + Vector((-0.004, 0, -0.002)), FORK_PORT + Vector((-0.012, 0.0, -0.022)), cf + cf_h * 0.018, cf - cf_h * 0.002],
       lambda t: (0.0026, 0.0026, 2.0), n=40, ring=12)
 sweep(hose, [Vector((0.49, -0.060, 0.636)), Vector((0.515, -0.062, 0.600)), Vector((0.512, -0.030, 0.585)),
              HT_TOP + AXIS * 0.016 + FWD * 0.024 + Y * -0.010, HT_TOP + AXIS * 0.012 + FWD * 0.016 + Y * -0.006],
       lambda t: (0.0026, 0.0026, 2.0), n=60, ring=12)
-sweep(hose, [cr - cr_t * 0.035 + Y * 0.008, cr - cr_t * 0.06 + Vector((0, 0.012, 0.02)), V(REAR.x + 0.14, REAR.z - 0.004, 0.064)],
+sweep(hose, [cr - cr_h * 0.002, cr + cr_h * 0.020, V(REAR.x + 0.175, REAR.z - 0.022, 0.066)],
       lambda t: (0.0030, 0.0030, 2.0), n=30, ring=12)
 
 # RockShox Reverb AXS XPLR 27.2, in line with the 74-degree seat tube
@@ -1689,6 +1752,10 @@ VIEWS = {
     "wheels": ((FRONT.x + 0.80, -0.95, FRONT.z + 0.28), (FRONT.x - 0.05, -0.02, FRONT.z + 0.02), 60),
     "tread": ((FRONT.x + 0.12, -0.42, FRONT.z + 0.52), (FRONT.x - 0.02, 0.0, FRONT.z + 0.355), 90),
     "rear_view": ((REAR.x - 1.3, 0.0, REAR.z + 0.15), (REAR.x, 0.0, REAR.z + 0.1), 70),
+    "brake_front": ((FRONT.x - 0.17, 0.42, FRONT.z + 0.10), (FRONT.x - 0.035, 0.045, FRONT.z + 0.02), 60),
+    "brake_rear": ((REAR.x + 0.17, 0.42, REAR.z + 0.10), (REAR.x + 0.035, 0.05, REAR.z + 0.005), 60),
+    "brake_front_back": ((FRONT.x - 0.36, 0.13, FRONT.z + 0.16), (FRONT.x - 0.06, 0.045, FRONT.z + 0.04), 70),
+    "brake_rear_top": ((REAR.x + 0.10, 0.16, REAR.z + 0.36), (REAR.x + 0.06, 0.05, REAR.z + 0.02), 70),
     "side": ((0.127, -6.0, 0.36), (0.127, 0, 0.36), 85),
     "three_quarter": ((2.3, -2.9, 1.05), (0.13, 0, 0.30), 60),
     "drivetrain": ((-0.10, -1.05, 0.15), (-0.22, -0.05, -0.01), 50),
@@ -1735,7 +1802,7 @@ ratio = min(1.0, WEB_TRIS / total)
 log("decimate ratio", round(ratio, 3))
 for o in BIKE:
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-    if tris > 4000 and ratio < 1 and not o.name.startswith(("Tire", "Rim_")):   # keep tyre/rim UVs intact
+    if tris > 4000 and ratio < 1 and not o.name.startswith(("Tire", "Rim_", "RotorBand_", "Caliper_")):   # keep UVs, slots and caliper edges intact
         d = o.modifiers.new("Dec", "DECIMATE")
         d.ratio = ratio
         apply_mods(o)

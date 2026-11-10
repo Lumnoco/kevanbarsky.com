@@ -1,6 +1,6 @@
 # Bike model handoff
 
-Last updated 2026-11-09 (wheels). This file holds the current state only; rewrite it, don't append.
+Last updated 2026-11-10 (brakes). This file holds the current state only; rewrite it, don't append.
 
 ## Goal
 
@@ -8,7 +8,7 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 
 - **Frame:** size L geometry from Santa Cruz's chart. Paint is Gloss Purple Granite.
 - **Fork:** rigid carbon, axle-to-crown 430 mm, offset 45 mm.
-- **Parts:** Force AXS shift/brake levers and flat-mount calipers, X0 T-Type 10-52 cassette (XS-1295) and derailleur, 42T ring with 170 mm cranks, Selle Italia SLR Boost saddle, Zipp bar and 70 mm stem, Reverb AXS dropper.
+- **Parts:** Force AXS shift/brake levers, SRAM Rival eTap AXS D1 flat-mount calipers, SRAM HS2 centre-lock rotors (180 mm front, 160 mm rear), X0 T-Type 10-52 cassette (XS-1295) and derailleur, 42T ring with 170 mm cranks, Selle Italia SLR Boost saddle, Zipp bar and 70 mm stem, Reverb AXS dropper.
 - **Kevan's direction (2026-11-09):** model every component as accurately as possible from manufacturer images and docs found online; don't stop after the derailleur.
 
 ## Where things are
@@ -45,9 +45,24 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 - **Materials:** `wheel_*` entries with physically sane values; textures are baked by the build with numpy to `blender/textures/` (6 PNGs, about 780 kB) and pack into the glb. UVs: tyre and rim wrap around the wheel, rotor band is planar. The web decimation skips `Tire*` and `Rim_*` objects.
 - **Verified:** build runs; Cycles views `hub_rear`, `hub_front`, `wheels`, `tread`, `rear_view`; `gltf-transform inspect` lists all 12 `Wheel_*` materials with normal and metallicRoughness textures and the clearcoat and specular extensions; the web glb (2.8 MB, was 1.3) loads and looks right in a local three.js page (Draco, RoomEnvironment).
 - **OPEN, needs Kevan:** the 50 mm tyre now touches the frame's fused fillet near the bottom bracket (about 0 mm; the old 45 mm tyre had 4 mm). Fork and stays have 14 to 15 mm. I did not move frame tubes. Options: accept (the real frame clears 700x50), run a 48 mm tyre, or reshape that fillet.
-- **Rotors:** SRAM HS2 160 mm centre-lock, rebuilt from SRAM's product photo (`reference/stigmata/rotor/`, gitignored): 2.0 mm track with wavy edge, 24 slanted slots, 3 small holes, 6 swept painted arms, hex carrier with rivets. Outline traced by eye, so tilt and arm shape are approximate; Cycles-checked, not three.js-checked.
-- **Not done:** thin-film heat tint on the rotor; hub close-up from the non-disc side is hidden by the cassette on the rear.
+- **Not done:** hub close-up from the non-disc side is hidden by the cassette on the rear.
 
+## Brakes (2026-11-10, KEV-410)
+
+Spec: `blender/specs/brakes-pbr-handoff.md`. References (gitignored): `reference/stigmata/rotor/` (SRAM HS2 160 and 180 mm photos), `reference/stigmata/caliper/` (SRAM Rival D1 caliper with short and long bracket, side and 3/4).
+
+- **Rotors:** `rotor(c, label, rotor_y, diameter)`, sizes in `ROTOR_D` (front 0.180, rear 0.160). The build log prints `rotor Front outer 0.0903 inner 0.0743` and `rotor Rear outer 0.0803 inner 0.0643`.
+  - Measured off the photos' alpha channel (0.146 mm/px), which corrected the spec: the track is 16 mm wide on both sizes, both have 24 slots, and the 3 small holes sit at the track's inner edge where every other arm lands. On the 160 every other slot runs out through the outer edge; on the 180 only three do.
+  - Centre: steel hex ring with 6 rivets and 6 steel arms (part of `RotorBand_*`), recessed 1.6 mm black-painted blades (`RotorArms_*`), a smaller black alloy carrier inside the ring and a 35 mm lockring. Arm and blade outlines are by eye.
+- **Calipers:** `caliper(c, rotor_y, label, pad_ang, u_ang, bracket)`. One body per wheel (`Caliper_Front`, `Caliper_Rear`) from the `CAL_BODY` outline traced off SRAM's side photo (scaled so the mount bolts are 34 mm apart), boolean-cut for the rotor slot and an open pad window. Pads (plate plus friction block, 0.3 mm off the rotor), pad spring, retention pin, banjo, bleed screw. `cal_frame()` gives the mount frame and is also used to place the fork pad.
+  - Body depth across the rotor (35 mm outboard to inboard) and everything not visible in the side photo are estimates. The two silver body bolts the spec expected are not in SRAM's photos, so they are not modelled.
+  - **Front:** pad centre 152 degrees about the axle, mount face along the leg's rear face, on an adapter plate (`BrakeAdapter`, 86 x 14 x 7.5 mm, two bolts) that sits on a flat pad added to the fork leg (replaces the old tab). UNVERIFIED: the Stigmata fork's native rotor size (Santa Cruz's page doesn't list it), so the plate is a generic long bracket, not confirmed as SRAM's "20" bracket.
+  - **Rear:** no adapter; mount face level, 2 mm below the axle (the chainstay top there). The caliper is inboard of the chainstay (stay starts at y 0.068, caliper spans 0.036 to 0.074), so only about 5 mm of it is actually over the stay and the stay hides its lower half in a straight side view.
+- **Materials:** `brake_*` entries next to the `wheel_*` ones (`Brake_Caliper`, `Brake_Adapter`, `Brake_Steel`, `Brake_PadPlate`, `Brake_Pad`, `Brake_RotorCarrier`, `Brake_Lockring`). The caliper body is gloss-black paint (metallic 0, `202022`, roughness 0.30) because SRAM's photos show paint; that is a little darker than the spec's `262626` floor. No new textures.
+- **Web export:** `RotorBand_*` and `Caliper_*` skip decimation. glb is 2.8 MB.
+- **Views:** `brake_front`, `brake_rear`, `brake_front_back`, `brake_rear_top`.
+- **Verified:** full build and web export run; Cycles views above plus `hub_front` and `side`; front caliper clears the spokes and meets the fork pad with no gap (`brake_front_back`); rear caliper clears the seat stay and spokes (`brake_rear_top`); `gltf-transform inspect` lists all seven `Brake_*` materials plus `Wheel_RotorBand` (with its metallicRoughness texture) and `Wheel_RotorArm`; the glb in a local three.js page (Draco, RoomEnvironment) shows a brushed rotor with crisp slots and a black caliper with highlights, front and rear.
+- **Not done:** heat tint on the rotor (optional in the spec); lockring serrations; the front-larger-than-rear comparison in one picture (the `side` view is from the drive side, where the cassette hides the rear rotor).
 
 ## Verified vs not
 
