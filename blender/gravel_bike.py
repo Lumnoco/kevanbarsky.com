@@ -312,6 +312,21 @@ def rbox(bm, center, size, basis=None, bevel=0.003, segs=3):
     es = list({e for v in vs for e in v.link_edges})
     bmesh.ops.bevel(bm, geom=vs + es, offset=bevel, segments=segs, profile=0.5, affect="EDGES", clamp_overlap=True)
 
+def cap_screw(bm, p, axis, r=0.0035, h=0.0032, flat=0.0015, depth=0.0020, m=24):
+    """Socket-head screw head sitting on p, facing along axis: a round head with a hex socket (flat = across-flats / 2)."""
+    ax = Vector(axis).normalized()
+    ex = ax.orthogonal().normalized()
+    ey = ax.cross(ex)
+    p = Vector(p)
+    hexo = []
+    for i in range(m):
+        th = TAU * i / m
+        hexo.append((flat / math.cos((th + math.pi / 6) % (math.pi / 3) - math.pi / 6) * math.cos(th),
+                     flat / math.cos((th + math.pi / 6) % (math.pi / 3) - math.pi / 6) * math.sin(th)))
+    if h > depth:
+        cyl(bm, p, p + ax * (h - depth), r, seg=m)
+    annulus(bm, circle2d(r, m), hexo, p, ex, ey, ax, h - depth, h)
+
 def obj_from_bm(name, bm, material, parent=None):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(name)
@@ -506,9 +521,9 @@ dt_n = Vector((-DT_DIR.z, 0, DT_DIR.x))
 st_n = Vector((ST_DIR.z, 0, -ST_DIR.x))
 for d in (0.21, 0.274):
     p = BB + DT_DIR * d + dt_n * 0.0275
-    cyl(bb_, p - dt_n * 0.002, p + dt_n * 0.0022, 0.0042, 0.0040, 20)
+    cap_screw(bb_, p - dt_n * 0.001, dt_n, r=0.0045, h=0.0030, flat=0.0015, depth=0.0016)
     p = BB + ST_DIR * d + st_n * 0.0182
-    cyl(bb_, p - st_n * 0.002, p + st_n * 0.0022, 0.0042, 0.0040, 20)
+    cap_screw(bb_, p - st_n * 0.001, st_n, r=0.0045, h=0.0030, flat=0.0015, depth=0.0016)
 
 # headset + seat collar
 hs = B("Headset", "gloss_black")
@@ -520,6 +535,7 @@ sc = B("SeatCollar", "gloss_black")
 lathe(sc, [(0.0155, -0.012), (0.0198, -0.012), (0.0198, 0.004), (0.0185, 0.007), (0.0155, 0.007)], ST_TOP, ST_DIR, 64)
 cyl(B("Bolts", "alloy"), ST_TOP + st_n * 0.019 - ST_DIR * 0.004 + Vector((0, -0.008, 0)),
     ST_TOP + st_n * 0.019 - ST_DIR * 0.004 + Vector((0, 0.008, 0)), 0.003, seg=16)
+cap_screw(B("BoltsBlack", "bolt_black"), ST_TOP + st_n * 0.019 - ST_DIR * 0.004 + Vector((0, 0.008, 0)), Y, r=0.0036, h=0.0032, flat=0.0015)
 
 # ============================================================ fork (Santa Cruz rigid carbon, A2C 430, offset 45, painted)
 # Side profile measured off the 3000 px Stigmata Apex photo (leg edges per row, scaled so A2C = 430 mm):
@@ -747,6 +763,8 @@ M["wheel_rotor_band"] = wheel_mat("Wheel_RotorBand", "b8b8ba", 1.0, 0.30, mr=WT[
 M["wheel_rotor_arm"] = mat("Wheel_RotorArm", "26262a", 0.0, 0.60, spec=0.4)    # thermal-dissipating matt black paint
 M["brake_rotor_carrier"] = mat("Brake_RotorCarrier", "2a2a2c", 1.0, 0.40)       # black anodised aluminium
 M["brake_lockring"] = mat("Brake_Lockring", "2e2e30", 1.0, 0.35)
+M["bolt_black"] = mat("Bolt_BlackOxide", "2c2c2e", 1.0, 0.38)                    # black socket-head screws (stem, post)
+M["crank_black"] = mat("Crank_BlackAlloy", "232325", 1.0, 0.42)                 # SRAM Rival crank arms, black anodised
 M["brake_steel"] = mat("Brake_Steel", "c2c2c4", 1.0, 0.30)                      # rivets, pin, banjo, bleed screw, bolts, pad spring
 M["brake_caliper"] = mat("Brake_Caliper", "202022", 0.0, 0.30)                  # SRAM's photos show gloss-black paint, not bare anodising
 M["brake_adapter"] = mat("Brake_Adapter", "2a2a2c", 1.0, 0.40)
@@ -1080,7 +1098,7 @@ def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False):
     if bracket:                             # SRAM's long front bracket: bolted to the caliper feet, and to the fork at both ends
         rbox(B("BrakeAdapter", "brake_adapter"), P(2.0, -4.25, 11), (0.086, 0.014, 0.0085), (U, Y, Vn), bevel=0.0015)
         for k in (-1, 1):
-            cyl(steel, P(2.0 + 37 * k, -0.2, 11), P(2.0 + 37 * k, 2.4, 11), 0.0036, seg=20)
+            cap_screw(steel, P(2.0 + 37 * k, -0.2, 11), Vn, r=0.0040, h=0.0032, flat=0.0020)
     return b0 + hd * 0.020, hd
 
 cf, cf_h = caliper(FRONT, 0.0442, "Front", CAL_F_ANG, CAL_F_U, bracket=True)
@@ -1174,18 +1192,42 @@ for i in range(4):
 lathe(ca, [(0.010, CHAIN_Y - 0.010), (0.0265, CHAIN_Y - 0.010), (0.0265, CHAIN_Y - 0.002), (0.010, CHAIN_Y - 0.002)], BB, Y, 64)
 
 CRANK = 0.170
-cr_b = B("Cranks", "carbon")
+# SRAM Rival XPLR (FC-RIV-1W-E1) arms, from SRAM's drive-side photo (reference/stigmata/crank, 0.30 mm/px): a flat black
+# alloy arm 39 mm across at the spindle tapering to 25 mm at the pedal eye, chamfered edges, a 44 x 14 mm window
+# through it next to the spindle, an open 9/16" pedal eye, and a silver self-extracting bolt cap with an 8 mm hex.
+# Thickness (13.5 mm) is an estimate from the 3/4 photo.
+def capsule2d(r0, r1, L, m=20, x0=0.0):
+    pts = [(x0 + r0 * math.cos(math.pi / 2 + math.pi * k / m), r0 * math.sin(math.pi / 2 + math.pi * k / m)) for k in range(m + 1)]
+    return pts + [(x0 + L + r1 * math.cos(-math.pi / 2 + math.pi * k / m), r1 * math.sin(-math.pi / 2 + math.pi * k / m)) for k in range(m + 1)]
+cr_b = B("Cranks", "crank_black")
 for s, ang in ((-1, math.radians(-8)), (1, math.radians(172))):
     d = Vector((math.cos(ang), 0, math.sin(ang)))
-    y0 = s * 0.0625
+    org = Y * (s * 0.0625)
     end = d * CRANK + Y * (s * 0.0745)
-    sweep(cr_b, [Y * y0, d * (CRANK * 0.5) + Y * (y0 + s * 0.006), end],
-          lambda t: (smooth(0.0080, 0.0068, t), smooth(0.0240, 0.0150, t), 3.6), n=60, ring=40)
-    lathe(cr_b, [(0.0060, -0.0085), (0.0118, -0.0085), (0.0118, 0.0085), (0.0060, 0.0085)], end, Y, 32)
-    lathe(cr_b, [(0.0050, -0.010), (0.0220, -0.010), (0.0220, 0.009), (0.0050, 0.009)], Y * y0, Y, 48)
-cyl(B("Axles", "anod_black"), Y * -0.072, Y * 0.072, 0.0145, seg=32)
-for s in (-1, 1):
-    lathe(B("Bolts", "alloy"), [(0.004, 0.0), (0.0125, 0.0), (0.0120, 0.003), (0.004, 0.003)], Y * (s * 0.0725 - (0.003 if s < 0 else 0)), Y, 32)
+    a_x = (end - org).normalized()
+    a_len = (end - org).length
+    a_y = Vector((-d.z, 0, d.x))
+    a_z = a_x.cross(a_y).normalized()
+    if a_z.y * s < 0:
+        a_z = -a_z                                   # outboard
+    arm = bmesh.new()
+    rings = [[arm.verts.new(org + a_x * u + a_y * v + a_z * w) for u, v in capsule2d(0.0195 - ins, 0.0125 - ins, a_len)]
+             for w, ins in ((-0.0068, 0.0030), (-0.0048, 0.0), (0.0046, 0.0), (0.0067, 0.0028))]
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(len(r0)):
+            k2 = (k + 1) % len(r0)
+            arm.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
+    arm.faces.new(list(reversed(rings[0]))); arm.faces.new(rings[-1])
+    cut = bmesh.new()
+    prism(cut, capsule2d(0.0070, 0.0070, 0.030, x0=0.0412), org, a_x, a_y, a_z, -0.02, 0.02)      # window by the spindle
+    cyl(cut, end - a_z * 0.02, end + a_z * 0.02, 0.0071, seg=32)                                  # pedal eye
+    ao = obj_from_bm("_arm", arm, None)
+    boolean_cut(ao, cut)
+    cr_b.from_mesh(ao.data)
+    bpy.data.objects.remove(ao)
+    lathe(cr_b, [(0.0100, 0.0), (0.0150, 0.0), (0.0142, 0.0016), (0.0100, 0.0016)], org + a_z * 0.0066, a_z, 48)   # raised boss round the bolt
+    cap_screw(B("Bolts", "alloy"), org + a_z * 0.0066, a_z, r=0.0112, h=0.0034, flat=0.0040, depth=0.0030, m=36)
+cyl(B("Axles", "anod_black"), Y * -0.062, Y * 0.062, 0.0145, seg=32)
 
 # T-Type: full-mount on the axle, upper pulley ahead of and well below the axle (measured off the photo)
 cog_i = 7
@@ -1554,20 +1596,46 @@ pulley("RD_Pulley_Lower", L, 14, low_rp)
 log("cockpit")
 STEM_C = HT_TOP + AXIS * 0.040
 BAR = V(0.483, 0.6476)                      # bar centre, from the photo
-stem = B("Stem", "anod_black")
-lathe(stem, [(0.0145, -0.021), (0.0205, -0.021), (0.0208, 0.0), (0.0205, 0.021), (0.0145, 0.021)], STEM_C, AXIS, 64)
-lathe(stem, [(0.002, 0.021), (0.0188, 0.021), (0.0182, 0.0245), (0.010, 0.0275), (0.002, 0.028)], STEM_C, AXIS, 48)
+# Zipp Service Course (ST-SC-B2), from Zipp's side and 3/4 photos (reference/stigmata/stem): a plain round body, a
+# steerer clamp split at the back with two pinch bolts one above the other, and an open four-bolt faceplate (a
+# frame with a window) with the bolt heads at the front. Proportions by eye; no logos.
 sdir = (BAR - STEM_C).normalized()
-sweep(stem, [STEM_C + sdir * 0.012, lerp(STEM_C, BAR, 0.5), BAR - sdir * 0.014],
-      lambda t: (smooth(0.0175, 0.0160, t), smooth(0.0190, 0.0175, t), 2.6), n=30, ring=40)
-lathe(stem, [(0.0160, -0.026), (0.0205, -0.026), (0.0212, -0.020), (0.0212, 0.020), (0.0205, 0.026), (0.0160, 0.026)], BAR, Y, 64)
-for yb in (-0.017, 0.017):
-    for zb in (-0.010, 0.010):
-        p = BAR + sdir * 0.020 + Vector((0, yb, zb))
-        cyl(B("Bolts", "alloy"), p, p + sdir * 0.004, 0.0035, seg=16)
+s_up = Vector((-sdir.z, 0, sdir.x))
+RING = [(0.0160, -0.020), (0.0200, -0.020), (0.0210, -0.016), (0.0210, 0.016), (0.0200, 0.020), (0.0160, 0.020)]
+def stem_clamp(bm):
+    lathe(bm, RING, BAR, Y, 64)
+    for yb in (-0.0140, 0.0140):
+        for zb in (-0.0172, 0.0172):
+            cyl(bm, BAR + s_up * zb + Y * yb - sdir * 0.012, BAR + s_up * zb + Y * yb + sdir * 0.0185, 0.0052, seg=24)
+stem_b = bmesh.new()
+lathe(stem_b, [(0.0145, -0.020), (0.0200, -0.020), (0.0206, -0.016), (0.0206, 0.016), (0.0200, 0.020), (0.0145, 0.020)], STEM_C, AXIS, 64)
+rbox(stem_b, STEM_C - sdir * 0.0225, (0.016, 0.019, 0.038), (sdir, Y, AXIS), bevel=0.004)      # split lug behind the steerer
+sweep(stem_b, [STEM_C + sdir * 0.012, lerp(STEM_C, BAR, 0.5), BAR - sdir * 0.014],
+      lambda t: (smooth(0.0170, 0.0158, t) + 0.0030 * smooth(0, 1, (t - 0.72) / 0.28), smooth(0.0180, 0.0165, t) + 0.0030 * smooth(0, 1, (t - 0.72) / 0.28), 2.3),
+      n=40, ring=48)
+stem_clamp(stem_b)
+stem_o = obj_from_bm("Stem", stem_b, "anod_black")
+cut = bmesh.new()
+prism(cut, [(-0.0008, -0.05), (0.05, -0.05), (0.05, 0.05), (-0.0008, 0.05)], BAR, sdir, s_up, Y, -0.05, 0.05)     # the faceplate's half
+prism(cut, [(-0.045, -0.03), (-0.0160, -0.03), (-0.0160, 0.03), (-0.045, 0.03)], STEM_C, sdir, AXIS, Y, -0.0009, 0.0009)   # clamp slit
+cyl(cut, BAR - Y * 0.05, BAR + Y * 0.05, 0.0159, seg=64)                                                           # bar bore
+boolean_cut(stem_o, cut)
+BIKE.append(stem_o)
+face_b = bmesh.new()
+stem_clamp(face_b)
+face_o = obj_from_bm("StemFaceplate", face_b, "anod_black")
+cut = bmesh.new()
+prism(cut, [(-0.05, -0.05), (0.0008, -0.05), (0.0008, 0.05), (-0.05, 0.05)], BAR, sdir, s_up, Y, -0.05, 0.05)
+prism(cut, [(0.004, -0.0095), (0.05, -0.0095), (0.05, 0.0095), (0.004, 0.0095)], BAR, sdir, s_up, Y, -0.0085, 0.0085)   # window
+boolean_cut(face_o, cut)
+BIKE.append(face_o)
+lathe(B("StemCap", "anod_black"), [(0.002, 0.020), (0.0188, 0.020), (0.0182, 0.0235), (0.010, 0.0262), (0.002, 0.0265)], STEM_C, AXIS, 48)
+cap_screw(B("BoltsBlack", "bolt_black"), STEM_C + AXIS * 0.0240, AXIS, r=0.0050, h=0.0034, flat=0.0025, depth=0.0026)
+for yb in (-0.0140, 0.0140):
+    for zb in (-0.0172, 0.0172):
+        cap_screw(B("BoltsBlack", "bolt_black"), BAR + s_up * zb + Y * yb + sdir * 0.0185, sdir, r=0.0040, h=0.0030, flat=0.0020)
 for k in (-1, 1):
-    p = STEM_C - sdir * 0.020 + AXIS * (k * 0.008)
-    cyl(B("Bolts", "alloy"), p + Y * -0.022, p + Y * 0.022, 0.0032, seg=16)
+    cap_screw(B("BoltsBlack", "bolt_black"), STEM_C - sdir * 0.0235 + AXIS * (k * 0.0105) + Y * 0.0095, Y, r=0.0038, h=0.0030, flat=0.0020)
 
 sweep(B("BarCenter", "carbon"), [BAR + Y * -0.072, BAR + Y * 0.072],
       lambda t: (smooth(0.0125, 0.0159, (0.5 - abs(t - 0.5)) * 6), smooth(0.0125, 0.0159, (0.5 - abs(t - 0.5)) * 6), 2.0),
@@ -1609,15 +1677,16 @@ hose = B("Hoses", "gloss_black")
 fl = V(FRONT.x, FRONT.z, 0.060)
 # front (left lever): out of the tape by the stem, in toward the centreline, down in front of the head tube, then
 # back out to drop into the top of the fork's left shoulder (Kevan's sketch, 2026-11-10)
-sweep(hose, [Vector((0.490, 0.060, 0.636)), Vector((0.522, 0.040, 0.630)), Vector((0.540, 0.012, 0.602)),
-             Vector((0.538, -0.002, 0.562)), Vector((0.536, 0.012, 0.522)), Vector((0.520, 0.032, 0.492)),
+sweep(hose, [Vector((0.490, 0.060, 0.636)), Vector((0.528, 0.040, 0.632)), Vector((0.554, 0.012, 0.604)),
+             Vector((0.556, -0.002, 0.562)), Vector((0.548, 0.012, 0.522)), Vector((0.524, 0.032, 0.492)),
              FORK_PORT + PORT_DIR * 0.028, FORK_PORT - PORT_DIR * 0.003],
       lambda t: (0.0026, 0.0026, 2.0), n=90, ring=12)
 sweep(hose, [FORK_EXIT + LN * 0.002, FORK_EXIT - LN * 0.010 - LD * 0.012, cf + cf_h * 0.018, cf - cf_h * 0.002],
       lambda t: (0.0026, 0.0026, 2.0), n=40, ring=12)
-# rear (right lever): out of the tape on the right, across in front of the head tube, into the left side of the down tube
-sweep(hose, [Vector((0.490, -0.060, 0.636)), Vector((0.524, -0.042, 0.628)), Vector((0.548, -0.010, 0.598)),
-             Vector((0.548, 0.022, 0.556)), Vector((0.522, 0.046, 0.512)), DT_PORT + DT_PORT_DIR * 0.030, DT_PORT - DT_PORT_DIR * 0.003],
+# rear (right lever): out of the tape on the right, across in front of the head tube but behind the front hose,
+# into the left side of the down tube
+sweep(hose, [Vector((0.490, -0.060, 0.636)), Vector((0.516, -0.042, 0.626)), Vector((0.530, -0.010, 0.598)),
+             Vector((0.530, 0.022, 0.556)), Vector((0.512, 0.044, 0.512)), DT_PORT + DT_PORT_DIR * 0.030, DT_PORT - DT_PORT_DIR * 0.003],
       lambda t: (0.0026, 0.0026, 2.0), n=90, ring=12)
 sweep(hose, [cr - cr_h * 0.002, cr + cr_h * 0.020, V(REAR.x + 0.175, REAR.z - 0.022, 0.066)],
       lambda t: (0.0030, 0.0030, 2.0), n=30, ring=12)
@@ -1630,7 +1699,8 @@ lathe(post, [(0.0110, 0.0), (0.0148, 0.0), (0.0148, 0.007), (0.0110, 0.009)], on
 cyl(B("DropperStanchion", "stanchion"), on_st(0.580), POST_TOP - ST_DIR * 0.006, 0.0115, seg=48)
 rbox(post, POST_TOP + Vector((0, 0, 0.003)), (0.050, 0.034, 0.016), bevel=0.005)
 for xo in (-0.018, 0.018):
-    cyl(B("Bolts", "alloy"), POST_TOP + Vector((xo, 0, -0.010)), POST_TOP + Vector((xo, 0, 0.012)), 0.0032, seg=12)
+    cyl(B("BoltsBlack", "bolt_black"), POST_TOP + Vector((xo, 0, -0.008)), POST_TOP + Vector((xo, 0, 0.012)), 0.0026, seg=12)
+    cap_screw(B("BoltsBlack", "bolt_black"), POST_TOP + Vector((xo, 0, -0.008)), Vector((0, 0, -1)), r=0.0040, h=0.0036, flat=0.0020)
 for yy in (-0.021, 0.021):
     rbox(post, POST_TOP + Vector((0, yy, 0.0155)), (0.040, 0.010, 0.006), bevel=0.0015)
 rbox(B("DropperBattery", "anod_black"), POST_TOP + Vector((-0.040, 0, -0.016)), (0.036, 0.030, 0.032), bevel=0.005)
