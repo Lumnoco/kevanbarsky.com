@@ -51,15 +51,22 @@ BLADE = [(-10, -13.0, 9.0, 11.0), (-15, -17.0, 7.6, 11.0), (-20, -20.0, 5.5, 10.
          (-115, -11.8, -1.2, 7.0), (-120, -10.5, -0.5, 6.8), (-125, -8.0, 1.2, 6.3), (-130, -5.0, 4.5, 5.6),
          (-135, -1.5, 6.0, 4.2), (-138, 2.0, 5.5, 2.5)]
 BLADE_Y = -6.2               # blade centre, lateral (the hood is centred about -6.5 in this frame)
-# ---- shift paddle: a separate flat plate behind the blade, broad face outboard; outline in the side view (x, z).
-# Its front edge runs PADDLE_GAP behind the blade's rear edge all the way down, so the two read as separate parts;
-# a short hinge arm at the top carries it from inside the blade.
+# ---- shift lever: a separate full-length lever (SRAM service manual, reference/stigmata/lever/manual-shift-lever.png).
+# Its arm nests in a channel in the back of the brake blade, from a hinge under the hood down to the paddle, a flat
+# plate standing rearward of the blade with its broad face outboard. It moves with the blade under braking and
+# swings about its top toward the bike's centreline to shift: about SHIFT_TRAVEL at the paddle (it only presses a
+# button). PADDLE_GAP keeps the plate clear of the blade's rear edge. Plate outline in the side view (x, z).
 PADDLE_GAP = 1.6
 PADDLE_REAR = [(-13.0, -62.0), (-24.0, -70.0), (-29.5, -73.5), (-31.5, -77.0), (-31.8, -80.0), (-30.8, -90.0),
                (-29.6, -100.0), (-28.0, -103.5), (-24.0, -106.5), (-17.5, -110.5)]
-PADDLE_Y = (0.3, 3.8)
+PADDLE_Y = (0.3, 3.8)        # the scan puts the plate's face near the blade's outboard edge
+ARM_Z = (-16.0, -113.0)      # arm from the hinge to the bottom of the paddle
+ARM_HW = 3.2                 # arm half-width, lateral
+CHANNEL = 3.2                # depth of the blade's rear channel
+SHIFT_TRAVEL = 4.0           # mm inboard at the paddle
 PIVOT = (2.0, BLADE_Y, -7.0)       # blade pivot, just below the hood's hem
-HINGE = (-7.0, 0.0, -59.0)         # paddle hinge at its top, inside the blade
+HINGE = (-6.5, BLADE_Y, -16.0)     # shift lever hinge at the top of its arm, under the hood
+SHIFT_DEG = math.degrees(math.atan2(SHIFT_TRAVEL, 85.0 + HINGE[2]))   # swing about the lever's fore-aft axis (paddle centre at z -85)
 
 def cinterp(tab, x, col=1):
     """Smooth (Catmull-Rom) interpolation through a table of (x, value, ...) rows; x may run up or down."""
@@ -220,15 +227,27 @@ def build_body(bm, side):
     x, _, z = PIVOT
     tube(bm, P(side, x, head_y(x, z, -1, -RUBBER) - 0.5, z), P(side, x, head_y(x, z, 1, -RUBBER) + 0.5, z), 0.0024, 16)
 
-def build_blade(bm, side, n=24, step=2.5):
+def sstep(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+def arm_rear(z):
+    """Rear edge of the blade where the shift arm runs; above the blade's waist the arm carries straight on up."""
+    return cinterp(BLADE, z, 1) if z <= -40 else -8.2 + (z + 40) * 0.02
+
+def build_blade(bm, side, n=32, step=2.5):
     rows, z = [], BLADE[0][0]
     while z >= BLADE[-1][0] - 1e-6:
         xr, xf, hw = cinterp(BLADE, z, 1), cinterp(BLADE, z, 2), cinterp(BLADE, z, 3)
         xm, hl = (xr + xf) / 2, max((xf - xr) / 2, 1.2)
+        groove = sstep(-30, -40, z) * sstep(-124, -114, z) * min(CHANNEL, hl * 1.1)     # channel for the shift arm
         ring = []
         for i in range(n):
             cx, cy = se(TAU * i / n, 2.6)
-            ring.append(P(side, xm + cx * hl, BLADE_Y + cy * hw, z))
+            x = xm + cx * hl
+            if cx < 0:
+                x += groove * sstep(0.66, 0.44, abs(cy))
+            ring.append(P(side, x, BLADE_Y + cy * hw, z))
         rows.append(ring)
         z -= step
     loft(bm, rows)
@@ -242,7 +261,31 @@ def build_paddle(bm, side):
     inset = [(cx + (x - cx) * 0.97, cz + (z - cz) * 0.97) for x, z in poly]
     rings = [[P(side, x, y, z) for x, z in pl] for pl, y in ((inset, y0), (poly, y0 + b), (poly, y1 - b), (inset, y1))]
     loft(bm, rings)
-    tube(bm, P(side, *HINGE), P(side, -13.5, (y0 + y1) / 2, -63.0), 0.0017, 10)        # hinge arm
+    # the arm: nested in the blade's channel, standing a little proud of it; prouder along the plate so they join
+    rows, n, k = [], 16, 28
+    for i in range(k + 1):
+        z = ARM_Z[0] + (ARM_Z[1] - ARM_Z[0]) * i / k
+        proud = 1.0 + 1.6 * sstep(-52, -60, z)
+        xr_, xf_ = arm_rear(z) - proud, arm_rear(z) + CHANNEL - 0.5
+        hw = min(ARM_HW, 0.42 * cinterp(BLADE, z, 3) - 0.4) * (0.6 + 0.4 * sstep(0, 0.1, min(i, k - i) / k))
+        ring = []
+        for j in range(n):
+            cx_, cy_ = se(TAU * j / n, 3.5)
+            ring.append(P(side, (xr_ + xf_) / 2 + cx_ * (xf_ - xr_) / 2, BLADE_Y + cy_ * hw, z))
+        rows.append(ring)
+    loft(bm, rows)
+    # a web behind the blade's rear face carries the plate from the arm (1 mm clear of the blade)
+    rows = []
+    for i in range(13):
+        z = -62.0 - 47.0 * i / 12
+        xc, f = arm_rear(z) - 1.9, 0.5 + 0.5 * sstep(0, 0.12, min(i, 12 - i) / 12)
+        ring = []
+        for j in range(12):
+            cx_, cy_ = se(TAU * j / 12, 4.0)
+            ring.append(P(side, xc + cx_ * 0.9, -2.75 + cy_ * 3.75 * f, z))
+        rows.append(ring)
+    loft(bm, rows)
+    tube(bm, P(side, -21.0, y0 + 0.2, -79.0), P(side, -21.0, y0 - 1.2, -79.0), 0.0016, 12)      # function button, inboard face
     # grip ribs on the outboard face
     a = math.radians(-25)
     dx, dz = math.cos(a), math.sin(a)

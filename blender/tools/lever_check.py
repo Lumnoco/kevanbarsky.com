@@ -4,7 +4,7 @@
 
 Prints triangle counts and, per part, how far the scan's surface lies from the model (median / 90th / 95th
 percentile, mm), then writes chk_side.png, chk_front34.png, chk_rear34.png and chk_pull.png (blade pulled 15
-degrees, paddle pushed 10 degrees) to <out_dir>.
+degrees, shift lever pushed its 4 mm travel) to <out_dir>.
 """
 import bpy, bmesh, sys, os, math
 import numpy as np
@@ -80,7 +80,8 @@ shot("chk_front", ex)
 # articulation: blade about the lever's lateral axis at the pivot, paddle about its fore-aft axis at the hinge
 def rot_about(o, p, axis, deg):
     o.matrix_world = Matrix.Translation(p) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-p) @ o.matrix_world
-rot_about(objs["ShiftPaddle_L"], hinge, ex, -10)
+rot_about(objs["ShiftPaddle_L"], hinge, ex, -lever.SHIFT_DEG)      # left lever: negative is inboard
 for k in ("BrakeLever_L", "ShiftPaddle_L"):
     rot_about(objs[k], piv, n, 15)
 shot("chk_pull", n)
+shot("chk_pull_rear", ex * -0.9 - n * 0.8 + ez * 0.15)

@@ -1266,8 +1266,9 @@ for o in BIKE:
     total += sum(len(p.vertices) - 2 for p in me.polygons)
 log("objects", len(BIKE), "triangles", total)
 # Brake blades rotate about their local Y axis at the lever pivot (positive pulls the blade toward the bar, on
-# both sides); each shift paddle is a child of its blade (moves with it when braking) and swings about its local X
-# axis at its top. The levers sit rolled outboard on the flared bar, so both objects carry the lever's frame as
+# both sides); each shift lever (ShiftPaddle_*: arm plus paddle) is a child of its blade (moves with it when braking)
+# and swings about its local X axis at its top, toward the bike's centreline: lever.SHIFT_DEG (about 3.3 degrees,
+# 4 mm at the paddle), negative on the left lever and positive on the right. The levers sit rolled outboard on the flared bar, so both objects carry the lever's frame as
 # their rotation: local X is forward along the hood, Y the pivot axis, Z up the lever.
 def set_origin(o, p):
     o.data.transform(Matrix.Translation(-p))
