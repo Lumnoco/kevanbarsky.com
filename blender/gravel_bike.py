@@ -625,9 +625,9 @@ def cal_frame(c, label, pad_ang, u_ang):
     pc = c + Vector((math.cos(pad_ang), 0, math.sin(pad_ang))) * (ROTOR_D[label] / 2 + 0.0003 - 0.0085)
     return pc - U * 0.0047 - Vn * 0.020, U, Vn, pc
 # Front caliper: SRAM's bracket bolts straight onto the flat rear face of the left leg, so the caliper's mount face is
-# parallel to the leg, one bracket thickness (8.5 mm) behind it, and the pads (20 mm off the mount face) sit on the track.
+# parallel to the leg, one bracket thickness (5 mm) behind it, and the pads (20 mm off the mount face) sit on the track.
 CAL_F_U = math.atan2(LD.z, LD.x)
-_nf = leg_depth(0.066 / 0.345) / 2 + 0.0085 + 0.020
+_nf = leg_depth(0.066 / 0.345) / 2 + 0.0050 + 0.020
 _rp = ROTOR_D["Front"] / 2 + 0.0003 - 0.0085
 CAL_F_ANG = CAL_F_U + math.atan2(_nf, math.sqrt(_rp ** 2 - _nf ** 2))
 fork = obj_from_bm("Fork", fork_b, "paint")
@@ -1048,7 +1048,7 @@ def bprism(bm, outline, y0, y1, bevel=0.0015, segs=2):
 CAL_MAIN = [(35.0, 0.0), (34.5, 3.0), (29.6, 15.7), (25.0, 21.3), (20.5, 32.8), (15.8, 35.4), (11.2, 41.1), (8.8, 43.5),
             (-11.8, 43.5), (-16.4, 22.0), (-16.8, 15.4), (-21.0, 11.5), (-25.5, 0.2), (-14.5, 0.0), (-13.5, 3.6), (-11.8, 4.1),
             (-7.2, 5.0), (-2.5, 3.8), (2.0, 2.4), (6.6, 1.0), (9.5, 0.0)]
-CAL_NOSE = [(8.8, 40.0), (7.6, 46.0), (7.2, 56.0), (6.0, 57.2), (-2.5, 57.3), (-9.0, 57.3), (-11.5, 56.5), (-11.5, 50.0), (-11.8, 40.0)]
+CAL_NOSE = [(8.8, 40.0), (7.4, 46.0), (5.5, 54.0), (2.5, 57.2), (-4.0, 57.3), (-8.5, 55.5), (-10.5, 50.0), (-11.8, 40.0)]   # rounded wedge (Kevan's photos)
 CAL_PIN = (16.8, 30.8)        # pad retention pin, just outside the rotor's edge
 def loft_outline(bm, pts, layers, to_world):
     """Closed solid from an outline stacked through (w, scale) layers; the outline shrinks about its centroid, which
@@ -1077,13 +1077,16 @@ def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False, platform=False):
         foot = smooth(0, 1, (7.0 - v) / 7.0)
         return P(u, v, 2.0 + 8.0 * foot + (w - 2.0) * f * (1.0 - 0.45 * foot))
     body = bmesh.new()
-    loft_outline(body, CAL_MAIN, [(-16.5, 0.74), (-15.5, 0.88), (-13.0, 0.97), (-10.0, 1.0), (10.0, 1.0), (14.0, 0.97), (17.5, 0.90),
-                                  (20.0, 0.80), (21.0, 0.66)], Pw)
+    # 33 mm across the rotor at the pistons (measured on Kevan's scan of his own caliper), slimmer toward deck and nose
+    loft_outline(body, CAL_MAIN, [(-15.0, 0.74), (-14.0, 0.88), (-12.0, 0.97), (-9.5, 1.0), (10.0, 1.0), (13.0, 0.97), (15.5, 0.90),
+                                  (17.2, 0.80), (18.0, 0.66)], Pw)
+    for ub in (22.0, -20.0):                # the two rounded bolt bosses that stand on the bracket, outboard of the rotor
+        cyl(body, P(ub, 0.0, 10.0), P(ub, 10.5, 10.0), 0.0066, 0.0058, seg=28)
     # the raised, flat outboard panel with its diagonal upper edge (where SRAM prints the name)
     loft_outline(body, [(27.0, 7.0), (22.0, 24.0), (12.0, 36.0), (-9.0, 38.0), (-13.0, 20.0), (-14.0, 8.0), (8.0, 5.0)],
-                 [(15.0, 1.0), (21.6, 0.95), (22.8, 0.84)], Pw)
-    loft_outline(body, CAL_NOSE, [(-8.5, 0.62), (-7.8, 0.86), (-6.0, 0.97), (-4.0, 1.0), (6.0, 1.0), (8.0, 0.97), (9.6, 0.86), (10.4, 0.62)], P)
-    cyl(body, pc + Y * (rotor_y - 0.0185), pc + Y * (rotor_y - 0.0140), 0.0105, 0.0122, seg=40)          # piston bore boss, inboard
+                 [(13.0, 1.0), (18.6, 0.95), (19.6, 0.84)], Pw)
+    loft_outline(body, CAL_NOSE, [(-8.0, 0.45), (-7.2, 0.75), (-5.5, 0.93), (-3.0, 1.0), (5.0, 1.0), (7.5, 0.93), (9.2, 0.75), (10.0, 0.45)], P)
+    cyl(body, pc + Y * (rotor_y - 0.0165), pc + Y * (rotor_y - 0.0120), 0.0105, 0.0122, seg=40)          # piston bore boss, inboard
     cyl(body, P(*CAL_PIN, -9.5), P(*CAL_PIN, 13.5), 0.0058, seg=24)                                      # pin lugs standing proud of the deck
     cyl(body, P(-8.0, 55.0, 3.0), P(-8.0, 61.0, 3.0), 0.0040, 0.0036, seg=24)                            # bleed port cap
     hd = U                                  # the hose leaves straight along the mount face
@@ -1111,14 +1114,17 @@ def caliper(c, rotor_y, label, pad_ang, u_ang, bracket=False, platform=False):
     prism(steel, [(-0.0100, 0.0102), (0.0100, 0.0102), (0.0100, 0.0108), (-0.0100, 0.0108)], pc, Tg, Rad, Y,
           rotor_y - 0.0060, rotor_y + 0.0060)                                                            # pad spring
     cyl(steel, P(*CAL_PIN, -10.5), P(*CAL_PIN, 13.5), 0.0016, seg=12)                                    # pad retention pin
-    cap_screw(B("BoltsBlack", "bolt_black"), P(*CAL_PIN, 13.5), Y, r=0.0036, h=0.0026, flat=0.0016, depth=0.0018, socket="torx")   # its T25 head, outboard
+    cap_screw(steel, P(*CAL_PIN, 13.5), Y, r=0.0034, h=0.0026, flat=0.0015, depth=0.0018, socket="torx")   # its silver Torx head, outboard
+    for ub, vb in ((22.0, 15.0), (-5.0, 38.0)):          # two silver Torx body bolts on the inboard face (Kevan's photo)
+        cap_screw(steel, Pw(ub, vb, -14.6), -Y, r=0.0036, h=0.0024, flat=0.0016, depth=0.0016, socket="torx")
     cyl(steel, P(-8.0, 61.0, 3.0), P(-8.0, 62.2, 3.0), 0.0022, seg=6)                                    # bleed screw
     cyl(steel, b0 + hd * 0.004, b0 + hd * 0.013, 0.0040, seg=6)                                          # hose nut
     cyl(B("Hoses", "gloss_black"), b0 + hd * 0.013, b0 + hd * 0.020, 0.0036, 0.0030, seg=20)
     if bracket:                             # SRAM's long front bracket: bolted to the caliper feet, and to the fork at both ends
-        rbox(B("BrakeAdapter", "brake_adapter"), P(2.0, -4.25, 11), (0.086, 0.014, 0.0085), (U, Y, Vn), bevel=0.0015)
+        # thin flat bracket, as on Kevan's fork: two silver button-head Torx bolts through it into the leg, 70 mm apart
+        rbox(B("BrakeAdapter", "brake_adapter"), P(2.0, -2.5, 10), (0.090, 0.016, 0.0050), (U, Y, Vn), bevel=0.0018)
         for k in (-1, 1):
-            cap_screw(B("BoltsBlack", "bolt_black"), P(2.0 + 37 * k, -0.2, 11), Vn, r=0.0040, h=0.0032, flat=0.0017, socket="torx")
+            cap_screw(steel, P(2.0 + 35 * k, -0.2, 10), Vn, r=0.0048, h=0.0026, flat=0.0017, depth=0.0016, socket="torx")
     if platform:                            # rear: frame's flat-mount boss on the chainstay, bolts up through it from below
         rbox(B("BrakeMountRear", "paint"), P(0.0, -3.4, 15.0), (0.050, 0.026, 0.0068), (U, Y, Vn), bevel=0.002)
         for k in (-1, 1):
