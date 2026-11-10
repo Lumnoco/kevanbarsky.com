@@ -8,7 +8,7 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
 
 - **Frame:** size L geometry from Santa Cruz's chart. Paint is Gloss Purple Granite.
 - **Fork:** rigid carbon, axle-to-crown 430 mm, offset 45 mm.
-- **Parts:** Force AXS shift/brake levers and flat-mount calipers, X0 T-Type 10-52 cassette (XS-1295) and derailleur, 42T ring with 170 mm cranks, Selle Italia SLR Boost saddle, Zipp bar and 70 mm stem, Reverb AXS dropper.
+- **Parts:** SRAM Rival eTap AXS HRD shift/brake levers (ED-RIV-D1: the scan and SRAM's photos match; earlier notes said Force) and flat-mount calipers, X0 T-Type 10-52 cassette (XS-1295) and derailleur, 42T ring with 170 mm cranks, Selle Italia SLR Boost saddle, Zipp bar and 70 mm stem, Reverb AXS dropper.
 - **Kevan's direction (2026-11-09):** model every component as accurately as possible from manufacturer images and docs found online; don't stop after the derailleur.
 
 ## Where things are
@@ -24,7 +24,7 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
   - `frame-only/`: Santa Cruz frameset photos (MY26/27, 3200 px, 0.659 mm/px), UDH hanger, chainstay protector. The black UDH hanger in these photos is removed on Kevan's bike (the X0 full-mount replaces it), so it isn't modelled.
   - `derailleur/`: SRAM studio shot plus `bc/` (outer, inner and rear-3/4 photos from bike-components.de).
   - `cassette/`: XS-1295 photos (front, 3/4, back, side) from bike-components.de.
-  - `sram-manual/`: service-manual CAD views (cage, top plate, bolts and torques). `lever/`: Force lever photos and exploded views.
+  - `sram-manual/`: service-manual CAD views (cage, top plate, bolts and torques). `lever/`: lever photos and exploded views; `lever/sram-rival-d1/`: SRAM's four Rival lever product images (left/right, side and 3/4, 1336 px) from sram.com/en/sram/models/ed-riv-d1.
 
 ## Current approach (2026-11-09): scan-based parts
 
@@ -35,14 +35,22 @@ A realistic, logo-free 3D model of Kevan's Santa Cruz Stigmata for kevanbarsky.c
   - The cage and pulleys stay parametric in `gravel_bike.py` (the scanned cage is fused with the chain), from outlines and depths measured on the scan: upper pulley (-69.7, -134.7) mm from the axle, lower (-25.1, -213.6), pivot (-28, -117); outer plate y -55.5..-52.5, inner -40.5..-38.0.
   - Working file with the aligned scan: `blender/master/scanwork.blend` (gitignored, scene "ScanWork").
 - The subdivision-retopology attempt failed: a thin scan shell, once thickened, tears itself when shrinkwrapped. Watertight voxel remesh plus smoothing worked instead.
-- **Brake/shift levers (branch `claude/lever-scan-498b60`):** hood, fixed lever body (the glossy front under the hood nose, split per SRAM photos and Kevan's pivot mark), blade and paddle cut from the full lever scan by `blender/parts/make_lever_parts.py` into `blender/parts/lever_scan_parts.blend` (appended by the build; right side is the mirror). The scan is shaped like a *left* lever (outboard view shows the nose on the left; logos read correctly), so the right lever's tiny SRAM logos are mirrored. The bar bend and drop in `BAR_SIDE` now follow the scanned bar (44 cm c-c at the hoods; scanned drop ~97 mm and reach ~55 mm centre to centre, less than Zipp's listed 115/70, worth a tape-measure check). Blade and paddle are fused in the scan and split by a plane; pivots are estimates. The hood's rear underside edge is ragged where the bar was cut away.
+- **Brake/shift levers (branch `claude/lever-scan-498b60`, KEV-408): modelled clean, scan is the ruler only.** `blender/lever.py` draws the hood, body, blade and paddle as smooth lofts in the lever's own frame (x forward, y outboard, z up, mm) and places them with the frame fitted to the scan (rolled 21.8 degrees outboard, yawed 2.2). The right lever is the mirror.
+  - Sources: side outlines from the silhouette of SRAM's side photo registered to the scan's side silhouette (6.6 px/mm, IoU 0.87); hood and body widths from the scan. Blade and paddle widths/thicknesses, the blade pivot and the paddle hinge are estimates.
+  - Hood: a sleeve 0.6 mm outside the envelope, cut open along the hem so the body shows at the front, with SRAM's diagonal grip ribs as low ridges. About 11.4k triangles per lever (the scan-cut version was 67k).
+  - Tools: `blender/tools/lever_scan_prep.py <usdz> <dir>` puts the scan in bike coordinates (`lever_scan.npz` plus four pictures); `blender/tools/lever_check.py <npz> <dir>` builds the lever alone in ~5 s, prints scan-to-model distances and renders check views, including a pull pose.
+  - Articulation: blade and paddle objects carry the lever frame as their rotation. Blade: rotate about local Y at its origin, positive pulls toward the bar (both sides). Paddle (child of the blade): about local X at its top.
+  - The scan-cut parts (`lever_scan_parts.blend`, `make_lever_parts.py`) are deleted; they are in git history (14837df, 41e9684).
+  - The bar bend and drop in `BAR_SIDE` follow the scanned bar (44 cm c-c at the hoods; scanned drop ~97 mm and reach ~55 mm, less than Zipp's listed 115/70: needs a tape-measure check).
 - **Not done yet:** cleaner materials (some silver speckle from scan reflections); the cassette, chainring and everything else are still the scripted versions.
 
 ## Verified vs not
 
-- **Verified:** full build runs; Cycles renders `derailleur`, `drivetrain`, `three_quarter` show the scanned parts in place with the chain routed through both pulleys.
-- **Unverified:** link/knuckle pivot positions (needed only for the shift animation); the web glb in three.js.
+- **Verified (derailleur, earlier):** Cycles renders `derailleur`, `drivetrain`, `three_quarter` show the scanned derailleur parts in place with the chain routed through both pulleys.
+- **Verified (levers, 2026-11-09):** full build runs with the modelled levers (`objects 64 triangles 2755068`); Cycles renders `lv_right`, `lv_front`, `lv_left_top` looked at: smooth hood wrapping the bar, body under the hem, separate blade and paddle with a visible gap. `lever_check.py`: scan-to-model distance median 0.57 mm on the hood (p95 3.2), 0.69 body, 1.45 blade; pull pose (blade 15 degrees, paddle 10) shows no collision.
+- **Unverified:** blade and paddle widths/thicknesses (estimates, need calipers); blade pivot and paddle hinge positions; lever articulation in the exported glb (only tested in the check tool, not in three.js); the full default render set and web export were not re-run after the lever change (only `lv_*` and `cockpit`); link/knuckle pivot positions; bar drop/reach.
+- Known gaps on the lever: hood ribs are thin ridges (SRAM's are wide bands with narrow grooves) and stop short of the rear logo area; no logos, battery door or reach-adjust screw; the blade is a solid section (the real one is open at the back).
 
 ## Next action
 
-Start a fresh session in `~/Developer/kevanbarsky.com` on `bike-sculpt-wip`, read this file, and do the brake lever the same way (scan-full/lever-full.usdz). Kevan decides when to merge to main and when to wire the model into the site hero.
+Kevan: look at `blender/renders/lv_right.png`, `lv_front.png`, `lv_left_top.png`; if the levers are good, merge `claude/lever-scan-498b60` into `bike-sculpt-wip` (the main checkout has uncommitted wheel work, so commit that first). Optional refinement: caliper the blade width/thickness at pivot, middle and tip, the paddle width/height/thickness and the paddle gap, and put them in the `BLADE` / `PADDLE_*` tables in `blender/lever.py`.

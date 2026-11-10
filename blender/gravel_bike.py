@@ -73,6 +73,7 @@ M = {
     "hood": mat("Hood_Rubber", "2a2a2a", 0.0, 0.62, spec=0.4),
     "paddle": mat("Paddle_Rubber", "0b0b0b", 0.0, 0.72, spec=0.35),
     "lever_carbon": mat("Lever_Carbon", "141416", 0.0, 0.24, coat=0.8, coat_rough=0.05),
+    "lever_blade": mat("Lever_Blade", "1a1a1c", 0.0, 0.42, coat=0.25, coat_rough=0.18),   # Rival blade: satin dark grey, not mirror gloss
     "chrome": mat("Polished_Alloy", "d8d8d8", 1.0, 0.07),
     "rd_black": mat("Derailleur_Black", "060607", 0.10, 0.50, coat=0.15, coat_rough=0.35),
     "brass": mat("Spring_Brass", "b08a3a", 1.0, 0.30),
@@ -1179,40 +1180,13 @@ def tape_mod(t, a, s):
     # overlapping wrap: each turn ramps up and drops at the overlap edge (~0.7 mm step, 22 mm pitch)
     ph = (s / 0.022 - a / TAU) % 1.0
     return 1.0 + 0.05 * min(ph / 0.92, (1.0 - ph) / 0.08)
-# ---- SRAM Force AXS shift-brake levers: from Kevan's photogrammetry scan (2026-11-09, full detail, 83k triangles),
-# with the bar and tape cut away, split into hood, brake blade and shift paddle (blade and paddle are fused in the
-# scan and split along the blade's rear edge), made watertight and decimated. The rubber hood is a sleeve over the
-# glossy lever body, which shows below the hood's edge on the front of the nose; the body stays put and the blade
-# swings below the pivot. blender/parts/make_lever_parts.py
-# builds blender/parts/lever_scan_parts.blend from the scan. The scan is a left lever, so the right is its mirror.
-# Origins: blade and hood on the blade pivot, paddle on its hinge (both estimated from the scan).
-LEVER_PARTS = os.path.join("blender", "parts", "lever_scan_parts.blend")
-with bpy.data.libraries.load(LEVER_PARTS) as (src, dst):
-    dst.objects = ["LeverHood_L", "LeverBody_L", "BrakeLever_L", "ShiftPaddle_L"]
-LV_PIV = {}
-LV_MAT = {"LeverHood": "hood", "LeverBody": "carbon", "BrakeLever": "carbon", "ShiftPaddle": "paddle"}   # matte: gloss turns the scan's small ripples into chrome
-for o in dst.objects:
-    scene.collection.objects.link(o)
-    o.use_fake_user = False
-    mb = o.matrix_basis.copy()           # matrix_world isn't evaluated yet right after a library load
-    LV_PIV[o.name] = mb.translation.copy()
-    o.data.transform(mb)                  # bake to world coordinates; the assembly step moves origins back
-    o.matrix_basis = Matrix.Identity(4)
-    o.data.materials.clear()
-    o.data.materials.append(M[LV_MAT[o.name.split("_")[0]]])
-    o.data.validate()
-    BIKE.append(o)
-    r = o.copy()                          # right lever: mirror across the bike's centre plane
-    r.data = o.data.copy()
-    r.name = r.data.name = o.name[:-2] + "_R"
-    r.data.transform(Matrix.Diagonal((1.0, -1.0, 1.0, 1.0)))
-    r.data.flip_normals()
-    scene.collection.objects.link(r)
-    p = LV_PIV[o.name].copy(); p.y = -p.y
-    LV_PIV[r.name] = p
-    BIKE.append(r)
-
-LEVERS = []    # (lever object name, pivot, paddle name, hinge) for the articulation set-up after assembly
+# ---- SRAM Rival eTap AXS HRD shift-brake levers: modelled clean in blender/lever.py (hood, body, blade, paddle),
+# in the lever's own frame and placed by the frame fitted to Kevan's lever scan. The scan is only the ruler (side
+# outlines come from SRAM's side photo registered to it, widths from the scan); no scan geometry ships.
+# The right lever is the mirror of the left.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lever
+LEVERS = []    # (lever object name, pivot, paddle name, hinge, lever frame) for the articulation set-up after assembly
 for s in (-1, 1):
     sweep(B("BarTape", "tape"), [Vector((x, s * y, z)) for x, y, z in BAR_SIDE],
           lambda t: (TAPE_R, TAPE_R, 2.0), n=260, ring=40, up=Vector((0, 0, 1)), mod=tape_mod)
@@ -1223,7 +1197,8 @@ for s in (-1, 1):
     st_ = Vector(BAR_SIDE[0]); st_.y *= s
     cyl(B("FinishTape", "gloss_black"), st_ + Vector((0, s * 0.000, 0)), st_ + Vector((0, s * 0.014, 0)), 0.0152, seg=40)
     tag = "R" if s < 0 else "L"
-    LEVERS.append((f"BrakeLever_{tag}", LV_PIV[f"BrakeLever_{tag}"], f"ShiftPaddle_{tag}", LV_PIV[f"ShiftPaddle_{tag}"]))
+    lpiv, lhinge = lever.build(B, s, tag)
+    LEVERS.append((f"BrakeLever_{tag}", lpiv, f"ShiftPaddle_{tag}", lhinge, lever.frame(s)))
 
 # brake hoses: out from under the tape by the stem, down in front of the head tube
 hose = B("Hoses", "gloss_black")
@@ -1290,18 +1265,24 @@ for o in BIKE:
     me.set_sharp_from_angle(angle=math.radians(38))
     total += sum(len(p.vertices) - 2 for p in me.polygons)
 log("objects", len(BIKE), "triangles", total)
-# Brake blades rotate about their local Y axis at the lever pivot; each shift paddle is a child of its
-# blade (moves with it when braking) and swings toward the centreline about its local X axis at its top.
+# Brake blades rotate about their local Y axis at the lever pivot (positive pulls the blade toward the bar, on
+# both sides); each shift paddle is a child of its blade (moves with it when braking) and swings about its local X
+# axis at its top. The levers sit rolled outboard on the flared bar, so both objects carry the lever's frame as
+# their rotation: local X is forward along the hood, Y the pivot axis, Z up the lever.
 def set_origin(o, p):
     o.data.transform(Matrix.Translation(-p))
     o.location = p
 byname = {o.name: o for o in BIKE}
-for lname, lpiv, pname, ppiv in LEVERS:
+for lname, lpiv, pname, ppiv, lrot in LEVERS:
     lo, po = byname[lname], byname[pname]
     set_origin(lo, lpiv)
     set_origin(po, ppiv)
+    inv = lrot.inverted()
+    for o in (lo, po):
+        o.data.transform(inv.to_4x4())
+    lo.rotation_euler = lrot.to_euler()
     po.parent = lo
-    po.location = ppiv - lpiv
+    po.location = inv @ (ppiv - lpiv)
 for name, piv in RD_PIVOTS.items():
     set_origin(byname[name], piv)
 for child, parent in (("RD_Cage", "RD_Knuckle"), ("RD_Pulley_Upper", "RD_Cage"), ("RD_Pulley_Lower", "RD_Cage")):
@@ -1384,7 +1365,7 @@ VIEWS = {
     "rd_front34": ((REAR.x + 0.30, -0.42, REAR.z - 0.02), (REAR.x + 0.02, -0.075, REAR.z - 0.11), 85),
     "rd_rear": ((REAR.x - 0.45, -0.20, REAR.z + 0.02), (REAR.x + 0.0, -0.075, REAR.z - 0.11), 85),
     "rd_ortho": ((REAR.x + 0.0262, -6.0, REAR.z - 0.1026), (REAR.x + 0.0262, 0, REAR.z - 0.1026), -0.3058),
-    # scanned levers, close up (not in the default set)
+    # levers, close up (not in the default set)
     "lv_right": ((0.80, -0.72, 0.78), (0.57, -0.22, 0.61), 60),
     "lv_front": ((1.35, 0.0, 0.76), (0.55, 0.0, 0.62), 45),
     "lv_left_top": ((0.38, 0.50, 0.98), (0.57, 0.22, 0.61), 55),
