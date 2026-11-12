@@ -1,11 +1,13 @@
-// Product chapter diorama (KEV-416): cel-shaded index cards and sticky pads from the pile drop
-// onto a little kanban board, then glide into tidy rows, with dry-erase markers in a tray.
-// Click/tap knocks things loose; they spring back a moment later.
+// Product chapter diorama (KEV-416): chaos, then order. Cel-shaded index cards, sticky pads and
+// markers from the pile rain onto a little kanban board from high and wide, tumbling, bouncing
+// and piling on each other (Rapier physics). Once the heap comes to rest, the pieces lift out of
+// it one by one, top first, and snap into tidy To do / Doing / Done rows, markers into the tray.
+// Click/tap knocks pieces loose; they tumble, then snap back.
 //
-// Deliberately light for phones: about a dozen objects, two draw calls each (fill + ink), no
-// physics engine (springs give the tidy end state for free), and no frames once it settles or
-// while the panel is off screen.
+// Light for phones: 11 bodies, two draw calls per piece (fill + ink), and no frames once
+// everything is home or while the panel is off screen.
 import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BLACK, BLUE, CORAL, INK, MUSTARD, TEAL, builder, indexCard, marker, stickyNote, toonRamp, type Kind,
@@ -14,6 +16,7 @@ import {
 const OS = 1.3; // object scale on the board
 const T = 0.018 / OS; // ink thickness, matched by eye to the hero pile
 const GRAVITY = 22;
+const STEP = 1 / 60;
 
 // Board layout (world units, board top at y = 0, +z toward the viewer).
 const LANE_X = [-1.36, 0, 1.36];
@@ -21,24 +24,23 @@ const ROW_Z = [-0.88, -0.18, 0.52];
 const HEADER_Z = -1.36;
 const TRAY_Z = 1.22;
 const TRAY_TOP = 0.04;
+const BOARD = { halfW: 2.15, z0: -1.77, z1: 1.73 };
 
 type Item = 'card' | 'note' | 'marker';
+type Mode = 'wait' | 'free' | 'tidy' | 'home';
 interface Obj {
   group: THREE.Group;
-  restY: number;
+  body: RAPIER.RigidBody;
   home: THREE.Vector3;
   homeQ: THREE.Quaternion;
-  p: THREE.Vector3;
-  v: THREE.Vector3;
-  q: THREE.Quaternion;
-  w: THREE.Vector3;
-  /** Lying-loose orientation after a knock (flat, random turn). */
-  looseQ: THREE.Quaternion;
-  landed: boolean;
-  /** Time before which a knocked object stays where it fell. */
-  holdUntil: number;
-  /** Drop start time (hidden until then). */
+  mode: Mode;
+  /** Drop time (hidden and disabled until then). */
   startAt: number;
+  /** Tidy move: where it started, when, and how long it takes. */
+  from: THREE.Vector3;
+  fromQ: THREE.Quaternion;
+  t0: number;
+  dur: number;
 }
 
 /** One kind of object merged into a single fill mesh (vertex colours) and a single ink mesh. */
@@ -81,13 +83,18 @@ function board(t: number): Kind {
   return { name: 'board', ...b, variants: {} };
 }
 
+const smooth = (u: number) => u * u * (3 - 2 * u);
+/** Ease with a small overshoot: the piece snaps into its slot. */
+const snap = (u: number) => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2; };
+
 export interface Kanban {
   /** The chapter is (or isn't) the active one. Becoming active replays the drop. */
   setActive(on: boolean): void;
   dispose(): void;
 }
 
-export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: boolean } = {}): Kanban {
+export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: boolean } = {}): Promise<Kanban> {
+  await RAPIER.init();
   const reducedMotion = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 
@@ -105,9 +112,24 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
   const sun = new THREE.DirectionalLight(0xffffff, 2.6);
   sun.position.set(-4, 7, 6);
   scene.add(new THREE.AmbientLight(0xffffff, 1.25), sun);
+  scene.add(bake(board(0.018), {}, fill, ink));
 
-  const boardGroup = bake(board(0.018), {}, fill, ink);
-  scene.add(boardGroup);
+  // ---- physics: the board, the tray, and invisible walls round the edge so the chaos stays in frame
+  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+  world.timestep = STEP;
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const solid = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
+    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.7), ground);
+  const cz = (BOARD.z0 + BOARD.z1) / 2, hz = (BOARD.z1 - BOARD.z0) / 2;
+  solid(BOARD.halfW + 1, 0.5, hz + 1, 0, -0.5, cz);
+  solid(1.75, TRAY_TOP / 2, 0.25, 0, TRAY_TOP / 2, TRAY_Z);
+  solid(1.75, 0.06, 0.025, 0, 0.06, TRAY_Z - 0.25);
+  solid(1.75, 0.06, 0.025, 0, 0.06, TRAY_Z + 0.25);
+  const H = 4;
+  solid(0.2, H, hz + 0.4, -BOARD.halfW - 0.2, H, cz);
+  solid(0.2, H, hz + 0.4, BOARD.halfW + 0.2, H, cz);
+  solid(BOARD.halfW + 0.4, H, 0.2, 0, H, BOARD.z0 - 0.2);
+  solid(BOARD.halfW + 0.4, H, 0.2, 0, H, BOARD.z1 + 0.2);
 
   // What goes where: To do / Doing / Done, squared up in rows.
   const lanes: Item[][] = [['card', 'note', 'card'], ['note', 'card'], ['card', 'note', 'card']];
@@ -117,26 +139,35 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
   const kinds = { card: indexCard(T), note: stickyNote(T), marker: marker(T) };
   // Lowest point of each object (local units), so it rests on the board, not in it.
   const bottom = { card: 0.05, note: 0.08, marker: 0.07 };
+  const xAxis = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
+  const zAxis = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 
   const objs: Obj[] = [];
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
-  const flat = (yaw: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   function add(item: Item, x: number, z: number, color: number, baseY = 0) {
+    const kind = kinds[item];
     const choose = item === 'card' ? { accent: color } : item === 'note' ? { note: color } : { cap: color };
-    const group = bake(kinds[item], choose, fill, ink);
+    const group = bake(kind, choose, fill, ink);
     group.scale.setScalar(OS);
     scene.add(group);
-    const restY = baseY + bottom[item] * OS;
+    const home = new THREE.Vector3(x, baseY + bottom[item] * OS, z);
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(home.x, home.y, home.z).setAngularDamping(0.3).setCcdEnabled(true),
+    );
+    for (const c of kind.colliders) {
+      const desc = c.kind === 'box'
+        ? RAPIER.ColliderDesc.cuboid(c.half[0] * OS, c.half[1] * OS, c.half[2] * OS)
+        : RAPIER.ColliderDesc.cylinder(c.halfH * OS, c.r * OS).setRotation(c.axis === 'x' ? xAxis : c.axis === 'z' ? zAxis : new THREE.Quaternion());
+      world.createCollider(desc.setTranslation(c.pos[0] * OS, c.pos[1] * OS, c.pos[2] * OS).setFriction(0.6).setRestitution(0.3), body);
+    }
     objs.push({
-      group, restY,
-      home: new THREE.Vector3(x, restY, z), homeQ: flat(0),
-      p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(),
-      looseQ: flat(0), landed: true, holdUntil: 0, startAt: 0,
+      group, body, home, homeQ: new THREE.Quaternion(), mode: 'home', startAt: 0,
+      from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), t0: 0, dur: 0,
     });
   }
   let nc = 0, nn = 0;
   lanes.forEach((lane, li) => lane.forEach((item, ri) => {
-    // Index cards hug the lane; sticky pads sit at the lane's left edge, like a real board.
+    // Index cards fill the lane; sticky pads sit toward the lane's left edge, like a real board.
     const x = LANE_X[li] + (item === 'note' ? -0.25 : 0);
     add(item, x, ROW_Z[ri], item === 'card' ? cardAccents[nc++ % cardAccents.length] : noteColors[nn++ % noteColors.length]);
   }));
@@ -170,86 +201,119 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
   }
 
   // ---- motion
+  const KIN = RAPIER.RigidBodyType.KinematicPositionBased;
+  const DYN = RAPIER.RigidBodyType.Dynamic;
   let clock = 0;
-  let awake = false;
-  function placeAll() {
+  /** 'drop' = the opening chaos, 'loose' = after a poke, 'tidy' = pieces heading home. */
+  let phase: 'drop' | 'loose' | 'tidy' | 'done' = 'done';
+  let phaseAt = 0;
+  let calm = 0;
+
+  function show() {
     for (const o of objs) {
-      o.group.position.copy(o.p);
-      o.group.quaternion.copy(o.q);
-      o.group.visible = clock >= o.startAt;
+      const t = o.body.translation();
+      const r = o.body.rotation();
+      o.group.position.set(t.x, t.y, t.z);
+      o.group.quaternion.set(r.x, r.y, r.z, r.w);
+      o.group.visible = o.mode !== 'wait';
     }
+  }
+  function goFree(o: Obj) {
+    o.body.setBodyType(DYN, true);
+    o.body.setEnabled(true);
+    o.mode = 'free';
   }
   function settleNow() {
     for (const o of objs) {
-      o.p.copy(o.home); o.q.copy(o.homeQ); o.v.set(0, 0, 0); o.w.set(0, 0, 0);
-      o.landed = true; o.holdUntil = 0; o.startAt = 0;
+      o.body.setBodyType(KIN, false);
+      o.body.setEnabled(true);
+      o.body.setTranslation(o.home, false);
+      o.body.setRotation(o.homeQ, false);
+      o.mode = 'home';
     }
-    awake = false;
-    placeAll();
+    phase = 'done';
+    show();
   }
   function drop() {
     clock = 0;
-    objs.forEach((o, i) => {
-      o.startAt = i * 0.09 + rand(0, 0.05);
-      o.p.set(o.home.x + rand(-0.5, 0.5), rand(3.2, 4.2), o.home.z + rand(-0.4, 0.2));
-      o.v.set(0, -rand(0, 2), 0);
-      o.q.setFromEuler(new THREE.Euler(rand(-1, 1), rand(-3, 3), rand(-1, 1)));
-      o.w.set(rand(-6, 6), rand(-6, 6), rand(-6, 6));
-      o.landed = false;
-      o.holdUntil = 0;
+    phase = 'drop';
+    phaseAt = 0;
+    calm = 0;
+    // A shuffled rain over the whole board, from well above the frame, all spinning.
+    const order = objs.map((_, i) => i).sort(() => Math.random() - 0.5);
+    order.forEach((idx, n) => {
+      const o = objs[idx];
+      o.startAt = n * 0.07 + rand(0, 0.04);
+      o.mode = 'wait';
+      o.body.setBodyType(DYN, false);
+      o.body.setTranslation({ x: rand(-1.7, 1.7), y: rand(4.5, 7), z: rand(-1.3, 1.1) }, false);
+      o.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3))), false);
+      o.body.setLinvel({ x: rand(-2.5, 2.5), y: -rand(1, 4), z: rand(-1.5, 1.5) }, false);
+      o.body.setAngvel({ x: rand(-12, 12), y: rand(-12, 12), z: rand(-12, 12) }, false);
+      o.body.setEnabled(false);
     });
-    awake = true;
-    placeAll();
+    show();
+  }
+  /** Phase two: lift each loose piece out of the heap, top first, and snap it into its slot. */
+  function tidy() {
+    phase = 'tidy';
+    const loose = objs.filter((o) => o.mode === 'free').sort((a, b) => b.body.translation().y - a.body.translation().y);
+    loose.forEach((o, n) => {
+      const t = o.body.translation();
+      const r = o.body.rotation();
+      o.from.set(t.x, t.y, t.z);
+      o.fromQ.set(r.x, r.y, r.z, r.w);
+      o.body.setBodyType(KIN, true);
+      o.mode = 'tidy';
+      o.t0 = clock + n * 0.09;
+      o.dur = 0.55 + Math.min(0.35, o.from.distanceTo(o.home) * 0.12);
+    });
   }
 
-  const tmpQ = new THREE.Quaternion();
-  const axis = new THREE.Vector3();
-  function step(dt: number) {
-    clock += dt;
-    let moving = false;
+  const tp = new THREE.Vector3();
+  const tq = new THREE.Quaternion();
+  function step() {
+    clock += STEP;
+    for (const o of objs) if (o.mode === 'wait' && clock >= o.startAt) goFree(o);
     for (const o of objs) {
-      if (clock < o.startAt) { moving = true; continue; }
-      const held = clock < o.holdUntil;
-      if (!o.landed) {
-        o.v.y -= GRAVITY * dt;
-        o.p.addScaledVector(o.v, dt);
-        // Tumble: integrate spin.
-        const a = o.w.length();
-        if (a > 1e-4) { tmpQ.setFromAxisAngle(axis.copy(o.w).divideScalar(a), a * dt); o.q.premultiply(tmpQ); }
-        if (o.p.y <= o.restY && o.v.y < 0) {
-          o.p.y = o.restY;
-          if (o.v.y < -2.5) {
-            o.v.y *= -0.28; // a small bounce
-            o.v.x *= 0.6; o.v.z *= 0.6;
-            o.w.multiplyScalar(0.35);
-          } else {
-            o.v.y = 0;
-            o.landed = true;
-          }
-        }
-        if (!o.landed) { moving = true; continue; }
-      }
-      // On the board: lie flat, then glide home on a slightly springy spring.
-      o.w.set(0, 0, 0);
-      o.p.y = o.restY;
-      const target = held ? o.looseQ : o.homeQ;
-      o.q.slerp(target, 1 - Math.exp(-dt * (held ? 14 : 10)));
-      if (held) {
-        o.v.multiplyScalar(Math.exp(-dt * 7)); // slides to a stop where it fell
-      } else {
-        const k = 70, c = 2 * Math.sqrt(k) * 0.72;
-        o.v.x += ((o.home.x - o.p.x) * k - o.v.x * c) * dt;
-        o.v.z += ((o.home.z - o.p.z) * k - o.v.z * c) * dt;
-      }
-      o.v.y = 0;
-      o.p.addScaledVector(o.v, dt);
-      const done = !held && o.p.distanceToSquared(o.home) < 1e-5 && o.v.lengthSq() < 1e-4 && o.q.angleTo(o.homeQ) < 0.003;
-      if (done) { o.p.copy(o.home); o.q.copy(o.homeQ); o.v.set(0, 0, 0); }
-      else moving = true;
+      if (o.mode !== 'tidy') continue;
+      const u = Math.min(1, Math.max(0, (clock - o.t0) / o.dur));
+      if (u <= 0) continue;
+      const e = snap(u);
+      tp.lerpVectors(o.from, o.home, e);
+      tp.y = THREE.MathUtils.lerp(o.from.y, o.home.y, smooth(u)) + Math.sin(Math.PI * u) * 0.7;
+      tq.slerpQuaternions(o.fromQ, o.homeQ, smooth(u));
+      o.body.setNextKinematicTranslation(tp);
+      o.body.setNextKinematicRotation(tq);
+      if (u >= 1) o.mode = 'home';
     }
-    awake = moving;
-    placeAll();
+    world.step();
+    // Pieces knocked off the board come back from above.
+    for (const o of objs) {
+      if (o.mode !== 'free') continue;
+      const t = o.body.translation();
+      if (t.y < -3) { o.body.setTranslation({ x: rand(-1.5, 1.5), y: 5, z: rand(-1, 1) }, true); o.body.setLinvel({ x: 0, y: -2, z: 0 }, true); }
+    }
+    // Phase change: once the loose pieces come to rest (or after a while regardless), tidy up.
+    if (phase === 'drop' || phase === 'loose') {
+      const all = objs.every((o) => o.mode !== 'wait');
+      if (all && !phaseAt) phaseAt = clock;
+      const still = objs.every((o) => {
+        if (o.mode !== 'free') return o.mode !== 'wait';
+        const v = o.body.linvel(), w = o.body.angvel();
+        return v.x * v.x + v.y * v.y + v.z * v.z < 0.05 && w.x * w.x + w.y * w.y + w.z * w.z < 0.3;
+      });
+      calm = still ? calm + 1 : 0;
+      const since = clock - phaseAt;
+      // A short beat at rest so the mess reads before it gets organized.
+      if (all && ((calm > 18 && since > 0.6) || since > (phase === 'drop' ? 2.8 : 2))) tidy();
+    }
+    if (phase === 'tidy' && objs.every((o) => o.mode === 'home')) {
+      for (const o of objs) { o.body.setTranslation(o.home, false); o.body.setRotation(o.homeQ, false); }
+      phase = 'done';
+    }
   }
+  const awake = () => phase !== 'done';
 
   // ---- poking: knock everything near the tap loose
   const ray = new THREE.Raycaster();
@@ -261,23 +325,24 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
     v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(v2, camera);
     if (!ray.ray.intersectPlane(plane, hit)) return;
-    const reach = 1.3;
+    const reach = 1.4;
     let any = false;
     for (const o of objs) {
-      const dx = o.p.x - hit.x, dz = o.p.z - hit.z;
+      if (o.mode === 'wait') continue;
+      const t = o.body.translation();
+      const dx = t.x - hit.x, dz = t.z - hit.z;
       const d = Math.hypot(dx, dz);
       if (d > reach) continue;
       any = true;
       const f = 1 - d / reach;
       const n = Math.max(d, 0.001);
-      o.v.set((dx / n) * (0.6 + 1.6 * f) + rand(-0.3, 0.3), 2.5 + 3 * f, (dz / n) * (0.6 + 1.6 * f) + rand(-0.3, 0.3));
-      o.w.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)).multiplyScalar(0.4 + f);
-      o.looseQ = flat(rand(-1.2, 1.2));
-      o.landed = false;
-      o.p.y = Math.max(o.p.y, o.restY + 0.001);
-      o.holdUntil = clock + rand(0.9, 1.3);
+      goFree(o);
+      o.body.setLinvel({ x: (dx / n) * (1 + 2.5 * f) + rand(-0.4, 0.4), y: 4 + 4 * f, z: (dz / n) * (1 + 2.5 * f) + rand(-0.4, 0.4) }, true);
+      o.body.setAngvel({ x: rand(-10, 10), y: rand(-10, 10), z: rand(-10, 10) }, true);
     }
-    if (any) { awake = true; request(); }
+    if (!any) return;
+    if (phase !== 'drop') { phase = 'loose'; phaseAt = clock; calm = 0; }
+    request();
   }
   canvas.addEventListener('click', poke);
 
@@ -286,18 +351,19 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
   let onScreen = false;
   let raf = 0;
   let last = 0;
+  let acc = 0;
   const live = () => active && onScreen && !document.hidden;
   function frame(now: number) {
     raf = 0;
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60);
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : STEP);
     last = now;
-    if (awake) {
-      // Fixed small substeps keep the springs stable on a slow phone frame.
-      const n = Math.ceil(dt / (1 / 120));
-      for (let i = 0; i < n; i++) step(dt / n);
+    if (awake()) {
+      acc = Math.min(acc + dt, 3 * STEP);
+      while (acc >= STEP) { step(); acc -= STEP; }
+      show();
     }
     renderer.render(scene, camera);
-    if (awake && live()) raf = requestAnimationFrame(frame);
+    if (awake() && live()) raf = requestAnimationFrame(frame);
     else last = 0;
   }
   function request() {
@@ -313,15 +379,15 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
 
   settleNow();
   fit();
+  canvas.classList.add('ready');
   if (import.meta.env.DEV) {
     // Dev only: advance the animation by hand (a hidden browser pane gets no animation frames).
     (window as unknown as { __kanban: unknown }).__kanban = {
-      advance(sec: number) { for (let i = 0; i < sec * 120; i++) step(1 / 120); renderer.render(scene, camera); return awake; },
+      advance(sec: number) { for (let i = 0; i < sec * 60; i++) step(); show(); renderer.render(scene, camera); return { phase, clock: +clock.toFixed(2) }; },
       drop() { drop(); },
       poke(x: number, y: number) { poke({ clientX: x, clientY: y } as MouseEvent); },
     };
   }
-  canvas.classList.add('ready');
 
   return {
     setActive(on) {
@@ -340,6 +406,7 @@ export function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: b
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       canvas.removeEventListener('click', poke);
+      world.free();
       scene.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); });
       fill.dispose(); ink.dispose(); ramp.dispose();
       renderer.dispose();

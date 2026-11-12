@@ -481,8 +481,8 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     // Product diorama: a live 3D kanban board in place of the placeholder drawing.
     const kanbanCanvas = flora.querySelector<HTMLCanvasElement>('.d-kanban .d-canvas');
     if (kanbanCanvas && canRun3D()) {
-      import('../scenes/kanban').then(({ startKanban }) => {
-        const kanban = startKanban(kanbanCanvas, { reducedMotion: params.get('motion') === 'reduce' });
+      import('../scenes/kanban').then(async ({ startKanban }) => {
+        const kanban = await startKanban(kanbanCanvas, { reducedMotion: params.get('motion') === 'reduce' });
         kanbanCanvas.parentElement!.classList.add('live');
         const product = panels.findIndex((p) => p.contains(kanbanCanvas));
         onChapter = (i) => kanban.setActive(i === product);
