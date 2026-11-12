@@ -295,6 +295,24 @@ function indexCard(t: number): Kind {
   return { name: 'index cards', ...b, variants: { accent: [CORAL, CORAL, BLUE, TEAL] } };
 }
 
+function gpu(t: number): Kind {
+  const b = builder(t);
+  // Graphics card lying flat, fans up: long shroud, two fans, a metal bracket at one end,
+  // gold contacts along the bottom edge and a backplate underneath.
+  b.box(0.78, 0.1, 0.3, 0, 0, 0, 'shroud');
+  b.box(0.78, 0.02, 0.3, 0, -0.06, 0, 0x2e3038); // backplate
+  b.box(0.6, 0.012, 0.03, 0.05, 0.056, 0.12, 'accent', false); // accent stripe
+  for (const x of [-0.17, 0.19]) {
+    b.cyl(0.125, 0.02, x, 0.055, -0.02, 0x1e1f25, 'y', true, 24); // fan well
+    b.cyl(0.105, 0.016, x, 0.07, -0.02, 0x45474f, 'y', false, 7); // blades (seven-sided)
+    b.cyl(0.04, 0.02, x, 0.078, -0.02, 'accent', 'y', false, 16); // hub
+  }
+  b.box(0.02, 0.2, 0.34, -0.4, 0.02, 0, STEEL); // I/O bracket
+  b.box(0.36, 0.03, 0.03, 0.05, -0.04, -0.165, 0xe0b040, false); // gold contacts
+  b.cbox(0.82, 0.14, 0.34, -0.01, -0.01, 0);
+  return { name: 'graphics card', ...b, variants: { shroud: [0x24252b, 0x24252b, 0x5c5e66, 0xf4f3ef], accent: [CORAL, TEAL, BLUE, MUSTARD] } };
+}
+
 function marker(t: number): Kind {
   const b = builder(t);
   b.cyl(0.06, 0.4, -0.1, 0, 0, 0xfdfcf8, 'x'); // body
@@ -387,7 +405,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   const kinds = [
     portafilter, dslr, stickyNote, piBoard,
     drone, cinemaCamera, telephoto, indexCard, marker,
-    terminal, bikeComputer,
+    terminal, bikeComputer, gpu,
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
