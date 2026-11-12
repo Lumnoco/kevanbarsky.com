@@ -232,11 +232,13 @@ function cinemaCamera(t: number): Kind {
   // handle, and the viewfinder rising at the front of the far (-z) side and running back to
   // an eyepiece. Lens along +x; +z is the side without the viewfinder.
   b.box(0.42 * k, 0.32 * k, 0.24 * k, 0, 0, 0, 'body');
-  b.cyl(0.05 * k, 0.012 * k, 0.04 * k, 0.04 * k, 0.126 * k, STEEL, 'z', false); // latch
-  // Small door on the viewfinder side, below the tube: a raised panel with a hinge and catch.
-  b.box(0.18 * k, 0.13 * k, 0.012 * k, -0.06 * k, -0.06 * k, -0.126 * k, 0x45474f, false);
-  b.box(0.012 * k, 0.13 * k, 0.02 * k, -0.155 * k, -0.06 * k, -0.128 * k, STEEL_DARK, false); // hinge
-  b.box(0.03 * k, 0.03 * k, 0.02 * k, 0.02 * k, -0.06 * k, -0.134 * k, STEEL, false); // catch
+  // Film door on the viewfinder side: nearly the whole side of the body, the way film is
+  // threaded through. A raised panel with a hinge at the back, a round latch and a catch.
+  b.box(0.38 * k, 0.28 * k, 0.014 * k, 0.0, -0.005 * k, -0.127 * k, 0x45474f, false);
+  b.box(0.014 * k, 0.28 * k, 0.022 * k, -0.19 * k, -0.005 * k, -0.129 * k, STEEL_DARK, false); // hinge
+  b.cyl(0.055 * k, 0.014 * k, 0.02 * k, -0.02 * k, -0.136 * k, STEEL, 'z', false); // round latch
+  b.box(0.012 * k, 0.07 * k, 0.006 * k, 0.02 * k, -0.02 * k, -0.144 * k, 0x2e3038, false); // latch slot
+  b.box(0.04 * k, 0.05 * k, 0.02 * k, 0.17 * k, -0.005 * k, -0.137 * k, STEEL, false); // catch
   // Magazine: a tall stadium-shaped slab behind the body, taller than the camera.
   b.box(0.36 * k, 0.34 * k, 0.13 * k, -0.4 * k, 0.06 * k, 0, 'mag');
   b.cyl(0.18 * k, 0.13 * k, -0.4 * k, 0.23 * k, 0, 'mag', 'z', true, 28);
