@@ -343,7 +343,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
   /* Full-bleed grid (not the centred .wrap): the words hug the left edge, the viewport takes the rest. */
   .flora-grid { position: relative; width: 100%; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding: 64px clamp(20px, 3vw, 48px) 0; }
   .flora-list { list-style: none; margin: 0; padding: 0; }
-  .flora-list li + li { margin-top: clamp(8px, 3.4vh, 40px); }
+  .flora-list li + li { margin-top: clamp(16px, 8vh, 96px); }
   .flora-list button {
     all: unset; cursor: pointer; display: block;
     font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap;
@@ -381,7 +381,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     /* Phones: the words sit in a short stack above the panel. */
     .flora-grid { grid-template-columns: 1fr; gap: 20px; padding: 72px 20px 0; }
     .flora-list button { font-size: 2.2rem; }
-    .flora-list li + li { margin-top: 8px; }
+    .flora-list li + li { margin-top: 18px; }
     /* Viewport runs edge to edge on phones. */
     .diorama { margin-inline: -20px; aspect-ratio: 5 / 3.6; max-height: none; border-radius: 0; border-inline: 0; }
     .diorama svg { width: 86%; }
@@ -392,7 +392,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
   }
   @media (max-width: 760px) and (max-height: 720px) {
     .flora-list button { font-size: 1.8rem; }
-    .flora-list li + li { margin-top: 4px; }
+    .flora-list li + li { margin-top: 10px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .fbg, .fbg img, .fp, .flora-list button { transition: none; }
