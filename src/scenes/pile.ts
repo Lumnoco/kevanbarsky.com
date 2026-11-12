@@ -106,18 +106,19 @@ function portafilter(t: number): Kind {
 
 function filmReel(t: number): Kind {
   const b = builder(t);
-  b.cyl(0.43, 0.026, 0, 0.072, 0, 'reel', 'y', true, 28);
-  b.cyl(0.43, 0.026, 0, -0.072, 0, 'reel', 'y', true, 28);
-  b.cyl(0.33, 0.12, 0, 0, 0, 0x3a2e2a, 'y', true, 28); // wound film
-  b.cyl(0.085, 0.19, 0, 0, 0, 0xe8ecf1);
+  const k = 1.4; // reels read better a size up
+  b.cyl(0.43 * k, 0.026 * k, 0, 0.072 * k, 0, 'reel', 'y', true, 32);
+  b.cyl(0.43 * k, 0.026 * k, 0, -0.072 * k, 0, 'reel', 'y', true, 32);
+  b.cyl(0.33 * k, 0.12 * k, 0, 0, 0, 0x3a2e2a, 'y', true, 32); // wound film
+  b.cyl(0.085 * k, 0.19 * k, 0, 0, 0, 0xe8ecf1);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const x = Math.cos(a) * 0.24;
-    const z = Math.sin(a) * 0.24;
-    b.cyl(0.07, 0.008, x, 0.087, z, 0x24242c, 'y', false, 14); // holes in the flanges
-    b.cyl(0.07, 0.008, x, -0.087, z, 0x24242c, 'y', false, 14);
+    const x = Math.cos(a) * 0.24 * k;
+    const z = Math.sin(a) * 0.24 * k;
+    b.cyl(0.07 * k, 0.008, x, 0.087 * k, z, 0x24242c, 'y', false, 14); // holes in the flanges
+    b.cyl(0.07 * k, 0.008, x, -0.087 * k, z, 0x24242c, 'y', false, 14);
   }
-  b.ccyl(0.43, 0.17);
+  b.ccyl(0.43 * k, 0.17 * k);
   return { name: 'film reel', ...b, variants: { reel: [STEEL, STEEL, 0xe5484d, BLUE, MUSTARD] } };
 }
 
@@ -141,13 +142,17 @@ function dslr(t: number): Kind {
 
 function stickyNote(t: number): Kind {
   const b = builder(t);
-  b.box(0.42, 0.07, 0.42, 0, 0, 0, 'note');
+  // A thick square pad: reads as a stack of sticky notes, not a single card.
+  b.box(0.42, 0.16, 0.42, 0, 0, 0, 'note');
+  b.box(0.424, 0.008, 0.424, 0, 0.03, 0, 0xc9c2ad, false); // sheet lines on the sides
+  b.box(0.424, 0.008, 0.424, 0, -0.03, 0, 0xc9c2ad, false);
+  b.box(0.14, 0.03, 0.14, 0.15, 0.09, 0.15, 0xfff6c8, false); // top sheet's corner peeling up
   // A few scribbled lines on the top sheet.
-  b.box(0.26, 0.004, 0.026, -0.03, 0.037, -0.1, 0x34343f, false);
-  b.box(0.3, 0.004, 0.026, 0.0, 0.037, 0.0, 0x34343f, false);
-  b.box(0.17, 0.004, 0.026, -0.07, 0.037, 0.1, 0x34343f, false);
-  b.cbox(0.42, 0.07, 0.42);
-  return { name: 'sticky note', ...b, variants: { note: [0xffe066, 0xffe066, 0xff8fb1, 0x8ee3c8, 0xffa552, 0x9cc9ff] } };
+  b.box(0.26, 0.004, 0.026, -0.03, 0.082, -0.1, 0x34343f, false);
+  b.box(0.3, 0.004, 0.026, 0.0, 0.082, 0.0, 0x34343f, false);
+  b.box(0.17, 0.004, 0.026, -0.07, 0.082, 0.1, 0x34343f, false);
+  b.cbox(0.42, 0.16, 0.42);
+  return { name: 'sticky note pad', ...b, variants: { note: [0xffe066, 0xffe066, 0xff8fb1, 0x8ee3c8, 0xffa552, 0x9cc9ff] } };
 }
 
 function piBoard(t: number): Kind {
@@ -204,14 +209,15 @@ function cinemaCamera(t: number): Kind {
   b.cyl(0.13, 0.12, 0.14, 0.27, 0, 0x2e3038, 'z');
   b.cyl(0.05, 0.14, -0.14, 0.27, 0, 'accent', 'z');
   b.cyl(0.05, 0.14, 0.14, 0.27, 0, 'accent', 'z');
-  b.cyl(0.1, 0.24, 0, 0, 0.25, 0x1e1f25, 'z'); // lens barrel
-  b.cyl(0.108, 0.05, 0, 0, 0.3, 0x45474f, 'z'); // focus ring
-  b.box(0.3, 0.26, 0.1, 0, 0, 0.42, 0x2e3038); // matte box
+  // Lens points along +x, in line with the magazines, so the camera reads in profile.
+  b.cyl(0.1, 0.24, 0.37, 0, 0, 0x1e1f25, 'x'); // lens barrel
+  b.cyl(0.108, 0.05, 0.42, 0, 0, 0x45474f, 'x'); // focus ring
+  b.box(0.1, 0.26, 0.3, 0.54, 0, 0, 0x2e3038); // matte box
   b.box(0.2, 0.08, 0.14, 0, -0.19, -0.02, 0x45474f); // handle/baseplate
   b.cbox(0.5, 0.3, 0.26);
   b.cbox(0.42, 0.26, 0.14, 0, 0.27, 0);
-  b.ccyl(0.11, 0.3, 0, 0, 0.3, 'z');
-  b.cbox(0.3, 0.26, 0.1, 0, 0, 0.42);
+  b.ccyl(0.11, 0.3, 0.4, 0, 0, 'x');
+  b.cbox(0.1, 0.26, 0.3, 0.54, 0, 0);
   return { name: 'cinema camera', ...b, variants: { body: [0x2e3038, 0xefe6d8, 0x5c6b78], accent: [CORAL, MUSTARD, TEAL, STEEL] } };
 }
 
@@ -233,11 +239,14 @@ function telephoto(t: number): Kind {
 
 function indexCard(t: number): Kind {
   const b = builder(t);
-  b.box(0.62, 0.05, 0.4, 0, 0, 0, 0xfdfcf8);
-  b.box(0.56, 0.006, 0.03, 0, 0.027, -0.14, 'accent', false); // coloured header line
-  for (let i = 0; i < 4; i++) b.box(0.56, 0.006, 0.014, 0, 0.027, -0.07 + i * 0.07, 0x9ea3ad, false); // ruled lines
-  b.cbox(0.62, 0.05, 0.4);
-  return { name: 'index card', ...b, variants: { accent: [CORAL, MUSTARD, TEAL, BLUE] } };
+  // A thin, fanned stack of three white cards: long and flat, unlike the square sticky pad.
+  b.box(0.7, 0.02, 0.42, 0.05, -0.04, 0.04, 0xe9e6dd);
+  b.box(0.7, 0.02, 0.42, 0.025, -0.02, 0.02, 0xf3f1ea);
+  b.box(0.7, 0.02, 0.42, 0, 0, 0, 0xfdfcf8);
+  b.box(0.64, 0.006, 0.03, 0, 0.012, -0.15, 'accent', false); // coloured header line
+  for (let i = 0; i < 4; i++) b.box(0.64, 0.006, 0.014, 0, 0.012, -0.08 + i * 0.07, 0x9ea3ad, false); // ruled lines
+  b.cbox(0.75, 0.06, 0.46, 0.025, -0.02, 0.02);
+  return { name: 'index cards', ...b, variants: { accent: [CORAL, CORAL, BLUE, TEAL] } };
 }
 
 function marker(t: number): Kind {
@@ -295,35 +304,8 @@ function espressoMachine(t: number): Kind {
 
 // Fillers, about half the size of the rest.
 
-function coffeeBean(t: number): Kind {
-  const b = builder(t);
-  b.cyl(0.07, 0.18, -0.062, 0, 0, 'bean', 'z', true, 14); // two squashed halves
-  b.cyl(0.07, 0.18, 0.062, 0, 0, 'bean', 'z', true, 14);
-  b.box(0.03, 0.03, 0.17, 0, 0.065, 0, 0x1a0f0a, false); // seam
-  b.cbox(0.26, 0.14, 0.18);
-  return { name: 'coffee bean', ...b, variants: { bean: [0x6b4128, 0x4a2c1c, 0x8a5a36] } };
-}
 
-function sdCard(t: number): Kind {
-  const b = builder(t);
-  b.box(0.2, 0.04, 0.28, 0, 0, 0, 'card');
-  b.box(0.15, 0.012, 0.1, 0, 0.024, -0.04, 0xf4f3ef, false); // label
-  b.box(0.15, 0.012, 0.05, 0, 0.024, 0.1, 0xe0b84a, false); // contacts
-  b.box(0.04, 0.05, 0.04, 0.08, 0, -0.12, 0x2e3038, false); // the clipped corner, faked
-  b.cbox(0.2, 0.04, 0.28);
-  return { name: 'sd card', ...b, variants: { card: [BLACK, BLUE, CORAL, 0x5c5e66] } };
-}
 
-function filmCanister(t: number): Kind {
-  const b = builder(t);
-  b.cyl(0.1, 0.26, 0, 0, 0, 'can');
-  b.cyl(0.103, 0.1, 0, 0, 0, 0xf4f3ef, 'y', false); // label band
-  b.cyl(0.105, 0.03, 0, 0.145, 0, 0xdde3ea); // lighter end caps
-  b.cyl(0.105, 0.03, 0, -0.145, 0, 0xdde3ea);
-  b.cyl(0.03, 0.06, 0, 0.19, 0, STEEL_DARK); // spool nub
-  b.ccyl(0.105, 0.32);
-  return { name: 'film canister', ...b, variants: { can: [BLACK, MUSTARD, CORAL, TEAL] } };
-}
 
 // ---------------------------------------------------------------- the scene
 
@@ -367,7 +349,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   const kinds = [
     portafilter, filmReel, dslr, stickyNote, piBoard,
     drone, cinemaCamera, telephoto, indexCard, marker,
-    terminal, bikeComputer, espressoMachine, coffeeBean, sdCard, filmCanister,
+    terminal, bikeComputer, espressoMachine,
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
