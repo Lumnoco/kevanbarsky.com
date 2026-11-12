@@ -297,20 +297,21 @@ function indexCard(t: number): Kind {
 
 function gpu(t: number): Kind {
   const b = builder(t);
-  // Graphics card lying flat, fans up: long shroud, two fans, a metal bracket at one end,
-  // gold contacts along the bottom edge and a backplate underneath.
-  b.box(0.78, 0.1, 0.3, 0, 0, 0, 'shroud');
-  b.box(0.78, 0.02, 0.3, 0, -0.06, 0, 0x2e3038); // backplate
-  b.box(0.6, 0.012, 0.03, 0.05, 0.056, 0.12, 'accent', false); // accent stripe
-  for (const x of [-0.17, 0.19]) {
-    b.cyl(0.125, 0.02, x, 0.055, -0.02, 0x1e1f25, 'y', true, 24); // fan well
-    b.cyl(0.105, 0.016, x, 0.07, -0.02, 0x45474f, 'y', false, 7); // blades (seven-sided)
-    b.cyl(0.04, 0.02, x, 0.078, -0.02, 'accent', 'y', false, 16); // hub
-  }
-  b.box(0.02, 0.2, 0.34, -0.4, 0.02, 0, STEEL); // I/O bracket
-  b.box(0.36, 0.03, 0.03, 0.05, -0.04, -0.165, 0xe0b040, false); // gold contacts
-  b.cbox(0.82, 0.14, 0.34, -0.01, -0.01, 0);
-  return { name: 'graphics card', ...b, variants: { shroud: [0x24252b, 0x24252b, 0x5c5e66, 0xf4f3ef], accent: [CORAL, TEAL, BLUE, MUSTARD] } };
+  // NVIDIA Founders Edition-style card lying flat: a thick silver aluminium frame, one fan up
+  // top at one end, exposed black heatsink fins at the other (flow-through), a lit GeForce
+  // strip along the edge with the green logo, bracket and gold contacts.
+  b.box(0.8, 0.14, 0.32, 0, 0, 0, 'frame');
+  b.box(0.7, 0.012, 0.24, 0.02, 0.071, 0, 0x1e1f25, false); // black top panel
+  b.cyl(0.11, 0.02, -0.16, 0.072, 0, 0x2b2c34, 'y', true, 24); // fan well
+  b.cyl(0.095, 0.016, -0.16, 0.085, 0, 0x45474f, 'y', false, 9); // blades
+  b.cyl(0.035, 0.02, -0.16, 0.092, 0, 0x1e1f25, 'y', false, 16); // hub
+  for (let i = 0; i < 6; i++) b.box(0.012, 0.016, 0.22, 0.1 + i * 0.045, 0.078, 0, 0x5c5e66, false); // heatsink fins
+  b.box(0.42, 0.03, 0.006, 0.06, 0.0, 0.162, 0x1e1f25, false); // GeForce strip on the edge
+  b.box(0.06, 0.03, 0.008, 0.31, 0.0, 0.163, 0x76b900, false); // green logo
+  b.box(0.02, 0.2, 0.34, -0.41, 0.0, 0, STEEL_DARK); // I/O bracket
+  b.box(0.36, 0.03, 0.03, 0.05, -0.06, -0.17, 0xe0b040, false); // gold contacts
+  b.cbox(0.84, 0.16, 0.34, -0.01, 0.0, 0);
+  return { name: 'graphics card', ...b, variants: { frame: [0xbfc2c8, 0xbfc2c8, 0x9aa0aa] } };
 }
 
 function marker(t: number): Kind {
