@@ -207,6 +207,19 @@ import { mirisVsDemo, site } from '../data/site';
     background: linear-gradient(180deg, #e6f1fb 0%, #b5d4f4 100%);
   }
   .story[data-scene='pile'][data-sky='golden'] .stage-wrap { background: linear-gradient(180deg, #ed93b1 0%, #ef9f27 100%); }
+  /* Dark trial (?sky=night): near-black indigo sky, dark glass card, deep first section. */
+  .story[data-scene='pile'][data-sky='night'] .stage-wrap { background: linear-gradient(180deg, #0e0e14 0%, #1f1b47 100%); }
+  .story[data-scene='pile'][data-sky='night'] .intro .copy { background: color-mix(in srgb, #0e0e14 62%, transparent); }
+  .story[data-scene='pile'][data-sky='night'] .intro h1 { color: #f4f3ef; }
+  .story[data-scene='pile'][data-sky='night'] .intro .eyebrow,
+  .story[data-scene='pile'][data-sky='night'] .intro .lede { color: #c9cbe0; }
+  .story[data-scene='pile'][data-sky='night'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #6b6e8a; }
+  .story[data-scene='pile'][data-sky='night'] .intro + .chapter { background: #26215c; }
+  .story[data-scene='pile'][data-sky='night'] .intro + .chapter h2 { color: #eeedfe; }
+  .story[data-scene='pile'][data-sky='night'] .intro + .chapter .eyebrow,
+  .story[data-scene='pile'][data-sky='night'] .intro + .chapter p,
+  .story[data-scene='pile'][data-sky='night'] .intro + .chapter .roots span { color: #cecbf6; }
+  .story[data-scene='pile'][data-sky='night'] .intro + .chapter .roots { border-left-color: #afa9ec; }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .intro { cursor: pointer; touch-action: pan-y; }
   .story[data-scene='pile'] .chapter:not(.intro) { min-height: 0; padding: 72px 0; }
