@@ -175,6 +175,165 @@ function piBoard(t: number): Kind {
   return { name: 'pi board', ...b, variants: {} };
 }
 
+// ---------------------------------------------------------------- more objects
+// Nothing here rotates a part (the builder has no per-part rotation), so splayed things are
+// faked with straight, offset pieces.
+
+function drone(t: number): Kind {
+  const b = builder(t);
+  // Mavic-style folding drone, nose toward +z. Arms are straight offset bars (no rotation).
+  b.box(0.2, 0.14, 0.2, 0, 0.02, -0.1, 'body'); // tall rear of the body
+  b.box(0.18, 0.1, 0.24, 0, 0.0, 0.1, 'body'); // lower, tapering nose
+  b.box(0.12, 0.07, 0.1, 0, -0.01, 0.24, 'body'); // nose tip
+  b.box(0.3, 0.04, 0.07, 0.19, 0.02, 0.13, 0x9aa0aa); // front arms, reaching forward and out
+  b.box(0.3, 0.04, 0.07, -0.19, 0.02, 0.13, 0x9aa0aa);
+  b.box(0.26, 0.04, 0.07, 0.17, -0.03, -0.16, 0x9aa0aa); // rear arms, lower and back
+  b.box(0.26, 0.04, 0.07, -0.17, -0.03, -0.16, 0x9aa0aa);
+  b.cyl(0.05, 0.07, 0.32, 0.04, 0.2, 0x45474f); // motor caps
+  b.cyl(0.05, 0.07, -0.32, 0.04, 0.2, 0x45474f);
+  b.cyl(0.05, 0.07, 0.28, -0.01, -0.22, 0x45474f);
+  b.cyl(0.05, 0.07, -0.28, -0.01, -0.22, 0x45474f);
+  b.box(0.38, 0.03, 0.07, 0.32, 0.095, 0.2, 'prop'); // flat two-blade props
+  b.box(0.38, 0.03, 0.07, -0.32, 0.095, 0.2, 'prop');
+  b.box(0.07, 0.03, 0.38, 0.28, 0.045, -0.22, 'prop');
+  b.box(0.07, 0.03, 0.38, -0.28, 0.045, -0.22, 'prop');
+  b.box(0.1, 0.09, 0.1, 0, -0.085, 0.24, 0x1e1f25); // gimbal camera at the nose
+  b.cyl(0.035, 0.04, 0, -0.085, 0.3, 0x3d6fb8, 'z');
+  b.cbox(0.2, 0.14, 0.5, 0, 0.01, 0.0);
+  b.cbox(0.78, 0.1, 0.38, 0, 0.03, 0.2);
+  b.cbox(0.7, 0.1, 0.38, 0, 0.0, -0.22);
+  b.cbox(0.1, 0.09, 0.14, 0, -0.085, 0.26);
+  return { name: 'drone', ...b, variants: { body: [0xcfd2d8, 0xcfd2d8, 0xf4f3ef, 0x5c5e66], prop: [BLACK, BLACK, 0x45474f, CORAL] } };
+}
+
+function cinemaCamera(t: number): Kind {
+  const b = builder(t);
+  b.box(0.5, 0.3, 0.26, 0, 0, 0, 'body');
+  b.cyl(0.13, 0.12, -0.14, 0.27, 0, 0x2e3038, 'z'); // film magazines, the Mickey ears
+  b.cyl(0.13, 0.12, 0.14, 0.27, 0, 0x2e3038, 'z');
+  b.cyl(0.05, 0.14, -0.14, 0.27, 0, 'accent', 'z');
+  b.cyl(0.05, 0.14, 0.14, 0.27, 0, 'accent', 'z');
+  b.cyl(0.1, 0.24, 0, 0, 0.25, 0x1e1f25, 'z'); // lens barrel
+  b.cyl(0.108, 0.05, 0, 0, 0.3, 0x45474f, 'z'); // focus ring
+  b.box(0.3, 0.26, 0.1, 0, 0, 0.42, 0x2e3038); // matte box
+  b.box(0.2, 0.08, 0.14, 0, -0.19, -0.02, 0x45474f); // handle/baseplate
+  b.cbox(0.5, 0.3, 0.26);
+  b.cbox(0.42, 0.26, 0.14, 0, 0.27, 0);
+  b.ccyl(0.11, 0.3, 0, 0, 0.3, 'z');
+  b.cbox(0.3, 0.26, 0.1, 0, 0, 0.42);
+  return { name: 'cinema camera', ...b, variants: { body: [0x2e3038, 0xefe6d8, 0x5c6b78], accent: [CORAL, MUSTARD, TEAL, STEEL] } };
+}
+
+function telephoto(t: number): Kind {
+  const b = builder(t);
+  // Lies along x: rear mount on the left, glass on the right.
+  b.cyl(0.12, 0.1, -0.42, 0, 0, 0x1e1f25, 'x');
+  b.cyl(0.15, 0.3, -0.22, 0, 0, 'body', 'x');
+  b.cyl(0.156, 0.03, -0.02, 0, 0, 'accent', 'x');
+  b.cyl(0.17, 0.25, 0.12, 0, 0, 'body', 'x');
+  b.cyl(0.18, 0.1, 0.3, 0, 0, 0x1e1f25, 'x'); // focus ring
+  b.cyl(0.21, 0.16, 0.43, 0, 0, 0x2e3038, 'x'); // lens hood
+  b.cyl(0.15, 0.02, 0.52, 0, 0, 0x3d6fb8, 'x', false); // glass
+  b.box(0.2, 0.07, 0.12, -0.12, -0.18, 0, 0x2e3038); // tripod foot
+  b.ccyl(0.17, 0.9, 0.0, 0, 0, 'x');
+  b.cbox(0.2, 0.07, 0.12, -0.12, -0.18, 0);
+  return { name: 'telephoto lens', ...b, variants: { body: [0xf4f3ef, 0xf4f3ef, 0x2e3038], accent: [CORAL, MUSTARD, TEAL, BLUE] } };
+}
+
+function indexCard(t: number): Kind {
+  const b = builder(t);
+  b.box(0.62, 0.05, 0.4, 0, 0, 0, 0xfdfcf8);
+  b.box(0.56, 0.006, 0.03, 0, 0.027, -0.14, 'accent', false); // coloured header line
+  for (let i = 0; i < 4; i++) b.box(0.56, 0.006, 0.014, 0, 0.027, -0.07 + i * 0.07, 0x9ea3ad, false); // ruled lines
+  b.cbox(0.62, 0.05, 0.4);
+  return { name: 'index card', ...b, variants: { accent: [CORAL, MUSTARD, TEAL, BLUE] } };
+}
+
+function marker(t: number): Kind {
+  const b = builder(t);
+  b.cyl(0.06, 0.4, -0.1, 0, 0, 0xfdfcf8, 'x'); // body
+  b.cyl(0.063, 0.14, -0.12, 0, 0, 'cap', 'x', false); // colour band
+  b.cyl(0.07, 0.2, 0.2, 0, 0, 'cap', 'x'); // cap
+  b.box(0.12, 0.03, 0.04, 0.2, 0.08, 0, 'cap'); // clip
+  b.cyl(0.03, 0.08, -0.34, 0, 0, BLACK, 'x'); // tip
+  b.ccyl(0.07, 0.68, -0.02, 0, 0, 'x');
+  return { name: 'marker', ...b, variants: { cap: [CORAL, MUSTARD, TEAL, BLUE, BLACK] } };
+}
+
+function terminal(t: number): Kind {
+  const b = builder(t);
+  b.box(0.6, 0.46, 0.26, 0, 0.04, 0, 'shell');
+  b.box(0.5, 0.34, 0.02, 0, 0.04, 0.131, 0x15171c, false); // dark screen face
+  b.box(0.04, 0.04, 0.012, -0.2, 0.12, 0.145, 0x4be38a, false); // prompt
+  b.box(0.2, 0.03, 0.012, -0.06, 0.12, 0.145, 0x4be38a, false); // text lines
+  b.box(0.32, 0.03, 0.012, -0.01, 0.05, 0.145, 0xf4f3ef, false);
+  b.box(0.16, 0.03, 0.012, -0.09, -0.02, 0.145, 0x4be38a, false);
+  b.box(0.3, 0.06, 0.2, 0, -0.22, 0, 'shell'); // stand
+  b.cbox(0.6, 0.46, 0.26, 0, 0.04, 0);
+  b.cbox(0.3, 0.06, 0.2, 0, -0.22, 0);
+  return { name: 'terminal', ...b, variants: { shell: [0xb9bcc4, 0xefe6d8, 0x5c5e66, TEAL, CORAL] } };
+}
+
+function bikeComputer(t: number): Kind {
+  const b = builder(t);
+  b.box(0.38, 0.56, 0.12, 0, 0, 0, 'body');
+  b.box(0.3, 0.32, 0.02, 0, 0.07, 0.065, 0xcfe8d8, false); // screen
+  b.box(0.18, 0.04, 0.012, -0.03, 0.14, 0.08, 0x2e3038, false); // readouts
+  b.box(0.12, 0.04, 0.012, -0.06, 0.06, 0.08, 0x3d7be0, false);
+  b.box(0.04, 0.09, 0.05, -0.21, -0.15, 0, 0x45474f); // side buttons
+  b.box(0.04, 0.09, 0.05, 0.21, -0.15, 0, 0x45474f);
+  b.box(0.2, 0.16, 0.05, 0, 0, -0.085, 0x45474f); // mount tab
+  b.cbox(0.46, 0.56, 0.12);
+  b.cbox(0.2, 0.16, 0.05, 0, 0, -0.085);
+  return { name: 'bike computer', ...b, variants: { body: [BLACK, BLACK, CORAL, TEAL, BLUE] } };
+}
+
+function espressoMachine(t: number): Kind {
+  const b = builder(t);
+  b.box(0.6, 0.5, 0.3, 0, 0.1, -0.05, 'body');
+  b.cyl(0.09, 0.1, 0, -0.01, 0.17, STEEL); // group head
+  b.cyl(0.075, 0.06, 0, -0.08, 0.17, STEEL_DARK); // portafilter basket
+  b.cyl(0.035, 0.2, 0, -0.08, 0.31, BLACK, 'z'); // handle
+  b.box(0.5, 0.06, 0.28, 0, -0.18, 0.1, STEEL); // drip tray
+  b.cyl(0.05, 0.05, -0.2, 0.22, 0.12, 'accent', 'z'); // knobs
+  b.cyl(0.05, 0.05, 0.2, 0.22, 0.12, 'accent', 'z');
+  b.cbox(0.6, 0.5, 0.3, 0, 0.1, -0.05);
+  b.cbox(0.5, 0.1, 0.34, 0, -0.14, 0.12);
+  return { name: 'espresso machine', ...b, variants: { body: [0xefe6d8, STEEL, CORAL, TEAL, BLACK], accent: [BLACK, CORAL, MUSTARD, STEEL] } };
+}
+
+// Fillers, about half the size of the rest.
+
+function coffeeBean(t: number): Kind {
+  const b = builder(t);
+  b.cyl(0.07, 0.18, -0.062, 0, 0, 'bean', 'z', true, 14); // two squashed halves
+  b.cyl(0.07, 0.18, 0.062, 0, 0, 'bean', 'z', true, 14);
+  b.box(0.03, 0.03, 0.17, 0, 0.065, 0, 0x1a0f0a, false); // seam
+  b.cbox(0.26, 0.14, 0.18);
+  return { name: 'coffee bean', ...b, variants: { bean: [0x6b4128, 0x4a2c1c, 0x8a5a36] } };
+}
+
+function sdCard(t: number): Kind {
+  const b = builder(t);
+  b.box(0.2, 0.04, 0.28, 0, 0, 0, 'card');
+  b.box(0.15, 0.012, 0.1, 0, 0.024, -0.04, 0xf4f3ef, false); // label
+  b.box(0.15, 0.012, 0.05, 0, 0.024, 0.1, 0xe0b84a, false); // contacts
+  b.box(0.04, 0.05, 0.04, 0.08, 0, -0.12, 0x2e3038, false); // the clipped corner, faked
+  b.cbox(0.2, 0.04, 0.28);
+  return { name: 'sd card', ...b, variants: { card: [BLACK, BLUE, CORAL, 0x5c5e66] } };
+}
+
+function filmCanister(t: number): Kind {
+  const b = builder(t);
+  b.cyl(0.1, 0.26, 0, 0, 0, 'can');
+  b.cyl(0.103, 0.1, 0, 0, 0, 0xf4f3ef, 'y', false); // label band
+  b.cyl(0.105, 0.03, 0, 0.145, 0, 0xdde3ea); // lighter end caps
+  b.cyl(0.105, 0.03, 0, -0.145, 0, 0xdde3ea);
+  b.cyl(0.03, 0.06, 0, 0.19, 0, STEEL_DARK); // spool nub
+  b.ccyl(0.105, 0.32);
+  return { name: 'film canister', ...b, variants: { can: [BLACK, MUSTARD, CORAL, TEAL] } };
+}
+
 // ---------------------------------------------------------------- the scene
 
 function toonRamp() {
@@ -214,7 +373,11 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   sun.position.set(-4, 7, 6);
   scene.add(hemi, sun);
 
-  const kinds = [portafilter, filmReel, dslr, stickyNote, piBoard].map((k) => k(OUTLINE));
+  const kinds = [
+    portafilter, filmReel, dslr, stickyNote, piBoard,
+    drone, cinemaCamera, telephoto, indexCard, marker,
+    terminal, bikeComputer, espressoMachine, coffeeBean, sdCard, filmCanister,
+  ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
 
