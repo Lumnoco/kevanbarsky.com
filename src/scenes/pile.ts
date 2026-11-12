@@ -9,7 +9,7 @@ import type { HeroScene, SceneOptions } from './types';
 const INK = 0x1b1b24;
 const FOV_HALF = THREE.MathUtils.degToRad(16); // the runtime's camera has a 32° fov
 const DIST = 11; // camera distance from the middle of the box
-const HALF_D = 0.75; // half depth of the box
+const HALF_D = 1.2; // half depth of the box (deep enough for the larger objects to lie flat)
 const GRAVITY = 22;
 
 // ---------------------------------------------------------------- parts and shapes
@@ -186,8 +186,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   await RAPIER.init();
 
   // Objects scale with the box; on phones the box is narrow, so each object reads big.
-  const S = mobile ? 1.3 : 1.15;
-  const CAP = mobile ? 160 : 520;
+  const S = mobile ? 2.0 : 1.85;
+  const CAP = mobile ? 60 : 160;
   const OUTLINE = 0.024 / S;
 
   const scene = new THREE.Scene();
