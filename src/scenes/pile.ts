@@ -90,21 +90,22 @@ const BLUE = 0x3d7be0;
 
 function portafilter(t: number): Kind {
   const b = builder(t);
+  const k = 0.72; // it was the biggest thing in the pile
   // Bottomless (naked) portafilter: a shallow collar with the basket's bare bottom showing.
-  b.cyl(0.3, 0.08, 0, 0.03, 0, STEEL); // collar
-  b.cyl(0.255, 0.02, 0, 0.07, 0, 0x5b3a29, 'y', false); // the coffee puck
-  b.ring(0.3, 0.026, 0, 0.07, 0, STEEL_DARK);
-  b.box(0.08, 0.04, 0.12, 0, 0.05, 0.33, STEEL_DARK); // bayonet ears
-  b.box(0.08, 0.04, 0.12, 0, 0.05, -0.33, STEEL_DARK);
-  b.cyl(0.24, 0.1, 0, -0.06, 0, 0xdfe4ea); // the basket hanging below, no spout
-  b.cyl(0.17, 0.012, 0, -0.112, 0, 0x8a8f98, 'y', false); // perforated base
-  b.cyl(0.07, 0.014, 0, -0.118, 0, 0x5b3a29, 'y', false); // coffee showing through
-  b.cyl(0.05, 0.18, 0.37, 0, 0, STEEL, 'x');
-  b.cyl(0.068, 0.5, 0.7, -0.01, 0, 'handle', 'x');
-  b.cyl(0.074, 0.04, 0.96, -0.01, 0, STEEL, 'x');
-  b.ccyl(0.32, 0.12, 0, 0.03, 0);
-  b.ccyl(0.25, 0.12, 0, -0.06, 0);
-  b.ccyl(0.075, 0.7, 0.65, -0.01, 0, 'x');
+  b.cyl(0.3 * k, 0.08 * k, 0, 0.03 * k, 0, STEEL); // collar
+  b.cyl(0.255 * k, 0.02 * k, 0, 0.07 * k, 0, 0x5b3a29, 'y', false); // the coffee puck
+  b.ring(0.3 * k, 0.026 * k, 0, 0.07 * k, 0, STEEL_DARK);
+  b.box(0.08 * k, 0.04 * k, 0.12 * k, 0, 0.05 * k, 0.33 * k, STEEL_DARK); // bayonet ears
+  b.box(0.08 * k, 0.04 * k, 0.12 * k, 0, 0.05 * k, -0.33 * k, STEEL_DARK);
+  b.cyl(0.24 * k, 0.1 * k, 0, -0.06 * k, 0, 0xdfe4ea); // the basket hanging below, no spout
+  b.cyl(0.17 * k, 0.012 * k, 0, -0.112 * k, 0, 0x8a8f98, 'y', false); // perforated base
+  b.cyl(0.07 * k, 0.014 * k, 0, -0.118 * k, 0, 0x5b3a29, 'y', false); // coffee showing through
+  b.cyl(0.05 * k, 0.18 * k, 0.37 * k, 0, 0, STEEL, 'x');
+  b.cyl(0.068 * k, 0.5 * k, 0.7 * k, -0.01 * k, 0, 'handle', 'x');
+  b.cyl(0.074 * k, 0.04 * k, 0.96 * k, -0.01 * k, 0, STEEL, 'x');
+  b.ccyl(0.32 * k, 0.12 * k, 0, 0.03 * k, 0);
+  b.ccyl(0.25 * k, 0.12 * k, 0, -0.06 * k, 0);
+  b.ccyl(0.075 * k, 0.7 * k, 0.65 * k, -0.01 * k, 0, 'x');
   return { name: 'portafilter', ...b, variants: { handle: [0x9a6234, 0x7a4a26, BLACK, CORAL, TEAL] } };
 }
 
