@@ -129,26 +129,35 @@ function filmReel(t: number): Kind {
 function dslr(t: number): Kind {
   const b = builder(t);
   // Medium-format SLR in the Mamiya 645 mould: long and narrow front to back, a big film back,
-  // prism on top, film advance crank on the right side, no grip. Lens faces +z.
+  // waist-level finder on top, film advance crank on the left, shutter speed dial on the right, no grip. Lens faces +z.
   b.box(0.34, 0.36, 0.3, 0, 0, 0.02, 'body');
   b.box(0.36, 0.03, 0.32, 0, 0.17, 0.02, STEEL, false); // chrome trim along the top edge
   b.box(0.37, 0.42, 0.22, 0, 0.01, -0.24, 0x1a1b20); // big film back
   b.box(0.38, 0.44, 0.025, 0, 0.01, -0.125, STEEL, false); // chrome seam where the back clips on
   b.box(0.3, 0.02, 0.2, 0, 0.23, -0.24, STEEL_DARK, false); // film back top plate
-  b.box(0.3, 0.2, 0.3, 0, 0.27, 0.0, 0x24252b); // prism finder
-  b.box(0.14, 0.09, 0.08, 0, 0.27, -0.18, 0x1e1f25); // eyepiece
+  // Waist-level finder: a low open hood on top, ground glass sunk inside.
+  b.box(0.3, 0.04, 0.3, 0, 0.2, 0.0, 0x24252b); // finder base
+  b.box(0.22, 0.012, 0.22, 0, 0.226, 0.0, 0x4a5a6a, false); // ground glass
+  b.box(0.3, 0.14, 0.025, 0, 0.29, 0.1375, 0x1e1f25); // hood walls: front, back, left, right
+  b.box(0.3, 0.14, 0.025, 0, 0.29, -0.1375, 0x1e1f25);
+  b.box(0.025, 0.14, 0.25, 0.1375, 0.29, 0.0, 0x1e1f25);
+  b.box(0.025, 0.14, 0.25, -0.1375, 0.29, 0.0, 0x1e1f25);
   b.cyl(0.16, 0.2, 0, -0.01, 0.27, 0x1e1f25, 'z'); // lens
   b.cyl(0.172, 0.08, 0, -0.01, 0.31, 0x45474f, 'z'); // focus ring
   b.cyl(0.168, 0.03, 0, -0.01, 0.37, 'accent', 'z');
   b.cyl(0.125, 0.01, 0, -0.01, 0.386, 0x3d6fb8, 'z', false); // glass
   b.box(0.045, 0.045, 0.006, -0.035, 0.03, 0.392, 0xffffff, false); // glint
-  // Film advance crank on the right side: a hub with a folding lever and a knob.
-  b.cyl(0.08, 0.04, 0.19, 0.04, -0.04, STEEL, 'x');
-  b.box(0.03, 0.16, 0.035, 0.215, -0.04, -0.04, STEEL_DARK);
-  b.cyl(0.03, 0.05, 0.24, -0.12, -0.04, 'accent', 'x');
+  // Film advance crank on the left side: a hub with a folding lever and a knob.
+  b.cyl(0.08, 0.04, -0.19, 0.04, -0.04, STEEL, 'x');
+  b.box(0.03, 0.16, 0.035, -0.215, -0.04, -0.04, STEEL_DARK);
+  b.cyl(0.03, 0.05, -0.24, -0.12, -0.04, 'accent', 'x');
+  // Shutter speed dial on the opposite side: a knurled knob with an index mark.
+  b.cyl(0.075, 0.05, 0.195, 0.04, -0.02, 0x45474f, 'x', true, 16);
+  b.cyl(0.06, 0.012, 0.226, 0.04, -0.02, STEEL, 'x', false);
+  b.box(0.008, 0.05, 0.012, 0.234, 0.08, -0.02, 'accent', false);
   b.cyl(0.03, 0.04, -0.12, 0.19, 0.12, 'accent'); // shutter release on top
   b.cbox(0.37, 0.42, 0.52, 0, 0.01, -0.09);
-  b.cbox(0.3, 0.2, 0.3, 0, 0.27, 0.0);
+  b.cbox(0.3, 0.18, 0.3, 0, 0.27, 0.0);
   b.ccyl(0.17, 0.2, 0, -0.01, 0.3, 'z');
   return { name: 'medium format camera', ...b, variants: { body: [0x2e3038, 0xc9ccd2, 0xc9ccd2], accent: [CORAL, MUSTARD, TEAL] } };
 }
