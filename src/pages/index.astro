@@ -343,13 +343,13 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
   /* Full-bleed grid (not the centred .wrap): the words hug the left edge, the viewport takes the rest. */
   .flora-grid { position: relative; width: 100%; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding: 64px clamp(20px, 3vw, 48px) 0; }
   .flora-list { list-style: none; margin: 0; padding: 0; }
-  .flora-list li + li { margin-top: clamp(10px, 4.2vh, 48px); }
+  .flora-list li + li { margin-top: clamp(8px, 3.4vh, 40px); }
   .flora-list button {
     all: unset; cursor: pointer; display: block;
-    font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 750; letter-spacing: -0.045em; line-height: 0.95; white-space: nowrap;
-    color: #fff; opacity: 0.18; transition: opacity 0.4s ease, color 0.4s ease;
+    font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap;
+    color: #eee; opacity: 0.4; transition: opacity 0.4s ease, color 0.4s ease;
   }
-  .flora-list button:hover { opacity: 0.5; }
+  .flora-list button:hover { opacity: 0.7; }
   .flora-list button.on { opacity: 1; color: var(--c-ink); }
   .flora-list button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
   .flora-panels { display: grid; }
