@@ -265,14 +265,14 @@ function cinemaCamera(t: number): Kind {
   b.box(0.07 * k, 0.26 * k, 0.28 * k, 0.55 * k, 0, 0, 0x1e1f25); // matte box
   // Short viewfinder on the far side: rises at the front, a stubby tube back to the eyepiece.
   b.box(0.1 * k, 0.16 * k, 0.08 * k, 0.15 * k, 0.1 * k, -0.16 * k, 0x1e1f25);
-  b.cyl(0.05 * k, 0.2 * k, 0.03 * k, 0.16 * k, -0.17 * k, 0x1e1f25, 'x'); // short finder tube
-  b.cyl(0.075 * k, 0.09 * k, -0.11 * k, 0.16 * k, -0.17 * k, 0x2e3038, 'x'); // eyepiece cup
+  b.cyl(0.05 * k, 0.08 * k, 0.07 * k, 0.16 * k, -0.17 * k, 0x1e1f25, 'x'); // stubby finder tube
+  b.cyl(0.075 * k, 0.08 * k, -0.01 * k, 0.16 * k, -0.17 * k, 0x2e3038, 'x'); // eyepiece cup
   b.box(0.42 * k, 0.04 * k, 0.2 * k, 0, -0.18 * k, 0, 0x2e3038); // baseplate
   b.cbox(0.42 * k, 0.36 * k, 0.24 * k, 0, -0.02 * k, 0);
   b.cbox(0.36 * k, 0.7 * k, 0.13 * k, -0.4 * k, 0.06 * k, 0);
   b.ccyl(0.12 * k, 0.3 * k, 0.36 * k, 0, 0, 'x');
   b.cbox(0.07 * k, 0.26 * k, 0.28 * k, 0.55 * k, 0, 0);
-  b.cbox(0.36 * k, 0.16 * k, 0.12 * k, 0.02 * k, 0.14 * k, -0.17 * k);
+  b.cbox(0.26 * k, 0.16 * k, 0.12 * k, 0.07 * k, 0.14 * k, -0.17 * k);
   return { name: 'cinema camera', ...b, variants: { body: [0x3a3d44, 0x2e3038, 0x5c6b78], mag: [0x24252b, 0x24252b, 0x3a3d44], accent: [BLUE, CORAL, MUSTARD] } };
 }
 
