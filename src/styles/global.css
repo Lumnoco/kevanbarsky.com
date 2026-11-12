@@ -1,19 +1,20 @@
 @import '@fontsource-variable/inter';
 
 :root {
-  --bg: #eceef1;
-  --surface: #ffffff;
-  --ink: #0d0f14;
-  --ink-2: #4a505c;
-  --ink-3: #7b8190;
-  --line: #d5d9e0;
-  --accent: #2a4bff;
+  /* Dark everywhere (KEV-416): neutral near-black, Dusk palette on the homepage. */
+  --bg: #0e0e11;
+  --surface: #1a1a20;
+  --ink: #f4f3ef;
+  --ink-2: #c4c3cf;
+  --ink-3: #8a8998;
+  --line: #2c2c35;
+  --accent: #4a68ff;
   --accent-ink: #ffffff;
   --radius: 14px;
   --gutter: clamp(16px, 4vw, 48px);
   --max: 1180px;
   --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -92,4 +93,18 @@ p { margin: 0 0 1em; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* Printing (the resume especially): back to dark text on white, since browsers drop backgrounds. */
+@media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --ink: #0d0f14;
+    --ink-2: #4a505c;
+    --ink-3: #7b8190;
+    --line: #d5d9e0;
+    --accent: #2a4bff;
+    color-scheme: light;
+  }
 }
