@@ -7,18 +7,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
 
 const INK = 0x1b1b24;
+/** Dev review aid: ?gallery lays out one of each object in a still grid instead of the pile. */
+const GALLERY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gallery');
 
-// Colour trial: ?colors=mono turns the pile black-and-white with a few palette-coloured objects.
-const MONO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('colors') === 'mono';
-const MONO_ACCENT_SHARE = 0.07;
-const MONO_PALETTE = [0xef9f27, 0xed93b1, 0x85b7eb]; // golden hour orange and pink, midday blue
-const GREYS = [0x24252b, 0x5c5e66, 0xbfc2c8, 0xf4f3ef];
-/** Map a colour to one of four greys by brightness, so parts stay distinct but colourless. */
-function toGrey(hex: number) {
-  const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
-  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return GREYS[Math.min(GREYS.length - 1, Math.floor(lum * GREYS.length))];
-}
 const FOV_HALF = THREE.MathUtils.degToRad(16); // the runtime's camera has a 32° fov
 const DIST = 11; // camera distance from the middle of the box
 const HALF_D = 1.2; // half depth of the box (deep enough for the larger objects to lie flat)
@@ -453,14 +444,16 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     return bag.pop()!;
   };
 
-  function spawn(y: number) {
-    const ki = nextKind();
+  function spawn(y: number, at?: { ki: number; x: number }) {
+    const ki = at ? at.ki : nextKind();
     if (counts[ki] >= perKind) return;
     const k = kinds[ki];
     const slot = counts[ki]++;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)));
     const body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
+      at
+        ? RAPIER.RigidBodyDesc.fixed().setTranslation(at.x, y, 0).setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, -0.6, 0)))
+        : RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(dropX(), y, rand(-HALF_D + 0.3, HALF_D - 0.3))
         .setRotation(q)
         .setLinvel(0, -rand(1, 4), 0)
@@ -479,12 +472,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     // Colours: one choice per key, so a camera's ring and shutter button match.
     const chosen: Record<string, number> = {};
     for (const [key, list] of Object.entries(k.variants)) chosen[key] = pick(list);
-    // Mono trial (?colors=mono): most objects in black, greys and white; a few keep their
-    // colour-able parts in the site palette.
-    const accent = MONO && Math.random() < MONO_ACCENT_SHARE ? pick(MONO_PALETTE) : null;
     k.parts.forEach((p, pi) => {
-      let hex = typeof p.color === 'number' ? p.color : chosen[p.color];
-      if (MONO) hex = accent !== null && typeof p.color === 'string' ? accent : toGrey(hex);
+      const hex = typeof p.color === 'number' ? p.color : chosen[p.color];
       const m = meshes[ki][pi];
       m.fill.setColorAt(slot, tmpColor.setHex(hex));
       m.fill.instanceColor!.needsUpdate = true;
@@ -530,6 +519,20 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   const columns = () => Math.min(16, Math.max(3, Math.round((2 * box.halfW) / (0.9 * S))));
   function fillStep() {
     if (!filling) return;
+    if (GALLERY) {
+      // One of each kind, in kind order, left to right then top to bottom.
+      const cols = 4;
+      const rows = Math.ceil(kinds.length / cols);
+      const w = 2 * box.halfW * 0.8;
+      const h = (box.top - box.floor) * 0.82;
+      kinds.forEach((_, ki) => {
+        const c = ki % cols, r = Math.floor(ki / cols);
+        spawn(box.top - h * 0.1 - (h / rows) * (r + 0.5), { ki, x: -w / 2 + (w / cols) * (c + 0.5) });
+      });
+      flush();
+      filling = false;
+      return;
+    }
     const K = columns();
     colTop = new Array(K).fill(box.floor);
     let inFlight = 0;
