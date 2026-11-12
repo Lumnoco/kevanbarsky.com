@@ -245,14 +245,22 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     for (const c of wallColliders) world.removeCollider(c, false);
     const W = box.halfW;
     const H = 40;
-    const add = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
-      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.6), walls);
+    const add = (hx: number, hy: number, hz: number, x: number, y: number, z: number, friction = 0.6) =>
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(hx, hy, hz)
+          .setTranslation(x, y, z)
+          .setFriction(friction)
+          .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min),
+        walls,
+      );
+    // Front and back walls are frictionless: a long object turned across the box's depth would
+    // otherwise wedge between them and hang in mid-air at the top of the view.
     wallColliders = [
       add(W + 2, 1, HALF_D + 2, 0, box.floor - 1, 0),
       add(1, H, HALF_D + 2, -W - 1, box.floor + H, 0),
       add(1, H, HALF_D + 2, W + 1, box.floor + H, 0),
-      add(W + 2, H, 1, 0, box.floor + H, -HALF_D - 1),
-      add(W + 2, H, 1, 0, box.floor + H, HALF_D + 1),
+      add(W + 2, H, 1, 0, box.floor + H, -HALF_D - 1, 0),
+      add(W + 2, H, 1, 0, box.floor + H, HALF_D + 1, 0),
     ];
     // Wake everything so nothing is left floating past a wall that moved.
     world.forEachRigidBody((b) => b.wakeUp());
@@ -332,8 +340,10 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   }
 
   // ---- filling: drop objects in from above until the settled pile reaches the top
-  const maxInFlight = mobile ? 14 : 55;
-  const perFrame = mobile ? 1 : 3;
+  // Few objects in the air at once: with big objects, a large airborne batch overshoots the
+  // target height and buries the hero.
+  const maxInFlight = mobile ? 5 : 14;
+  const perFrame = 1;
   let filling = true;
   // The width is split into columns about one object wide. New objects drop into the lower
   // columns, and filling stops once every column's resting pile reaches the top of the view.
@@ -354,7 +364,11 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
         colTop[c] = Math.max(colTop[c], t.y);
       } else if (speed >= 0.6) inFlight++;
     }
-    if (objs.length >= CAP || Math.min(...colTop) > box.top - 0.15 * S) {
+    // Stop at about two-thirds of the view: with big objects a full-height pile jams against the
+    // top edge, never settles, and keeps the page drawing.
+    const target = box.floor + 0.45 * (box.top - box.floor);
+    const avgTop = colTop.reduce((a, b) => a + b, 0) / colTop.length;
+    if (objs.length >= CAP || avgTop > target) {
       filling = false;
       return;
     }
@@ -403,9 +417,9 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
       awake++;
       const v = b.linvel();
       const w = b.angvel();
-      if (v.x * v.x + v.y * v.y + v.z * v.z > 0.09 || w.x * w.x + w.y * w.y + w.z * w.z > 0.36) restless++;
+      if (v.x * v.x + v.y * v.y + v.z * v.z > 0.09 * S * S || w.x * w.x + w.y * w.y + w.z * w.z > 0.36) restless++;
     }
-    calmSteps = awake && !filling && restless <= Math.max(2, objs.length * 0.02) ? calmSteps + 1 : 0;
+    calmSteps = awake && !filling && restless <= Math.max(3, objs.length * 0.05) ? calmSteps + 1 : 0;
     if (calmSteps > 40) {
       for (const o of objs) o.body.sleep();
       calmSteps = 0;
