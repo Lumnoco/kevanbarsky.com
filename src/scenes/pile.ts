@@ -10,7 +10,7 @@ const INK = 0x1b1b24;
 
 // Colour trial: ?colors=mono turns the pile black-and-white with a few palette-coloured objects.
 const MONO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('colors') === 'mono';
-const MONO_ACCENT_SHARE = 0.18;
+const MONO_ACCENT_SHARE = 0.07;
 const MONO_PALETTE = [0xef9f27, 0xed93b1, 0x85b7eb]; // golden hour orange and pink, midday blue
 const GREYS = [0x24252b, 0x5c5e66, 0xbfc2c8, 0xf4f3ef];
 /** Map a colour to one of four greys by brightness, so parts stay distinct but colourless. */
