@@ -204,27 +204,14 @@ import { mirisVsDemo, site } from '../data/site';
     height: 100vh;
     height: 100svh;
     margin-bottom: 0;
-    background: linear-gradient(180deg, #e6f1fb 0%, #b5d4f4 100%);
+    /* Dusk / cinematic palette (KEV-416): near-black warm sky behind the pile. */
+    background: linear-gradient(180deg, #0e0e11 0%, #1c1a2b 100%);
   }
-  .story[data-scene='pile'][data-sky='golden'] .stage-wrap { background: linear-gradient(180deg, #ed93b1 0%, #ef9f27 100%); }
-  /* Dark trial (?sky=night): near-black indigo sky, dark glass card, deep first section. */
-  .story[data-scene='pile'][data-sky='night'] .stage-wrap { background: linear-gradient(180deg, #0e0e14 0%, #1f1b47 100%); }
-  .story[data-scene='pile'][data-sky='night'] .intro .copy { background: color-mix(in srgb, #0e0e14 62%, transparent); }
-  .story[data-scene='pile'][data-sky='night'] .intro h1 { color: #f4f3ef; }
-  .story[data-scene='pile'][data-sky='night'] .intro .eyebrow,
-  .story[data-scene='pile'][data-sky='night'] .intro .lede { color: #c9cbe0; }
-  .story[data-scene='pile'][data-sky='night'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #6b6e8a; }
-  .story[data-scene='pile'][data-sky='night'] .intro + .chapter { background: #26215c; }
-  .story[data-scene='pile'][data-sky='night'] .intro + .chapter h2 { color: #eeedfe; }
-  .story[data-scene='pile'][data-sky='night'] .intro + .chapter .eyebrow,
-  .story[data-scene='pile'][data-sky='night'] .intro + .chapter p,
-  .story[data-scene='pile'][data-sky='night'] .intro + .chapter .roots span { color: #cecbf6; }
-  .story[data-scene='pile'][data-sky='night'] .intro + .chapter .roots { border-left-color: #afa9ec; }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .intro { cursor: pointer; touch-action: pan-y; }
   .story[data-scene='pile'] .chapter:not(.intro) { min-height: 0; padding: 72px 0; }
   .story[data-scene='pile'] .intro .copy {
-    background: color-mix(in srgb, #ffffff 72%, transparent);
+    background: color-mix(in srgb, #0f0d0c 62%, transparent);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-radius: var(--radius);
@@ -236,12 +223,26 @@ import { mirisVsDemo, site } from '../data/site';
      screen edge, hidden behind this section. */
   .story[data-scene='pile'] { --peek: 76px; }
   .story[data-scene='pile'] .chapter.intro { min-height: calc(100vh - var(--peek)); min-height: calc(100svh - var(--peek)); }
-  .story[data-scene='pile'] .intro + .chapter { z-index: 1; background: #85b7eb; }
-  .story[data-scene='pile'] .intro + .chapter .eyebrow { color: #0c447c; }
-  .story[data-scene='pile'] .intro + .chapter h2 { color: #042c53; }
-  .story[data-scene='pile'] .intro + .chapter p { color: #0c447c; }
-  .story[data-scene='pile'] .intro + .chapter .roots { border-left-color: #042c53; }
-  .story[data-scene='pile'] .intro + .chapter .roots span { color: #042c53; }
+  .story[data-scene='pile'] .intro + .chapter { z-index: 1; }
+  /* One solid Dusk colour per chapter: background, label colour, text colour. */
+  .story[data-scene='pile'] .chapter:not(.intro) { background: var(--c-bg); }
+  .story[data-scene='pile'] section:nth-of-type(2) { --c-bg: #0c2a4a; --c-eye: #85b7eb; --c-ink: #e6f1fb; } /* product: midnight blue */
+  .story[data-scene='pile'] section:nth-of-type(3) { --c-bg: #26215c; --c-eye: #afa9ec; --c-ink: #eeedfe; } /* solutions: midnight violet */
+  .story[data-scene='pile'] section:nth-of-type(4) { --c-bg: #4b1528; --c-eye: #ed93b1; --c-ink: #fbeaf0; } /* AI: plum */
+  .story[data-scene='pile'] section:nth-of-type(5) { --c-bg: #04342c; --c-eye: #5dcaa5; --c-ink: #e1f5ee; } /* imaging: deep forest */
+  .story[data-scene='pile'] .chapter:not(.intro) .eyebrow,
+  .story[data-scene='pile'] .chapter:not(.intro) .roots span { color: var(--c-eye); }
+  .story[data-scene='pile'] .chapter:not(.intro) h2 { color: var(--c-ink); }
+  .story[data-scene='pile'] .chapter:not(.intro) p { color: color-mix(in srgb, var(--c-ink) 82%, transparent); }
+  .story[data-scene='pile'] .chapter:not(.intro) .roots { border-left-color: var(--c-eye); }
+  .story[data-scene='pile'] .chapter:not(.intro) .btn:not(.primary) { color: var(--c-ink); border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); }
+  /* Light text on the dark glass name card. */
+  .story[data-scene='pile'] .intro h1 { color: #f4f3ef; }
+  .story[data-scene='pile'] .intro .eyebrow,
+  .story[data-scene='pile'] .intro .lede { color: #c9c8d6; }
+  .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #5c5b6e; }
+  /* Hobbies (the projects grid): charcoal. */
+  .story[data-scene='pile'] ~ .more { background: #2c2c2a; }
   @media (max-width: 760px) {
     .story[data-scene='pile'] { --peek: 64px; }
     .story[data-scene='pile'] .intro .copy { padding: 20px; }
