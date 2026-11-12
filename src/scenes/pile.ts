@@ -178,14 +178,16 @@ interface Obj {
   kind: number;
   slot: number;
   body: RAPIER.RigidBody;
+  /** Fill checks in a row this object has been still; one paused mid-bounce doesn't count as resting. */
+  still: number;
 }
 
 export default async function createPile({ mobile, reducedMotion }: SceneOptions): Promise<HeroScene> {
   await RAPIER.init();
 
   // Objects scale with the box; on phones the box is narrow, so each object reads big.
-  const S = mobile ? 0.95 : 1.05;
-  const CAP = mobile ? 110 : 420;
+  const S = mobile ? 1.3 : 1.15;
+  const CAP = mobile ? 160 : 520;
   const OUTLINE = 0.024 / S;
 
   const scene = new THREE.Scene();
@@ -274,10 +276,9 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     const k = kinds[ki];
     const slot = counts[ki]++;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)));
-    const r = 0.6 * S;
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(rand(-box.halfW + r, box.halfW - r), y, rand(-HALF_D + 0.3, HALF_D - 0.3))
+        .setTranslation(dropX(), y, rand(-HALF_D + 0.3, HALF_D - 0.3))
         .setRotation(q)
         .setLinvel(0, -rand(1, 4), 0)
         .setAngvel({ x: rand(-3, 3), y: rand(-3, 3), z: rand(-3, 3) })
@@ -303,7 +304,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
       m.fill.count = counts[ki];
       if (m.outline) m.outline.count = counts[ki];
     });
-    const o = { kind: ki, slot, body };
+    const o = { kind: ki, slot, body, still: 0 };
     objs.push(o);
     bodyToObj.set(body.handle, o);
     writeMatrix(o);
@@ -334,32 +335,85 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   const maxInFlight = mobile ? 14 : 55;
   const perFrame = mobile ? 1 : 3;
   let filling = true;
+  // The width is split into columns about one object wide. New objects drop into the lower
+  // columns, and filling stops once every column's resting pile reaches the top of the view.
+  let colTop: number[] = [];
+  const columns = () => Math.min(16, Math.max(3, Math.round((2 * box.halfW) / (0.9 * S))));
   function fillStep() {
     if (!filling) return;
-    let restTop = box.floor;
+    const K = columns();
+    colTop = new Array(K).fill(box.floor);
     let inFlight = 0;
     for (const o of objs) {
       const v = o.body.linvel();
       const speed = Math.hypot(v.x, v.y, v.z);
-      if (speed < 0.6) restTop = Math.max(restTop, o.body.translation().y);
-      else inFlight++;
+      o.still = speed < 0.6 ? o.still + 1 : 0;
+      if (o.still >= 10) {
+        const t = o.body.translation();
+        const c = Math.min(K - 1, Math.max(0, Math.floor(((t.x + box.halfW) / (2 * box.halfW)) * K)));
+        colTop[c] = Math.max(colTop[c], t.y);
+      } else if (speed >= 0.6) inFlight++;
     }
-    if (objs.length >= CAP || restTop > box.top + 0.1 * S) {
+    if (objs.length >= CAP || Math.min(...colTop) > box.top - 0.15 * S) {
       filling = false;
       return;
     }
     for (let i = 0; i < perFrame && inFlight + i < maxInFlight; i++) spawn(box.top + rand(1.2, 3.5));
   }
 
+  /** x for a new object: the lower of two random columns, jittered within it. */
+  function dropX() {
+    const K = colTop.length || columns();
+    const a = Math.floor(Math.random() * K);
+    const b = Math.floor(Math.random() * K);
+    const c = (colTop[a] ?? 0) <= (colTop[b] ?? 0) ? a : b;
+    const w = (2 * box.halfW) / K;
+    const r = 0.5 * S;
+    return Math.min(box.halfW - r, Math.max(-box.halfW + r, -box.halfW + w * (c + Math.random())));
+  }
+
   function settle() {
     // Reduced motion: build the pile up front, out of sight, and show it already at rest.
     for (let guard = 0; filling && guard < 400; guard++) {
       fillStep();
-      for (let s = 0; s < 4; s++) world.step();
+      for (let s = 0; s < 4; s++) step();
     }
-    for (let s = 0; s < 240 && !allAsleep(); s++) world.step();
+    for (let s = 0; s < 240 && !allAsleep(); s++) step();
     for (const o of objs) writeMatrix(o);
     flush();
+  }
+
+  // Rapier only sleeps a whole touching group at once, and in a pile everything touches, so a
+  // few jittery objects would keep the whole pile awake (and the page drawing). Once nearly
+  // every object is still for a moment, put them all to sleep together. Anything that escapes
+  // the box goes back in from the top.
+  let calmSteps = 0;
+  function calmDown() {
+    let awake = 0;
+    let restless = 0;
+    for (const o of objs) {
+      const b = o.body;
+      const t = b.translation();
+      if (t.y < box.floor - 2 || Math.abs(t.x) > box.halfW + 3 || Math.abs(t.z) > HALF_D + 3) {
+        b.setTranslation({ x: dropX(), y: box.top + rand(1.2, 3), z: 0 }, true);
+        b.setLinvel({ x: 0, y: -2, z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }
+      if (b.isSleeping()) continue;
+      awake++;
+      const v = b.linvel();
+      const w = b.angvel();
+      if (v.x * v.x + v.y * v.y + v.z * v.z > 0.09 || w.x * w.x + w.y * w.y + w.z * w.z > 0.36) restless++;
+    }
+    calmSteps = awake && !filling && restless <= Math.max(2, objs.length * 0.02) ? calmSteps + 1 : 0;
+    if (calmSteps > 40) {
+      for (const o of objs) o.body.sleep();
+      calmSteps = 0;
+    }
+  }
+  function step() {
+    world.step();
+    calmDown();
   }
 
   function allAsleep() {
@@ -450,7 +504,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
       acc = Math.min(acc + delta, 3 / 60);
       let steps = 0;
       while (acc >= 1 / 60) {
-        world.step();
+        step();
         acc -= 1 / 60;
         steps++;
       }
@@ -464,6 +518,9 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
         const w = window as unknown as { __pile?: { ms: number[]; count: number; filling: boolean } };
         w.__pile ??= { ms: [], count: 0, filling: true };
         w.__pile.filling = filling;
+        const sp = objs.filter((o) => !o.body.isSleeping()).map((o) => { const v = o.body.linvel(); const a = o.body.angvel(); return [Math.hypot(v.x, v.y, v.z), Math.hypot(a.x, a.y, a.z)]; });
+        sp.sort((x, y) => x[0] - y[0]);
+        Object.assign(w.__pile, { awakeCount: sp.length, linMed: sp[sp.length >> 1]?.[0], linMax: sp.at(-1)?.[0], angMed: sp.map((x) => x[1]).sort((x, y) => x - y)[sp.length >> 1] });
         if (steps) w.__pile.ms.push((performance.now() - t0) / steps);
         if (w.__pile.ms.length > 120) w.__pile.ms.shift();
         w.__pile.count = objs.length;
