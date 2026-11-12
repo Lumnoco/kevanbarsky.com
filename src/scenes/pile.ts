@@ -109,23 +109,6 @@ function portafilter(t: number): Kind {
   return { name: 'portafilter', ...b, variants: { handle: [0x9a6234, 0x7a4a26, BLACK, CORAL, TEAL] } };
 }
 
-function filmReel(t: number): Kind {
-  const b = builder(t);
-  const k = 1.1; // a touch over the original size
-  b.cyl(0.43 * k, 0.026 * k, 0, 0.072 * k, 0, 'reel', 'y', true, 32);
-  b.cyl(0.43 * k, 0.026 * k, 0, -0.072 * k, 0, 'reel', 'y', true, 32);
-  b.cyl(0.33 * k, 0.12 * k, 0, 0, 0, 0x3a2e2a, 'y', true, 32); // wound film
-  b.cyl(0.085 * k, 0.19 * k, 0, 0, 0, 0xe8ecf1);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const x = Math.cos(a) * 0.24 * k;
-    const z = Math.sin(a) * 0.24 * k;
-    b.cyl(0.07 * k, 0.008, x, 0.087 * k, z, 0x24242c, 'y', false, 14); // holes in the flanges
-    b.cyl(0.07 * k, 0.008, x, -0.087 * k, z, 0x24242c, 'y', false, 14);
-  }
-  b.ccyl(0.43 * k, 0.17 * k);
-  return { name: 'film reel', ...b, variants: { reel: [STEEL, STEEL, 0xe5484d, BLUE, MUSTARD] } };
-}
 
 function dslr(t: number): Kind {
   const b = builder(t);
@@ -356,20 +339,6 @@ function bikeComputer(t: number): Kind {
   return { name: 'bike computer', ...b, variants: { body: [BLACK, BLACK, CORAL, TEAL, BLUE], arrow: [0xe5484d, BLUE, 0xe5484d] } };
 }
 
-function espressoMachine(t: number): Kind {
-  const b = builder(t);
-  const k = 1.35; // a home machine should outsize the portafilter
-  b.box(0.6 * k, 0.5 * k, 0.3 * k, 0, 0.1 * k, -0.05 * k, 'body');
-  b.cyl(0.09 * k, 0.1 * k, 0, -0.01 * k, 0.17 * k, STEEL); // group head
-  b.cyl(0.075 * k, 0.06 * k, 0, -0.08 * k, 0.17 * k, STEEL_DARK); // portafilter basket
-  b.cyl(0.035 * k, 0.2 * k, 0, -0.08 * k, 0.31 * k, BLACK, 'z'); // handle
-  b.box(0.5 * k, 0.06 * k, 0.28 * k, 0, -0.18 * k, 0.1 * k, STEEL); // drip tray
-  b.cyl(0.05 * k, 0.05 * k, -0.2 * k, 0.22 * k, 0.12 * k, 'accent', 'z'); // knobs
-  b.cyl(0.05 * k, 0.05 * k, 0.2 * k, 0.22 * k, 0.12 * k, 'accent', 'z');
-  b.cbox(0.6 * k, 0.5 * k, 0.3 * k, 0, 0.1 * k, -0.05 * k);
-  b.cbox(0.5 * k, 0.1 * k, 0.34 * k, 0, -0.14 * k, 0.12 * k);
-  return { name: 'espresso machine', ...b, variants: { body: [0xefe6d8, STEEL, CORAL, TEAL, BLACK], accent: [BLACK, CORAL, MUSTARD, STEEL] } };
-}
 
 // Fillers, about half the size of the rest.
 
@@ -416,9 +385,9 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   scene.add(hemi, sun);
 
   const kinds = [
-    portafilter, filmReel, dslr, stickyNote, piBoard,
+    portafilter, dslr, stickyNote, piBoard,
     drone, cinemaCamera, telephoto, indexCard, marker,
-    terminal, bikeComputer, espressoMachine,
+    terminal, bikeComputer,
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
