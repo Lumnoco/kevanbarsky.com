@@ -19,7 +19,7 @@ import { mirisVsDemo, site } from '../data/site';
             <a class="btn" href="/projects/">Projects</a>
           </div>
         </div>
-        <p class="scroll-hint" aria-hidden="true">{site.heroScene === 'pile' ? 'Poke the pile · scroll' : 'Scroll · drag the bike'}</p>
+        {site.heroScene !== 'pile' && <p class="scroll-hint" aria-hidden="true">Scroll · drag the bike</p>}
       </div>
     </section>
 
@@ -218,11 +218,21 @@ import { mirisVsDemo, site } from '../data/site';
     padding: 28px 32px;
     cursor: auto;
   }
-  .story[data-scene='pile'] .scroll-hint::after { display: none; }
-  .story[data-scene='pile'] .scroll-hint { display: inline-block; background: color-mix(in srgb, #ffffff 72%, transparent); padding: 6px 10px; border-radius: 6px; color: var(--ink-2); }
+  /* Peek: the intro ends short of the screen bottom and the first section slides over the
+     bottom of the pile, like the objects fell into a bucket. The pile's floor stays at the
+     screen edge, hidden behind this section. */
+  .story[data-scene='pile'] { --peek: 76px; }
+  .story[data-scene='pile'] .chapter.intro { min-height: calc(100vh - var(--peek)); min-height: calc(100svh - var(--peek)); }
+  .story[data-scene='pile'] .intro + .chapter { z-index: 1; background: #85b7eb; }
+  .story[data-scene='pile'] .intro + .chapter .eyebrow { color: #0c447c; }
+  .story[data-scene='pile'] .intro + .chapter h2 { color: #042c53; }
+  .story[data-scene='pile'] .intro + .chapter p { color: #0c447c; }
+  .story[data-scene='pile'] .intro + .chapter .roots { border-left-color: #042c53; }
+  .story[data-scene='pile'] .intro + .chapter .roots span { color: #042c53; }
   @media (max-width: 760px) {
+    .story[data-scene='pile'] { --peek: 64px; }
     .story[data-scene='pile'] .intro .copy { padding: 20px; }
-    .story[data-scene='pile'] .scroll-hint { display: none; }
+    .story[data-scene='pile'] .intro + .chapter .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
   }
 
   /* No WebGL (or 3D switched off): a plain, readable page. */
