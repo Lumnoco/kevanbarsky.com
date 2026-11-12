@@ -4,4 +4,5 @@ import type { SceneFactory } from './types';
 export const scenes: Record<string, () => Promise<{ default: SceneFactory }>> = {
   bike: () => import('./bike'),
   kit: () => import('./kit'),
+  pile: () => import('./pile'),
 };

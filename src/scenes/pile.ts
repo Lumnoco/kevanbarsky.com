@@ -1,0 +1,484 @@
+// "The pile" (KEV-416): an invisible glass box that fills up with cel-shaded objects from
+// Kevan's life when the page loads. Everything is built from three.js primitives and drawn
+// with instancing (one draw call per part, for all copies). Rapier does the physics; bodies
+// fall asleep once the pile settles, and the runtime stops drawing until someone pokes it.
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { HeroScene, SceneOptions } from './types';
+
+const INK = 0x1b1b24;
+const FOV_HALF = THREE.MathUtils.degToRad(16); // the runtime's camera has a 32° fov
+const DIST = 11; // camera distance from the middle of the box
+const HALF_D = 0.75; // half depth of the box
+const GRAVITY = 22;
+
+// ---------------------------------------------------------------- parts and shapes
+
+type Color = number | string; // a fixed colour, or a key picked once per object
+interface Part {
+  geo: THREE.BufferGeometry;
+  /** The same primitive made thicker, drawn back-faces only in black: the ink outline. */
+  shell: THREE.BufferGeometry | null;
+  matrix: THREE.Matrix4;
+  color: Color;
+}
+type ColliderDef =
+  | { kind: 'box'; half: [number, number, number]; pos: [number, number, number] }
+  | { kind: 'cyl'; r: number; halfH: number; pos: [number, number, number]; axis: 'x' | 'y' | 'z' };
+interface Kind {
+  name: string;
+  parts: Part[];
+  colliders: ColliderDef[];
+  variants: Record<string, number[]>;
+}
+
+const AXIS_ROT = { x: new THREE.Euler(0, 0, Math.PI / 2), y: new THREE.Euler(), z: new THREE.Euler(Math.PI / 2, 0, 0) };
+
+/** Builds the parts of one object type. `t` is the outline thickness in local units. */
+function builder(t: number) {
+  const parts: Part[] = [];
+  const colliders: ColliderDef[] = [];
+  const place = (x: number, y: number, z: number, rot: THREE.Euler) =>
+    new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(rot), new THREE.Vector3(1, 1, 1));
+  return {
+    parts,
+    colliders,
+    box(w: number, h: number, d: number, x: number, y: number, z: number, color: Color, outline = true) {
+      parts.push({
+        geo: new THREE.BoxGeometry(w, h, d),
+        shell: outline ? new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t) : null,
+        matrix: place(x, y, z, AXIS_ROT.y),
+        color,
+      });
+    },
+    cyl(r: number, h: number, x: number, y: number, z: number, color: Color, axis: 'x' | 'y' | 'z' = 'y', outline = true, seg = 20) {
+      parts.push({
+        geo: new THREE.CylinderGeometry(r, r, h, seg),
+        shell: outline ? new THREE.CylinderGeometry(r + t, r + t, h + 2 * t, seg) : null,
+        matrix: place(x, y, z, AXIS_ROT[axis]),
+        color,
+      });
+    },
+    /** Torus lying flat (ring around the y axis). A fatter tube is the same as pushing along normals. */
+    ring(R: number, r: number, x: number, y: number, z: number, color: Color) {
+      parts.push({
+        geo: new THREE.TorusGeometry(R, r, 8, 28),
+        shell: new THREE.TorusGeometry(R, r + t, 8, 28),
+        matrix: place(x, y, z, new THREE.Euler(Math.PI / 2, 0, 0)),
+        color,
+      });
+    },
+    cbox(w: number, h: number, d: number, x = 0, y = 0, z = 0) {
+      colliders.push({ kind: 'box', half: [w / 2, h / 2, d / 2], pos: [x, y, z] });
+    },
+    ccyl(r: number, h: number, x = 0, y = 0, z = 0, axis: 'x' | 'y' | 'z' = 'y') {
+      colliders.push({ kind: 'cyl', r, halfH: h / 2, pos: [x, y, z], axis });
+    },
+  };
+}
+
+const STEEL = 0xc9d1dc;
+const STEEL_DARK = 0x9aa4b2;
+const BLACK = 0x2b2c34;
+const CORAL = 0xf26b5b;
+const MUSTARD = 0xf2b33d;
+const TEAL = 0x2bb3a3;
+const BLUE = 0x3d7be0;
+
+function portafilter(t: number): Kind {
+  const b = builder(t);
+  b.cyl(0.3, 0.14, 0, 0, 0, STEEL);
+  b.cyl(0.255, 0.02, 0, 0.07, 0, 0x5b3a29, 'y', false); // the coffee puck
+  b.ring(0.3, 0.026, 0, 0.07, 0, STEEL_DARK);
+  b.box(0.08, 0.04, 0.12, 0, 0.05, 0.33, STEEL_DARK); // bayonet ears
+  b.box(0.08, 0.04, 0.12, 0, 0.05, -0.33, STEEL_DARK);
+  b.box(0.12, 0.08, 0.12, 0, -0.11, 0, STEEL); // spout
+  b.cyl(0.05, 0.18, 0.37, 0, 0, STEEL, 'x');
+  b.cyl(0.068, 0.5, 0.7, -0.01, 0, 'handle', 'x');
+  b.cyl(0.074, 0.04, 0.96, -0.01, 0, STEEL, 'x');
+  b.ccyl(0.32, 0.18);
+  b.ccyl(0.075, 0.7, 0.65, -0.01, 0, 'x');
+  return { name: 'portafilter', ...b, variants: { handle: [0x9a6234, 0x7a4a26, BLACK, CORAL, TEAL] } };
+}
+
+function filmReel(t: number): Kind {
+  const b = builder(t);
+  b.cyl(0.43, 0.026, 0, 0.072, 0, 'reel', 'y', true, 28);
+  b.cyl(0.43, 0.026, 0, -0.072, 0, 'reel', 'y', true, 28);
+  b.cyl(0.33, 0.12, 0, 0, 0, 0x3a2e2a, 'y', true, 28); // wound film
+  b.cyl(0.085, 0.19, 0, 0, 0, 0xe8ecf1);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const x = Math.cos(a) * 0.24;
+    const z = Math.sin(a) * 0.24;
+    b.cyl(0.07, 0.008, x, 0.087, z, 0x24242c, 'y', false, 14); // holes in the flanges
+    b.cyl(0.07, 0.008, x, -0.087, z, 0x24242c, 'y', false, 14);
+  }
+  b.ccyl(0.43, 0.17);
+  return { name: 'film reel', ...b, variants: { reel: [STEEL, STEEL, 0xe5484d, BLUE, MUSTARD] } };
+}
+
+function dslr(t: number): Kind {
+  const b = builder(t);
+  b.box(0.64, 0.42, 0.26, 0, 0, 0, 'body');
+  b.box(0.15, 0.38, 0.1, -0.24, -0.01, 0.17, 0x1e1f25); // grip
+  b.box(0.22, 0.13, 0.2, 0.04, 0.26, -0.01, 'body'); // prism hump
+  b.cyl(0.15, 0.22, 0.04, -0.02, 0.24, 0x1e1f25, 'z');
+  b.cyl(0.162, 0.07, 0.04, -0.02, 0.27, 0x45474f, 'z'); // focus ring
+  b.cyl(0.156, 0.03, 0.04, -0.02, 0.365, 'accent', 'z');
+  b.cyl(0.11, 0.01, 0.04, -0.02, 0.382, 0x3d6fb8, 'z', false); // glass
+  b.box(0.045, 0.045, 0.006, 0.0, 0.02, 0.388, 0xffffff, false); // glint
+  b.cyl(0.035, 0.05, -0.22, 0.23, 0.05, 'accent');
+  b.cyl(0.06, 0.05, 0.2, 0.235, -0.02, 0x45474f);
+  b.cbox(0.64, 0.42, 0.26);
+  b.cbox(0.22, 0.13, 0.2, 0.04, 0.26, -0.01);
+  b.ccyl(0.162, 0.26, 0.04, -0.02, 0.25, 'z');
+  return { name: 'dslr', ...b, variants: { body: [0x2e3038, 0x2e3038, 0xefe6d8], accent: [CORAL, MUSTARD, TEAL] } };
+}
+
+function stickyNote(t: number): Kind {
+  const b = builder(t);
+  b.box(0.42, 0.07, 0.42, 0, 0, 0, 'note');
+  // A few scribbled lines on the top sheet.
+  b.box(0.26, 0.004, 0.026, -0.03, 0.037, -0.1, 0x34343f, false);
+  b.box(0.3, 0.004, 0.026, 0.0, 0.037, 0.0, 0x34343f, false);
+  b.box(0.17, 0.004, 0.026, -0.07, 0.037, 0.1, 0x34343f, false);
+  b.cbox(0.42, 0.07, 0.42);
+  return { name: 'sticky note', ...b, variants: { note: [0xffe066, 0xffe066, 0xff8fb1, 0x8ee3c8, 0xffa552, 0x9cc9ff] } };
+}
+
+function piBoard(t: number): Kind {
+  const b = builder(t);
+  b.box(0.56, 0.03, 0.37, 0, 0, 0, 0x2e9e5b);
+  b.box(0.15, 0.14, 0.12, 0.21, 0.085, -0.115, STEEL); // USB stacks
+  b.box(0.15, 0.14, 0.12, 0.21, 0.085, 0.01, STEEL);
+  b.box(0.15, 0.12, 0.11, 0.21, 0.075, 0.13, 0xdde3ea); // ethernet
+  b.box(0.36, 0.07, 0.05, -0.07, 0.05, -0.155, 0x22222a); // GPIO header
+  b.box(0.12, 0.022, 0.12, -0.05, 0.026, 0.04, STEEL_DARK); // SoC
+  b.box(0.1, 0.02, 0.08, -0.2, 0.025, 0.06, 0x22222a); // RAM
+  b.box(0.025, 0.012, 0.025, -0.25, 0.021, 0.15, 0xe5484d, false); // LED
+  b.cbox(0.56, 0.03, 0.37);
+  b.cbox(0.15, 0.14, 0.37, 0.21, 0.085, 0.0);
+  b.cbox(0.36, 0.07, 0.05, -0.07, 0.05, -0.155);
+  return { name: 'pi board', ...b, variants: {} };
+}
+
+// ---------------------------------------------------------------- the scene
+
+function toonRamp() {
+  // Three flat bands: shadow, mid, light.
+  const tex = new THREE.DataTexture(new Uint8Array([105, 180, 255]), 3, 1, THREE.RedFormat);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+interface Obj {
+  kind: number;
+  slot: number;
+  body: RAPIER.RigidBody;
+}
+
+export default async function createPile({ mobile, reducedMotion }: SceneOptions): Promise<HeroScene> {
+  await RAPIER.init();
+
+  // Objects scale with the box; on phones the box is narrow, so each object reads big.
+  const S = mobile ? 0.95 : 1.05;
+  const CAP = mobile ? 110 : 420;
+  const OUTLINE = 0.024 / S;
+
+  const scene = new THREE.Scene();
+  const ramp = toonRamp();
+  const fill = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ramp });
+  fill.toneMapped = false;
+  const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  ink.toneMapped = false;
+
+  const hemi = new THREE.AmbientLight(0xffffff, 1.25);
+  const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+  sun.position.set(-4, 7, 6);
+  scene.add(hemi, sun);
+
+  const kinds = [portafilter, filmReel, dslr, stickyNote, piBoard].map((k) => k(OUTLINE));
+  const perKind = Math.ceil(CAP / kinds.length);
+  const scaleM = new THREE.Matrix4().makeScale(S, S, S);
+
+  // One instanced mesh per part (and one for its outline, sharing the same matrices).
+  const meshes = kinds.map((k) =>
+    k.parts.map((p) => {
+      const m = new THREE.InstancedMesh(p.geo, fill, perKind);
+      m.count = 0;
+      m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.setColorAt(0, new THREE.Color());
+      scene.add(m);
+      let outline: THREE.InstancedMesh | null = null;
+      if (p.shell) {
+        outline = new THREE.InstancedMesh(p.shell, ink, perKind);
+        outline.instanceMatrix = m.instanceMatrix;
+        outline.count = 0;
+        outline.frustumCulled = false;
+        scene.add(outline);
+      }
+      return { fill: m, outline, local: new THREE.Matrix4().multiplyMatrices(scaleM, p.matrix) };
+    }),
+  );
+  const counts = kinds.map(() => 0);
+
+  // ---- physics
+  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+  world.timestep = 1 / 60;
+  const walls = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  let wallColliders: RAPIER.Collider[] = [];
+  const box = { halfW: 3, floor: -3.5, top: 3 };
+
+  function buildWalls(aspect: number) {
+    const tan = Math.tan(FOV_HALF);
+    const backHalfH = (DIST + HALF_D) * tan;
+    // Side walls sit at the edge of the view at the back of the box, so the pile runs off-screen.
+    box.halfW = backHalfH * aspect;
+    box.floor = -backHalfH - 0.15;
+    box.top = (DIST - HALF_D) * tan; // top edge of the view at the front of the box
+    for (const c of wallColliders) world.removeCollider(c, false);
+    const W = box.halfW;
+    const H = 40;
+    const add = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
+      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.6), walls);
+    wallColliders = [
+      add(W + 2, 1, HALF_D + 2, 0, box.floor - 1, 0),
+      add(1, H, HALF_D + 2, -W - 1, box.floor + H, 0),
+      add(1, H, HALF_D + 2, W + 1, box.floor + H, 0),
+      add(W + 2, H, 1, 0, box.floor + H, -HALF_D - 1),
+      add(W + 2, H, 1, 0, box.floor + H, HALF_D + 1),
+    ];
+    // Wake everything so nothing is left floating past a wall that moved.
+    world.forEachRigidBody((b) => b.wakeUp());
+  }
+
+  const objs: Obj[] = [];
+  const bodyToObj = new Map<number, Obj>();
+  const tmpColor = new THREE.Color();
+  const rand = (a: number, b: number) => a + Math.random() * (b - a);
+  const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+  // Shuffled order so the mix stays even.
+  let bag: number[] = [];
+  const nextKind = () => {
+    if (!bag.length) bag = kinds.map((_, i) => i).sort(() => Math.random() - 0.5);
+    return bag.pop()!;
+  };
+
+  function spawn(y: number) {
+    const ki = nextKind();
+    if (counts[ki] >= perKind) return;
+    const k = kinds[ki];
+    const slot = counts[ki]++;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)));
+    const r = 0.6 * S;
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(rand(-box.halfW + r, box.halfW - r), y, rand(-HALF_D + 0.3, HALF_D - 0.3))
+        .setRotation(q)
+        .setLinvel(0, -rand(1, 4), 0)
+        .setAngvel({ x: rand(-3, 3), y: rand(-3, 3), z: rand(-3, 3) })
+        .setLinearDamping(0.05)
+        .setAngularDamping(0.4),
+    );
+    for (const c of k.colliders) {
+      const pos = { x: c.pos[0] * S, y: c.pos[1] * S, z: c.pos[2] * S };
+      const desc =
+        c.kind === 'box'
+          ? RAPIER.ColliderDesc.cuboid(c.half[0] * S, c.half[1] * S, c.half[2] * S)
+          : RAPIER.ColliderDesc.cylinder(c.halfH * S, c.r * S).setRotation(new THREE.Quaternion().setFromEuler(AXIS_ROT[c.axis]));
+      world.createCollider(desc.setTranslation(pos.x, pos.y, pos.z).setFriction(0.7).setRestitution(0.12).setDensity(1), body);
+    }
+    // Colours: one choice per key, so a camera's ring and shutter button match.
+    const chosen: Record<string, number> = {};
+    for (const [key, list] of Object.entries(k.variants)) chosen[key] = pick(list);
+    k.parts.forEach((p, pi) => {
+      const hex = typeof p.color === 'number' ? p.color : chosen[p.color];
+      const m = meshes[ki][pi];
+      m.fill.setColorAt(slot, tmpColor.setHex(hex));
+      m.fill.instanceColor!.needsUpdate = true;
+      m.fill.count = counts[ki];
+      if (m.outline) m.outline.count = counts[ki];
+    });
+    const o = { kind: ki, slot, body };
+    objs.push(o);
+    bodyToObj.set(body.handle, o);
+    writeMatrix(o);
+  }
+
+  const bodyM = new THREE.Matrix4();
+  const partM = new THREE.Matrix4();
+  const pv = new THREE.Vector3();
+  const pq = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  const dirty = new Set<number>();
+  function writeMatrix(o: Obj) {
+    const t = o.body.translation();
+    const r = o.body.rotation();
+    bodyM.compose(pv.set(t.x, t.y, t.z), pq.set(r.x, r.y, r.z, r.w), one);
+    for (const m of meshes[o.kind]) {
+      partM.multiplyMatrices(bodyM, m.local);
+      m.fill.setMatrixAt(o.slot, partM);
+    }
+    dirty.add(o.kind);
+  }
+  function flush() {
+    for (const ki of dirty) for (const m of meshes[ki]) m.fill.instanceMatrix.needsUpdate = true;
+    dirty.clear();
+  }
+
+  // ---- filling: drop objects in from above until the settled pile reaches the top
+  const maxInFlight = mobile ? 14 : 55;
+  const perFrame = mobile ? 1 : 3;
+  let filling = true;
+  function fillStep() {
+    if (!filling) return;
+    let restTop = box.floor;
+    let inFlight = 0;
+    for (const o of objs) {
+      const v = o.body.linvel();
+      const speed = Math.hypot(v.x, v.y, v.z);
+      if (speed < 0.6) restTop = Math.max(restTop, o.body.translation().y);
+      else inFlight++;
+    }
+    if (objs.length >= CAP || restTop > box.top + 0.1 * S) {
+      filling = false;
+      return;
+    }
+    for (let i = 0; i < perFrame && inFlight + i < maxInFlight; i++) spawn(box.top + rand(1.2, 3.5));
+  }
+
+  function settle() {
+    // Reduced motion: build the pile up front, out of sight, and show it already at rest.
+    for (let guard = 0; filling && guard < 400; guard++) {
+      fillStep();
+      for (let s = 0; s < 4; s++) world.step();
+    }
+    for (let s = 0; s < 240 && !allAsleep(); s++) world.step();
+    for (const o of objs) writeMatrix(o);
+    flush();
+  }
+
+  function allAsleep() {
+    for (const o of objs) if (!o.body.isSleeping()) return false;
+    return true;
+  }
+
+  let acc = 0;
+  let aspect = 16 / 9;
+  let built = false;
+
+  // ---- poking
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  function poke(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, clientX: number, clientY: number, strength: number) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const o = ray.ray.origin;
+    const d = ray.ray.direction;
+    const hit = world.castRay(new RAPIER.Ray(o, d), 100, true, undefined, undefined, undefined, walls);
+    if (!hit) return false;
+    const p = { x: o.x + d.x * hit.timeOfImpact, y: o.y + d.y * hit.timeOfImpact, z: o.z + d.z * hit.timeOfImpact };
+    // Kick everything near the touch point outward and up; the one you hit gets the most.
+    const reach = 1.3 * S;
+    for (const obj of objs) {
+      const t = obj.body.translation();
+      const dx = t.x - p.x, dy = t.y - p.y, dz = t.z - p.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > reach) continue;
+      const f = (1 - dist / reach) * strength * obj.body.mass();
+      const n = Math.max(dist, 0.001);
+      obj.body.applyImpulse({ x: (dx / n) * f * 2.5, y: f * 5 + Math.max(0, dy / n) * f * 2, z: (dz / n) * f * 1.5 - d.z * f }, true);
+      obj.body.applyTorqueImpulse({ x: rand(-1, 1) * f * 0.05, y: rand(-1, 1) * f * 0.05, z: rand(-1, 1) * f * 0.05 }, true);
+    }
+    return true;
+  }
+
+  return {
+    scene,
+    poses: [{ pos: [0, 0, DIST], target: [0, 0, 0] }],
+    fixed: true,
+    resize(camera, w, h) {
+      camera.position.set(0, 0, DIST);
+      camera.lookAt(0, 0, 0);
+      const a = w / h;
+      if (built && Math.abs(a - aspect) < 0.02) return;
+      aspect = a;
+      buildWalls(aspect);
+      if (!built) {
+        built = true;
+        if (reducedMotion) settle();
+      }
+    },
+    attach({ camera, canvas, story, wake }) {
+      const zone = story.querySelector<HTMLElement>('.intro') ?? story;
+      let down = false;
+      let last = 0;
+      const ok = (e: PointerEvent) => !(e.target instanceof Element && e.target.closest('a, button'));
+      const onDown = (e: PointerEvent) => {
+        if (e.button !== 0 || !ok(e)) return;
+        down = true;
+        if (poke(camera, canvas, e.clientX, e.clientY, 1)) wake();
+      };
+      const onMove = (e: PointerEvent) => {
+        if (!down || e.timeStamp - last < 50) return;
+        last = e.timeStamp;
+        if (poke(camera, canvas, e.clientX, e.clientY, 0.45)) wake();
+      };
+      const onUp = () => { down = false; };
+      zone.addEventListener('pointerdown', onDown);
+      zone.addEventListener('pointermove', onMove);
+      addEventListener('pointerup', onUp);
+      addEventListener('pointercancel', onUp);
+      return () => {
+        zone.removeEventListener('pointerdown', onDown);
+        zone.removeEventListener('pointermove', onMove);
+        removeEventListener('pointerup', onUp);
+        removeEventListener('pointercancel', onUp);
+      };
+    },
+    awake() {
+      return filling || !allAsleep();
+    },
+    update({ delta }) {
+      const t0 = performance.now();
+      if (!reducedMotion) fillStep();
+      acc = Math.min(acc + delta, 3 / 60);
+      let steps = 0;
+      while (acc >= 1 / 60) {
+        world.step();
+        acc -= 1 / 60;
+        steps++;
+      }
+      world.forEachActiveRigidBody((b) => {
+        const o = bodyToObj.get(b.handle);
+        if (o) writeMatrix(o);
+      });
+      flush();
+      if (import.meta.env.DEV) {
+        // Dev only: CPU cost per physics step (ms), for checking phone headroom.
+        const w = window as unknown as { __pile?: { ms: number[]; count: number; filling: boolean } };
+        w.__pile ??= { ms: [], count: 0, filling: true };
+        w.__pile.filling = filling;
+        if (steps) w.__pile.ms.push((performance.now() - t0) / steps);
+        if (w.__pile.ms.length > 120) w.__pile.ms.shift();
+        w.__pile.count = objs.length;
+      }
+    },
+    dispose() {
+      world.free();
+      for (const list of meshes) for (const m of list) {
+        m.fill.geometry.dispose();
+        m.outline?.geometry.dispose();
+        m.fill.dispose();
+      }
+      fill.dispose();
+      ink.dispose();
+      ramp.dispose();
+    },
+  };
+}

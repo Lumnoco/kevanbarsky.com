@@ -28,7 +28,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
 
   const load = scenes[sceneName] ?? scenes.kit;
   const { default: factory } = await load();
-  const hero: HeroScene = factory({ mobile, reducedMotion });
+  const hero: HeroScene = await factory({ mobile, reducedMotion });
+  const fixed = !!hero.fixed;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
@@ -68,6 +69,12 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(w, h);
     camera.aspect = w / h;
+    if (fixed) {
+      camera.clearViewOffset();
+      hero.resize?.(camera, w, h);
+      camera.updateProjectionMatrix();
+      return;
+    }
     fit = Math.min(2.4, Math.max(1, 1.5 / camera.aspect));
     // Desktop: push the subject right of the text column. Phone: lift it above the text card.
     if (w > 760) camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
@@ -86,7 +93,9 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   let chapterObserver: IntersectionObserver | null = null;
   const chapters = [...story.querySelectorAll<HTMLElement>('[data-chapter]')];
 
-  if (reducedMotion) {
+  if (fixed) {
+    // Fixed scenes have no scroll story: native scrolling, nothing to scrub.
+  } else if (reducedMotion) {
     // No scroll-scrubbed camera: cut to each chapter's pose as it comes into view.
     chapterObserver = new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -145,7 +154,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     pointer.tx = (e.clientX / innerWidth) * 2 - 1;
     pointer.ty = (e.clientY / innerHeight) * 2 - 1;
   };
-  if (!mobile && !reducedMotion) addEventListener('pointermove', onPointer, { passive: true });
+  if (!fixed && !mobile && !reducedMotion) addEventListener('pointermove', onPointer, { passive: true });
 
   // Fidget: drag the object (or swipe sideways on a phone) to spin it. It coasts, then
   // settles back to its resting angle so each chapter's framing still works.
@@ -175,10 +184,12 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     story.classList.remove('spinning');
     requestRender();
   };
-  story.addEventListener('pointerdown', onDown);
-  addEventListener('pointermove', onMove);
-  addEventListener('pointerup', onUp);
-  addEventListener('pointercancel', onUp);
+  if (!fixed) {
+    story.addEventListener('pointerdown', onDown);
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+  }
 
   const pos = new THREE.Vector3();
   const target = new THREE.Vector3();
@@ -223,6 +234,12 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
       }
     }
 
+    if (fixed) {
+      hero.update({ time, delta, progress: 0, chapter: 0, blend: 0, pointer: { x: 0, y: 0 }, spin: { angle: 0, velocity: 0 } });
+      renderer.render(hero.scene, camera);
+      if (running && (hero.awake?.() ?? true)) raf = requestAnimationFrame(frame);
+      return;
+    }
     const { chapter, blend } = poseAt(scroll.current);
     camera.position.copy(pos);
     camera.position.x += pointer.x * 0.25;
@@ -247,7 +264,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     if (!raf) raf = requestAnimationFrame(frame);
   }
   function setRunning(on: boolean) {
-    running = on && !reducedMotion;
+    // Fixed scenes still animate in reduced motion when poked; they start out settled.
+    running = on && (fixed || !reducedMotion);
     if (running) { timer.update(performance.now()); requestRender(); }
   }
 
@@ -260,6 +278,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   document.addEventListener('visibilitychange', onVis);
   addEventListener('resize', requestRender);
 
+  const detach = hero.attach?.({ camera, canvas, story, wake: requestRender });
+
   // Draw the first frame, then fade the canvas in.
   frame();
   setRunning(true);
@@ -267,6 +287,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
 
   return () => {
     cancelAnimationFrame(raf);
+    detach?.();
     io.disconnect();
     chapterObserver?.disconnect();
     trigger?.kill();

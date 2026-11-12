@@ -1,4 +1,4 @@
-import type { Scene } from 'three';
+import type { PerspectiveCamera, Scene } from 'three';
 
 export type Vec3 = [number, number, number];
 
@@ -41,6 +41,16 @@ export interface HeroScene {
   ao?: { strength: number };
   update(state: FrameState): void;
   dispose(): void;
+  /**
+   * Fixed-camera scene (the pile): no scroll story, spin or parallax. The scene places the
+   * camera in `resize` and handles its own pointer input in `attach`.
+   */
+  fixed?: boolean;
+  resize?(camera: PerspectiveCamera, width: number, height: number): void;
+  /** Hook up input. `wake` restarts drawing after the scene went idle. Returns a cleanup. */
+  attach?(ctx: { camera: PerspectiveCamera; canvas: HTMLCanvasElement; story: HTMLElement; wake(): void }): () => void;
+  /** False once nothing moves, so the runtime can stop drawing frames until `wake`. */
+  awake?(): boolean;
 }
 
-export type SceneFactory = (opts: SceneOptions) => HeroScene;
+export type SceneFactory = (opts: SceneOptions) => HeroScene | Promise<HeroScene>;

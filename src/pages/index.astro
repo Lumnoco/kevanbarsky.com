@@ -19,7 +19,7 @@ import { mirisVsDemo, site } from '../data/site';
             <a class="btn" href="/projects/">Projects</a>
           </div>
         </div>
-        <p class="scroll-hint" aria-hidden="true">Scroll · drag the bike</p>
+        <p class="scroll-hint" aria-hidden="true">{site.heroScene === 'pile' ? 'Poke the pile · scroll' : 'Scroll · drag the bike'}</p>
       </div>
     </section>
 
@@ -197,6 +197,32 @@ import { mirisVsDemo, site } from '../data/site';
     .grid { grid-template-columns: 1fr; }
   }
 
+  /* The pile (KEV-416): a glass box of objects behind the intro only; later chapters are plain text for now. */
+  .story[data-scene='pile'] .stage-wrap {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 100vh;
+    height: 100svh;
+    margin-bottom: 0;
+    background: linear-gradient(180deg, #e6f1fb 0%, #b5d4f4 100%);
+  }
+  .story[data-scene='pile'][data-sky='golden'] .stage-wrap { background: linear-gradient(180deg, #ed93b1 0%, #ef9f27 100%); }
+  :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
+  :global(html:not(.no-3d)) .story[data-scene='pile'] .intro { cursor: pointer; touch-action: pan-y; }
+  .story[data-scene='pile'] .chapter:not(.intro) { min-height: 0; padding: 72px 0; }
+  .story[data-scene='pile'] .intro .copy {
+    background: color-mix(in srgb, #ffffff 72%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    cursor: auto;
+  }
+  .story[data-scene='pile'] .scroll-hint { display: inline-block; background: color-mix(in srgb, #ffffff 72%, transparent); padding: 6px 10px; border-radius: 6px; color: var(--ink-2); }
+  @media (max-width: 760px) {
+    .story[data-scene='pile'] .intro .copy { padding: 20px; }
+  }
+
   /* No WebGL (or 3D switched off): a plain, readable page. */
   :global(html.no-3d) .stage-wrap { display: none; }
   :global(html.no-3d) .chapter { min-height: 0; padding: 48px 0; }
@@ -230,7 +256,11 @@ import { mirisVsDemo, site } from '../data/site';
     }
     try {
       const { startHero } = await import('../scenes/runtime');
-      await startHero({ canvas, story, sceneName: story.dataset.scene || 'bike', reduceMotion: params.get('motion') === 'reduce' });
+      // Dev/test switches: ?scene=bike compares scenes, ?sky=golden tries the pink→orange gradient.
+      const scene = params.get('scene') || story.dataset.scene || 'bike';
+      story.dataset.scene = scene;
+      if (params.get('sky')) story.dataset.sky = params.get('sky')!;
+      await startHero({ canvas, story, sceneName: scene, reduceMotion: params.get('motion') === 'reduce' });
     } catch (err) {
       console.warn('3D hero unavailable, showing text only.', err);
       document.documentElement.classList.add('no-3d');
