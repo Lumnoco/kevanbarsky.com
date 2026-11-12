@@ -1,6 +1,22 @@
 ---
 import Base from '../layouts/Base.astro';
 import { mirisVsDemo, site } from '../data/site';
+
+// KEV-416 mockup: Flora-style pinned chapters, shown with ?chapters=flora. Each chapter has a
+// Dusk colour, a blurred close-up of one pile object behind it, and a placeholder diorama.
+const floraChapters = [
+  { word: 'Product', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb', img: 'product', diorama: 'kanban',
+    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers.', cta: { label: 'Resume', href: '/resume/' } },
+  { word: 'Solutions', bg: '#26215c', eye: '#afa9ec', ink: '#eeedfe', img: 'solutions', diorama: 'graph',
+    caption: 'Sales needed to show the difference, so I built miris.com/vs for early BD calls.', cta: { label: 'See the comparison ↗', href: mirisVsDemo, ext: true } },
+  { word: 'Building with AI', bg: '#4b1528', eye: '#ed93b1', ink: '#fbeaf0', img: 'ai', diorama: 'terminal',
+    caption: 'No QA, no docs team: Claude Code automated ~40 end-to-end flows and wrote the first beta docs.', cta: { label: 'What I build', href: '/projects/' } },
+  { word: 'Imaging', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'knoll',
+    caption: 'TV, rocket tests, helicopter news, 3D capture rigs, and 17 granted US patents.', cta: { label: 'Full resume', href: '/resume/' } },
+  { word: 'Hobbies', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
+    caption: 'Things I build on my own time: a bag designer, a Garmin ride app, espresso controls.', cta: { label: 'All projects', href: '/projects/' } },
+];
+const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → one solution', terminal: 'Terminal wired to devices', knoll: 'Knolling flat-lay' } as const;
 ---
 <Base>
   <div class="story" id="story" data-scene={site.heroScene}>
@@ -69,6 +85,60 @@ import { mirisVsDemo, site } from '../data/site';
           <p>Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.</p>
           <div class="ctas">
             <a class="btn primary" href="/resume/">Full resume</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="flora" id="flora" hidden style={`--steps:${floraChapters.length}`}>
+      <div class="flora-pin">
+        <div class="flora-bg" aria-hidden="true">
+          {floraChapters.map((c, i) => (
+            <div class="fbg" data-i={i} style={`--c-bg:${c.bg}`}><img src={`/chapters/${c.img}.webp`} alt="" loading="lazy" /></div>
+          ))}
+        </div>
+        <div class="wrap flora-grid">
+          <ol class="flora-list">
+            {floraChapters.map((c, i) => (
+              <li><button type="button" data-i={i} style={`--c-ink:${c.ink}`}>{c.word}</button></li>
+            ))}
+          </ol>
+          <div class="flora-panels">
+            {floraChapters.map((c, i) => (
+              <figure class="fp" data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
+                <div class={`diorama d-${c.diorama}`}>
+                  {c.diorama === 'kanban' && (
+                    <svg viewBox="0 0 300 180" aria-hidden="true">
+                      {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
+                    </svg>
+                  )}
+                  {c.diorama === 'graph' && (
+                    <svg viewBox="0 0 300 180" aria-hidden="true">
+                      {[30, 75, 120, 160].map((y) => <path d={`M60 ${y} C150 ${y} 150 90 230 90`} class="s-wire" />)}
+                      {[30, 75, 120, 160].map((y) => <rect x="22" y={y - 12} width="40" height="24" rx="5" class="s-node" />)}
+                      <rect x="222" y="66" width="60" height="48" rx="8" class="s-hub" />
+                    </svg>
+                  )}
+                  {c.diorama === 'terminal' && (
+                    <svg viewBox="0 0 300 180" aria-hidden="true">
+                      <path d="M120 90 C180 90 180 45 232 45" class="s-wire glow" /><path d="M120 90 C180 90 180 135 232 135" class="s-wire glow" />
+                      <rect x="24" y="48" width="96" height="84" rx="6" class="s-node" /><path d="M38 72 l10 8 -10 8 M54 90 h30" class="s-line" />
+                      <rect x="232" y="24" width="42" height="42" rx="8" class="s-hub" /><rect x="232" y="114" width="42" height="42" rx="6" class="s-hub" />
+                    </svg>
+                  )}
+                  {c.diorama === 'knoll' && (
+                    <svg viewBox="0 0 300 180" aria-hidden="true">
+                      {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
+                    </svg>
+                  )}
+                  <span class="d-label">Diorama placeholder · {dioramaLabel[c.diorama as keyof typeof dioramaLabel]}</span>
+                </div>
+                <figcaption>
+                  <p>{c.caption}</p>
+                  <a class="btn" href={c.cta.href} {...(c.cta.ext ? { target: '_blank', rel: 'noopener' } : {})}>{c.cta.label}</a>
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </div>
       </div>
@@ -251,6 +321,84 @@ import { mirisVsDemo, site } from '../data/site';
     .story[data-scene='pile'] .intro + .chapter .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
   }
 
+  /* KEV-416 mockup (?chapters=flora): one pinned section replaces the stacked chapters. A tall
+     track scrolls past a sticky full-screen frame; the active chapter follows scroll position. */
+  .flora { display: none; }
+  .story[data-chapters='flora'] .chapter:not(.intro) { display: none; }
+  .story[data-chapters='flora'] ~ .more { display: none; }
+  .story[data-chapters='flora'] .flora { display: block; position: relative; z-index: 1; height: calc(var(--steps) * 85svh + 100svh); }
+  .flora-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; align-items: center; }
+  .flora-bg { position: absolute; inset: 0; }
+  .fbg { position: absolute; inset: 0; background: var(--c-bg); opacity: 0; transition: opacity 0.7s ease; }
+  .fbg img {
+    position: absolute; right: -12vw; top: 50%; width: 85vw; max-width: 1200px; height: auto;
+    transform: translateY(-50%) scale(1.08) rotate(-6deg);
+    filter: blur(26px) brightness(0.55) saturate(0.9);
+    opacity: 0.75;
+    transition: transform 1.4s ease;
+  }
+  .fbg.on { opacity: 1; }
+  .fbg.on img { transform: translateY(-50%) scale(1) rotate(-3deg); }
+  .flora-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(80% 90% at 25% 50%, rgb(0 0 0 / 0.35), transparent 70%); }
+  /* Full-bleed grid (not the centred .wrap): the words hug the left edge, the viewport takes the rest. */
+  .flora-grid { position: relative; width: 100%; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding: 64px clamp(20px, 3vw, 48px) 0; }
+  .flora-list { list-style: none; margin: 0; padding: 0; }
+  .flora-list li + li { margin-top: clamp(16px, 8vh, 96px); }
+  .flora-list button {
+    all: unset; cursor: pointer; display: block;
+    font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap;
+    color: #eee; opacity: 0.4; transition: opacity 0.4s ease, color 0.4s ease;
+  }
+  .flora-list button:hover { opacity: 0.7; }
+  .flora-list button.on { opacity: 1; color: var(--c-ink); }
+  .flora-list button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+  .flora-panels { display: grid; }
+  .fp { grid-area: 1 / 1; margin: 0; opacity: 0; transform: translateY(14px); transition: opacity 0.45s ease, transform 0.45s ease; pointer-events: none; visibility: hidden; }
+  .fp.on { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
+  .diorama {
+    position: relative; aspect-ratio: 16 / 10; max-height: 70svh; border-radius: 22px; overflow: hidden;
+    background: rgb(0 0 0 / 0.28); border: 1px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: grid; place-items: center;
+  }
+  .diorama svg { width: 78%; height: auto; }
+  .diorama :global(.s-col) { fill: rgb(255 255 255 / 0.06); stroke: rgb(255 255 255 / 0.18); }
+  .diorama :global(.s-card) { stroke: #000; stroke-width: 2.5; }
+  .diorama :global(.k0) { fill: #ffe066; }
+  .diorama :global(.k1) { fill: var(--c-eye); }
+  .diorama :global(.k2) { fill: #f4f3ef; }
+  .diorama :global(.s-node) { fill: #1c1b22; stroke: #000; stroke-width: 2.5; }
+  .diorama :global(.s-hub) { fill: var(--c-eye); stroke: #000; stroke-width: 2.5; }
+  .diorama :global(.s-wire) { fill: none; stroke: var(--c-eye); stroke-width: 3; opacity: 0.8; }
+  .diorama :global(.glow) { filter: drop-shadow(0 0 6px var(--c-eye)); stroke-dasharray: 6 8; animation: wire 1.2s linear infinite; }
+  .diorama :global(.s-line) { fill: none; stroke: var(--c-eye); stroke-width: 3; stroke-linecap: round; }
+  @keyframes wire { to { stroke-dashoffset: -28; } }
+  .d-label { position: absolute; left: 14px; right: 14px; bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--c-ink) 60%, transparent); }
+  .fp figcaption { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .fp figcaption p { margin: 0; flex: 1 1 260px; color: color-mix(in srgb, var(--c-ink) 85%, transparent); font-size: 1.05rem; }
+  .fp .btn { color: var(--c-ink); border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); }
+  @media (max-width: 760px) {
+    /* Phones: the words sit in a short stack above the panel. */
+    .flora-grid { grid-template-columns: 1fr; gap: 20px; padding: 72px 20px 0; }
+    .flora-list button { font-size: 2.2rem; }
+    .flora-list li + li { margin-top: 18px; }
+    /* Viewport runs edge to edge on phones. */
+    .diorama { margin-inline: -20px; aspect-ratio: 5 / 3.6; max-height: none; border-radius: 0; border-inline: 0; }
+    .diorama svg { width: 86%; }
+    .fp figcaption { margin-top: 14px; }
+    .d-label { font-size: 0.6rem; }
+    .fp figcaption p { font-size: 0.95rem; flex-basis: 100%; }
+    .fbg img { width: 150vw; right: -55vw; top: 62%; }
+  }
+  @media (max-width: 760px) and (max-height: 720px) {
+    .flora-list button { font-size: 1.8rem; }
+    .flora-list li + li { margin-top: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fbg, .fbg img, .fp, .flora-list button { transition: none; }
+    .diorama :global(.glow) { animation: none; }
+  }
+
   /* No WebGL (or 3D switched off): a plain, readable page. */
   :global(html.no-3d) .stage-wrap { display: none; }
   :global(html.no-3d) .chapter { min-height: 0; padding: 48px 0; }
@@ -293,6 +441,37 @@ import { mirisVsDemo, site } from '../data/site';
       console.warn('3D hero unavailable, showing text only.', err);
       document.documentElement.classList.add('no-3d');
     }
+  }
+
+  // KEV-416 mockup: ?chapters=flora swaps the stacked chapters for the pinned Flora-style section.
+  if (params.get('chapters') === 'flora') {
+    story.dataset.chapters = 'flora';
+    const flora = document.getElementById('flora') as HTMLElement;
+    flora.hidden = false;
+    const words = [...flora.querySelectorAll<HTMLButtonElement>('.flora-list button')];
+    const panels = [...flora.querySelectorAll<HTMLElement>('.fp')];
+    const bgs = [...flora.querySelectorAll<HTMLElement>('.fbg')];
+    const n = words.length;
+    let active = -1;
+    const set = (i: number) => {
+      if (i === active) return;
+      active = i;
+      [words, panels, bgs].forEach((list) => list.forEach((el, k) => el.classList.toggle('on', k === i)));
+      words.forEach((w, k) => w.setAttribute('aria-current', String(k === i)));
+    };
+    // Progress through the tall track picks the chapter; each chapter gets an equal slice.
+    const range = () => flora.offsetHeight - innerHeight;
+    const update = () => {
+      const p = Math.min(0.9999, Math.max(0, -flora.getBoundingClientRect().top / range()));
+      set(Math.floor(p * n));
+    };
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+    words.forEach((w, i) => w.addEventListener('click', () => {
+      const top = flora.getBoundingClientRect().top + scrollY + ((i + 0.5) / n) * range();
+      scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }));
   }
 
   const idle = (cb: () => void) =>
