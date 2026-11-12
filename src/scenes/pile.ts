@@ -227,18 +227,22 @@ function drone(t: number): Kind {
 function cinemaCamera(t: number): Kind {
   const b = builder(t);
   const k = 1.3;
-  // Panavision Millennium XL2, after Panavision's product photos: cream body, a big flat
+  // Panavision Millennium XL2, after Panavision's product photos: dark body, a big flat
   // rounded magazine standing upright at the back, black lens and matte box up front, a top
   // handle, and the viewfinder rising at the front of the far (-z) side and running back to
   // an eyepiece. Lens along +x; +z is the side without the viewfinder.
   b.box(0.42 * k, 0.32 * k, 0.24 * k, 0, 0, 0, 'body');
-  b.cyl(0.05 * k, 0.012 * k, 0.04 * k, 0.04 * k, 0.126 * k, STEEL, 'z', false); // door latch
+  b.cyl(0.05 * k, 0.012 * k, 0.04 * k, 0.04 * k, 0.126 * k, STEEL, 'z', false); // latch
+  // Small door on the viewfinder side, below the tube: a raised panel with a hinge and catch.
+  b.box(0.18 * k, 0.13 * k, 0.012 * k, -0.06 * k, -0.06 * k, -0.126 * k, 0x45474f, false);
+  b.box(0.012 * k, 0.13 * k, 0.02 * k, -0.155 * k, -0.06 * k, -0.128 * k, STEEL_DARK, false); // hinge
+  b.box(0.03 * k, 0.03 * k, 0.02 * k, 0.02 * k, -0.06 * k, -0.134 * k, STEEL, false); // catch
   // Magazine: a tall stadium-shaped slab behind the body, taller than the camera.
-  b.box(0.36 * k, 0.34 * k, 0.13 * k, -0.4 * k, 0.06 * k, 0, 'body');
-  b.cyl(0.18 * k, 0.13 * k, -0.4 * k, 0.23 * k, 0, 'body', 'z', true, 28);
-  b.cyl(0.18 * k, 0.13 * k, -0.4 * k, -0.11 * k, 0, 'body', 'z', true, 28);
+  b.box(0.36 * k, 0.34 * k, 0.13 * k, -0.4 * k, 0.06 * k, 0, 'mag');
+  b.cyl(0.18 * k, 0.13 * k, -0.4 * k, 0.23 * k, 0, 'mag', 'z', true, 28);
+  b.cyl(0.18 * k, 0.13 * k, -0.4 * k, -0.11 * k, 0, 'mag', 'z', true, 28);
   b.cyl(0.075 * k, 0.02 * k, -0.4 * k, 0.06 * k, 0.07 * k, STEEL, 'z', false); // hub
-  b.box(0.03 * k, 0.24 * k, 0.006 * k, -0.29 * k, 0.1 * k, 0.067 * k, 0x2e3038, false); // logo
+  b.box(0.03 * k, 0.24 * k, 0.006 * k, -0.29 * k, 0.1 * k, 0.067 * k, STEEL_DARK, false); // logo
   b.box(0.08 * k, 0.26 * k, 0.18 * k, -0.24 * k, 0.02 * k, 0, 0x2e3038); // magazine mount
   // Top handle.
   b.box(0.035 * k, 0.12 * k, 0.04 * k, 0.15 * k, 0.22 * k, 0, 0x1e1f25);
@@ -247,8 +251,15 @@ function cinemaCamera(t: number): Kind {
   // Lens, follow focus and matte box.
   b.cyl(0.11 * k, 0.3 * k, 0.36 * k, 0, 0, 0x1e1f25, 'x');
   b.cyl(0.118 * k, 0.05 * k, 0.38 * k, 0, 0, STEEL, 'x'); // focus scale ring
-  b.box(0.07 * k, 0.1 * k, 0.06 * k, 0.36 * k, -0.05 * k, 0.15 * k, 0x2e3038); // follow focus
-  b.cyl(0.03 * k, 0.03 * k, 0.36 * k, -0.05 * k, 0.19 * k, 'accent', 'z'); // its knob
+  // Follow focus on the viewfinder side: rods under the lens, a gearbox whose gear meets the
+  // lens ring, and a big marking wheel facing out.
+  b.cyl(0.018 * k, 0.5 * k, 0.32 * k, -0.15 * k, 0.06 * k, STEEL, 'x', false); // rods
+  b.cyl(0.018 * k, 0.5 * k, 0.32 * k, -0.15 * k, -0.06 * k, STEEL, 'x', false);
+  b.box(0.08 * k, 0.16 * k, 0.07 * k, 0.38 * k, -0.08 * k, -0.15 * k, 0x2e3038); // gearbox
+  b.cyl(0.04 * k, 0.04 * k, 0.38 * k, 0.0, -0.105 * k, 0x45474f, 'z'); // gear against the lens ring
+  b.cyl(0.08 * k, 0.04 * k, 0.38 * k, -0.08 * k, -0.205 * k, 0x2e3038, 'z'); // focus wheel
+  b.cyl(0.06 * k, 0.008 * k, 0.38 * k, -0.08 * k, -0.228 * k, 0xf4f3ef, 'z', false); // white marking disc
+  b.box(0.012 * k, 0.05 * k, 0.006 * k, 0.38 * k, -0.04 * k, -0.232 * k, 'accent', false); // index mark
   b.box(0.07 * k, 0.26 * k, 0.28 * k, 0.55 * k, 0, 0, 0x1e1f25); // matte box
   // Viewfinder on the far side: rises at the front, tube runs back to the eyepiece.
   b.box(0.1 * k, 0.16 * k, 0.08 * k, 0.15 * k, 0.1 * k, -0.16 * k, 0x1e1f25);
@@ -260,7 +271,7 @@ function cinemaCamera(t: number): Kind {
   b.ccyl(0.12 * k, 0.3 * k, 0.36 * k, 0, 0, 'x');
   b.cbox(0.07 * k, 0.26 * k, 0.28 * k, 0.55 * k, 0, 0);
   b.cbox(0.7 * k, 0.1 * k, 0.1 * k, -0.08 * k, 0.16 * k, -0.17 * k);
-  return { name: 'cinema camera', ...b, variants: { body: [0xdcd6c6, 0xdcd6c6, 0xdcd6c6, 0x3a3d44], accent: [BLUE, CORAL, MUSTARD] } };
+  return { name: 'cinema camera', ...b, variants: { body: [0x3a3d44, 0x2e3038, 0x5c6b78], mag: [0x24252b, 0x24252b, 0x3a3d44], accent: [BLUE, CORAL, MUSTARD] } };
 }
 
 function telephoto(t: number): Kind {
@@ -702,13 +713,28 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
       let down = false;
       let last = 0;
       const ok = (e: PointerEvent) => !(e.target instanceof Element && e.target.closest('a, button'));
+      // Gallery: dragging turns (left/right) and tilts (up/down) every object in place.
+      let yaw = Number(new URLSearchParams(location.search).get('yaw') || 0);
+      let pitch = 0;
+      let lx = 0, ly = 0;
+      const turn = (dx: number, dy: number) => {
+        yaw += dx * 0.01;
+        pitch = Math.max(-1.5, Math.min(1.5, pitch + dy * 0.01));
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45 + pitch, -0.6 + yaw, 0));
+        for (const o of objs) { o.body.setRotation(q, false); writeMatrix(o); }
+        flush();
+        wake();
+      };
       const onDown = (e: PointerEvent) => {
         if (e.button !== 0 || !ok(e)) return;
         down = true;
+        lx = e.clientX; ly = e.clientY;
+        if (GALLERY) return;
         // A click is a blast: wide reach, hard kick, lots of spin. Dragging stays a gentle stir.
         if (poke(camera, canvas, e.clientX, e.clientY, 3.5, 3)) wake();
       };
       const onMove = (e: PointerEvent) => {
+        if (down && GALLERY) { turn(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; return; }
         if (!down || e.timeStamp - last < 50) return;
         last = e.timeStamp;
         if (poke(camera, canvas, e.clientX, e.clientY, 0.45)) wake();

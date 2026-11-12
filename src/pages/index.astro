@@ -225,6 +225,7 @@ import { mirisVsDemo, site } from '../data/site';
   .story[data-scene='pile'] .chapter.intro { min-height: calc(100vh - var(--peek)); min-height: calc(100svh - var(--peek)); }
   .story[data-scene='pile'] .intro + .chapter { z-index: 1; }
   .story[data-gallery] .intro .copy { visibility: hidden; } /* ?gallery review view: objects only */
+  .story[data-gallery] .intro { touch-action: none; } /* drags turn the objects instead of scrolling */
   /* One solid Dusk colour per chapter: background, label colour, text colour. */
   .story[data-scene='pile'] .chapter:not(.intro) { background: var(--c-bg); }
   .story[data-scene='pile'] section:nth-of-type(2) { --c-bg: #0c2a4a; --c-eye: #85b7eb; --c-ink: #e6f1fb; } /* product: midnight blue */
