@@ -226,7 +226,7 @@ function drone(t: number): Kind {
 
 function cinemaCamera(t: number): Kind {
   const b = builder(t);
-  const k = 1.35; // bigger, so it holds its own next to the reels
+  const k = 1.75; // big: the hero object of the imaging set
   b.box(0.5 * k, 0.3 * k, 0.26 * k, 0, 0, 0, 'body');
   b.cyl(0.13 * k, 0.12 * k, -0.14 * k, 0.27 * k, 0, 0x2e3038, 'z'); // film magazines, the Mickey ears
   b.cyl(0.13 * k, 0.12 * k, 0.14 * k, 0.27 * k, 0, 0x2e3038, 'z');
