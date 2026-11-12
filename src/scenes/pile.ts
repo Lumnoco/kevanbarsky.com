@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
 
-const INK = 0x1b1b24;
+export const INK = 0x1b1b24;
 /** Dev review aid: ?gallery lays out one of each object in a still grid instead of the pile. */
 const GALLERY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gallery');
 
@@ -17,18 +17,18 @@ const GRAVITY = 22;
 
 // ---------------------------------------------------------------- parts and shapes
 
-type Color = number | string; // a fixed colour, or a key picked once per object
-interface Part {
+export type Color = number | string; // a fixed colour, or a key picked once per object
+export interface Part {
   geo: THREE.BufferGeometry;
   /** The same primitive made thicker, drawn back-faces only in black: the ink outline. */
   shell: THREE.BufferGeometry | null;
   matrix: THREE.Matrix4;
   color: Color;
 }
-type ColliderDef =
+export type ColliderDef =
   | { kind: 'box'; half: [number, number, number]; pos: [number, number, number] }
   | { kind: 'cyl'; r: number; halfH: number; pos: [number, number, number]; axis: 'x' | 'y' | 'z' };
-interface Kind {
+export interface Kind {
   name: string;
   parts: Part[];
   colliders: ColliderDef[];
@@ -38,7 +38,7 @@ interface Kind {
 const AXIS_ROT = { x: new THREE.Euler(0, 0, Math.PI / 2), y: new THREE.Euler(), z: new THREE.Euler(Math.PI / 2, 0, 0) };
 
 /** Builds the parts of one object type. `t` is the outline thickness in local units. */
-function builder(t: number) {
+export function builder(t: number) {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
   const place = (x: number, y: number, z: number, rot: THREE.Euler) =>
@@ -80,13 +80,13 @@ function builder(t: number) {
   };
 }
 
-const STEEL = 0xc9d1dc;
-const STEEL_DARK = 0x9aa4b2;
-const BLACK = 0x2b2c34;
-const CORAL = 0xf26b5b;
-const MUSTARD = 0xf2b33d;
-const TEAL = 0x2bb3a3;
-const BLUE = 0x3d7be0;
+export const STEEL = 0xc9d1dc;
+export const STEEL_DARK = 0x9aa4b2;
+export const BLACK = 0x2b2c34;
+export const CORAL = 0xf26b5b;
+export const MUSTARD = 0xf2b33d;
+export const TEAL = 0x2bb3a3;
+export const BLUE = 0x3d7be0;
 
 function portafilter(t: number): Kind {
   const b = builder(t);
@@ -146,7 +146,7 @@ function dslr(t: number): Kind {
   return { name: 'medium format camera', ...b, variants: { body: [0x2e3038, 0xc9ccd2, 0xc9ccd2], accent: [CORAL, MUSTARD, TEAL] } };
 }
 
-function stickyNote(t: number): Kind {
+export function stickyNote(t: number): Kind {
   const b = builder(t);
   // A thick square pad: reads as a stack of sticky notes, not a single card.
   b.box(0.42, 0.16, 0.42, 0, 0, 0, 'note');
@@ -283,7 +283,7 @@ function telephoto(t: number): Kind {
   return { name: 'telephoto lens', ...b, variants: { body: [0xf4f3ef, 0xf4f3ef, 0x2e3038], accent: [CORAL, MUSTARD, TEAL, BLUE] } };
 }
 
-function indexCard(t: number): Kind {
+export function indexCard(t: number): Kind {
   const b = builder(t);
   // A thin, fanned stack of three white cards: long and flat, unlike the square sticky pad.
   b.box(0.7, 0.02, 0.42, 0.05, -0.04, 0.04, 0xe9e6dd);
@@ -322,7 +322,7 @@ function gpu(t: number): Kind {
   return { name: 'graphics card', ...b, variants: { frame: [0xbfc2c8, 0xbfc2c8, 0x9aa0aa] } };
 }
 
-function marker(t: number): Kind {
+export function marker(t: number): Kind {
   const b = builder(t);
   b.cyl(0.06, 0.4, -0.1, 0, 0, 0xfdfcf8, 'x'); // body
   b.cyl(0.063, 0.14, -0.12, 0, 0, 'cap', 'x', false); // colour band
@@ -374,7 +374,7 @@ function bikeComputer(t: number): Kind {
 
 // ---------------------------------------------------------------- the scene
 
-function toonRamp() {
+export function toonRamp() {
   // Three flat bands: shadow, mid, light.
   const tex = new THREE.DataTexture(new Uint8Array([105, 180, 255]), 3, 1, THREE.RedFormat);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
