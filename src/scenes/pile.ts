@@ -366,7 +366,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     }
     // Stop at about two-thirds of the view: with big objects a full-height pile jams against the
     // top edge, never settles, and keeps the page drawing.
-    const target = box.floor + 0.45 * (box.top - box.floor);
+    const target = box.floor + 0.7 * (box.top - box.floor);
     const avgTop = colTop.reduce((a, b) => a + b, 0) / colTop.length;
     if (objs.length >= CAP || avgTop > target) {
       filling = false;
