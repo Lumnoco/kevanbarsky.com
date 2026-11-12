@@ -90,16 +90,20 @@ const BLUE = 0x3d7be0;
 
 function portafilter(t: number): Kind {
   const b = builder(t);
-  b.cyl(0.3, 0.14, 0, 0, 0, STEEL);
+  // Bottomless (naked) portafilter: a shallow collar with the basket's bare bottom showing.
+  b.cyl(0.3, 0.08, 0, 0.03, 0, STEEL); // collar
   b.cyl(0.255, 0.02, 0, 0.07, 0, 0x5b3a29, 'y', false); // the coffee puck
   b.ring(0.3, 0.026, 0, 0.07, 0, STEEL_DARK);
   b.box(0.08, 0.04, 0.12, 0, 0.05, 0.33, STEEL_DARK); // bayonet ears
   b.box(0.08, 0.04, 0.12, 0, 0.05, -0.33, STEEL_DARK);
-  b.box(0.12, 0.08, 0.12, 0, -0.11, 0, STEEL); // spout
+  b.cyl(0.24, 0.1, 0, -0.06, 0, 0xdfe4ea); // the basket hanging below, no spout
+  b.cyl(0.17, 0.012, 0, -0.112, 0, 0x8a8f98, 'y', false); // perforated base
+  b.cyl(0.07, 0.014, 0, -0.118, 0, 0x5b3a29, 'y', false); // coffee showing through
   b.cyl(0.05, 0.18, 0.37, 0, 0, STEEL, 'x');
   b.cyl(0.068, 0.5, 0.7, -0.01, 0, 'handle', 'x');
   b.cyl(0.074, 0.04, 0.96, -0.01, 0, STEEL, 'x');
-  b.ccyl(0.32, 0.18);
+  b.ccyl(0.32, 0.12, 0, 0.03, 0);
+  b.ccyl(0.25, 0.12, 0, -0.06, 0);
   b.ccyl(0.075, 0.7, 0.65, -0.01, 0, 'x');
   return { name: 'portafilter', ...b, variants: { handle: [0x9a6234, 0x7a4a26, BLACK, CORAL, TEAL] } };
 }
@@ -124,20 +128,24 @@ function filmReel(t: number): Kind {
 
 function dslr(t: number): Kind {
   const b = builder(t);
-  b.box(0.64, 0.42, 0.26, 0, 0, 0, 'body');
-  b.box(0.15, 0.38, 0.1, -0.24, -0.01, 0.17, 0x1e1f25); // grip
-  b.box(0.22, 0.13, 0.2, 0.04, 0.26, -0.01, 'body'); // prism hump
-  b.cyl(0.15, 0.22, 0.04, -0.02, 0.24, 0x1e1f25, 'z');
-  b.cyl(0.162, 0.07, 0.04, -0.02, 0.27, 0x45474f, 'z'); // focus ring
-  b.cyl(0.156, 0.03, 0.04, -0.02, 0.365, 'accent', 'z');
-  b.cyl(0.11, 0.01, 0.04, -0.02, 0.382, 0x3d6fb8, 'z', false); // glass
-  b.box(0.045, 0.045, 0.006, 0.0, 0.02, 0.388, 0xffffff, false); // glint
-  b.cyl(0.035, 0.05, -0.22, 0.23, 0.05, 'accent');
-  b.cyl(0.06, 0.05, 0.2, 0.235, -0.02, 0x45474f);
-  b.cbox(0.64, 0.42, 0.26);
-  b.cbox(0.22, 0.13, 0.2, 0.04, 0.26, -0.01);
-  b.ccyl(0.162, 0.26, 0.04, -0.02, 0.25, 'z');
-  return { name: 'dslr', ...b, variants: { body: [0x2e3038, 0x2e3038, 0xefe6d8], accent: [CORAL, MUSTARD, TEAL] } };
+  // Medium-format SLR in the Mamiya 645 mould: boxy body, separate film back, chunky prism,
+  // big lens and a winder grip on the side. Lens faces +z.
+  b.box(0.44, 0.42, 0.3, 0, 0, 0, 'body');
+  b.box(0.46, 0.04, 0.32, 0, 0.19, 0, STEEL, false); // chrome trim around the top
+  b.box(0.44, 0.42, 0.1, 0, 0, -0.2, 0x2e3038); // film back
+  b.box(0.36, 0.2, 0.3, 0, 0.31, -0.03, 0x24252b); // prism finder
+  b.box(0.16, 0.1, 0.1, 0, 0.31, -0.22, 0x1e1f25); // eyepiece
+  b.box(0.12, 0.5, 0.26, 0.28, -0.02, 0.0, 0x1e1f25); // winder grip
+  b.cyl(0.18, 0.18, 0, -0.01, 0.24, 0x1e1f25, 'z'); // lens
+  b.cyl(0.19, 0.08, 0, -0.01, 0.3, 0x45474f, 'z'); // focus ring
+  b.cyl(0.185, 0.03, 0, -0.01, 0.35, 'accent', 'z');
+  b.cyl(0.14, 0.01, 0, -0.01, 0.366, 0x3d6fb8, 'z', false); // glass
+  b.box(0.05, 0.05, 0.006, -0.04, 0.03, 0.372, 0xffffff, false); // glint
+  b.cyl(0.035, 0.05, -0.15, 0.24, 0.1, 'accent'); // shutter button
+  b.cbox(0.58, 0.42, 0.52, 0.06, 0, -0.05);
+  b.cbox(0.36, 0.2, 0.3, 0, 0.31, -0.03);
+  b.ccyl(0.19, 0.22, 0, -0.01, 0.27, 'z');
+  return { name: 'medium format camera', ...b, variants: { body: [0x2e3038, 0x2e3038, 0xc9ccd2], accent: [CORAL, MUSTARD, TEAL] } };
 }
 
 function stickyNote(t: number): Kind {
@@ -277,15 +285,20 @@ function terminal(t: number): Kind {
 function bikeComputer(t: number): Kind {
   const b = builder(t);
   b.box(0.38, 0.56, 0.12, 0, 0, 0, 'body');
-  b.box(0.3, 0.32, 0.02, 0, 0.07, 0.065, 0xcfe8d8, false); // screen
-  b.box(0.18, 0.04, 0.012, -0.03, 0.14, 0.08, 0x2e3038, false); // readouts
-  b.box(0.12, 0.04, 0.012, -0.06, 0.06, 0.08, 0x3d7be0, false);
+  b.box(0.3, 0.4, 0.02, 0, 0.04, 0.065, 0xd7ecd9, false); // map screen
+  // The route: a road that jogs across the map.
+  b.box(0.04, 0.2, 0.012, -0.06, -0.06, 0.078, 0x9aa0aa, false);
+  b.box(0.16, 0.04, 0.012, 0.0, 0.04, 0.078, 0x9aa0aa, false);
+  b.box(0.04, 0.16, 0.012, 0.06, 0.13, 0.078, 0x9aa0aa, false);
+  // Turn arrow: a shaft and a triangular head (a three-sided cylinder).
+  b.box(0.035, 0.12, 0.014, -0.06, -0.08, 0.086, 'arrow', false);
+  b.cyl(0.07, 0.016, -0.06, 0.0, 0.088, 'arrow', 'z', false, 4); // diamond: its top half is the head
   b.box(0.04, 0.09, 0.05, -0.21, -0.15, 0, 0x45474f); // side buttons
   b.box(0.04, 0.09, 0.05, 0.21, -0.15, 0, 0x45474f);
   b.box(0.2, 0.16, 0.05, 0, 0, -0.085, 0x45474f); // mount tab
   b.cbox(0.46, 0.56, 0.12);
   b.cbox(0.2, 0.16, 0.05, 0, 0, -0.085);
-  return { name: 'bike computer', ...b, variants: { body: [BLACK, BLACK, CORAL, TEAL, BLUE] } };
+  return { name: 'bike computer', ...b, variants: { body: [BLACK, BLACK, CORAL, TEAL, BLUE], arrow: [0xe5484d, BLUE, 0xe5484d] } };
 }
 
 function espressoMachine(t: number): Kind {
@@ -503,12 +516,15 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     if (!filling) return;
     if (GALLERY) {
       // One of each kind, in kind order, left to right then top to bottom.
-      const cols = 4;
-      const rows = Math.ceil(kinds.length / cols);
+      // ?gallery=portafilter,bike shows just the objects whose names contain those words.
+      const want = (new URLSearchParams(location.search).get('gallery') || '').split(',').filter(Boolean);
+      const show = kinds.map((k, i) => [k, i] as const).filter(([k]) => !want.length || want.some((w) => k.name.includes(w)));
+      const cols = Math.min(4, show.length);
+      const rows = Math.ceil(show.length / cols);
       const w = 2 * box.halfW * 0.8;
       const h = (box.top - box.floor) * 0.82;
-      kinds.forEach((_, ki) => {
-        const c = ki % cols, r = Math.floor(ki / cols);
+      show.forEach(([, ki], n) => {
+        const c = n % cols, r = Math.floor(n / cols);
         spawn(box.top - h * 0.1 - (h / rows) * (r + 0.5), { ki, x: -w / 2 + (w / cols) * (c + 0.5) });
       });
       flush();
