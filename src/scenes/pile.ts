@@ -227,21 +227,35 @@ function drone(t: number): Kind {
 function cinemaCamera(t: number): Kind {
   const b = builder(t);
   const k = 1.75; // big: the hero object of the imaging set
+  // Panavision Millennium XL2-style 35mm camera, in profile: lens along +x, the operator's
+  // side facing +z. Big figure-8 magazine on top, viewfinder tube running back along the
+  // side to an eyepiece, matte box and follow focus up front, rods and a baseplate below.
   b.box(0.5 * k, 0.3 * k, 0.26 * k, 0, 0, 0, 'body');
-  b.cyl(0.13 * k, 0.12 * k, -0.14 * k, 0.27 * k, 0, 0x2e3038, 'z'); // film magazines, the Mickey ears
-  b.cyl(0.13 * k, 0.12 * k, 0.14 * k, 0.27 * k, 0, 0x2e3038, 'z');
-  b.cyl(0.05 * k, 0.14 * k, -0.14 * k, 0.27 * k, 0, 'accent', 'z');
-  b.cyl(0.05 * k, 0.14 * k, 0.14 * k, 0.27 * k, 0, 'accent', 'z');
-  // Lens points along +x, in line with the magazines, so the camera reads in profile.
-  b.cyl(0.1 * k, 0.24 * k, 0.37 * k, 0, 0, 0x1e1f25, 'x'); // lens barrel
-  b.cyl(0.108 * k, 0.05 * k, 0.42 * k, 0, 0, 0x45474f, 'x'); // focus ring
-  b.box(0.1 * k, 0.26 * k, 0.3 * k, 0.54 * k, 0, 0, 0x2e3038); // matte box
-  b.box(0.2 * k, 0.08 * k, 0.14 * k, 0, -0.19 * k, -0.02 * k, 0x45474f); // handle/baseplate
-  b.cbox(0.5 * k, 0.3 * k, 0.26 * k);
-  b.cbox(0.42 * k, 0.26 * k, 0.14 * k, 0, 0.27 * k, 0);
-  b.ccyl(0.11 * k, 0.3 * k, 0.4 * k, 0, 0, 'x');
-  b.cbox(0.1 * k, 0.26 * k, 0.3 * k, 0.54 * k, 0, 0);
-  return { name: 'cinema camera', ...b, variants: { body: [0x2e3038, 0xefe6d8, 0x5c6b78], accent: [CORAL, MUSTARD, TEAL, STEEL] } };
+  b.box(0.1 * k, 0.012 * k, 0.004 * k, 0.05 * k, 0.06 * k, 0.131 * k, 'accent', false); // logo stripe
+  b.box(0.3 * k, 0.04 * k, 0.18 * k, -0.04 * k, 0.17 * k, 0, 0x2e3038); // magazine adapter
+  b.cyl(0.15 * k, 0.2 * k, -0.17 * k, 0.33 * k, 0, 'mag', 'z', true, 28); // magazine: two lobes...
+  b.cyl(0.15 * k, 0.2 * k, 0.09 * k, 0.33 * k, 0, 'mag', 'z', true, 28);
+  b.box(0.26 * k, 0.3 * k, 0.2 * k, -0.04 * k, 0.33 * k, 0, 'mag', false); // ...joined into one loaf
+  b.cyl(0.05 * k, 0.21 * k, -0.17 * k, 0.33 * k, 0, 0x45474f, 'z', false); // lobe hubs
+  b.cyl(0.05 * k, 0.21 * k, 0.09 * k, 0.33 * k, 0, 0x45474f, 'z', false);
+  b.box(0.12 * k, 0.14 * k, 0.08 * k, -0.02 * k, 0.04 * k, 0.17 * k, 0x2e3038); // viewfinder housing
+  b.cyl(0.04 * k, 0.4 * k, -0.24 * k, 0.06 * k, 0.19 * k, 0x2e3038, 'x'); // viewfinder tube
+  b.cyl(0.065 * k, 0.09 * k, -0.47 * k, 0.06 * k, 0.19 * k, 0x1e1f25, 'x'); // eyepiece cup
+  b.cyl(0.1 * k, 0.28 * k, 0.39 * k, 0, 0, 0x1e1f25, 'x'); // lens
+  b.cyl(0.108 * k, 0.05 * k, 0.4 * k, 0, 0, 0x45474f, 'x'); // focus ring
+  b.box(0.08 * k, 0.12 * k, 0.06 * k, 0.4 * k, -0.04 * k, -0.15 * k, 0x45474f); // follow focus
+  b.cyl(0.035 * k, 0.03 * k, 0.4 * k, -0.04 * k, -0.19 * k, 'accent', 'z'); // its knob
+  b.box(0.08 * k, 0.3 * k, 0.34 * k, 0.58 * k, 0.02 * k, 0, 0x1e1f25); // matte box
+  b.box(0.12 * k, 0.025 * k, 0.34 * k, 0.6 * k, 0.18 * k, 0, 0x2e3038); // top flag
+  b.cyl(0.02 * k, 0.6 * k, 0.2 * k, -0.14 * k, 0.06 * k, STEEL, 'x', false); // rods
+  b.cyl(0.02 * k, 0.6 * k, 0.2 * k, -0.14 * k, -0.06 * k, STEEL, 'x', false);
+  b.box(0.5 * k, 0.05 * k, 0.22 * k, 0, -0.18 * k, 0, 0x45474f); // baseplate
+  b.cbox(0.5 * k, 0.4 * k, 0.26 * k, 0, -0.03 * k, 0);
+  b.cbox(0.56 * k, 0.3 * k, 0.2 * k, -0.04 * k, 0.33 * k, 0);
+  b.ccyl(0.11 * k, 0.3 * k, 0.39 * k, 0, 0, 'x');
+  b.cbox(0.12 * k, 0.32 * k, 0.34 * k, 0.59 * k, 0.03 * k, 0);
+  b.cbox(0.5 * k, 0.1 * k, 0.12 * k, -0.25 * k, 0.06 * k, 0.17 * k);
+  return { name: 'cinema camera', ...b, variants: { body: [0x3a3d44, 0x2e3038, 0x5c6b78], mag: [0x24252b, 0x24252b, 0x3a3d44], accent: [BLUE, BLUE, CORAL] } };
 }
 
 function telephoto(t: number): Kind {
