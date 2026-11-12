@@ -262,7 +262,14 @@ function cinemaCamera(t: number): Kind {
   b.cyl(0.08 * k, 0.04 * k, 0.38 * k, -0.08 * k, -0.205 * k, 0x2e3038, 'z'); // focus wheel
   b.cyl(0.06 * k, 0.008 * k, 0.38 * k, -0.08 * k, -0.228 * k, 0xf4f3ef, 'z', false); // white marking disc
   b.box(0.012 * k, 0.05 * k, 0.006 * k, 0.38 * k, -0.04 * k, -0.232 * k, 'accent', false); // index mark
-  b.box(0.07 * k, 0.26 * k, 0.28 * k, 0.55 * k, 0, 0, 0x1e1f25); // matte box
+  // Matte box: an open frame, so the lens glass shows through the front.
+  b.box(0.1 * k, 0.025 * k, 0.28 * k, 0.56 * k, 0.1175 * k, 0, 0x1e1f25); // top
+  b.box(0.1 * k, 0.025 * k, 0.28 * k, 0.56 * k, -0.1175 * k, 0, 0x1e1f25); // bottom
+  b.box(0.1 * k, 0.21 * k, 0.025 * k, 0.56 * k, 0, 0.1275 * k, 0x1e1f25); // sides
+  b.box(0.1 * k, 0.21 * k, 0.025 * k, 0.56 * k, 0, -0.1275 * k, 0x1e1f25);
+  b.box(0.012 * k, 0.21 * k, 0.23 * k, 0.513 * k, 0, 0, 0x2e3038, false); // back panel around the lens
+  b.cyl(0.085 * k, 0.012 * k, 0.522 * k, 0, 0, 0x3d6fb8, 'x', false); // front glass
+  b.box(0.006 * k, 0.03 * k, 0.03 * k, 0.53 * k, 0.03 * k, -0.03 * k, 0xffffff, false); // glint
   // Short viewfinder on the far side: rises at the front, a stubby tube back to the eyepiece.
   b.box(0.1 * k, 0.16 * k, 0.1 * k, 0.15 * k, 0.1 * k, -0.2 * k, 0x1e1f25); // finder mount, standing off the door
   b.cyl(0.05 * k, 0.08 * k, 0.07 * k, 0.16 * k, -0.23 * k, 0x1e1f25, 'x'); // stubby finder tube
