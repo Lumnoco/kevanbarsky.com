@@ -358,15 +358,16 @@ function bikeComputer(t: number): Kind {
 
 function espressoMachine(t: number): Kind {
   const b = builder(t);
-  b.box(0.6, 0.5, 0.3, 0, 0.1, -0.05, 'body');
-  b.cyl(0.09, 0.1, 0, -0.01, 0.17, STEEL); // group head
-  b.cyl(0.075, 0.06, 0, -0.08, 0.17, STEEL_DARK); // portafilter basket
-  b.cyl(0.035, 0.2, 0, -0.08, 0.31, BLACK, 'z'); // handle
-  b.box(0.5, 0.06, 0.28, 0, -0.18, 0.1, STEEL); // drip tray
-  b.cyl(0.05, 0.05, -0.2, 0.22, 0.12, 'accent', 'z'); // knobs
-  b.cyl(0.05, 0.05, 0.2, 0.22, 0.12, 'accent', 'z');
-  b.cbox(0.6, 0.5, 0.3, 0, 0.1, -0.05);
-  b.cbox(0.5, 0.1, 0.34, 0, -0.14, 0.12);
+  const k = 1.35; // a home machine should outsize the portafilter
+  b.box(0.6 * k, 0.5 * k, 0.3 * k, 0, 0.1 * k, -0.05 * k, 'body');
+  b.cyl(0.09 * k, 0.1 * k, 0, -0.01 * k, 0.17 * k, STEEL); // group head
+  b.cyl(0.075 * k, 0.06 * k, 0, -0.08 * k, 0.17 * k, STEEL_DARK); // portafilter basket
+  b.cyl(0.035 * k, 0.2 * k, 0, -0.08 * k, 0.31 * k, BLACK, 'z'); // handle
+  b.box(0.5 * k, 0.06 * k, 0.28 * k, 0, -0.18 * k, 0.1 * k, STEEL); // drip tray
+  b.cyl(0.05 * k, 0.05 * k, -0.2 * k, 0.22 * k, 0.12 * k, 'accent', 'z'); // knobs
+  b.cyl(0.05 * k, 0.05 * k, 0.2 * k, 0.22 * k, 0.12 * k, 'accent', 'z');
+  b.cbox(0.6 * k, 0.5 * k, 0.3 * k, 0, 0.1 * k, -0.05 * k);
+  b.cbox(0.5 * k, 0.1 * k, 0.34 * k, 0, -0.14 * k, 0.12 * k);
   return { name: 'espresso machine', ...b, variants: { body: [0xefe6d8, STEEL, CORAL, TEAL, BLACK], accent: [BLACK, CORAL, MUSTARD, STEEL] } };
 }
 
