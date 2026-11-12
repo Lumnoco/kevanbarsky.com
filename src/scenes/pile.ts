@@ -7,6 +7,18 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
 
 const INK = 0x1b1b24;
+
+// Colour trial: ?colors=mono turns the pile black-and-white with a few palette-coloured objects.
+const MONO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('colors') === 'mono';
+const MONO_ACCENT_SHARE = 0.18;
+const MONO_PALETTE = [0xef9f27, 0xed93b1, 0x85b7eb]; // golden hour orange and pink, midday blue
+const GREYS = [0x24252b, 0x5c5e66, 0xbfc2c8, 0xf4f3ef];
+/** Map a colour to one of four greys by brightness, so parts stay distinct but colourless. */
+function toGrey(hex: number) {
+  const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return GREYS[Math.min(GREYS.length - 1, Math.floor(lum * GREYS.length))];
+}
 const FOV_HALF = THREE.MathUtils.degToRad(16); // the runtime's camera has a 32° fov
 const DIST = 11; // camera distance from the middle of the box
 const HALF_D = 1.2; // half depth of the box (deep enough for the larger objects to lie flat)
@@ -304,8 +316,12 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     // Colours: one choice per key, so a camera's ring and shutter button match.
     const chosen: Record<string, number> = {};
     for (const [key, list] of Object.entries(k.variants)) chosen[key] = pick(list);
+    // Mono trial (?colors=mono): most objects in black, greys and white; a few keep their
+    // colour-able parts in the site palette.
+    const accent = MONO && Math.random() < MONO_ACCENT_SHARE ? pick(MONO_PALETTE) : null;
     k.parts.forEach((p, pi) => {
-      const hex = typeof p.color === 'number' ? p.color : chosen[p.color];
+      let hex = typeof p.color === 'number' ? p.color : chosen[p.color];
+      if (MONO) hex = accent !== null && typeof p.color === 'string' ? accent : toGrey(hex);
       const m = meshes[ki][pi];
       m.fill.setColorAt(slot, tmpColor.setHex(hex));
       m.fill.instanceColor!.needsUpdate = true;
