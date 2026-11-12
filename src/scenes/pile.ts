@@ -98,8 +98,12 @@ function portafilter(t: number): Kind {
   b.box(0.08 * k, 0.04 * k, 0.12 * k, 0, 0.05 * k, 0.33 * k, STEEL_DARK); // bayonet ears
   b.box(0.08 * k, 0.04 * k, 0.12 * k, 0, 0.05 * k, -0.33 * k, STEEL_DARK);
   b.cyl(0.24 * k, 0.1 * k, 0, -0.06 * k, 0, 0xdfe4ea); // the basket hanging below, no spout
-  b.cyl(0.17 * k, 0.012 * k, 0, -0.112 * k, 0, 0x8a8f98, 'y', false); // perforated base
-  b.cyl(0.07 * k, 0.014 * k, 0, -0.118 * k, 0, 0x5b3a29, 'y', false); // coffee showing through
+  // Perforated basket bottom: an even field of small holes, no single centre spot.
+  for (const [x, z] of [[0, 0], [0.07, 0], [-0.07, 0], [0.035, 0.06], [-0.035, 0.06], [0.035, -0.06], [-0.035, -0.06],
+    [0.14, 0], [-0.14, 0], [0.105, 0.06], [-0.105, 0.06], [0.105, -0.06], [-0.105, -0.06], [0.07, 0.12], [-0.07, 0.12],
+    [0, 0.12], [0.07, -0.12], [-0.07, -0.12], [0, -0.12]]) {
+    b.cyl(0.014 * k, 0.006 * k, x * k, -0.112 * k, z * k, 0x45474f, 'y', false, 8);
+  }
   b.cyl(0.05 * k, 0.18 * k, 0.37 * k, 0, 0, STEEL, 'x');
   b.cyl(0.068 * k, 0.5 * k, 0.7 * k, -0.01 * k, 0, 'handle', 'x');
   b.cyl(0.074 * k, 0.04 * k, 0.96 * k, -0.01 * k, 0, STEEL, 'x');
