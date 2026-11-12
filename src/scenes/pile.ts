@@ -110,7 +110,7 @@ function portafilter(t: number): Kind {
 
 function filmReel(t: number): Kind {
   const b = builder(t);
-  const k = 1.4; // reels read better a size up
+  const k = 1.1; // a touch over the original size
   b.cyl(0.43 * k, 0.026 * k, 0, 0.072 * k, 0, 'reel', 'y', true, 32);
   b.cyl(0.43 * k, 0.026 * k, 0, -0.072 * k, 0, 'reel', 'y', true, 32);
   b.cyl(0.33 * k, 0.12 * k, 0, 0, 0, 0x3a2e2a, 'y', true, 32); // wound film
@@ -226,20 +226,21 @@ function drone(t: number): Kind {
 
 function cinemaCamera(t: number): Kind {
   const b = builder(t);
-  b.box(0.5, 0.3, 0.26, 0, 0, 0, 'body');
-  b.cyl(0.13, 0.12, -0.14, 0.27, 0, 0x2e3038, 'z'); // film magazines, the Mickey ears
-  b.cyl(0.13, 0.12, 0.14, 0.27, 0, 0x2e3038, 'z');
-  b.cyl(0.05, 0.14, -0.14, 0.27, 0, 'accent', 'z');
-  b.cyl(0.05, 0.14, 0.14, 0.27, 0, 'accent', 'z');
+  const k = 1.35; // bigger, so it holds its own next to the reels
+  b.box(0.5 * k, 0.3 * k, 0.26 * k, 0, 0, 0, 'body');
+  b.cyl(0.13 * k, 0.12 * k, -0.14 * k, 0.27 * k, 0, 0x2e3038, 'z'); // film magazines, the Mickey ears
+  b.cyl(0.13 * k, 0.12 * k, 0.14 * k, 0.27 * k, 0, 0x2e3038, 'z');
+  b.cyl(0.05 * k, 0.14 * k, -0.14 * k, 0.27 * k, 0, 'accent', 'z');
+  b.cyl(0.05 * k, 0.14 * k, 0.14 * k, 0.27 * k, 0, 'accent', 'z');
   // Lens points along +x, in line with the magazines, so the camera reads in profile.
-  b.cyl(0.1, 0.24, 0.37, 0, 0, 0x1e1f25, 'x'); // lens barrel
-  b.cyl(0.108, 0.05, 0.42, 0, 0, 0x45474f, 'x'); // focus ring
-  b.box(0.1, 0.26, 0.3, 0.54, 0, 0, 0x2e3038); // matte box
-  b.box(0.2, 0.08, 0.14, 0, -0.19, -0.02, 0x45474f); // handle/baseplate
-  b.cbox(0.5, 0.3, 0.26);
-  b.cbox(0.42, 0.26, 0.14, 0, 0.27, 0);
-  b.ccyl(0.11, 0.3, 0.4, 0, 0, 'x');
-  b.cbox(0.1, 0.26, 0.3, 0.54, 0, 0);
+  b.cyl(0.1 * k, 0.24 * k, 0.37 * k, 0, 0, 0x1e1f25, 'x'); // lens barrel
+  b.cyl(0.108 * k, 0.05 * k, 0.42 * k, 0, 0, 0x45474f, 'x'); // focus ring
+  b.box(0.1 * k, 0.26 * k, 0.3 * k, 0.54 * k, 0, 0, 0x2e3038); // matte box
+  b.box(0.2 * k, 0.08 * k, 0.14 * k, 0, -0.19 * k, -0.02 * k, 0x45474f); // handle/baseplate
+  b.cbox(0.5 * k, 0.3 * k, 0.26 * k);
+  b.cbox(0.42 * k, 0.26 * k, 0.14 * k, 0, 0.27 * k, 0);
+  b.ccyl(0.11 * k, 0.3 * k, 0.4 * k, 0, 0, 'x');
+  b.cbox(0.1 * k, 0.26 * k, 0.3 * k, 0.54 * k, 0, 0);
   return { name: 'cinema camera', ...b, variants: { body: [0x2e3038, 0xefe6d8, 0x5c6b78], accent: [CORAL, MUSTARD, TEAL, STEEL] } };
 }
 
