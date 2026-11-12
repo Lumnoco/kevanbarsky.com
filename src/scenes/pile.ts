@@ -132,8 +132,8 @@ function dslr(t: number): Kind {
   // waist-level finder on top, film advance crank on the left, shutter speed dial on the right, no grip. Lens faces +z.
   b.box(0.34, 0.36, 0.3, 0, 0, 0.02, 'body');
   b.box(0.36, 0.03, 0.32, 0, 0.17, 0.02, STEEL, false); // chrome trim along the top edge
-  b.box(0.37, 0.42, 0.22, 0, 0.01, -0.24, 0x1a1b20); // big film back
-  b.box(0.38, 0.44, 0.025, 0, 0.01, -0.125, STEEL, false); // chrome seam where the back clips on
+  b.box(0.34, 0.42, 0.22, 0, 0.01, -0.24, 0x1a1b20); // big film back, flush with the body sides
+  b.box(0.344, 0.44, 0.025, 0, 0.01, -0.125, STEEL, false); // chrome seam where the back clips on
   b.box(0.3, 0.02, 0.2, 0, 0.23, -0.24, STEEL_DARK, false); // film back top plate
   // Waist-level finder: a low open hood on top, ground glass sunk inside.
   b.box(0.3, 0.04, 0.3, 0, 0.2, 0.0, 0x24252b); // finder base
@@ -156,7 +156,7 @@ function dslr(t: number): Kind {
   b.cyl(0.06, 0.012, 0.226, 0.04, -0.02, STEEL, 'x', false);
   b.box(0.008, 0.05, 0.012, 0.234, 0.08, -0.02, 'accent', false);
   b.cyl(0.03, 0.04, -0.12, 0.19, 0.12, 'accent'); // shutter release on top
-  b.cbox(0.37, 0.42, 0.52, 0, 0.01, -0.09);
+  b.cbox(0.34, 0.42, 0.52, 0, 0.01, -0.09);
   b.cbox(0.3, 0.18, 0.3, 0, 0.27, 0.0);
   b.ccyl(0.17, 0.2, 0, -0.01, 0.3, 'z');
   return { name: 'medium format camera', ...b, variants: { body: [0x2e3038, 0xc9ccd2, 0xc9ccd2], accent: [CORAL, MUSTARD, TEAL] } };
