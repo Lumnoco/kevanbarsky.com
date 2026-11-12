@@ -442,7 +442,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   // ---- poking
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  function poke(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, clientX: number, clientY: number, strength: number) {
+  function poke(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, clientX: number, clientY: number, strength: number, reachMul = 1.3) {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -452,7 +452,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     if (!hit) return false;
     const p = { x: o.x + d.x * hit.timeOfImpact, y: o.y + d.y * hit.timeOfImpact, z: o.z + d.z * hit.timeOfImpact };
     // Kick everything near the touch point outward and up; the one you hit gets the most.
-    const reach = 1.3 * S;
+    const reach = reachMul * S;
     for (const obj of objs) {
       const t = obj.body.translation();
       const dx = t.x - p.x, dy = t.y - p.y, dz = t.z - p.z;
@@ -461,7 +461,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
       const f = (1 - dist / reach) * strength * obj.body.mass();
       const n = Math.max(dist, 0.001);
       obj.body.applyImpulse({ x: (dx / n) * f * 2.5, y: f * 5 + Math.max(0, dy / n) * f * 2, z: (dz / n) * f * 1.5 - d.z * f }, true);
-      obj.body.applyTorqueImpulse({ x: rand(-1, 1) * f * 0.05, y: rand(-1, 1) * f * 0.05, z: rand(-1, 1) * f * 0.05 }, true);
+      const spin = 0.05 * Math.min(strength, 1) + 0.08 * Math.max(0, strength - 1);
+      obj.body.applyTorqueImpulse({ x: rand(-1, 1) * f * spin, y: rand(-1, 1) * f * spin, z: rand(-1, 1) * f * spin }, true);
     }
     return true;
   }
@@ -490,7 +491,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
       const onDown = (e: PointerEvent) => {
         if (e.button !== 0 || !ok(e)) return;
         down = true;
-        if (poke(camera, canvas, e.clientX, e.clientY, 1)) wake();
+        // A click is a blast: wide reach, hard kick, lots of spin. Dragging stays a gentle stir.
+        if (poke(camera, canvas, e.clientX, e.clientY, 3.5, 3)) wake();
       };
       const onMove = (e: PointerEvent) => {
         if (!down || e.timeStamp - last < 50) return;
