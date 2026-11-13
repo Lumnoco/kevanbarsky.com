@@ -6,7 +6,11 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
 
-const INK = 0x1b1b24;
+export const INK = 0x1b1b24;
+// One shared physics start-up: the hero pile and the kanban diorama both load Rapier, and two
+// overlapping init() calls can leave one world pointing at a discarded copy of the engine.
+let rapierReady: Promise<void> | null = null;
+export const initRapier = () => (rapierReady ??= RAPIER.init());
 /** Dev review aid: ?gallery lays out one of each object in a still grid instead of the pile. */
 const GALLERY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gallery');
 
@@ -17,18 +21,18 @@ const GRAVITY = 22;
 
 // ---------------------------------------------------------------- parts and shapes
 
-type Color = number | string; // a fixed colour, or a key picked once per object
-interface Part {
+export type Color = number | string; // a fixed colour, or a key picked once per object
+export interface Part {
   geo: THREE.BufferGeometry;
   /** The same primitive made thicker, drawn back-faces only in black: the ink outline. */
   shell: THREE.BufferGeometry | null;
   matrix: THREE.Matrix4;
   color: Color;
 }
-type ColliderDef =
+export type ColliderDef =
   | { kind: 'box'; half: [number, number, number]; pos: [number, number, number] }
   | { kind: 'cyl'; r: number; halfH: number; pos: [number, number, number]; axis: 'x' | 'y' | 'z' };
-interface Kind {
+export interface Kind {
   name: string;
   parts: Part[];
   colliders: ColliderDef[];
@@ -38,7 +42,7 @@ interface Kind {
 const AXIS_ROT = { x: new THREE.Euler(0, 0, Math.PI / 2), y: new THREE.Euler(), z: new THREE.Euler(Math.PI / 2, 0, 0) };
 
 /** Builds the parts of one object type. `t` is the outline thickness in local units. */
-function builder(t: number) {
+export function builder(t: number) {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
   const place = (x: number, y: number, z: number, rot: THREE.Euler) =>
@@ -62,6 +66,15 @@ function builder(t: number) {
         color,
       });
     },
+    /** A box turned by `rot` (for diagonal strokes like a checkmark). */
+    boxR(w: number, h: number, d: number, x: number, y: number, z: number, rot: THREE.Euler, color: Color, outline = false) {
+      parts.push({
+        geo: new THREE.BoxGeometry(w, h, d),
+        shell: outline ? new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t) : null,
+        matrix: place(x, y, z, rot),
+        color,
+      });
+    },
     /** Torus lying flat (ring around the y axis). A fatter tube is the same as pushing along normals. */
     ring(R: number, r: number, x: number, y: number, z: number, color: Color) {
       parts.push({
@@ -80,13 +93,13 @@ function builder(t: number) {
   };
 }
 
-const STEEL = 0xc9d1dc;
-const STEEL_DARK = 0x9aa4b2;
-const BLACK = 0x2b2c34;
-const CORAL = 0xf26b5b;
-const MUSTARD = 0xf2b33d;
-const TEAL = 0x2bb3a3;
-const BLUE = 0x3d7be0;
+export const STEEL = 0xc9d1dc;
+export const STEEL_DARK = 0x9aa4b2;
+export const BLACK = 0x2b2c34;
+export const CORAL = 0xf26b5b;
+export const MUSTARD = 0xf2b33d;
+export const TEAL = 0x2bb3a3;
+export const BLUE = 0x3d7be0;
 
 function portafilter(t: number): Kind {
   const b = builder(t);
@@ -150,7 +163,7 @@ function dslr(t: number): Kind {
   return { name: 'medium format camera', ...b, variants: { body: [0x2e3038, 0xc9ccd2, 0xc9ccd2], accent: [CORAL, MUSTARD, TEAL] } };
 }
 
-function stickyNote(t: number): Kind {
+export function stickyNote(t: number): Kind {
   const b = builder(t);
   // A thick square pad: reads as a stack of sticky notes, not a single card.
   b.box(0.42, 0.16, 0.42, 0, 0, 0, 'note');
@@ -287,7 +300,7 @@ function telephoto(t: number): Kind {
   return { name: 'telephoto lens', ...b, variants: { body: [0xf4f3ef, 0xf4f3ef, 0x2e3038], accent: [CORAL, MUSTARD, TEAL, BLUE] } };
 }
 
-function indexCard(t: number): Kind {
+export function indexCard(t: number): Kind {
   const b = builder(t);
   // A thin, fanned stack of three white cards: long and flat, unlike the square sticky pad.
   b.box(0.7, 0.02, 0.42, 0.05, -0.04, 0.04, 0xe9e6dd);
@@ -326,7 +339,7 @@ function gpu(t: number): Kind {
   return { name: 'graphics card', ...b, variants: { frame: [0xbfc2c8, 0xbfc2c8, 0x9aa0aa] } };
 }
 
-function marker(t: number): Kind {
+export function marker(t: number): Kind {
   const b = builder(t);
   b.cyl(0.06, 0.4, -0.1, 0, 0, 0xfdfcf8, 'x'); // body
   b.cyl(0.063, 0.14, -0.12, 0, 0, 'cap', 'x', false); // colour band
@@ -337,7 +350,7 @@ function marker(t: number): Kind {
   return { name: 'marker', ...b, variants: { cap: [CORAL, MUSTARD, TEAL, BLUE, BLACK] } };
 }
 
-function terminal(t: number): Kind {
+export function terminal(t: number): Kind {
   const b = builder(t);
   b.box(0.6, 0.46, 0.26, 0, 0.04, 0, 'shell');
   b.box(0.5, 0.34, 0.02, 0, 0.04, 0.131, 0x15171c, false); // dark screen face
@@ -370,6 +383,131 @@ function bikeComputer(t: number): Kind {
   return { name: 'bike computer', ...b, variants: { body: [BLACK, BLACK, CORAL, TEAL, BLUE], arrow: [0xe5484d, BLUE, 0xe5484d] } };
 }
 
+// ---------------------------------------------------------------- Miris hub objects (KEV-416)
+// Shown only in ?gallery until Kevan approves them; the hub diorama imports them directly.
+
+export function phone(t: number): Kind {
+  const b = builder(t);
+  // Lying face up, long side front to back, a 3D model on screen.
+  b.box(0.28, 0.035, 0.54, 0, 0, 0, 'body');
+  b.box(0.25, 0.006, 0.48, 0, 0.02, 0, 0x16263d, false); // screen
+  b.box(0.1, 0.008, 0.1, 0, 0.024, -0.03, 0x85b7eb, false); // the streamed model
+  b.box(0.05, 0.008, 0.05, 0.03, 0.026, -0.06, 0xe6f1fb, false); // its lit side
+  b.box(0.08, 0.008, 0.016, 0, 0.024, 0.2, 0xf4f3ef, false); // home bar
+  b.box(0.07, 0.008, 0.022, 0, 0.024, -0.215, 0x0b0c10, false); // camera notch
+  b.cbox(0.28, 0.035, 0.54);
+  return { name: 'phone', ...b, variants: { body: [BLACK, 0xefe6d8, BLUE, CORAL] } };
+}
+
+export function vrHeadset(t: number): Kind {
+  const b = builder(t);
+  // A standalone VR headset: a wide, shallow visor that wraps round at the sides (centre block plus
+  // two angled wings), dark glossy front with tracking cameras at the corners, a soft face cushion
+  // behind, and a strap loop (side bands, rear band, top strap). Visor faces +z.
+  const E = (x = 0, y = 0, z = 0) => new THREE.Euler(x, y, z);
+  const GLASS = 0x16171d;
+  b.box(0.3, 0.24, 0.16, 0, 0, 0, 'shell'); // visor centre
+  b.box(0.3, 0.205, 0.012, 0, -0.005, 0.083, GLASS, false);
+  for (const s of [-1, 1]) {
+    const th = 0.45 * s; // wings turn back round the sides
+    b.boxR(0.16, 0.24, 0.15, 0.215 * s, 0, -0.03, E(0, th, 0), 'shell', true);
+    b.boxR(0.15, 0.205, 0.012, 0.247 * s, -0.005, 0.044, E(0, th, 0), GLASS);
+    b.boxR(0.05, 0.05, 0.014, 0.27 * s, -0.055, 0.046, E(0, th, 0), 0x7d8cab); // tracking camera
+    b.boxR(0.024, 0.024, 0.016, 0.27 * s, -0.055, 0.048, E(0, th, 0), 0x0b0c10);
+    b.box(0.03, 0.06, 0.36, 0.28 * s, 0, -0.3, 'strap'); // side band
+  }
+  b.box(0.1, 0.03, 0.006, -0.07, 0.05, 0.09, 0x6f80a0, false); // gloss streak
+  b.box(0.5, 0.2, 0.06, 0, 0, -0.11, 0x4a4b55); // face cushion
+  b.box(0.36, 0.11, 0.062, 0, 0, -0.11, 0x1e1f25, false); // the opening for the eyes
+  b.box(0.59, 0.06, 0.03, 0, 0, -0.48, 'strap'); // rear band
+  b.box(0.06, 0.03, 0.42, 0, 0.135, -0.29, 'strap'); // top strap
+  b.box(0.2, 0.13, 0.05, 0, 0.02, -0.49, 'shell'); // rear pad
+  b.cbox(0.6, 0.26, 0.24, 0, 0, -0.02);
+  b.cbox(0.6, 0.1, 0.42, 0, 0, -0.32);
+  return { name: 'vr headset', ...b, variants: { shell: [0xf4f3ef, 0xefe6d8, 0x2b2c34], strap: [0x45474f, BLACK] } };
+}
+
+export function splitMonitor(t: number): Kind {
+  const b = builder(t);
+  // The sales demo: one screen, blocky video stream on the left, crisp Miris render on the right.
+  b.box(0.86, 0.5, 0.05, 0, 0.08, 0, 0x2b2c34); // bezel
+  b.box(0.06, 0.24, 0.05, 0, -0.19, -0.04, 0x45474f); // neck
+  b.box(0.34, 0.03, 0.22, 0, -0.32, 0, 0x45474f); // foot
+  // Left half: a coral ball, pixelated into a 4 x 4 grid.
+  const blob = ['.##.', '####', '####', '.##.'];
+  blob.forEach((row, r) => [...row].forEach((ch, c) => {
+    b.box(0.096, 0.104, 0.01, -0.395 + 0.048 + c * 0.096, 0.08 + 0.156 - r * 0.104, 0.03, ch === '#' ? (r + c) % 2 ? CORAL : 0xd9584a : 0x1c3b63, false);
+  }));
+  b.box(0.012, 0.42, 0.012, 0, 0.08, 0.032, 0xf4f3ef, false); // the split
+  // Right half: the same ball, smooth, with a highlight.
+  b.box(0.39, 0.42, 0.01, 0.2, 0.08, 0.03, 0x223f66, false);
+  b.cyl(0.14, 0.012, 0.2, 0.08, 0.04, CORAL, 'z', false, 32);
+  b.cyl(0.04, 0.012, 0.16, 0.13, 0.045, 0xffd2c8, 'z', false, 16);
+  b.cbox(0.86, 0.5, 0.05, 0, 0.08, 0);
+  b.cbox(0.06, 0.24, 0.05, 0, -0.19, -0.04);
+  b.cbox(0.34, 0.03, 0.22, 0, -0.32, 0);
+  return { name: 'split-screen monitor', ...b, variants: {} };
+}
+
+export function clipboard(t: number): Kind {
+  const b = builder(t);
+  // Lying flat, clip at the back: a test checklist with three green ticks.
+  b.box(0.44, 0.025, 0.6, 0, 0, 0, 'board');
+  b.box(0.38, 0.006, 0.5, 0, 0.016, 0.02, 0xfdfcf8, false); // paper
+  b.box(0.18, 0.05, 0.08, 0, 0.03, -0.27, STEEL); // clip
+  for (let i = 0; i < 3; i++) {
+    const z = -0.1 + i * 0.15;
+    b.boxR(0.055, 0.008, 0.024, -0.15, 0.022, z + 0.015, new THREE.Euler(0, -0.6435, 0), 0x2bb35a);
+    b.boxR(0.12, 0.008, 0.024, -0.093, 0.022, z - 0.017, new THREE.Euler(0, 0.9098, 0), 0x2bb35a);
+    b.box(0.17, 0.006, 0.02, 0.07, 0.021, z, 0x9ea3ad, false); // test name
+  }
+  b.cbox(0.44, 0.05, 0.6);
+  return { name: 'clipboard', ...b, variants: { board: [0xb07a45, 0x8a5a32] } };
+}
+
+export function docsBooklet(t: number): Kind {
+  const b = builder(t);
+  // An open booklet lying flat: { } on the left page, text on the right.
+  b.box(0.76, 0.03, 0.52, 0, 0, 0, 'cover');
+  b.box(0.35, 0.035, 0.48, -0.18, 0.03, 0, 0xfbf9f2);
+  b.box(0.35, 0.035, 0.48, 0.18, 0.03, 0, 0xfbf9f2);
+  b.box(0.012, 0.006, 0.48, 0, 0.05, 0, 0xc9c2ad, false); // crease
+  const brace = (x: number, dir: number) => {
+    b.box(0.022, 0.006, 0.1, x, 0.05, -0.075, BLUE, false);
+    b.box(0.022, 0.006, 0.1, x, 0.05, 0.075, BLUE, false);
+    b.box(0.04, 0.006, 0.022, x + 0.02 * dir, 0.05, -0.125, BLUE, false);
+    b.box(0.04, 0.006, 0.022, x + 0.02 * dir, 0.05, 0.125, BLUE, false);
+    b.box(0.04, 0.006, 0.022, x - 0.02 * dir, 0.05, 0, BLUE, false);
+  };
+  brace(-0.25, 1);
+  brace(-0.11, -1);
+  for (let i = 0; i < 4; i++) b.box(i % 2 ? 0.18 : 0.24, 0.006, 0.022, 0.17 - (i % 2 ? 0.03 : 0), 0.05, -0.12 + i * 0.08, 0x9ea3ad, false);
+  b.cbox(0.76, 0.07, 0.52, 0, 0.02, 0);
+  return { name: 'docs booklet', ...b, variants: { cover: [BLUE, TEAL, CORAL] } };
+}
+
+export function bunny(t: number): Kind {
+  const b = builder(t);
+  // Our own homage to the classic graphics test bunny, built like the rest of the set from
+  // chunky boxes: sitting, hunched, a box head, flat slab ears swept back, a cube tail. Faces +x.
+  const E = (x = 0, y = 0, z = 0) => new THREE.Euler(x, y, z);
+  b.box(0.32, 0.26, 0.32, -0.1, 0.13, 0, 'fur'); // haunch
+  b.boxR(0.24, 0.24, 0.32, -0.15, 0.22, 0, E(0, 0, 0.75), 'fur', true); // rump, bevelled round the back
+  b.boxR(0.28, 0.22, 0.28, 0.07, 0.24, 0, E(0, 0, -0.45), 'fur', true); // hunched back and chest
+  b.boxR(0.2, 0.16, 0.18, 0.25, 0.38, 0, E(0, 0, -0.2), 'fur', true); // head
+  b.boxR(0.07, 0.09, 0.12, 0.36, 0.35, 0, E(0, 0, -0.2), 'fur', true); // muzzle
+  for (const s of [-1, 1]) {
+    b.boxR(0.3, 0.03, 0.075, 0.07, 0.5, 0.05 * s, E(0.12 * s, -0.1 * s, -0.55), 'fur', true); // ear, swept back
+    b.boxR(0.22, 0.012, 0.035, 0.075, 0.518, 0.05 * s, E(0.12 * s, -0.1 * s, -0.55), 0xf2b8bf); // inner ear
+    b.box(0.1, 0.05, 0.07, 0.22, 0.025, 0.07 * s, 'fur'); // front paw
+    b.box(0.22, 0.06, 0.08, -0.07, 0.03, 0.15 * s, 'fur'); // hind foot
+    b.box(0.03, 0.03, 0.012, 0.3, 0.41, 0.092 * s, 0x1b1b24, false); // eye
+  }
+  b.box(0.02, 0.025, 0.04, 0.4, 0.355, 0, 0xf2a0a8, false); // nose
+  b.box(0.09, 0.09, 0.09, -0.29, 0.22, 0, 0xfdfcf8); // tail
+  b.cbox(0.7, 0.5, 0.36, 0, 0.25, 0);
+  return { name: 'bunny', ...b, variants: { fur: [0xece4d6, 0xe8dcc8] } };
+}
 
 // Fillers, about half the size of the rest.
 
@@ -378,7 +516,7 @@ function bikeComputer(t: number): Kind {
 
 // ---------------------------------------------------------------- the scene
 
-function toonRamp() {
+export function toonRamp() {
   // Three flat bands: shadow, mid, light.
   const tex = new THREE.DataTexture(new Uint8Array([105, 180, 255]), 3, 1, THREE.RedFormat);
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
@@ -396,7 +534,7 @@ interface Obj {
 }
 
 export default async function createPile({ mobile, reducedMotion }: SceneOptions): Promise<HeroScene> {
-  await RAPIER.init();
+  await initRapier();
 
   // Objects scale with the box; on phones the box is narrow, so each object reads big.
   const S = mobile ? 2.0 : 1.85;
@@ -419,6 +557,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     portafilter, dslr, stickyNote, piBoard,
     drone, cinemaCamera, telephoto, indexCard, marker,
     terminal, bikeComputer, gpu,
+    // Candidates for the Miris hub diorama: gallery only, never in the hero pile.
+    ...(GALLERY ? [phone, vrHeadset, splitMonitor, clipboard, docsBooklet, bunny] : []),
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);

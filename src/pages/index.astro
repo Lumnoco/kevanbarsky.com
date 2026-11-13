@@ -107,6 +107,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
             {floraChapters.map((c, i) => (
               <figure class="fp" data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
                 <div class={`diorama d-${c.diorama}`}>
+                  {c.diorama === 'kanban' && <canvas class="d-canvas" aria-label="A kanban board of index cards and sticky notes, with markers in a tray, at the centre of a desk among a terminal, test clipboard, docs, demo monitor, phone and VR headset. Tap to knock things loose; they tidy themselves back up." />}
                   {c.diorama === 'kanban' && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
@@ -362,6 +363,9 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     display: grid; place-items: center;
   }
   .diorama svg { width: 78%; height: auto; }
+  .d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s ease; cursor: pointer; touch-action: pan-y; }
+  .d-canvas.ready { opacity: 1; }
+  .diorama.live svg, .diorama.live .d-label { display: none; }
   .diorama :global(.s-col) { fill: rgb(255 255 255 / 0.06); stroke: rgb(255 255 255 / 0.18); }
   .diorama :global(.s-card) { stroke: #000; stroke-width: 2.5; }
   .diorama :global(.k0) { fill: #ffe066; }
@@ -453,9 +457,11 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     const bgs = [...flora.querySelectorAll<HTMLElement>('.fbg')];
     const n = words.length;
     let active = -1;
+    let onChapter: ((i: number) => void) | null = null;
     const set = (i: number) => {
       if (i === active) return;
       active = i;
+      onChapter?.(i);
       [words, panels, bgs].forEach((list) => list.forEach((el, k) => el.classList.toggle('on', k === i)));
       words.forEach((w, k) => w.setAttribute('aria-current', String(k === i)));
     };
@@ -472,6 +478,17 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
       const top = flora.getBoundingClientRect().top + scrollY + ((i + 0.5) / n) * range();
       scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }));
+    // Miris diorama: the PM as the hub, a live 3D scene in place of the placeholder drawing.
+    const hubCanvas = flora.querySelector<HTMLCanvasElement>('.d-kanban .d-canvas');
+    if (hubCanvas && canRun3D()) {
+      import('../scenes/hub').then(async ({ startHub }) => {
+        const hub = await startHub(hubCanvas, { reducedMotion: params.get('motion') === 'reduce' });
+        hubCanvas.parentElement!.classList.add('live');
+        const product = panels.findIndex((p) => p.contains(hubCanvas));
+        onChapter = (i) => hub.setActive(i === product);
+        onChapter(active);
+      }).catch((err) => console.warn('Hub diorama unavailable.', err));
+    }
   }
 
   const idle = (cb: () => void) =>
