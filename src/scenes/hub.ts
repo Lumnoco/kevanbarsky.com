@@ -1,32 +1,41 @@
-// Miris chapter diorama (KEV-416): "the PM as the hub". A small roadmap board sits in the middle
-// of a desk, ringed by team stations and devices: engineering (terminal), QA (clipboard), docs,
-// sales (split-screen monitor), phone, VR headset, design (sticky pad, marker).
+// Miris chapter diorama (KEV-416): "the PM as the hub". The kanban board (three lanes of index
+// cards and sticky pads, dry-erase markers in a tray along the front, our homage bunny in the
+// middle lane) sits in the middle of a desk, with the team's tools around it: terminal
+// (engineering), clipboard (QA), docs booklet, split-screen monitor (sales demo), phone and VR
+// headset.
 //
 // Motion: everything rains onto the desk and bounces about (Rapier), then each piece hops into
-// place with two springy bounces. Glowing wires then grow out from the hub to every station, and
-// a bunny (our homage to the graphics test bunny) streams in along the engineering wire, block by block, onto the board.
-// Click/tap knocks pieces loose; they bounce back and the wires relight.
+// place with two springy bounces. Click/tap knocks pieces loose; after a short pause the scene
+// cleans itself up, putting pieces back one after another.
 //
-// Light for phones: 12 bodies, two draw calls per piece, one instanced mesh for the stream
-// blocks, and no frames once everything is in place or while the panel is off screen.
+// Light for phones: 18 bodies, two draw calls per piece, and no frames once everything is in
+// place or while the panel is off screen.
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  BLACK, BLUE, CORAL, INK, MUSTARD, TEAL, builder, clipboard, docsBooklet, indexCard, initRapier, marker, phone,
-  splitMonitor, stickyNote, terminal, toonRamp, vrHeadset, bunny as bunnyKind, type Kind,
+  BLACK, BLUE, CORAL, INK, MUSTARD, TEAL, builder, bunny, clipboard, docsBooklet, indexCard, initRapier, marker,
+  phone, splitMonitor, stickyNote, terminal, toonRamp, vrHeadset, type Kind,
 } from './pile';
 
 const T_WORLD = 0.016; // ink thickness in world units, matched by eye to the hero pile
 const GRAVITY = 22;
 const STEP = 1 / 60;
-const GLOW = 0x85b7eb; // Product/Miris chapter accent
 
-// Desk and hub board (world units, desk top at y = 0, +z toward the viewer).
-const DESK = { halfW: 3.25, z0: -2.15, z1: 2.05 };
-const HUB = { halfW: 1.25, halfD: 0.85, top: 0.1 };
-const LANE_X = [-0.82, 0, 0.82];
-const BUNNY_AT = new THREE.Vector3(0.02, HUB.top + 0.012, 0.02);
+// The kanban board, laid out in its own units (top at y = 0, +z toward the viewer), then
+// scaled by BS and set on the desk.
+const BS = 0.62;
+const OS = 1.3; // card, pad and marker scale on the board (board units)
+const LANE_X = [-1.36, 0, 1.36];
+const ROW_Z = [-0.88, -0.18, 0.52];
+const HEADER_Z = -1.36;
+const TRAY_Z = 1.22;
+const TRAY_TOP = 0.04;
+const LIFT = 0.12 * BS; // board thickness: its top sits this far above the desk
+const W = (x: number, y: number, z: number) => new THREE.Vector3(x * BS, LIFT + y * BS, z * BS);
+
+// Desk walls (world units) keep the chaos in frame.
+const DESK = { halfW: 3.1, z0: -2.15, z1: 1.9 };
 
 const HOP = 0.5; // seconds in the air on the hop home
 const LAND = 0.5; // seconds of springy bounce after landing
@@ -55,7 +64,7 @@ function bake(kind: Kind, choose: Record<string, number>, fill: THREE.Material, 
   const c = new THREE.Color();
   for (const p of kind.parts) {
     const g = p.geo.clone().applyMatrix4(p.matrix);
-    c.setHex(typeof p.color === 'number' ? p.color : choose[p.color] ?? Object.values(kind.variants[p.color] ?? [0xffffff])[0]);
+    c.setHex(typeof p.color === 'number' ? p.color : choose[p.color] ?? kind.variants[p.color]?.[0] ?? 0xffffff);
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
@@ -81,16 +90,25 @@ function bottomOf(kind: Kind) {
   return lo;
 }
 
+/** The kanban board (board units): lanes with coloured header strips, and the marker tray. */
+function board(t: number): Kind {
+  const b = builder(t);
+  b.box(4.3, 0.12, 3.5, 0, -0.06, -0.02, 0x22406a);
+  [CORAL, MUSTARD, TEAL].forEach((col, i) => {
+    b.box(1.2, 0.008, 2.5, LANE_X[i], 0.004, -0.36, 0x2d5384, false);
+    b.box(1.1, 0.03, 0.2, LANE_X[i], 0.015, HEADER_Z, col);
+  });
+  b.box(3.5, 0.04, 0.5, 0, TRAY_TOP / 2, TRAY_Z, 0x5c6f8c);
+  b.box(3.5, 0.12, 0.05, 0, 0.06, TRAY_Z - 0.25, 0x6f84a3);
+  b.box(3.5, 0.12, 0.05, 0, 0.06, TRAY_Z + 0.25, 0x6f84a3);
+  b.box(0.05, 0.12, 0.5, -1.75, 0.06, TRAY_Z, 0x6f84a3);
+  b.box(0.05, 0.12, 0.5, 1.75, 0.06, TRAY_Z, 0x6f84a3);
+  return { name: 'board', ...b, variants: {} };
+}
+
 function desk(t: number): Kind {
   const b = builder(t);
   b.box(DESK.halfW * 2 + 7, 0.12, DESK.z1 - DESK.z0 + 3.4, 0, -0.06, (DESK.z0 + DESK.z1) / 2 - 1.1, 0x123456); // bleeds off the panel
-  // The hub: a small roadmap board with three lanes and a screen disc in the middle lane.
-  b.box(HUB.halfW * 2, HUB.top, HUB.halfD * 2, 0, HUB.top / 2, 0, 0x22406a);
-  [CORAL, MUSTARD, TEAL].forEach((col, i) => {
-    b.box(0.75, 0.008, 1.5, LANE_X[i], HUB.top + 0.004, 0.02, 0x2d5384, false);
-    b.box(0.68, 0.02, 0.14, LANE_X[i], HUB.top + 0.01, -0.7, col);
-  });
-  b.cyl(0.34, 0.012, BUNNY_AT.x, HUB.top + 0.006, BUNNY_AT.z, 0x3a6fa5, 'y', true, 40); // the bunny's stage
   return { name: 'desk', ...b, variants: {} };
 }
 
@@ -109,7 +127,6 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.localClippingEnabled = true;
 
   const scene = new THREE.Scene();
   const ramp = toonRamp();
@@ -121,21 +138,28 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
   sun.position.set(-4, 7, 6);
   scene.add(new THREE.AmbientLight(0xffffff, 1.25), sun);
   scene.add(bake(desk(T_WORLD), {}, fill, ink));
+  const boardGroup = bake(board(T_WORLD / BS), {}, fill, ink);
+  boardGroup.scale.setScalar(BS);
+  boardGroup.position.y = LIFT;
+  scene.add(boardGroup);
 
-  // ---- physics: desk, hub board, and invisible walls round the desk so the chaos stays in frame
+  // ---- physics: desk, board, tray, and invisible walls round the desk
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
   const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-  const solid = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
-    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.7).setRestitution(0.6), ground);
+  const solid = (hx: number, hy: number, hz: number, p: THREE.Vector3) =>
+    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(p.x, p.y, p.z).setFriction(0.7).setRestitution(0.6), ground);
   const cz = (DESK.z0 + DESK.z1) / 2, hz = (DESK.z1 - DESK.z0) / 2;
-  solid(DESK.halfW + 1, 0.5, hz + 1, 0, -0.5, cz);
-  solid(HUB.halfW, HUB.top / 2, HUB.halfD, 0, HUB.top / 2, 0);
+  solid(DESK.halfW + 1, 0.5, hz + 1, new THREE.Vector3(0, -0.5, cz));
+  solid(2.15 * BS, 0.06 * BS, 1.75 * BS, W(0, -0.06, -0.02));
+  solid(1.75 * BS, (TRAY_TOP / 2) * BS, 0.25 * BS, W(0, TRAY_TOP / 2, TRAY_Z));
+  solid(1.75 * BS, 0.06 * BS, 0.025 * BS, W(0, 0.06, TRAY_Z - 0.25));
+  solid(1.75 * BS, 0.06 * BS, 0.025 * BS, W(0, 0.06, TRAY_Z + 0.25));
   const H = 4;
-  solid(0.2, H, hz + 0.4, -DESK.halfW - 0.2, H, cz);
-  solid(0.2, H, hz + 0.4, DESK.halfW + 0.2, H, cz);
-  solid(DESK.halfW + 0.4, H, 0.2, 0, H, DESK.z0 - 0.2);
-  solid(DESK.halfW + 0.4, H, 0.2, 0, H, DESK.z1 + 0.2);
+  solid(0.2, H, hz + 0.4, new THREE.Vector3(-DESK.halfW - 0.2, H, cz));
+  solid(0.2, H, hz + 0.4, new THREE.Vector3(DESK.halfW + 0.2, H, cz));
+  solid(DESK.halfW + 0.4, H, 0.2, new THREE.Vector3(0, H, DESK.z0 - 0.2));
+  solid(DESK.halfW + 0.4, H, 0.2, new THREE.Vector3(0, H, DESK.z1 + 0.2));
 
   const xAxis = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
   const zAxis = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
@@ -143,6 +167,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
   const yawQ = (yaw: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
 
+  /** A piece at world (x, baseY, z), resting on its lowest point. */
   function add(make: (t: number) => Kind, scale: number, x: number, z: number, choose: Record<string, number>, baseY = 0, yaw = 0) {
     const kind = make(T_WORLD / scale);
     const group = bake(kind, choose, fill, ink);
@@ -162,114 +187,51 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
         body,
       );
     }
-    const o: Obj = {
+    objs.push({
       group, body, home, homeQ: yawQ(yaw), mode: 'home', startAt: 0,
       from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), t0: 0, dur: 0,
-    };
-    objs.push(o);
-    return o;
+    });
   }
 
-  // The roadmap on the hub: cards and pads in the side lanes, the bunny's screen in the middle.
-  const HS = 0.8;
-  add(indexCard, HS, LANE_X[0], -0.3, { accent: CORAL }, HUB.top);
-  add(stickyNote, HS, LANE_X[0] - 0.1, 0.36, { note: 0xffe066 }, HUB.top);
-  add(stickyNote, HS, LANE_X[2] - 0.1, -0.3, { note: 0x8ee3c8 }, HUB.top);
-  add(indexCard, HS, LANE_X[2], 0.36, { accent: TEAL }, HUB.top);
+  // The board, as in v1: To do / Doing / Done in squared-up rows. The bunny takes Doing's last row.
+  const lanes = [['card', 'note', 'card'], ['note', 'card'], ['card', 'note', 'card']];
+  const cardAccents = [CORAL, BLUE, TEAL, CORAL, BLUE];
+  const noteColors = [0xffe066, 0xff8fb1, 0x8ee3c8];
+  let nc = 0, nn = 0;
+  lanes.forEach((lane, li) => lane.forEach((item, ri) => {
+    const isNote = item === 'note';
+    const p = W(LANE_X[li] + (isNote ? -0.25 : 0), 0, ROW_Z[ri]);
+    if (isNote) add(stickyNote, OS * BS, p.x, p.z, { note: noteColors[nn++ % noteColors.length] }, LIFT);
+    else add(indexCard, OS * BS, p.x, p.z, { accent: cardAccents[nc++ % cardAccents.length] }, LIFT);
+  }));
+  { const p = W(0.05, 0, ROW_Z[2] + 0.02); add(bunny, 1.1 * BS, p.x, p.z, { fur: 0xece4d6 }, LIFT, -0.35); }
+  // Dry-erase markers lined up in the tray.
+  [BLUE, CORAL, BLACK].forEach((cap, i) => {
+    const p = W((i - 1) * 1.08 + 0.05, 0, TRAY_Z);
+    add(marker, OS * BS, p.x, p.z, { cap }, LIFT + TRAY_TOP * BS);
+  });
 
-  // Stations on an ellipse round the hub, back row first. Each gets a wire from the hub.
-  const RX = 2.45, RZ = 1.5;
+  // The team's tools round the board (world units), each turned a little toward the middle.
+  const RX = 2.4, RZ = 1.55;
   const stations: { make: (t: number) => Kind; scale: number; deg: number; choose: Record<string, number> }[] = [
-    { make: terminal, scale: 0.95, deg: 157.5, choose: { shell: 0xb9bcc4 } }, // engineering
-    { make: clipboard, scale: 0.95, deg: 112.5, choose: { board: 0xb07a45 } }, // QA
-    { make: docsBooklet, scale: 0.95, deg: 67.5, choose: { cover: BLUE } }, // docs
-    { make: splitMonitor, scale: 0.95, deg: 22.5, choose: {} }, // sales demo
-    { make: phone, scale: 1.35, deg: -22.5, choose: { body: BLACK } },
-    { make: vrHeadset, scale: 0.95, deg: -67.5, choose: { shell: 0xefe6d8, strap: 0x45474f } },
-    { make: stickyNote, scale: 1.0, deg: -112.5, choose: { note: 0xff8fb1 } }, // design
-    { make: marker, scale: 1.0, deg: -157.5, choose: { cap: CORAL } }, // design
+    { make: terminal, scale: 0.95, deg: 160, choose: { shell: 0xb9bcc4 } }, // engineering
+    { make: clipboard, scale: 0.95, deg: 118, choose: { board: 0xb07a45 } }, // QA
+    { make: docsBooklet, scale: 0.95, deg: 62, choose: { cover: BLUE } }, // docs
+    { make: splitMonitor, scale: 0.95, deg: 20, choose: {} }, // sales demo
+    { make: phone, scale: 1.35, deg: -22, choose: { body: BLACK } },
+    { make: vrHeadset, scale: 0.95, deg: -158, choose: { shell: 0xefe6d8, strap: 0x45474f } },
   ];
-  const stationObjs = stations.map((s) => {
+  for (const s of stations) {
     const a = THREE.MathUtils.degToRad(s.deg);
     const x = RX * Math.cos(a), z = -RZ * Math.sin(a);
-    return add(s.make, s.scale, x, z, s.choose, 0, -0.18 * x);
-  });
-
-  // ---- wires: dim cables from the hub's edge to each station, with a glowing copy that grows along them
-  const SEG = 32, RAD = 6;
-  const wireDim = new THREE.MeshBasicMaterial({ color: 0x1d4a75 });
-  const wireLit = new THREE.MeshBasicMaterial({ color: 0xd6ecff });
-  wireLit.toneMapped = false;
-  const wireHalo = new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
-  const wires = stationObjs.map((o) => {
-    const dx = o.home.x, dz = o.home.z;
-    const k = Math.min(HUB.halfW / Math.abs(dx || 1e-6), HUB.halfD / Math.abs(dz || 1e-6));
-    const start = new THREE.Vector3(dx * k, 0.03, dz * k);
-    const end = new THREE.Vector3(dx, 0.03, dz).addScaledVector(new THREE.Vector3(dx, 0, dz).normalize(), -0.32);
-    const mid = start.clone().lerp(end, 0.5).add(new THREE.Vector3(-dz, 0, dx).normalize().multiplyScalar(0.18));
-    const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-    const dim = new THREE.Mesh(new THREE.TubeGeometry(curve, SEG, 0.022, RAD), wireDim);
-    const lit = new THREE.Mesh(new THREE.TubeGeometry(curve, SEG, 0.026, RAD), wireLit);
-    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, SEG, 0.07, RAD), wireHalo);
-    scene.add(dim, lit, halo);
-    return { curve, dim, lit, halo };
-  });
-  /** 0..1 of each wire glowing, from the hub outwards. */
-  function setGlow(i: number, p: number) {
-    const n = Math.round(THREE.MathUtils.clamp(p, 0, 1) * SEG) * RAD * 6;
-    wires[i].lit.geometry.setDrawRange(0, n);
-    wires[i].halo.geometry.setDrawRange(0, n);
+    add(s.make, s.scale, x, z, s.choose, 0, -0.18 * x);
   }
-  const wiresVisible = (on: boolean) => wires.forEach((w) => { w.dim.visible = on; w.lit.visible = on; w.halo.visible = on; });
-
-  // ---- the bunny: a real scan, cel-shaded, revealed bottom-up as stream blocks arrive
-  const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-  let bunny: { group: THREE.Group; targets: THREE.Vector3[]; top: number; bottom: number } | null = null;
-  const NB = 40;
-  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), new THREE.MeshToonMaterial({ color: GLOW, gradientMap: ramp }), NB);
-  blocks.count = 0;
-  blocks.frustumCulled = false;
-  scene.add(blocks);
-  {
-    // Our own cel-shaded bunny (an homage to the graphics test bunny), with materials of its own
-    // so a clipping plane can reveal it from the bottom up.
-    const bFill = fill.clone();
-    bFill.clippingPlanes = [clip];
-    bFill.side = THREE.DoubleSide; // the cut edge shows fur inside, not the black ink shell
-    const bInk = ink.clone();
-    bInk.clippingPlanes = [clip];
-    const S = 1.4;
-    const kind = bunnyKind(T_WORLD / S);
-    const group = bake(kind, { fur: 0xece4d6 }, bFill, bInk);
-    group.scale.setScalar(S);
-    group.position.copy(BUNNY_AT);
-    group.rotation.y = -0.35; // head turned a little toward the viewer
-    scene.add(group);
-    group.updateMatrixWorld();
-    // Stream targets: points on its surface, lowest first, so the reveal climbs with each arrival.
-    const pos = (group.children[0] as THREE.Mesh).geometry.attributes.position;
-    const targets: THREE.Vector3[] = [];
-    for (let i = 0; i < NB; i++) {
-      const v = Math.floor(((i + 0.5) / NB) * pos.count);
-      targets.push(new THREE.Vector3().fromBufferAttribute(pos, v).applyMatrix4(group.matrixWorld));
-    }
-    targets.sort((a, b) => a.y - b.y);
-    bunny = { group, targets, bottom: BUNNY_AT.y - 0.01, top: BUNNY_AT.y + 0.5 * S + 0.02 };
-  }
-  let reveal = 0; // 0..1 of the bunny shown
-  const setReveal = (r: number) => {
-    reveal = r;
-    if (!bunny) return;
-    clip.constant = THREE.MathUtils.lerp(bunny.bottom, bunny.top, r);
-    bunny.group.visible = r > 0;
-  };
-  setReveal(0);
 
   // ---- camera: a three-quarter view from the front, fitted to the panel
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-  const look = new THREE.Vector3(0, 0, 0.0);
+  const look = new THREE.Vector3(0, 0, -0.1);
   const dir = new THREE.Vector3(0, Math.sin(0.9), Math.cos(0.9));
-  const corners = [-2.85, 2.85].flatMap((x) => [0, 0.6].flatMap((y) => [-1.95, 1.9].map((z) => new THREE.Vector3(x, y, z))));
+  const corners = [-2.95, 2.95].flatMap((x) => [0, 0.6].flatMap((y) => [-1.95, 1.0].map((z) => new THREE.Vector3(x, y, z))));
   const ndc = new THREE.Vector3();
   function fit() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
@@ -294,11 +256,10 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
   const KIN = RAPIER.RigidBodyType.KinematicPositionBased;
   const DYN = RAPIER.RigidBodyType.Dynamic;
   let clock = 0;
-  type Phase = 'drop' | 'loose' | 'tidy' | 'wire' | 'stream' | 'done';
-  let phase: Phase = 'done';
+  /** 'drop' = the opening chaos, 'loose' = knocked about, 'tidy' = pieces going home. */
+  let phase: 'drop' | 'loose' | 'tidy' | 'done' = 'done';
   let phaseAt = 0;
   let calm = 0;
-  let streamed = false;
 
   function show() {
     for (const o of objs) {
@@ -322,11 +283,6 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       o.body.setRotation(o.homeQ, false);
       o.mode = 'home';
     }
-    wiresVisible(true);
-    wires.forEach((_, i) => setGlow(i, 1));
-    blocks.count = 0;
-    setReveal(1);
-    streamed = true;
     phase = 'done';
     show();
   }
@@ -335,18 +291,14 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
     phase = 'drop';
     phaseAt = 0;
     calm = 0;
-    streamed = false;
-    setReveal(0);
-    blocks.count = 0;
-    wiresVisible(false);
     const order = objs.map((_, i) => i).sort(() => Math.random() - 0.5);
     order.forEach((idx, n) => {
       const o = objs[idx];
-      o.startAt = n * 0.07 + rand(0, 0.04);
+      o.startAt = n * 0.06 + rand(0, 0.04);
       o.mode = 'wait';
       o.body.setEnabled(true); // a replay can start while pieces are still waiting (disabled)
       o.body.setBodyType(DYN, false);
-      o.body.setTranslation({ x: rand(-2.8, 2.8), y: rand(4.5, 7), z: rand(-1.7, 1.6) }, false);
+      o.body.setTranslation({ x: rand(-2.6, 2.6), y: rand(4.5, 7), z: rand(-1.7, 1.4) }, false);
       o.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3))), false);
       o.body.setLinvel({ x: rand(-2.5, 2.5), y: -rand(1, 4), z: rand(-1.5, 1.5) }, false);
       o.body.setAngvel({ x: rand(-12, 12), y: rand(-12, 12), z: rand(-12, 12) }, false);
@@ -354,8 +306,11 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
     });
     show();
   }
-  /** Each loose piece hops out of the heap, top first, and bounces into its slot. */
-  function tidy() {
+  /**
+   * Each loose piece hops out of the heap, top first, and bounces into its slot. After the opening
+   * drop they go in a quick ripple; after a poke, one at a time, like someone putting things away.
+   */
+  function tidy(gap: number) {
     phase = 'tidy';
     const loose = objs.filter((o) => o.mode === 'free').sort((a, b) => b.body.translation().y - a.body.translation().y);
     loose.forEach((o, n) => {
@@ -365,16 +320,13 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       o.fromQ.set(r.x, r.y, r.z, r.w);
       o.body.setBodyType(KIN, true);
       o.mode = 'tidy';
-      o.t0 = clock + n * 0.08;
+      o.t0 = clock + n * gap;
       o.dur = HOP + Math.min(0.2, o.from.distanceTo(o.home) * 0.06);
     });
   }
 
   const tp = new THREE.Vector3();
   const tq = new THREE.Quaternion();
-  const bm = new THREE.Matrix4();
-  const WIRE_T = 0.7; // seconds for one wire to light, hub to station
-  const ENG = 0; // the engineering wire carries the stream
   function step() {
     clock += STEP;
     for (const o of objs) if (o.mode === 'wait' && clock >= o.startAt) goFree(o);
@@ -413,52 +365,12 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       });
       calm = still ? calm + 1 : 0;
       const since = clock - phaseAt;
-      if (all && ((calm > 18 && since > 0.6) || since > (phase === 'drop' ? 2.8 : 2))) tidy();
-    } else if (phase === 'tidy') {
-      if (objs.every((o) => o.mode === 'home')) {
-        for (const o of objs) { o.body.setTranslation(o.home, false); o.body.setRotation(o.homeQ, false); }
-        phase = 'wire';
-        phaseAt = clock;
-        wiresVisible(true);
-        wires.forEach((_, i) => setGlow(i, 0));
-      }
-    } else if (phase === 'wire') {
-      // Wires light up one after another, round the ring.
-      const t = clock - phaseAt;
-      wires.forEach((_, i) => setGlow(i, (t - i * 0.07) / WIRE_T));
-      if (t > WIRE_T + wires.length * 0.07) {
-        if (bunny && !streamed) { phase = 'stream'; phaseAt = clock; } else phase = 'done';
-      }
-    } else if (phase === 'stream' && bunny) {
-      // Blocks run down the engineering wire from the terminal to the hub, then fly onto the
-      // bunny; it builds up from the bottom as they land.
-      const t = clock - phaseAt;
-      const curve = wires[ENG].curve;
-      let arrived = 0;
-      blocks.count = NB;
-      for (let i = 0; i < NB; i++) {
-        const t0 = i * 0.035;
-        const u = (t - t0) / 0.5; // along the wire
-        const v = (t - t0 - 0.5) / 0.22; // wire end to the bunny
-        if (u < 0 || v >= 1) {
-          if (v >= 1) arrived = i + 1;
-          bm.makeScale(0, 0, 0);
-        } else if (u < 1) {
-          curve.getPoint(1 - u, tp);
-          tp.y += 0.05;
-          bm.makeTranslation(tp.x, tp.y, tp.z);
-        } else {
-          curve.getPoint(0, tp);
-          tp.y += 0.05;
-          tp.lerp(bunny.targets[i], smooth(v));
-          tp.y += Math.sin(Math.PI * v) * 0.25;
-          bm.makeTranslation(tp.x, tp.y, tp.z);
-        }
-        blocks.setMatrixAt(i, bm);
-      }
-      blocks.instanceMatrix.needsUpdate = true;
-      setReveal(arrived / NB);
-      if (arrived >= NB) { blocks.count = 0; setReveal(1); streamed = true; phase = 'done'; }
+      if (phase === 'drop' && all && ((calm > 18 && since > 0.6) || since > 2.8)) tidy(0.07);
+      // After a poke: let the mess sit still for a beat, then clean up one piece at a time.
+      if (phase === 'loose' && ((calm > 40 && since > 1) || since > 2.4)) tidy(0.22);
+    } else if (phase === 'tidy' && objs.every((o) => o.mode === 'home')) {
+      for (const o of objs) { o.body.setTranslation(o.home, false); o.body.setRotation(o.homeQ, false); }
+      phase = 'done';
     }
   }
   const awake = () => phase !== 'done';
@@ -473,7 +385,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
     v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(v2, camera);
     if (!ray.ray.intersectPlane(plane, hit)) return;
-    const reach = 1.4;
+    const reach = 1.3;
     let any = false;
     for (const o of objs) {
       if (o.mode === 'wait') continue;
@@ -489,12 +401,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       o.body.setAngvel({ x: rand(-10, 10), y: rand(-10, 10), z: rand(-10, 10) }, true);
     }
     if (!any) return;
-    if (phase !== 'drop') {
-      // Knocked loose: the wires go dark until everything is back.
-      phase = 'loose'; phaseAt = clock; calm = 0;
-      wires.forEach((_, i) => setGlow(i, 0));
-      if (!streamed) { blocks.count = 0; setReveal(0); }
-    }
+    if (phase !== 'drop') { phase = 'loose'; phaseAt = clock; calm = 0; }
     request();
   }
   canvas.addEventListener('click', poke);
@@ -539,8 +446,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       advance(sec: number) { for (let i = 0; i < sec * 60; i++) step(); show(); renderer.render(scene, camera); return { phase, clock: +clock.toFixed(2) }; },
       drop() { drop(); },
       poke(x: number, y: number) { poke({ clientX: x, clientY: y } as MouseEvent); },
-      heights() { return objs.map((o) => +o.body.translation().y.toFixed(3)); },
-      bunny: () => !!bunny,
+      modes() { return objs.map((o) => o.mode[0]).join(''); },
     };
   }
 
@@ -562,12 +468,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       document.removeEventListener('visibilitychange', onVis);
       canvas.removeEventListener('click', poke);
       world.free();
-      scene.traverse((m) => {
-        if (m instanceof THREE.Mesh) {
-          m.geometry.dispose();
-          for (const mat of [m.material].flat()) if (mat !== fill && mat !== ink) mat.dispose();
-        }
-      });
+      scene.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); });
       fill.dispose(); ink.dispose(); ramp.dispose();
       renderer.dispose();
     },
