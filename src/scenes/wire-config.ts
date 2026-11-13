@@ -22,6 +22,23 @@ export interface WireConfig {
   hidden: string[];
   /** Per-object pose, by name. Missing means [0, 0, 0]. */
   poses: Record<string, Pose>;
+  /** Trampoline hover: the cursor presses a dent into the sheet the objects sit on. */
+  dip: Dip;
+}
+
+export interface Dip {
+  /** Px: how wide the dent is. 0 turns the effect off. */
+  radius: number;
+  /** How much smaller an object at the bottom of the dent is drawn (0.2 = 20% smaller). */
+  scale: number;
+  /** Px an object slides toward the cursor at the bottom. */
+  pull: number;
+  /** Degrees an object leans into the slope. */
+  tilt: number;
+  /** Spring stiffness: higher snaps faster. */
+  spring: number;
+  /** Spring damping: lower wobbles more. */
+  damp: number;
 }
 
 // Tuned by Kevan at /dev/wire, 2026-11-13.
@@ -50,4 +67,5 @@ export const WIRE_DEFAULTS: WireConfig = {
     terminal: [-90, 0, 0],
     'vr headset': [-90, 0, 0],
   },
+  dip: { radius: 340, scale: 0.14, pull: 14, tilt: 18, spring: 90, damp: 11 },
 };

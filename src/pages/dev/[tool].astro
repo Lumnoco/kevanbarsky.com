@@ -25,6 +25,10 @@ export function getStaticPaths() {
 
       <section class="globals"></section>
 
+      <section class="dip">
+        <h2>Hover dent <span class="hint">move the mouse over the drawings</span></h2>
+      </section>
+
       <section>
         <h2>Assets <span class="hint">click a name to pose it</span></h2>
         <ol class="assets"></ol>
@@ -88,7 +92,7 @@ export function getStaticPaths() {
   const KEY = 'wire-dev';
   const clone = (c: WireConfig): WireConfig => JSON.parse(JSON.stringify(c));
   let cfg: WireConfig = clone(WIRE_DEFAULTS);
-  try { const s = localStorage.getItem(KEY); if (s) cfg = { ...cfg, ...JSON.parse(s) }; } catch {}
+  try { const s = localStorage.getItem(KEY); if (s) { const saved = JSON.parse(s); cfg = { ...cfg, ...saved, dip: { ...cfg.dip, ...saved.dip } }; } } catch {}
 
   const names = wireNames();
   // Keep `order` complete so the list can be reordered: saved names first, then any new ones.
@@ -132,6 +136,19 @@ export function getStaticPaths() {
     g('Row offset', 'rowShift', 0, 17, 1),
     g('View angle °', 'view', 0, 90, 1),
   ];
+  // Trampoline hover: move the mouse over the drawings to feel it.
+  const dipBox = $('.dip');
+  type DipNum = keyof WireConfig['dip'];
+  const d = (label: string, k: DipNum, min: number, max: number, step: number) =>
+    dipBox.appendChild(slider(label, min, max, step, () => cfg.dip[k], (v) => { cfg.dip = { ...cfg.dip, [k]: v }; }));
+  globalSliders.push(
+    d('Width px', 'radius', 0, 800, 10),
+    d('Shrink', 'scale', 0, 0.6, 0.01),
+    d('Slide px', 'pull', 0, 80, 1),
+    d('Lean °', 'tilt', 0, 60, 1),
+    d('Stiffness', 'spring', 10, 300, 5),
+    d('Damping', 'damp', 1, 40, 0.5),
+  );
 
   // ---- asset list
   const list = $('.assets');

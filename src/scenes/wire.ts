@@ -18,16 +18,10 @@ const MIN_PART_PX = 2.5; // parts smaller than this (bounding radius on screen) 
 const ROW = new THREE.Vector2(Math.SQRT1_2, Math.SQRT1_2); // along a row: up and to the right
 const ACROSS = new THREE.Vector2(-Math.SQRT1_2, Math.SQRT1_2);
 const DEG = Math.PI / 180;
-// Trampoline hover (prototype): the cursor is a ball pressing into a rubber sheet. Objects near it
-// sink into the page (drawn smaller and under their neighbours), slide toward the dip and tilt so
-// they lean into it. Each one rides a spring, so it settles with a small wobble.
-const DIP_RADIUS = 340; // px: how wide the dent is
-const DIP_SCALE = 0.14; // how much smaller an object at the bottom of the dent is drawn
-const DIP_PULL = 14; // px it slides toward the cursor at the bottom
-const DIP_TILT = 18 * (Math.PI / 180); // how far it leans into the slope
+// Trampoline hover: the cursor is a ball pressing into a rubber sheet. Objects near it sink into
+// the page (drawn smaller and under their neighbours), slide toward the dip and tilt so they lean
+// into it. Each one rides a spring, so it settles with a small wobble. Tuned by `cfg.dip`.
 const DIP_DEPTH = 300; // px into the page, so sunk objects draw under their neighbours
-const SPRING = 90; // stiffness
-const DAMP = 11; // damping: lower = more wobble
 
 type Make = (typeof PILE_KINDS)[number];
 interface Drawing {
@@ -166,6 +160,8 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
   function place(dt: number) {
     const C = cell();
     ball.on += (ball.target - ball.on) * Math.min(1, dt * 6);
+    const dip = cfg.dip;
+    const sigma = Math.max(1, dip.radius / 2);
     for (const row of rows) {
       row.offset = (row.offset + row.dir * cfg.speed * dt + length) % length;
       row.items.forEach((it, i) => {
@@ -173,19 +169,19 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
         p.copy(ROW).multiplyScalar(x).addScaledVector(ACROSS, row.y);
         toBall.set(ball.x - p.x, ball.y - p.y);
         const dist = toBall.length();
-        const want = ball.on * Math.exp(-(dist * dist) / (2 * (DIP_RADIUS / 2) ** 2));
-        it.vel += ((want - it.sink) * SPRING - it.vel * DAMP) * dt;
+        const want = dip.radius > 0 ? ball.on * Math.exp(-(dist * dist) / (2 * sigma * sigma)) : 0;
+        it.vel += ((want - it.sink) * dip.spring - it.vel * dip.damp) * dt;
         it.sink += it.vel * dt;
         const s = it.sink;
         if (dist > 0.001) toBall.divideScalar(dist);
         // Slide toward the ball only as far as the ball itself, so objects don't overshoot it.
-        const pull = Math.min(DIP_PULL * s, dist);
+        const pull = Math.min(dip.pull * s, dist);
         // Lower on screen = nearer the viewer, so overlapping drawings stack the right way.
         it.slot.position.set(p.x + toBall.x * pull, p.y + toBall.y * pull, -p.y - DIP_DEPTH * s);
-        it.slot.scale.setScalar(1 - DIP_SCALE * s);
+        it.slot.scale.setScalar(1 - dip.scale * s);
         // Lean so the side facing the ball goes down into the page.
         axis.set(-toBall.y, toBall.x, 0);
-        it.slot.quaternion.setFromAxisAngle(axis, DIP_TILT * s * Math.min(1, dist / 40));
+        it.slot.quaternion.setFromAxisAngle(axis, dip.tilt * DEG * s * Math.min(1, dist / 40));
       });
     }
   }
@@ -262,9 +258,10 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
     [paper, outline, line].forEach((m) => m.dispose());
     renderer.dispose();
   };
-  /** Apply new settings live (dev panel). Speed alone doesn't need a new layout. */
+  /** Apply new settings live (dev panel). Speed and the dip alone don't need a new layout. */
   const update = (next: WireConfig) => {
-    const onlySpeed = JSON.stringify({ ...next, speed: 0 }) === JSON.stringify({ ...cfg, speed: 0 });
+    const shape = (c: WireConfig) => JSON.stringify({ ...c, speed: 0, dip: null });
+    const onlySpeed = shape(next) === shape(cfg);
     cfg = next;
     if (!onlySpeed) layout();
     requestRender();
