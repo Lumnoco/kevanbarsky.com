@@ -26,11 +26,11 @@ export interface WireConfig {
 
 // Tuned by Kevan at /dev/wire, 2026-11-13.
 export const WIRE_DEFAULTS: WireConfig = {
-  cell: 124,
-  cellMobile: 110,
-  size: 0.51,
-  speed: 0,
-  rowShift: 0,
+  cell: 240,
+  cellMobile: 118,
+  size: 0.45,
+  speed: 20,
+  rowShift: 4,
   view: 90,
   order: [
     'medium format camera', 'portafilter', 'sticky note pad', 'pi board', 'drone', 'telephoto lens',
