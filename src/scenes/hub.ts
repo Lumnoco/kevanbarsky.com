@@ -4,7 +4,7 @@
 //
 // Motion: everything rains onto the desk and bounces about (Rapier), then each piece hops into
 // place with two springy bounces. Glowing wires then grow out from the hub to every station, and
-// a Stanford bunny streams in along the engineering wire, block by block, onto the board.
+// a bunny (our homage to the graphics test bunny) streams in along the engineering wire, block by block, onto the board.
 // Click/tap knocks pieces loose; they bounce back and the wires relight.
 //
 // Light for phones: 12 bodies, two draw calls per piece, one instanced mesh for the stream
@@ -14,7 +14,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BLACK, BLUE, CORAL, INK, MUSTARD, TEAL, builder, clipboard, docsBooklet, indexCard, initRapier, marker, phone,
-  splitMonitor, stickyNote, terminal, toonRamp, vrHeadset, type Kind,
+  splitMonitor, stickyNote, terminal, toonRamp, vrHeadset, bunny as bunnyKind, type Kind,
 } from './pile';
 
 const T_WORLD = 0.016; // ink thickness in world units, matched by eye to the hero pile
@@ -26,7 +26,7 @@ const GLOW = 0x85b7eb; // Product/Miris chapter accent
 const DESK = { halfW: 3.25, z0: -2.15, z1: 2.05 };
 const HUB = { halfW: 1.25, halfD: 0.85, top: 0.1 };
 const LANE_X = [-0.82, 0, 0.82];
-const BUNNY_AT = new THREE.Vector3(0, HUB.top + 0.012, 0.06);
+const BUNNY_AT = new THREE.Vector3(0.02, HUB.top + 0.012, 0.02);
 
 const HOP = 0.5; // seconds in the air on the hop home
 const LAND = 0.5; // seconds of springy bounce after landing
@@ -83,7 +83,7 @@ function bottomOf(kind: Kind) {
 
 function desk(t: number): Kind {
   const b = builder(t);
-  b.box(DESK.halfW * 2 + 2.4, 0.12, DESK.z1 - DESK.z0 + 3.4, 0, -0.06, (DESK.z0 + DESK.z1) / 2 - 1.1, 0x123456); // bleeds off the panel
+  b.box(DESK.halfW * 2 + 7, 0.12, DESK.z1 - DESK.z0 + 3.4, 0, -0.06, (DESK.z0 + DESK.z1) / 2 - 1.1, 0x123456); // bleeds off the panel
   // The hub: a small roadmap board with three lanes and a screen disc in the middle lane.
   b.box(HUB.halfW * 2, HUB.top, HUB.halfD * 2, 0, HUB.top / 2, 0, 0x22406a);
   [CORAL, MUSTARD, TEAL].forEach((col, i) => {
@@ -100,7 +100,7 @@ export interface Hub {
   dispose(): void;
 }
 
-export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?: boolean; bunnyUrl?: string } = {}): Promise<Hub> {
+export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?: boolean } = {}): Promise<Hub> {
   await initRapier();
   const reducedMotion = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
@@ -230,48 +230,31 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
   blocks.count = 0;
   blocks.frustumCulled = false;
   scene.add(blocks);
-  if (opts.bunnyUrl) {
-    try {
-      const res = await fetch(opts.bunnyUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const buf = await res.arrayBuffer();
-      const [nv, nt] = new Uint32Array(buf, 0, 2);
-      const pos = new Float32Array(buf, 8, nv * 3);
-      const idx = new Uint16Array(buf, 8 + nv * 12, nt * 3);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
-      geo.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
-      // Sit it on the disc, 0.62 tall, facing the camera.
-      geo.computeBoundingBox();
-      const bb = geo.boundingBox!;
-      const s = 0.62 / (bb.max.y - bb.min.y);
-      geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
-      geo.scale(s, s, s);
-      geo.rotateY(0.5);
-      geo.computeVertexNormals();
-      // Ink: the same mesh pushed out along its normals, drawn back faces only.
-      const shell = geo.clone();
-      const p = shell.attributes.position, nrm = shell.attributes.normal;
-      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + nrm.getX(i) * T_WORLD, p.getY(i) + nrm.getY(i) * T_WORLD, p.getZ(i) + nrm.getZ(i) * T_WORLD);
-      const bFill = new THREE.MeshToonMaterial({ color: 0xece4d6, gradientMap: ramp, clippingPlanes: [clip] });
-      bFill.toneMapped = false;
-      const bInk = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, clippingPlanes: [clip] });
-      bInk.toneMapped = false;
-      const group = new THREE.Group();
-      group.add(new THREE.Mesh(geo, bFill), new THREE.Mesh(shell, bInk));
-      group.position.copy(BUNNY_AT);
-      scene.add(group);
-      // Stream targets: surface points, lowest first, so the reveal climbs with each arrival.
-      const targets: THREE.Vector3[] = [];
-      for (let i = 0; i < NB; i++) {
-        const v = Math.floor(((i + 0.5) / NB) * p.count);
-        targets.push(new THREE.Vector3().fromBufferAttribute(geo.attributes.position, v).add(BUNNY_AT));
-      }
-      targets.sort((a, b) => a.y - b.y);
-      bunny = { group, targets, bottom: BUNNY_AT.y - 0.01, top: BUNNY_AT.y + 0.64 };
-    } catch (err) {
-      console.warn('Bunny model unavailable.', err);
+  {
+    // Our own cel-shaded bunny (an homage to the graphics test bunny), with materials of its own
+    // so a clipping plane can reveal it from the bottom up.
+    const bFill = fill.clone();
+    bFill.clippingPlanes = [clip];
+    bFill.side = THREE.DoubleSide; // the cut edge shows fur inside, not the black ink shell
+    const bInk = ink.clone();
+    bInk.clippingPlanes = [clip];
+    const S = 1.4;
+    const kind = bunnyKind(T_WORLD / S);
+    const group = bake(kind, { fur: 0xece4d6 }, bFill, bInk);
+    group.scale.setScalar(S);
+    group.position.copy(BUNNY_AT);
+    group.rotation.y = -0.35; // head turned a little toward the viewer
+    scene.add(group);
+    group.updateMatrixWorld();
+    // Stream targets: points on its surface, lowest first, so the reveal climbs with each arrival.
+    const pos = (group.children[0] as THREE.Mesh).geometry.attributes.position;
+    const targets: THREE.Vector3[] = [];
+    for (let i = 0; i < NB; i++) {
+      const v = Math.floor(((i + 0.5) / NB) * pos.count);
+      targets.push(new THREE.Vector3().fromBufferAttribute(pos, v).applyMatrix4(group.matrixWorld));
     }
+    targets.sort((a, b) => a.y - b.y);
+    bunny = { group, targets, bottom: BUNNY_AT.y - 0.01, top: BUNNY_AT.y + 0.5 * S + 0.02 };
   }
   let reveal = 0; // 0..1 of the bunny shown
   const setReveal = (r: number) => {

@@ -482,10 +482,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     const hubCanvas = flora.querySelector<HTMLCanvasElement>('.d-kanban .d-canvas');
     if (hubCanvas && canRun3D()) {
       import('../scenes/hub').then(async ({ startHub }) => {
-        const hub = await startHub(hubCanvas, {
-          reducedMotion: params.get('motion') === 'reduce',
-          bunnyUrl: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/models/bunny.bin`,
-        });
+        const hub = await startHub(hubCanvas, { reducedMotion: params.get('motion') === 'reduce' });
         hubCanvas.parentElement!.classList.add('live');
         const product = panels.findIndex((p) => p.contains(hubCanvas));
         onChapter = (i) => hub.setActive(i === product);
