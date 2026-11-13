@@ -18,6 +18,7 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
     <div class="stage-wrap" aria-hidden="true">
       <canvas class="stage"></canvas>
+      <canvas class="wire"></canvas>
     </div>
 
     <section class="chapter intro" data-chapter>
@@ -159,7 +160,14 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
     height: 100vh;
     height: 100svh;
     margin-bottom: 0;
-    /* Dusk / cinematic palette (KEV-416): near-black warm sky behind the pile. */
+    background: none;
+  }
+  /* Dusk / cinematic palette (KEV-416): near-black warm sky behind the pile. Its own layer so
+     MIN can fade it out (KEV-417). */
+  .story[data-scene='pile'] .stage-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 0;
     background: linear-gradient(180deg, #0e0e11 0%, #1c1a2b 100%);
   }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
@@ -271,8 +279,13 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   /* KEV-417 MIN mode. Hero: no ball pit (the wireframe rows land in step 3), plain name card.
      Chapters: plain stacked sections, no pinning, colour fades or blurred photos. */
   .fp-title { display: none; }
-  .stage-wrap { transition: opacity 0.6s ease; }
-  :global(html[data-mode='min']) .stage-wrap { opacity: 0; }
+  /* Hero layers: dusk, ball pit, outline rows. MAX → MIN fades softly (the transition lives on
+     the MIN state); MIN → MAX snaps instantly (no transition on the MAX state). */
+  .stage-wrap canvas { position: absolute; inset: 0; }
+  .wire { width: 100%; height: 100%; display: block; opacity: 0; }
+  :global(html[data-mode='min']) .stage-wrap::before,
+  :global(html[data-mode='min']) .stage { opacity: 0; transition: opacity 0.6s ease; }
+  :global(html[data-mode='min']) .wire:global(.ready) { opacity: 1; transition: opacity 0.6s ease; }
   :global(html[data-mode='min']) .story .intro { cursor: auto; }
   :global(html[data-mode='min']) .story .intro .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
   :global(html[data-mode='min']) .story .intro h1 { color: var(--ink); }
@@ -306,7 +319,16 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
 <script>
   // Load the 3D scene only after the page and its text have finished loading.
   const story = document.getElementById('story') as HTMLElement;
-  const canvas = story.querySelector('canvas') as HTMLCanvasElement;
+  const root = document.documentElement;
+  const isMin = () => root.dataset.mode === 'min';
+  // Each start gets a fresh canvas: a WebGL context can't be cleanly reused after dispose.
+  const freshCanvas = (sel: string) => {
+    const old = story.querySelector(sel) as HTMLCanvasElement;
+    const c = old.cloneNode() as HTMLCanvasElement;
+    c.classList.remove('ready');
+    old.replaceWith(c);
+    return c;
+  };
 
   // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode.
   const params = new URLSearchParams(location.search);
@@ -322,21 +344,57 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
     }
   }
 
-  async function boot() {
-    if (!canRun3D()) {
-      document.documentElement.classList.add('no-3d');
-      return;
-    }
+  // KEV-417: MAX runs the ball pit, MIN the outline rows; only one is alive at a time (apart
+  // from the 0.6 s fade into MIN). `gen` cancels a start that finishes after the mode changed.
+  let stopPile: (() => void) | null = null;
+  let stopWire: (() => void) | null = null;
+  let gen = 0;
+  let fadeTimer = 0;
+
+  async function startPile(my: number) {
     try {
       const { startHero } = await import('../scenes/runtime');
+      if (my !== gen) return;
       // Dev/test switches: ?scene=bike compares scenes, ?sky=golden tries the pink→orange gradient.
       const scene = params.get('scene') || story.dataset.scene || 'bike';
       story.dataset.scene = scene;
       if (params.has('gallery')) story.dataset.gallery = '1';
-      await startHero({ canvas, story, sceneName: scene, reduceMotion: params.get('motion') === 'reduce' });
+      const stop = await startHero({ canvas: freshCanvas('canvas.stage'), story, sceneName: scene, reduceMotion: params.get('motion') === 'reduce' });
+      if (my !== gen) stop();
+      else stopPile = stop;
     } catch (err) {
       console.warn('3D hero unavailable, showing text only.', err);
-      document.documentElement.classList.add('no-3d');
+      root.classList.add('no-3d');
+    }
+  }
+
+  async function startWire(my: number) {
+    try {
+      const m = await import('../scenes/wire');
+      if (my !== gen) return;
+      const reducedMotion = params.get('motion') === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      stopWire = m.startWire(freshCanvas('canvas.wire'), { reducedMotion });
+    } catch (err) {
+      console.warn('Wireframe hero unavailable.', err);
+    }
+  }
+
+  function showMode() {
+    if (!canRun3D()) {
+      root.classList.add('no-3d');
+      return;
+    }
+    const my = ++gen;
+    clearTimeout(fadeTimer);
+    if (isMin()) {
+      // MAX → MIN: outlines fade in over the pit, then the pit stops.
+      startWire(my);
+      fadeTimer = window.setTimeout(() => { stopPile?.(); stopPile = null; }, 650);
+    } else {
+      // MIN → MAX: instant. Outlines go, and the pit restarts empty and fills.
+      stopWire?.(); stopWire = null;
+      stopPile?.(); stopPile = null;
+      startPile(my);
     }
   }
 
@@ -404,15 +462,10 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
 
   const idle = (cb: () => void) =>
     'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200);
-  // KEV-417: the ball pit starts only in MAX. Switching to MAX later starts it from empty.
-  // (Stopping it on MAX → MIN and the wireframe rows come in step 3; until then it just fades out.)
-  let booted = false;
-  const bootMax = () => {
-    if (booted || document.documentElement.dataset.mode === 'min') return;
-    booted = true;
-    boot();
+  const boot = () => {
+    showMode();
+    addEventListener('modechange', showMode);
   };
-  addEventListener('modechange', bootMax);
-  if (document.readyState === 'complete') idle(bootMax);
-  else addEventListener('load', () => idle(bootMax), { once: true });
+  if (document.readyState === 'complete') idle(boot);
+  else addEventListener('load', () => idle(boot), { once: true });
 </script>

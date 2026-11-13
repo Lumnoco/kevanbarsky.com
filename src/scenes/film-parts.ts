@@ -2,7 +2,7 @@
 // "-style" gear of our own, built from primitives like the rest of the pile. No brand marks.
 // Each stands upright on y = 0-ish; +z faces the viewer.
 import * as THREE from 'three';
-import { BLACK, CORAL, MUSTARD, STEEL, STEEL_DARK, TEAL, builder, type Kind } from './pile';
+import { BLACK, CORAL, MUSTARD, STEEL, STEEL_DARK, TEAL, builder, type Kind } from './pile-parts';
 
 const GLASS = 0x3d6fb8;
 const DARK = 0x1e1f25;
