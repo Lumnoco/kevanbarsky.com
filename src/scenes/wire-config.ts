@@ -67,5 +67,5 @@ export const WIRE_DEFAULTS: WireConfig = {
     terminal: [-90, 0, 0],
     'vr headset': [-90, 0, 0],
   },
-  dip: { radius: 340, scale: 0.14, pull: 14, tilt: 18, spring: 90, damp: 11 },
+  dip: { radius: 440, scale: 0, pull: 0, tilt: 29, spring: 300, damp: 27.5 },
 };
