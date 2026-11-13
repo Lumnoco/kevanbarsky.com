@@ -1,36 +1,47 @@
-// MIN-mode hero (KEV-417): the pile's objects drawn like a CAD plan view from straight above: each one resting in its
-// natural pose, hidden lines removed. They sit in rows tilted 45°
-// that drift slowly in alternating directions. No physics, no lighting: flat fills and lines.
-// The objects come from pile-parts.ts, so the two modes always show the same things.
+// MIN-mode hero (KEV-417): the pile's objects drawn like a CAD plan, hidden lines removed, in
+// rows tilted 45° that drift slowly in alternating directions. No physics, no lighting: flat
+// fills and lines. The objects come from pile-parts.ts, so both modes show the same things.
+// Settings live in wire-config.ts; /dev/wire tunes them live through `update`.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PILE_KINDS } from './pile-parts';
+import { WIRE_DEFAULTS, type WireConfig } from './wire-config';
 
 export interface WireOptions {
   reducedMotion: boolean;
+  config?: WireConfig;
 }
 
 const STRENGTH = 0.38; // line colour: this far from the background toward the ink, so it stays faint
-const SPEED = 14; // px per second along a row
 const LINE_PX = 1.1; // silhouette thickness on screen
-// Top-down plan view: each object's top faces the viewer.
-const ISO = new THREE.Euler(Math.PI / 2, 0, 0, 'XYZ');
 const ROW = new THREE.Vector2(Math.SQRT1_2, Math.SQRT1_2); // along a row: up and to the right
 const ACROSS = new THREE.Vector2(-Math.SQRT1_2, Math.SQRT1_2);
+const DEG = Math.PI / 180;
 
+type Make = (typeof PILE_KINDS)[number];
 interface Drawing {
+  name: string;
   fill: THREE.BufferGeometry; // solid body in the background colour: hides lines behind it
   shell: THREE.BufferGeometry; // slightly fatter body, back faces only: the silhouette
   edges: THREE.BufferGeometry; // creases: box corners, rims, seams
 }
 
+/** Every object's name, in pile order (for the dev panel). */
+export const wireNames = () => PILE_KINDS.map((make) => {
+  const k = make(0);
+  k.parts.forEach((p) => { p.geo.dispose(); p.shell?.dispose(); });
+  return k.name;
+});
+
 /** Builds one object's drawing, centred, with its bounding sphere scaled to `size` px. */
-function drawing(make: (t: number) => ReturnType<(typeof PILE_KINDS)[number]>, size: number): Drawing {
+function drawing(make: Make, size: number): Drawing {
   // Measure first, so the silhouette can be a fixed thickness in pixels whatever the object's size.
-  const probe = mergeGeometries(make(0).parts.map((p) => p.geo.clone().applyMatrix4(p.matrix).deleteAttribute('uv').deleteAttribute('normal')))!;
+  const probeKind = make(0);
+  const probe = mergeGeometries(probeKind.parts.map((p) => p.geo.clone().applyMatrix4(p.matrix).deleteAttribute('uv').deleteAttribute('normal')))!;
   probe.computeBoundingSphere();
   const { center, radius } = probe.boundingSphere!;
   probe.dispose();
+  probeKind.parts.forEach((p) => { p.geo.dispose(); p.shell?.dispose(); });
   const k = size / radius;
 
   const kind = make(LINE_PX / k);
@@ -46,19 +57,19 @@ function drawing(make: (t: number) => ReturnType<(typeof PILE_KINDS)[number]>, s
   const shell = merge(parts.map((p) => (p.shell ?? p.geo).clone().applyMatrix4(p.matrix)));
   const edges = merge(parts.map((p) => new THREE.EdgesGeometry(p.geo, 25).applyMatrix4(p.matrix)));
   kind.parts.forEach((p) => { p.geo.dispose(); p.shell?.dispose(); });
-  return { fill, shell, edges };
+  return { name: kind.name, fill, shell, edges };
 }
 
-export function startWire(canvas: HTMLCanvasElement, { reducedMotion }: WireOptions) {
+export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = WIRE_DEFAULTS }: WireOptions) {
   const mobile = matchMedia('(max-width: 760px)').matches;
-  const CELL = mobile ? 76 : 104; // px between objects, along and across rows
+  let cfg = config;
+  const cell = () => (mobile ? cfg.cellMobile : cfg.cell);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -4000, 4000);
 
-  const drawings = PILE_KINDS.map((make) => drawing(make, CELL * 0.44));
   const paper = new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const outline = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
   const line = new THREE.LineBasicMaterial();
@@ -75,37 +86,67 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion }: WireOpti
     requestRender();
   };
 
+  // Drawings depend only on size; rebuilt when it changes.
+  let drawings: Drawing[] = [];
+  let builtSize = -1;
+  function buildDrawings() {
+    const size = cell() * cfg.size;
+    if (size === builtSize) return;
+    drawings.forEach((d) => { d.fill.dispose(); d.shell.dispose(); d.edges.dispose(); });
+    drawings = PILE_KINDS.map((make) => drawing(make, size));
+    builtSize = size;
+  }
+  /** The repeating sequence: `order` first, then anything it leaves out, minus `hidden`. */
+  function sequence() {
+    const byName = new Map(drawings.map((d) => [d.name, d]));
+    const names = [...cfg.order.filter((n) => byName.has(n)), ...drawings.map((d) => d.name).filter((n) => !cfg.order.includes(n))];
+    return names.filter((n) => !cfg.hidden.includes(n)).map((n) => byName.get(n)!);
+  }
+
   let rows: { y: number; dir: number; offset: number; items: THREE.Group[] }[] = [];
   let length = 0; // row length in px; items wrap around it
+  let W = 0;
+  let H = 0;
 
-  function layout(w: number, h: number) {
+  function layout() {
     scene.clear();
+    rows = [];
+    buildDrawings();
+    const seq = sequence();
+    if (!seq.length) return;
+    const C = cell();
     // Rows run diagonally, so together they have to cover the screen's diagonal both ways.
-    const span = Math.hypot(w, h) + CELL * 2;
-    const perRow = Math.ceil(span / CELL);
-    const rowCount = Math.ceil(span / CELL);
-    length = perRow * CELL;
+    const span = Math.hypot(W, H) + C * 2;
+    const perRow = Math.ceil(span / C);
+    const rowCount = Math.ceil(span / C);
+    length = perRow * C;
+    const view = new THREE.Euler(cfg.view * DEG, 0, 0);
     rows = Array.from({ length: rowCount }, (_, r) => {
       const items = Array.from({ length: perRow }, (_, i) => {
         // Shift each row's sequence so the same object doesn't line up down the columns.
-        const d = drawings[(i + r * 7) % drawings.length];
-        const g = new THREE.Group();
-        g.add(new THREE.Mesh(d.shell, outline), new THREE.Mesh(d.fill, paper), new THREE.LineSegments(d.edges, line));
-        g.rotation.copy(ISO);
+        const d = seq[(((i + r * cfg.rowShift) % seq.length) + seq.length) % seq.length];
+        const [pitch, roll, yaw] = cfg.poses[d.name] ?? [0, 0, 0];
+        const body = new THREE.Group();
+        body.rotation.set(pitch * DEG, yaw * DEG, roll * DEG, 'YXZ');
+        body.add(new THREE.Mesh(d.shell, outline), new THREE.Mesh(d.fill, paper), new THREE.LineSegments(d.edges, line));
+        const g = new THREE.Group(); // the view angle, shared by every object
+        g.rotation.copy(view);
+        g.add(body);
         scene.add(g);
         return g;
       });
-      return { y: (r - (rowCount - 1) / 2) * CELL, dir: r % 2 ? 1 : -1, offset: (r * CELL) / 3, items };
+      return { y: (r - (rowCount - 1) / 2) * C, dir: r % 2 ? 1 : -1, offset: (r * C) / 3, items };
     });
     place(0);
   }
 
   const p = new THREE.Vector2();
   function place(dt: number) {
+    const C = cell();
     for (const row of rows) {
-      row.offset = (row.offset + row.dir * SPEED * dt + length) % length;
+      row.offset = (row.offset + row.dir * cfg.speed * dt + length) % length;
       row.items.forEach((g, i) => {
-        const x = ((i * CELL + row.offset) % length) - length / 2;
+        const x = ((i * C + row.offset) % length) - length / 2;
         p.copy(ROW).multiplyScalar(x).addScaledVector(ACROSS, row.y);
         // Lower on screen = nearer the viewer, so overlapping drawings stack the right way.
         g.position.set(p.x, p.y, -p.y);
@@ -114,12 +155,12 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion }: WireOpti
   }
 
   function resize() {
-    const w = canvas.clientWidth || innerWidth;
-    const h = canvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false);
-    Object.assign(camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+    W = canvas.clientWidth || innerWidth;
+    H = canvas.clientHeight || innerHeight;
+    renderer.setSize(W, H, false);
+    Object.assign(camera, { left: -W / 2, right: W / 2, top: H / 2, bottom: -H / 2 });
     camera.updateProjectionMatrix();
-    layout(w, h);
+    layout();
     requestRender();
   }
 
@@ -158,7 +199,7 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion }: WireOpti
   setRunning(true);
   canvas.classList.add('ready');
 
-  return () => {
+  const stop = () => {
     cancelAnimationFrame(raf);
     io.disconnect();
     document.removeEventListener('visibilitychange', onVis);
@@ -168,4 +209,12 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion }: WireOpti
     [paper, outline, line].forEach((m) => m.dispose());
     renderer.dispose();
   };
+  /** Apply new settings live (dev panel). Speed alone doesn't need a new layout. */
+  const update = (next: WireConfig) => {
+    const onlySpeed = JSON.stringify({ ...next, speed: 0 }) === JSON.stringify({ ...cfg, speed: 0 });
+    cfg = next;
+    if (!onlySpeed) layout();
+    requestRender();
+  };
+  return Object.assign(stop, { update, setInk });
 }
