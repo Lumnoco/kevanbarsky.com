@@ -5,11 +5,11 @@ import { site } from '../data/site';
 // KEV-416 landing page: the hero pile, then three pinned chapters (Flora-style). Each has a
 // Dusk colour, a blurred close-up of one pile object behind it, a diorama and one CTA.
 const floraChapters = [
-  { word: 'At Miris', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb', img: 'product', diorama: 'kanban',
-    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers: sales tooling like miris.com/vs, ~40 end-to-end tests automated with Claude Code, and the first beta docs.', cta: { label: 'Work at Miris', href: '/projects/#miris' } },
-  { word: 'Before Miris', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'knoll',
-    caption: 'I came up through imaging: TV at KPBS, rocket engine tests, helicopter news, 3D capture rigs at Illuscio, and 17 granted US patents.', cta: { label: 'Resume', href: '/resume/' } },
-  { word: 'Projects', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
+  { word: 'Technology development', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb', img: 'product', diorama: 'kanban',
+    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: 'Work at Miris', href: '/projects/#miris' } },
+  { word: 'Film production', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'knoll',
+    caption: 'I came up behind the camera: TV production at KPBS, high-speed footage of rocket engine tests at Vector Launch, live news from helicopters, and a plasma light for cinema at Hive.', cta: { label: 'Resume', href: '/resume/' } },
+  { word: 'Personal projects', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
     caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls.', cta: { label: 'All projects', href: '/projects/' } },
 ];
 const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as const;
@@ -209,7 +209,7 @@ const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as c
   .flora-list li + li { margin-top: clamp(16px, 8vh, 96px); }
   .flora-list button {
     all: unset; cursor: pointer; display: block;
-    font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap;
+    font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance;
     color: #eee; opacity: 0.4; transition: opacity 0.4s ease, color 0.4s ease;
   }
   .flora-list button:hover { opacity: 0.7; }
@@ -246,8 +246,8 @@ const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as c
   @media (max-width: 760px) {
     /* Phones: the words sit in a short stack above the panel. */
     .flora-grid { grid-template-columns: 1fr; gap: 20px; padding: 72px 20px 0; }
-    .flora-list button { font-size: 2.2rem; }
-    .flora-list li + li { margin-top: 18px; }
+    .flora-list button { font-size: 1.9rem; }
+    .flora-list li + li { margin-top: 12px; }
     /* Viewport runs edge to edge on phones. */
     .diorama { margin-inline: -20px; aspect-ratio: 5 / 3.6; max-height: none; border-radius: 0; border-inline: 0; }
     .diorama svg { width: 86%; }
@@ -257,8 +257,9 @@ const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as c
     .fbg img { width: 150vw; right: -55vw; top: 62%; }
   }
   @media (max-width: 760px) and (max-height: 720px) {
-    .flora-list button { font-size: 1.8rem; }
-    .flora-list li + li { margin-top: 10px; }
+    .flora-list button { font-size: 1.5rem; }
+    .flora-list li + li { margin-top: 6px; }
+    .diorama { aspect-ratio: 5 / 3; }
   }
   @media (prefers-reduced-motion: reduce) {
     .fbg, .fbg img, .fp, .flora-list button { transition: none; }
