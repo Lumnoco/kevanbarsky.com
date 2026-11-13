@@ -7,12 +7,12 @@ import { site } from '../data/site';
 const floraChapters = [
   { word: 'Technology development', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb', img: 'product', diorama: 'kanban',
     caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: 'Work at Miris', href: '/projects/#miris' } },
-  { word: 'Film production', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'knoll',
+  { word: 'Film production', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'film',
     caption: 'I came up behind the camera: TV production at KPBS, high-speed footage of rocket engine tests at Vector Launch, live news from helicopters, and a plasma light for cinema at Hive.', cta: { label: 'Resume', href: '/resume/' } },
   { word: 'Personal projects', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
     caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls.', cta: { label: 'All projects', href: '/projects/' } },
 ];
-const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as const;
+const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll: 'Knolling flat-lay' } as const;
 ---
 <Base>
   <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
@@ -58,7 +58,8 @@ const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as c
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
                     </svg>
                   )}
-                  {c.diorama === 'knoll' && (
+                  {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a high-speed camera in a blast box, a studio TV camera on its pedestal, a helicopter gimbal camera ball, a plasma light, a cinema camera and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
+                  {(c.diorama === 'knoll' || c.diorama === 'film') && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
                     </svg>
@@ -318,11 +319,11 @@ const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as c
     const bgs = [...flora.querySelectorAll<HTMLElement>('.fbg')];
     const n = words.length;
     let active = -1;
-    let onChapter: ((i: number) => void) | null = null;
+    const onChapter: ((i: number) => void)[] = [];
     const set = (i: number) => {
       if (i === active) return;
       active = i;
-      onChapter?.(i);
+      onChapter.forEach((f) => f(i));
       [words, panels, bgs].forEach((list) => list.forEach((el, k) => el.classList.toggle('on', k === i)));
       words.forEach((w, k) => w.setAttribute('aria-current', String(k === i)));
     };
@@ -339,17 +340,21 @@ const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as c
       const top = flora.getBoundingClientRect().top + scrollY + ((i + 0.5) / n) * range();
       scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }));
-    // Miris diorama: the PM as the hub, a live 3D scene in place of the placeholder drawing.
-    const hubCanvas = flora.querySelector<HTMLCanvasElement>('.d-kanban .d-canvas');
-    if (hubCanvas && canRun3D()) {
-      import('../scenes/hub').then(async ({ startHub }) => {
-        const hub = await startHub(hubCanvas, { reducedMotion: params.get('motion') === 'reduce' });
-        hubCanvas.parentElement!.classList.add('live');
-        const product = panels.findIndex((p) => p.contains(hubCanvas));
-        onChapter = (i) => hub.setActive(i === product);
-        onChapter(active);
-      }).catch((err) => console.warn('Hub diorama unavailable.', err));
-    }
+    // Live 3D dioramas in place of the placeholder drawings. Each animates only while its chapter is the active one.
+    const live = (sel: string, load: () => Promise<(c: HTMLCanvasElement, o: { reducedMotion: boolean }) => Promise<{ setActive(on: boolean): void }>>) => {
+      const cv = flora.querySelector<HTMLCanvasElement>(sel);
+      if (!cv || !canRun3D()) return;
+      load().then(async (start) => {
+        const d = await start(cv, { reducedMotion: params.get('motion') === 'reduce' });
+        cv.parentElement!.classList.add('live');
+        const mine = panels.findIndex((p) => p.contains(cv));
+        const f = (i: number) => d.setActive(i === mine);
+        onChapter.push(f);
+        f(active);
+      }).catch((err) => console.warn(`Diorama ${sel} unavailable.`, err));
+    };
+    live('.d-kanban .d-canvas', () => import('../scenes/hub').then((m) => m.startHub)); // the PM as the hub
+    live('.d-film .d-canvas', () => import('../scenes/film').then((m) => m.startFilm)); // knolled camera gear
   }
 
   const idle = (cb: () => void) =>
