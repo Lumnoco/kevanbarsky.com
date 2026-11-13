@@ -51,14 +51,14 @@ function drawing(make: (t: number) => ReturnType<(typeof PILE_KINDS)[number]>, s
 
 export function startWire(canvas: HTMLCanvasElement, { reducedMotion }: WireOptions) {
   const mobile = matchMedia('(max-width: 760px)').matches;
-  const CELL = mobile ? 104 : 148; // px between objects, along and across rows
+  const CELL = mobile ? 76 : 104; // px between objects, along and across rows
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
 
-  const drawings = PILE_KINDS.map((make) => drawing(make, CELL * 0.34));
+  const drawings = PILE_KINDS.map((make) => drawing(make, CELL * 0.44));
   const paper = new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const outline = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
   const line = new THREE.LineBasicMaterial();
