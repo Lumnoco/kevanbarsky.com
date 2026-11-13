@@ -35,7 +35,7 @@ const LIFT = 0.12 * BS; // board thickness: its top sits this far above the desk
 const W = (x: number, y: number, z: number) => new THREE.Vector3(x * BS, LIFT + y * BS, z * BS);
 
 // Desk walls (world units) keep the chaos in frame.
-const DESK = { halfW: 3.1, z0: -2.15, z1: 1.9 };
+const DESK = { halfW: 3.7, z0: -2.1, z1: 2.4 };
 
 const HOP = 0.5; // seconds in the air on the hop home
 const LAND = 0.5; // seconds of springy bounce after landing
@@ -211,27 +211,23 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
     add(marker, OS * BS, p.x, p.z, { cap }, LIFT + TRAY_TOP * BS);
   });
 
-  // The team's tools round the board (world units), each turned a little toward the middle.
-  const RX = 2.4, RZ = 1.55;
-  const stations: { make: (t: number) => Kind; scale: number; deg: number; choose: Record<string, number> }[] = [
-    { make: terminal, scale: 0.95, deg: 160, choose: { shell: 0xb9bcc4 } }, // engineering
-    { make: clipboard, scale: 0.95, deg: 118, choose: { board: 0xb07a45 } }, // QA
-    { make: docsBooklet, scale: 0.95, deg: 62, choose: { cover: BLUE } }, // docs
-    { make: splitMonitor, scale: 0.95, deg: 20, choose: {} }, // sales demo
-    { make: phone, scale: 1.35, deg: -22, choose: { body: BLACK } },
-    { make: vrHeadset, scale: 0.95, deg: -158, choose: { shell: 0xefe6d8, strap: 0x45474f } },
+  // The team's tools in two columns either side of the board (world units): tall pieces at the
+  // back of each column, flat ones at the front, so nothing hides behind the board or each other.
+  const stations: { make: (t: number) => Kind; scale: number; x: number; z: number; yaw: number; choose: Record<string, number> }[] = [
+    { make: terminal, scale: 1.4, x: -2.55, z: -1.05, yaw: 0.3, choose: { shell: 0xb9bcc4 } }, // engineering
+    { make: vrHeadset, scale: 1.3, x: -2.5, z: 0.15, yaw: 0.9, choose: { shell: 0xefe6d8, strap: 0x45474f } },
+    { make: clipboard, scale: 1.4, x: -2.5, z: 1.4, yaw: 0.15, choose: { board: 0xb07a45 } }, // QA
+    { make: splitMonitor, scale: 1.4, x: 2.55, z: -1.05, yaw: -0.3, choose: {} }, // sales demo
+    { make: docsBooklet, scale: 1.4, x: 2.5, z: 0.1, yaw: -0.15, choose: { cover: BLUE } }, // docs
+    { make: phone, scale: 1.9, x: 2.45, z: 1.4, yaw: -0.25, choose: { body: BLACK } },
   ];
-  for (const s of stations) {
-    const a = THREE.MathUtils.degToRad(s.deg);
-    const x = RX * Math.cos(a), z = -RZ * Math.sin(a);
-    add(s.make, s.scale, x, z, s.choose, 0, -0.18 * x);
-  }
+  for (const s of stations) add(s.make, s.scale, s.x, s.z, s.choose, 0, s.yaw);
 
   // ---- camera: a three-quarter view from the front, fitted to the panel
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-  const look = new THREE.Vector3(0, 0, -0.1);
+  const look = new THREE.Vector3(0, 0, 0.1);
   const dir = new THREE.Vector3(0, Math.sin(0.9), Math.cos(0.9));
-  const corners = [-2.95, 2.95].flatMap((x) => [0, 0.6].flatMap((y) => [-1.95, 1.0].map((z) => new THREE.Vector3(x, y, z))));
+  const corners = [-3.25, 3.25].flatMap((x) => [0, 0.9].flatMap((y) => [-1.55, 1.9].map((z) => new THREE.Vector3(x, y, z))));
   const ndc = new THREE.Vector3();
   function fit() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
@@ -298,7 +294,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
       o.mode = 'wait';
       o.body.setEnabled(true); // a replay can start while pieces are still waiting (disabled)
       o.body.setBodyType(DYN, false);
-      o.body.setTranslation({ x: rand(-2.6, 2.6), y: rand(4.5, 7), z: rand(-1.7, 1.4) }, false);
+      o.body.setTranslation({ x: rand(-3.1, 3.1), y: rand(4.5, 7), z: rand(-1.5, 1.6) }, false);
       o.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3))), false);
       o.body.setLinvel({ x: rand(-2.5, 2.5), y: -rand(1, 4), z: rand(-1.5, 1.5) }, false);
       o.body.setAngvel({ x: rand(-12, 12), y: rand(-12, 12), z: rand(-12, 12) }, false);
