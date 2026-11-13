@@ -7,6 +7,10 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
 
 export const INK = 0x1b1b24;
+// One shared physics start-up: the hero pile and the kanban diorama both load Rapier, and two
+// overlapping init() calls can leave one world pointing at a discarded copy of the engine.
+let rapierReady: Promise<void> | null = null;
+export const initRapier = () => (rapierReady ??= RAPIER.init());
 /** Dev review aid: ?gallery lays out one of each object in a still grid instead of the pile. */
 const GALLERY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gallery');
 
@@ -392,7 +396,7 @@ interface Obj {
 }
 
 export default async function createPile({ mobile, reducedMotion }: SceneOptions): Promise<HeroScene> {
-  await RAPIER.init();
+  await initRapier();
 
   // Objects scale with the box; on phones the box is narrow, so each object reads big.
   const S = mobile ? 2.0 : 1.85;

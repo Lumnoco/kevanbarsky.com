@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  BLACK, BLUE, CORAL, INK, MUSTARD, TEAL, builder, indexCard, marker, stickyNote, toonRamp, type Kind,
+  BLACK, BLUE, CORAL, INK, MUSTARD, TEAL, builder, initRapier, indexCard, marker, stickyNote, toonRamp, type Kind,
 } from './pile';
 
 const OS = 1.3; // object scale on the board
@@ -85,7 +85,10 @@ function board(t: number): Kind {
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 /** Ease with a small overshoot: the piece snaps into its slot. */
-const snap = (u: number) => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2; };
+const HOP = 0.5; // seconds in the air on the hop home
+const LAND = 0.5; // seconds of springy bounce after landing in the slot
+/** Height above the slot after landing: a bounce, then a smaller one. */
+const landBounce = (s: number) => (s < 0.58 ? 0.2 * Math.sin((Math.PI * s) / 0.58) : 0.07 * Math.sin((Math.PI * (s - 0.58)) / 0.42));
 
 export interface Kanban {
   /** The chapter is (or isn't) the active one. Becoming active replays the drop. */
@@ -94,7 +97,7 @@ export interface Kanban {
 }
 
 export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMotion?: boolean } = {}): Promise<Kanban> {
-  await RAPIER.init();
+  await initRapier();
   const reducedMotion = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 
@@ -119,7 +122,7 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
   world.timestep = STEP;
   const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   const solid = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
-    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.7), ground);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.7).setRestitution(0.6), ground);
   const cz = (BOARD.z0 + BOARD.z1) / 2, hz = (BOARD.z1 - BOARD.z0) / 2;
   solid(BOARD.halfW + 1, 0.5, hz + 1, 0, -0.5, cz);
   solid(1.75, TRAY_TOP / 2, 0.25, 0, TRAY_TOP / 2, TRAY_Z);
@@ -158,7 +161,7 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
       const desc = c.kind === 'box'
         ? RAPIER.ColliderDesc.cuboid(c.half[0] * OS, c.half[1] * OS, c.half[2] * OS)
         : RAPIER.ColliderDesc.cylinder(c.halfH * OS, c.r * OS).setRotation(c.axis === 'x' ? xAxis : c.axis === 'z' ? zAxis : new THREE.Quaternion());
-      world.createCollider(desc.setTranslation(c.pos[0] * OS, c.pos[1] * OS, c.pos[2] * OS).setFriction(0.6).setRestitution(0.3), body);
+      world.createCollider(desc.setTranslation(c.pos[0] * OS, c.pos[1] * OS, c.pos[2] * OS).setFriction(0.6).setRestitution(0.6).setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max), body);
     }
     objs.push({
       group, body, home, homeQ: new THREE.Quaternion(), mode: 'home', startAt: 0,
@@ -219,14 +222,14 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
     }
   }
   function goFree(o: Obj) {
-    o.body.setBodyType(DYN, true);
     o.body.setEnabled(true);
+    o.body.setBodyType(DYN, true);
     o.mode = 'free';
   }
   function settleNow() {
     for (const o of objs) {
+      o.body.setEnabled(true); // Rapier can't change a disabled body's type
       o.body.setBodyType(KIN, false);
-      o.body.setEnabled(true);
       o.body.setTranslation(o.home, false);
       o.body.setRotation(o.homeQ, false);
       o.mode = 'home';
@@ -245,6 +248,7 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
       const o = objs[idx];
       o.startAt = n * 0.07 + rand(0, 0.04);
       o.mode = 'wait';
+      o.body.setEnabled(true); // a replay can start while pieces are still waiting (disabled)
       o.body.setBodyType(DYN, false);
       o.body.setTranslation({ x: rand(-1.7, 1.7), y: rand(4.5, 7), z: rand(-1.3, 1.1) }, false);
       o.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3))), false);
@@ -266,7 +270,7 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
       o.body.setBodyType(KIN, true);
       o.mode = 'tidy';
       o.t0 = clock + n * 0.09;
-      o.dur = 0.55 + Math.min(0.35, o.from.distanceTo(o.home) * 0.12);
+      o.dur = HOP + Math.min(0.2, o.from.distanceTo(o.home) * 0.06);
     });
   }
 
@@ -277,15 +281,24 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
     for (const o of objs) if (o.mode === 'wait' && clock >= o.startAt) goFree(o);
     for (const o of objs) {
       if (o.mode !== 'tidy') continue;
-      const u = Math.min(1, Math.max(0, (clock - o.t0) / o.dur));
-      if (u <= 0) continue;
-      const e = snap(u);
-      tp.lerpVectors(o.from, o.home, e);
-      tp.y = THREE.MathUtils.lerp(o.from.y, o.home.y, smooth(u)) + Math.sin(Math.PI * u) * 0.7;
-      tq.slerpQuaternions(o.fromQ, o.homeQ, smooth(u));
+      const t = clock - o.t0;
+      if (t <= 0) continue;
+      if (t < o.dur) {
+        // Hop: a jump up out of the heap that comes down square in the slot.
+        const u = t / o.dur;
+        tp.lerpVectors(o.from, o.home, smooth(u));
+        tp.y = THREE.MathUtils.lerp(o.from.y, o.home.y, u) + 4 * 0.9 * u * (1 - u);
+        tq.slerpQuaternions(o.fromQ, o.homeQ, smooth(Math.min(1, u * 1.25)));
+      } else {
+        // Landing: a couple of small springy bounces in place.
+        const s = Math.min(1, (t - o.dur) / LAND);
+        tp.copy(o.home);
+        tp.y += landBounce(s);
+        tq.copy(o.homeQ);
+        if (s >= 1) o.mode = 'home';
+      }
       o.body.setNextKinematicTranslation(tp);
       o.body.setNextKinematicRotation(tq);
-      if (u >= 1) o.mode = 'home';
     }
     world.step();
     // Pieces knocked off the board come back from above.
@@ -385,6 +398,7 @@ export async function startKanban(canvas: HTMLCanvasElement, opts: { reducedMoti
     (window as unknown as { __kanban: unknown }).__kanban = {
       advance(sec: number) { for (let i = 0; i < sec * 60; i++) step(); show(); renderer.render(scene, camera); return { phase, clock: +clock.toFixed(2) }; },
       drop() { drop(); },
+      heights() { return objs.map((o) => +o.body.translation().y.toFixed(3)); },
       poke(x: number, y: number) { poke({ clientX: x, clientY: y } as MouseEvent); },
     };
   }
