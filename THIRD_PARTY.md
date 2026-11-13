@@ -2,9 +2,9 @@
 
 | What | Version | License | Notes |
 | --- | --- | --- | --- |
-| [Astro](https://astro.build) | 7.4.2 | MIT | Site framework (build-time) |
+| [Astro](https://astro.build) | 7.4.12 | MIT | Site framework (build-time) |
 | [three.js](https://threejs.org) | 0.186.1 | MIT | 3D rendering, including the RoundedBoxGeometry, MeshSurfaceSampler, BufferGeometryUtils and RoomEnvironment add-ons |
-| [GSAP](https://gsap.com) | 3.15.0 | [GSAP Standard License](https://gsap.com/standard-license) | Free for all uses, but not an OSI open-source license. Only ScrollTrigger is used; easy to drop if a fully open-source stack matters |
+| [GSAP](https://gsap.com) | 3.15.1 | [GSAP Standard License](https://gsap.com/standard-license) | Free for all uses, but not an OSI open-source license. Only ScrollTrigger is used; easy to drop if a fully open-source stack matters |
 | [Lenis](https://github.com/darkroomengineering/lenis) | 1.3.27 | MIT | Smooth scrolling on the home page |
 | [Inter](https://rsms.me/inter/) via @fontsource-variable/inter | 5.3.0 | SIL OFL 1.1 | Self-hosted, no Google Fonts request |
 
