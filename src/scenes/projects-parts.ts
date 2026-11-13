@@ -77,47 +77,34 @@ const loop = (cx: number, cz: number, rx: number, rz: number, ix: number, iz: nu
   return s;
 };
 
-/** Fabric shears for cutting patterns, lying flat and slightly open, blades to the right. */
+/** Fabric shears for cutting patterns, lying flat and closed, blades to the right. */
 export function scissors(t: number): Kind {
   const b = builder(t);
-  const turn = (pts: Pt[], a: number): Pt[] => pts.map(([x, z]) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)]);
-  const blade: Pt[] = [[-0.07, -0.012], [0.02, 0.05], [0.32, 0.036], [0.68, 0.002]];
-  // Lower blade first (darker steel), then the upper one over it.
-  flat(b, t, poly(turn(blade.map(([x, z]) => [x, -z]), 0.06)), 0.012, 0.016, STEEL_DARK);
-  flat(b, t, poly(turn(blade, -0.06)), 0.03, 0.016, STEEL);
-  // Shanks and handle loops: a small round thumb loop and a long oval finger loop.
-  flat(b, t, poly([[-0.03, 0.0], [0.0, 0.03], [-0.2, 0.15], [-0.25, 0.1]]), 0.0, 0.05, 'handle');
-  flat(b, t, poly([[-0.03, 0.0], [0.0, -0.03], [-0.2, -0.16], [-0.25, -0.11]]), 0.0, 0.05, 'handle');
-  flat(b, t, loop(-0.31, 0.15, 0.09, 0.08, 0.058, 0.05), 0.0, 0.05, 'handle');
-  flat(b, t, loop(-0.36, -0.17, 0.16, 0.1, 0.12, 0.062), 0.0, 0.05, 'handle');
-  b.cyl(0.026, 0.02, 0, 0.055, 0, STEEL, 'y', true, 12); // pivot screw
-  b.cbox(0.75, 0.06, 0.12, 0.3, 0.03, 0);
-  b.cbox(0.36, 0.05, 0.56, -0.3, 0.025, 0);
+  // Two blades, broad at the pivot and tapering to one point; the lower one is darker so the seam shows.
+  const blade: Pt[] = [[-0.05, 0], [0.02, 0.058], [0.22, 0.05], [0.56, 0.004], [0.57, 0]];
+  flat(b, t, poly(blade.map(([x, z]) => [x, -z])), 0.012, 0.016, STEEL_DARK);
+  flat(b, t, poly(blade), 0.03, 0.016, STEEL);
+  // Short, thick shanks straight into the loops: a round thumb loop and a wider finger loop.
+  flat(b, t, poly([[-0.06, 0.0], [-0.02, 0.05], [-0.18, 0.08], [-0.19, 0.02]]), 0.0, 0.05, 'handle');
+  flat(b, t, poly([[-0.06, 0.0], [-0.02, -0.05], [-0.18, -0.09], [-0.19, -0.02]]), 0.0, 0.05, 'handle');
+  flat(b, t, loop(-0.25, 0.075, 0.078, 0.078, 0.045, 0.045), 0.0, 0.05, 'handle');
+  flat(b, t, loop(-0.28, -0.09, 0.105, 0.078, 0.068, 0.042), 0.0, 0.05, 'handle');
+  b.cyl(0.024, 0.02, 0, 0.055, 0, STEEL, 'y', true, 12); // pivot screw
+  b.cbox(0.62, 0.05, 0.12, 0.26, 0.025, 0);
+  b.cbox(0.34, 0.05, 0.34, -0.24, 0.025, -0.01);
   return { name: 'scissors', ...b, variants: { handle: [CORAL, BLACK, TEAL, MUSTARD] } };
 }
 
-/** The home-audio bridge: a powered studio monitor, a tweeter in its waveguide over a white woofer. */
+/** The home-audio bridge: a studio monitor kept simple, a tweeter over a white woofer. */
 export function speaker(t: number): Kind {
   const b = builder(t);
   const W = 0.44, H = 0.68, D = 0.4;
   const F = D / 2; // front face
   b.box(W, H, D, 0, H / 2, 0, 'body');
-  // Tweeter: a shallow round waveguide with the dome inside, and its fixing screws.
-  const ty = H - 0.17;
-  b.cyl(0.13, 0.02, 0, ty, F + 0.01, DARK, 'z');
-  b.cyl(0.095, 0.012, 0, ty, F + 0.022, 0x16171c, 'z', false);
-  b.cyl(0.035, 0.03, 0, ty, F + 0.02, 0x3a3d44, 'z', false); // dome
-  // Woofer: a thick black surround, the white cone, a grey dust cap and eight screws round the rim.
-  const wy = 0.25;
-  b.cyl(0.19, 0.03, 0, wy, F + 0.015, DARK, 'z');
-  b.cyl(0.155, 0.012, 0, wy, F + 0.033, 0x16171c, 'z', false);
-  b.cyl(0.135, 0.012, 0, wy, F + 0.038, 'cone', 'z', false);
-  b.cyl(0.055, 0.02, 0, wy, F + 0.04, 0xd5d8de, 'z', false); // dust cap
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    b.cyl(0.009, 0.008, Math.cos(a) * 0.172, wy + Math.sin(a) * 0.172, F + 0.032, STEEL_DARK, 'z', false, 8);
-  }
-  b.box(0.018, 0.018, 0.006, W / 2 - 0.045, 0.045, F + 0.003, 0xf4f3ef, false); // power light
+  b.cyl(0.11, 0.02, 0, H - 0.17, F + 0.01, DARK, 'z'); // tweeter
+  b.cyl(0.04, 0.012, 0, H - 0.17, F + 0.022, 0x3a3d44, 'z', false);
+  b.cyl(0.18, 0.03, 0, 0.25, F + 0.015, DARK, 'z'); // woofer surround
+  b.cyl(0.13, 0.012, 0, 0.25, F + 0.034, 'cone', 'z', false);
   b.cbox(W, H, D, 0, H / 2, 0);
   return { name: 'speaker', ...b, variants: { body: [BLACK, 0xefe6d8], cone: [0xf4f3ef, 0xf2b33d] } };
 }

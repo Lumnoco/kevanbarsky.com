@@ -52,7 +52,7 @@ const PROJECTS: DioramaDef = {
     add(bikeComputerFlat, 2.0, 1.85, BACK, { body: 0x2b2c34 }, y, -0.1);
     add(portafilter, 1.7, -2.15, FRONT, { handle: 0x9a6234 }, y);
     add(piBoard, 2.3, 0.15, FRONT, {}, y, 0.12);
-    add(scissors, 1.6, 1.75, FRONT, {}, y);
+    add(scissors, 1.8, 1.75, FRONT, {}, y);
   },
 };
 
