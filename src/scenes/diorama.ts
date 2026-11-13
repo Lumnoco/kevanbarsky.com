@@ -21,8 +21,9 @@ const LAND = 0.5; // seconds of springy bounce after landing
 /** Height above the slot after landing: a bounce, then a smaller one. */
 const landBounce = (s: number) => (s < 0.58 ? 0.2 * Math.sin((Math.PI * s) / 0.58) : 0.07 * Math.sin((Math.PI * (s - 0.58)) / 0.42));
 const smooth = (u: number) => u * u * (3 - 2 * u);
+const JIGGLE = 0.65; // seconds a MIN-mode tap wobbles a piece in place (KEV-417)
 
-type Mode = 'wait' | 'free' | 'tidy' | 'home';
+type Mode = 'wait' | 'free' | 'tidy' | 'home' | 'jiggle';
 interface Obj {
   group: THREE.Group;
   body: RAPIER.RigidBody;
@@ -34,6 +35,8 @@ interface Obj {
   fromQ: THREE.Quaternion;
   t0: number;
   dur: number;
+  /** Jiggle strength, 0..1 (MIN mode taps). */
+  amp: number;
 }
 
 /** One kind of object merged into a single fill mesh (vertex colours) and a single ink mesh. */
@@ -164,7 +167,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     }
     objs.push({
       group, body, home, homeQ: yawQ(yaw), mode: 'home', startAt: 0,
-      from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), t0: 0, dur: 0,
+      from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), t0: 0, dur: 0, amp: 0,
     });
   }
   def.build({
@@ -273,6 +276,8 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
 
   const tp = new THREE.Vector3();
   const tq = new THREE.Quaternion();
+  const wob = new THREE.Quaternion();
+  const wobE = new THREE.Euler();
   function step() {
     clock += STEP;
     for (const o of objs) if (o.mode === 'wait' && clock >= o.startAt) goFree(o);
@@ -292,6 +297,24 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
         tq.copy(o.homeQ);
         if (s >= 1) o.mode = 'home';
       }
+      o.body.setNextKinematicTranslation(tp);
+      o.body.setNextKinematicRotation(tq);
+    }
+    // MIN-mode taps: a small hop and wobble in place that dies away, no physics.
+    for (const o of objs) {
+      if (o.mode !== 'jiggle') continue;
+      const t = clock - o.t0;
+      if (t >= JIGGLE) {
+        o.body.setNextKinematicTranslation(o.home);
+        o.body.setNextKinematicRotation(o.homeQ);
+        o.mode = 'home';
+        continue;
+      }
+      const decay = (1 - t / JIGGLE) ** 2;
+      const s = Math.sin(t * 30) * decay * o.amp;
+      tp.copy(o.home);
+      tp.y += Math.abs(Math.sin(t * 15)) * 0.1 * o.amp * decay;
+      tq.copy(o.homeQ).multiply(wob.setFromEuler(wobE.set(s * 0.07, s * 0.14, -s * 0.07)));
       o.body.setNextKinematicTranslation(tp);
       o.body.setNextKinematicRotation(tq);
     }
@@ -322,7 +345,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
       phase = 'done';
     }
   }
-  const awake = () => phase !== 'done';
+  const awake = () => phase !== 'done' || objs.some((o) => o.mode === 'jiggle');
 
   // ---- poking: knock everything near the tap loose
   const ray = new THREE.Raycaster();
@@ -336,6 +359,22 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     if (!ray.ray.intersectPlane(plane, hit)) return;
     const reach = 1.3;
     let any = false;
+    // MIN mode (KEV-417): a tap just shakes the nearby pieces in place instead of knocking them loose.
+    if (document.documentElement.dataset.mode === 'min') {
+      if (reducedMotion) return;
+      for (const o of objs) {
+        if (o.mode !== 'home' && o.mode !== 'jiggle') continue;
+        const t = o.body.translation();
+        const d = Math.hypot(t.x - hit.x, t.z - hit.z);
+        if (d > reach * 1.4) continue;
+        o.mode = 'jiggle';
+        o.t0 = clock;
+        o.amp = 0.45 + 0.55 * (1 - d / (reach * 1.4));
+        any = true;
+      }
+      if (any) request();
+      return;
+    }
     for (const o of objs) {
       if (o.mode === 'wait') continue;
       const t = o.body.translation();

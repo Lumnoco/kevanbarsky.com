@@ -246,6 +246,9 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   .d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s ease; cursor: pointer; touch-action: pan-y; }
   .d-canvas.ready { opacity: 1; }
   .diorama.live svg, .diorama.live .d-label { display: none; }
+  /* A diorama with a live 3D version never flashes its placeholder sketch while loading; the
+     sketch shows only if the 3D can't run. */
+  .diorama:has(.d-canvas):not(.failed) svg, .diorama:has(.d-canvas):not(.failed) .d-label { display: none; }
   .diorama :global(.s-col) { fill: rgb(255 255 255 / 0.06); stroke: rgb(255 255 255 / 0.18); }
   .diorama :global(.s-card) { stroke: #000; stroke-width: 2.5; }
   .diorama :global(.k0) { fill: #ffe066; }
@@ -449,7 +452,8 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
     // Live 3D dioramas in place of the placeholder drawings. Each animates only while its chapter is the active one.
     const live = (sel: string, load: () => Promise<(c: HTMLCanvasElement, o: { reducedMotion: boolean }) => Promise<{ setActive(on: boolean): void }>>) => {
       const cv = flora.querySelector<HTMLCanvasElement>(sel);
-      if (!cv || !canRun3D()) return;
+      if (!cv) return;
+      if (!canRun3D()) { cv.parentElement!.classList.add('failed'); return; }
       load().then(async (start) => {
         const d = await start(cv, { reducedMotion: params.get('motion') === 'reduce' });
         cv.parentElement!.classList.add('live');
@@ -457,7 +461,10 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
         const f = (i: number) => d.setActive(i === mine);
         onChapter.push(f);
         f(active);
-      }).catch((err) => console.warn(`Diorama ${sel} unavailable.`, err));
+      }).catch((err) => {
+        cv.parentElement!.classList.add('failed');
+        console.warn(`Diorama ${sel} unavailable.`, err);
+      });
     };
     live('.d-kanban .d-canvas', () => import('../scenes/hub').then((m) => m.startHub)); // the PM as the hub
     live('.d-film .d-canvas', () => import('../scenes/film').then((m) => m.startFilm)); // knolled camera gear
