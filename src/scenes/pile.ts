@@ -66,6 +66,15 @@ export function builder(t: number) {
         color,
       });
     },
+    /** A box turned by `rot` (for diagonal strokes like a checkmark). */
+    boxR(w: number, h: number, d: number, x: number, y: number, z: number, rot: THREE.Euler, color: Color, outline = false) {
+      parts.push({
+        geo: new THREE.BoxGeometry(w, h, d),
+        shell: outline ? new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t) : null,
+        matrix: place(x, y, z, rot),
+        color,
+      });
+    },
     /** Torus lying flat (ring around the y axis). A fatter tube is the same as pushing along normals. */
     ring(R: number, r: number, x: number, y: number, z: number, color: Color) {
       parts.push({
@@ -337,7 +346,7 @@ export function marker(t: number): Kind {
   return { name: 'marker', ...b, variants: { cap: [CORAL, MUSTARD, TEAL, BLUE, BLACK] } };
 }
 
-function terminal(t: number): Kind {
+export function terminal(t: number): Kind {
   const b = builder(t);
   b.box(0.6, 0.46, 0.26, 0, 0.04, 0, 'shell');
   b.box(0.5, 0.34, 0.02, 0, 0.04, 0.131, 0x15171c, false); // dark screen face
@@ -370,6 +379,96 @@ function bikeComputer(t: number): Kind {
   return { name: 'bike computer', ...b, variants: { body: [BLACK, BLACK, CORAL, TEAL, BLUE], arrow: [0xe5484d, BLUE, 0xe5484d] } };
 }
 
+// ---------------------------------------------------------------- Miris hub objects (KEV-416)
+// Shown only in ?gallery until Kevan approves them; the hub diorama imports them directly.
+
+export function phone(t: number): Kind {
+  const b = builder(t);
+  // Lying face up, long side front to back, a 3D model on screen.
+  b.box(0.28, 0.035, 0.54, 0, 0, 0, 'body');
+  b.box(0.25, 0.006, 0.48, 0, 0.02, 0, 0x16263d, false); // screen
+  b.box(0.1, 0.008, 0.1, 0, 0.024, -0.03, 0x85b7eb, false); // the streamed model
+  b.box(0.05, 0.008, 0.05, 0.03, 0.026, -0.06, 0xe6f1fb, false); // its lit side
+  b.box(0.08, 0.008, 0.016, 0, 0.024, 0.2, 0xf4f3ef, false); // home bar
+  b.box(0.07, 0.008, 0.022, 0, 0.024, -0.215, 0x0b0c10, false); // camera notch
+  b.cbox(0.28, 0.035, 0.54);
+  return { name: 'phone', ...b, variants: { body: [BLACK, 0xefe6d8, BLUE, CORAL] } };
+}
+
+export function vrHeadset(t: number): Kind {
+  const b = builder(t);
+  // Visor facing +z, strap loop behind it.
+  b.box(0.5, 0.26, 0.22, 0, 0, 0, 'shell');
+  b.box(0.44, 0.2, 0.02, 0, 0, 0.115, 0x1e1f25, false); // dark front glass
+  b.box(0.1, 0.03, 0.012, -0.12, 0.05, 0.127, 0x5a6b85, false); // glint
+  b.box(0.46, 0.22, 0.06, 0, 0, -0.14, 0x3a3b44); // face cushion
+  b.box(0.04, 0.07, 0.34, -0.25, 0, -0.3, 'strap');
+  b.box(0.04, 0.07, 0.34, 0.25, 0, -0.3, 'strap');
+  b.box(0.54, 0.07, 0.04, 0, 0, -0.48, 'strap');
+  b.box(0.2, 0.14, 0.05, 0, 0, -0.48, 'shell'); // battery pad
+  b.cbox(0.5, 0.26, 0.28, 0, 0, -0.03);
+  b.cbox(0.54, 0.07, 0.36, 0, 0, -0.33);
+  return { name: 'vr headset', ...b, variants: { shell: [0xefe6d8, 0xf4f3ef, BLACK], strap: [0x45474f, BLACK] } };
+}
+
+export function splitMonitor(t: number): Kind {
+  const b = builder(t);
+  // The sales demo: one screen, blocky video stream on the left, crisp Miris render on the right.
+  b.box(0.86, 0.5, 0.05, 0, 0.08, 0, 0x2b2c34); // bezel
+  b.box(0.06, 0.24, 0.05, 0, -0.19, -0.04, 0x45474f); // neck
+  b.box(0.34, 0.03, 0.22, 0, -0.32, 0, 0x45474f); // foot
+  // Left half: a coral ball, pixelated into a 4 x 4 grid.
+  const blob = ['.##.', '####', '####', '.##.'];
+  blob.forEach((row, r) => [...row].forEach((ch, c) => {
+    b.box(0.096, 0.104, 0.01, -0.395 + 0.048 + c * 0.096, 0.08 + 0.156 - r * 0.104, 0.03, ch === '#' ? (r + c) % 2 ? CORAL : 0xd9584a : 0x1c3b63, false);
+  }));
+  b.box(0.012, 0.42, 0.012, 0, 0.08, 0.032, 0xf4f3ef, false); // the split
+  // Right half: the same ball, smooth, with a highlight.
+  b.box(0.39, 0.42, 0.01, 0.2, 0.08, 0.03, 0x223f66, false);
+  b.cyl(0.14, 0.012, 0.2, 0.08, 0.04, CORAL, 'z', false, 32);
+  b.cyl(0.04, 0.012, 0.16, 0.13, 0.045, 0xffd2c8, 'z', false, 16);
+  b.cbox(0.86, 0.5, 0.05, 0, 0.08, 0);
+  b.cbox(0.06, 0.24, 0.05, 0, -0.19, -0.04);
+  b.cbox(0.34, 0.03, 0.22, 0, -0.32, 0);
+  return { name: 'split-screen monitor', ...b, variants: {} };
+}
+
+export function clipboard(t: number): Kind {
+  const b = builder(t);
+  // Lying flat, clip at the back: a test checklist with three green ticks.
+  b.box(0.44, 0.025, 0.6, 0, 0, 0, 'board');
+  b.box(0.38, 0.006, 0.5, 0, 0.016, 0.02, 0xfdfcf8, false); // paper
+  b.box(0.18, 0.05, 0.08, 0, 0.03, -0.27, STEEL); // clip
+  for (let i = 0; i < 3; i++) {
+    const z = -0.1 + i * 0.15;
+    b.boxR(0.055, 0.008, 0.024, -0.15, 0.022, z + 0.015, new THREE.Euler(0, -0.6435, 0), 0x2bb35a);
+    b.boxR(0.12, 0.008, 0.024, -0.093, 0.022, z - 0.017, new THREE.Euler(0, 0.9098, 0), 0x2bb35a);
+    b.box(0.17, 0.006, 0.02, 0.07, 0.021, z, 0x9ea3ad, false); // test name
+  }
+  b.cbox(0.44, 0.05, 0.6);
+  return { name: 'clipboard', ...b, variants: { board: [0xb07a45, 0x8a5a32] } };
+}
+
+export function docsBooklet(t: number): Kind {
+  const b = builder(t);
+  // An open booklet lying flat: { } on the left page, text on the right.
+  b.box(0.76, 0.03, 0.52, 0, 0, 0, 'cover');
+  b.box(0.35, 0.035, 0.48, -0.18, 0.03, 0, 0xfbf9f2);
+  b.box(0.35, 0.035, 0.48, 0.18, 0.03, 0, 0xfbf9f2);
+  b.box(0.012, 0.006, 0.48, 0, 0.05, 0, 0xc9c2ad, false); // crease
+  const brace = (x: number, dir: number) => {
+    b.box(0.022, 0.006, 0.1, x, 0.05, -0.075, BLUE, false);
+    b.box(0.022, 0.006, 0.1, x, 0.05, 0.075, BLUE, false);
+    b.box(0.04, 0.006, 0.022, x + 0.02 * dir, 0.05, -0.125, BLUE, false);
+    b.box(0.04, 0.006, 0.022, x + 0.02 * dir, 0.05, 0.125, BLUE, false);
+    b.box(0.04, 0.006, 0.022, x - 0.02 * dir, 0.05, 0, BLUE, false);
+  };
+  brace(-0.25, 1);
+  brace(-0.11, -1);
+  for (let i = 0; i < 4; i++) b.box(i % 2 ? 0.18 : 0.24, 0.006, 0.022, 0.17 - (i % 2 ? 0.03 : 0), 0.05, -0.12 + i * 0.08, 0x9ea3ad, false);
+  b.cbox(0.76, 0.07, 0.52, 0, 0.02, 0);
+  return { name: 'docs booklet', ...b, variants: { cover: [BLUE, TEAL, CORAL] } };
+}
 
 // Fillers, about half the size of the rest.
 
@@ -419,6 +518,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     portafilter, dslr, stickyNote, piBoard,
     drone, cinemaCamera, telephoto, indexCard, marker,
     terminal, bikeComputer, gpu,
+    // Candidates for the Miris hub diorama: gallery only, never in the hero pile.
+    ...(GALLERY ? [phone, vrHeadset, splitMonitor, clipboard, docsBooklet] : []),
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);

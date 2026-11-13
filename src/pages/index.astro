@@ -107,7 +107,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
             {floraChapters.map((c, i) => (
               <figure class="fp" data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
                 <div class={`diorama d-${c.diorama}`}>
-                  {c.diorama === 'kanban' && <canvas class="d-canvas" aria-label="Kanban board: index cards and sticky notes in To do, Doing and Done columns. Tap to knock them loose." />}
+                  {c.diorama === 'kanban' && <canvas class="d-canvas" aria-label="A roadmap board at the centre of a desk, wired to engineering, QA, docs, sales, design and devices; a 3D bunny streams onto it. Tap to knock things loose." />}
                   {c.diorama === 'kanban' && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
@@ -478,16 +478,19 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
       const top = flora.getBoundingClientRect().top + scrollY + ((i + 0.5) / n) * range();
       scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }));
-    // Product diorama: a live 3D kanban board in place of the placeholder drawing.
-    const kanbanCanvas = flora.querySelector<HTMLCanvasElement>('.d-kanban .d-canvas');
-    if (kanbanCanvas && canRun3D()) {
-      import('../scenes/kanban').then(async ({ startKanban }) => {
-        const kanban = await startKanban(kanbanCanvas, { reducedMotion: params.get('motion') === 'reduce' });
-        kanbanCanvas.parentElement!.classList.add('live');
-        const product = panels.findIndex((p) => p.contains(kanbanCanvas));
-        onChapter = (i) => kanban.setActive(i === product);
+    // Miris diorama: the PM as the hub, a live 3D scene in place of the placeholder drawing.
+    const hubCanvas = flora.querySelector<HTMLCanvasElement>('.d-kanban .d-canvas');
+    if (hubCanvas && canRun3D()) {
+      import('../scenes/hub').then(async ({ startHub }) => {
+        const hub = await startHub(hubCanvas, {
+          reducedMotion: params.get('motion') === 'reduce',
+          bunnyUrl: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/models/bunny.bin`,
+        });
+        hubCanvas.parentElement!.classList.add('live');
+        const product = panels.findIndex((p) => p.contains(hubCanvas));
+        onChapter = (i) => hub.setActive(i === product);
         onChapter(active);
-      }).catch((err) => console.warn('Kanban diorama unavailable.', err));
+      }).catch((err) => console.warn('Hub diorama unavailable.', err));
     }
   }
 
