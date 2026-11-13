@@ -27,6 +27,7 @@
   --ink-3: #75747f;
   --line: #e2e0d9;
   --accent: #3550e6;
+  --name: #2f6b4f; /* PNW fir green, for the name in the MIN hero */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -38,6 +39,7 @@
     --ink-3: #85848f;
     --line: #2e2e36;
     --accent: #7d90ff;
+    --name: #8cc5a2; /* lighter sage of the same green, for dark backgrounds */
     color-scheme: dark;
   }
 }
