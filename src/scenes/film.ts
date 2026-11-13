@@ -1,10 +1,9 @@
 // Film production chapter diorama (KEV-416): Kevan's camera and lighting gear knolled on a
 // cutting mat, in two squared-up rows. Back: plasma light (Hive), studio camera on its pedestal
-// (KPBS). Front: cinema camera and telephoto lens from the hero pile. More pieces to come once
-// Kevan picks them (the blast box and gimbal ball were cut). Motion lives in diorama.ts.
+// (KPBS). Front: cinema camera and telephoto lens from the hero pile, with a slate between them. Motion lives in diorama.ts.
 import * as THREE from 'three';
 import { builder, cinemaCamera, telephoto, type Kind } from './pile';
-import { plasmaLight, studioCamera } from './film-parts';
+import { plasmaLight, slate, studioCamera } from './film-parts';
 import { T_WORLD, startDiorama, type Diorama, type DioramaDef } from './diorama';
 
 const MAT = { w: 5.7, d: 3.7, top: 0.03, z: 0.05 };
@@ -47,8 +46,9 @@ const FILM: DioramaDef = {
     // Back row: the tall pieces. Front row: the low ones, lenses pointing right like a knolled kit.
     add(plasmaLight, 1.55, -1.35, BACK + 0.05, { body: 0xf26b5b }, y);
     add(studioCamera, 1.1, 1.15, BACK - 0.1, { ped: 0x5c6b78, body: 0x3a3d44 }, y);
-    add(cinemaCamera, 1.2, -1.1, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
-    add(telephoto, 1.55, 1.35, FRONT, { body: 0xf4f3ef, accent: 0xf26b5b }, y);
+    add(cinemaCamera, 1.2, -1.55, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
+    add(slate, 1.6, 0.25, FRONT + 0.05, {}, y);
+    add(telephoto, 1.55, 1.95, FRONT, { body: 0xf4f3ef, accent: 0xf26b5b }, y);
   },
 };
 

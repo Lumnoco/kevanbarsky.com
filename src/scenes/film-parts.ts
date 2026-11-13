@@ -75,4 +75,37 @@ export function plasmaLight(t: number): Kind {
   return { name: 'plasma light', ...b, variants: { body: [CORAL, 0x3a3d44, TEAL] } };
 }
 
-export const FILM_KINDS = [studioCamera, plasmaLight];
+/** A clapperboard lying face up: chalk lines on the slate, striped sticks hinged slightly open. */
+export function slate(t: number): Kind {
+  const b = builder(t);
+  const W = 0.6, ST = 0.035, SD = 0.07; // stick length, thickness, depth
+  const CHALK = 0xe9ece6;
+  // The slate: a dark board with ruled rows and a few chalked entries.
+  b.box(W, 0.03, 0.42, 0, 0.015, 0.02, 0x22232a);
+  for (const z of [-0.06, 0.08]) b.box(W - 0.06, 0.003, 0.008, 0, 0.031, z, CHALK, false);
+  b.box(0.008, 0.003, 0.14, -0.05, 0.031, 0.01, CHALK, false);
+  b.box(0.008, 0.003, 0.14, 0.12, 0.031, 0.01, CHALK, false);
+  for (const [x, z, w] of [[-0.18, -0.13, 0.2], [0.12, -0.13, 0.12], [-0.18, 0.01, 0.1], [0.03, 0.01, 0.08], [0.2, 0.01, 0.1], [-0.1, 0.16, 0.26]]) {
+    b.box(w, 0.003, 0.018, x, 0.031, z, CHALK, false);
+  }
+  // Clapper sticks along the back edge: the lower one fixed, the upper one swung open on its hinge.
+  const hx = -W / 2, hz = -0.19 - SD / 2;
+  const stick = (y: number, a: number) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    const at = (u: number) => [hx + u * c, hz - u * s] as const;
+    const [cx, cz] = at(W / 2);
+    b.boxR(W, ST, SD, cx, y, cz, new THREE.Euler(0, a, 0), 0x16171c, true);
+    for (let i = 0; i < 5; i++) {
+      const [x, z] = at(0.07 + i * 0.12);
+      b.boxR(0.045, 0.003, 0.075, x, y + ST / 2 + 0.001, z, new THREE.Euler(0, a + 0.6, 0), 0xf4f3ef, false);
+    }
+  };
+  stick(ST / 2, 0);
+  stick(ST * 1.5, 0.32);
+  b.cyl(0.022, ST * 2.2, hx + 0.02, ST, hz, STEEL); // hinge pin
+  b.cbox(W, 0.03, 0.42, 0, 0.015, 0.02);
+  b.cbox(W, ST * 2, SD + 0.12, 0, ST, hz - 0.05);
+  return { name: 'slate', ...b, variants: {} };
+}
+
+export const FILM_KINDS = [studioCamera, plasmaLight, slate];

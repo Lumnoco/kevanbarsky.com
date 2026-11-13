@@ -60,7 +60,7 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
                     </svg>
                   )}
-                  {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a studio TV camera on its pedestal, a cinema camera and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
+                  {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a studio TV camera on its pedestal, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
                   {(c.diorama === 'knoll' || c.diorama === 'film') && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
