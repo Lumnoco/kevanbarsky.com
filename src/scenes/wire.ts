@@ -18,6 +18,16 @@ const MIN_PART_PX = 2.5; // parts smaller than this (bounding radius on screen) 
 const ROW = new THREE.Vector2(Math.SQRT1_2, Math.SQRT1_2); // along a row: up and to the right
 const ACROSS = new THREE.Vector2(-Math.SQRT1_2, Math.SQRT1_2);
 const DEG = Math.PI / 180;
+// Trampoline hover (prototype): the cursor is a ball pressing into a rubber sheet. Objects near it
+// sink into the page (drawn smaller and under their neighbours), slide toward the dip and tilt so
+// they lean into it. Each one rides a spring, so it settles with a small wobble.
+const DIP_RADIUS = 340; // px: how wide the dent is
+const DIP_SCALE = 0.14; // how much smaller an object at the bottom of the dent is drawn
+const DIP_PULL = 14; // px it slides toward the cursor at the bottom
+const DIP_TILT = 18 * (Math.PI / 180); // how far it leans into the slope
+const DIP_DEPTH = 300; // px into the page, so sunk objects draw under their neighbours
+const SPRING = 90; // stiffness
+const DAMP = 11; // damping: lower = more wobble
 
 type Make = (typeof PILE_KINDS)[number];
 interface Drawing {
@@ -109,7 +119,8 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
     return names.filter((n) => !cfg.hidden.includes(n)).map((n) => byName.get(n)!);
   }
 
-  let rows: { y: number; dir: number; offset: number; items: THREE.Group[] }[] = [];
+  interface Item { slot: THREE.Group; sink: number; vel: number }
+  let rows: { y: number; dir: number; offset: number; items: Item[] }[] = [];
   let length = 0; // row length in px; items wrap around it
   let W = 0;
   let H = 0;
@@ -138,8 +149,10 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
         const g = new THREE.Group(); // the view angle, shared by every object
         g.rotation.copy(view);
         g.add(body);
-        scene.add(g);
-        return g;
+        const slot = new THREE.Group(); // the dent's sink, slide and lean, outside the view angle
+        slot.add(g);
+        scene.add(slot);
+        return { slot, sink: 0, vel: 0 };
       });
       return { y: (r - (rowCount - 1) / 2) * C, dir: r % 2 ? 1 : -1, offset: (r * C) / 3, items };
     });
@@ -147,15 +160,32 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
   }
 
   const p = new THREE.Vector2();
+  const toBall = new THREE.Vector2();
+  const axis = new THREE.Vector3();
+  const ball = { x: 0, y: 0, on: 0, target: 0 }; // cursor in scene px; `on` eases in and out
   function place(dt: number) {
     const C = cell();
+    ball.on += (ball.target - ball.on) * Math.min(1, dt * 6);
     for (const row of rows) {
       row.offset = (row.offset + row.dir * cfg.speed * dt + length) % length;
-      row.items.forEach((g, i) => {
+      row.items.forEach((it, i) => {
         const x = ((i * C + row.offset) % length) - length / 2;
         p.copy(ROW).multiplyScalar(x).addScaledVector(ACROSS, row.y);
+        toBall.set(ball.x - p.x, ball.y - p.y);
+        const dist = toBall.length();
+        const want = ball.on * Math.exp(-(dist * dist) / (2 * (DIP_RADIUS / 2) ** 2));
+        it.vel += ((want - it.sink) * SPRING - it.vel * DAMP) * dt;
+        it.sink += it.vel * dt;
+        const s = it.sink;
+        if (dist > 0.001) toBall.divideScalar(dist);
+        // Slide toward the ball only as far as the ball itself, so objects don't overshoot it.
+        const pull = Math.min(DIP_PULL * s, dist);
         // Lower on screen = nearer the viewer, so overlapping drawings stack the right way.
-        g.position.set(p.x, p.y, -p.y);
+        it.slot.position.set(p.x + toBall.x * pull, p.y + toBall.y * pull, -p.y - DIP_DEPTH * s);
+        it.slot.scale.setScalar(1 - DIP_SCALE * s);
+        // Lean so the side facing the ball goes down into the page.
+        axis.set(-toBall.y, toBall.x, 0);
+        it.slot.quaternion.setFromAxisAngle(axis, DIP_TILT * s * Math.min(1, dist / 40));
       });
     }
   }
@@ -199,6 +229,21 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   scheme.addEventListener('change', setInk);
   addEventListener('resize', resize);
+  // Mouse only: phones have no hover, and the dent shouldn't fight scrolling.
+  const hover = matchMedia('(hover: hover) and (pointer: fine)').matches && !reducedMotion;
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = canvas.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    ball.x = e.clientX - r.left - r.width / 2;
+    ball.y = r.height / 2 - (e.clientY - r.top);
+    ball.target = inside ? 1 : 0;
+  };
+  const onLeave = () => { ball.target = 0; };
+  if (hover) {
+    addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+  }
 
   setInk();
   resize();
@@ -211,6 +256,8 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
     document.removeEventListener('visibilitychange', onVis);
     scheme.removeEventListener('change', setInk);
     removeEventListener('resize', resize);
+    removeEventListener('pointermove', onMove);
+    document.documentElement.removeEventListener('pointerleave', onLeave);
     drawings.forEach((d) => { d.fill.dispose(); d.shell.dispose(); d.edges.dispose(); });
     [paper, outline, line].forEach((m) => m.dispose());
     renderer.dispose();
