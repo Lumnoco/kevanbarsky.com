@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
+import { FILM_KINDS } from './film-parts';
 
 export const INK = 0x1b1b24;
 // One shared physics start-up: the hero pile and the kanban diorama both load Rapier, and two
@@ -81,6 +82,14 @@ export function builder(t: number) {
         geo: new THREE.TorusGeometry(R, r, 8, 28),
         shell: new THREE.TorusGeometry(R, r + t, 8, 28),
         matrix: place(x, y, z, new THREE.Euler(Math.PI / 2, 0, 0)),
+        color,
+      });
+    },
+    sphere(r: number, x: number, y: number, z: number, color: Color, outline = true, seg = 24) {
+      parts.push({
+        geo: new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)),
+        shell: outline ? new THREE.SphereGeometry(r + t, seg, Math.round(seg * 0.75)) : null,
+        matrix: place(x, y, z, AXIS_ROT.y),
         color,
       });
     },
@@ -225,7 +234,7 @@ function drone(t: number): Kind {
   return { name: 'drone', ...b, variants: { body: [0xcfd2d8, 0xcfd2d8, 0xf4f3ef, 0x5c5e66], prop: [BLACK, BLACK, 0x45474f, CORAL] } };
 }
 
-function cinemaCamera(t: number): Kind {
+export function cinemaCamera(t: number): Kind {
   const b = builder(t);
   const k = 1.3;
   // Panavision Millennium XL2, after Panavision's product photos: dark body, a big flat
@@ -284,7 +293,7 @@ function cinemaCamera(t: number): Kind {
   return { name: 'cinema camera', ...b, variants: { body: [0x3a3d44, 0x2e3038, 0x5c6b78], mag: [0x24252b, 0x24252b, 0x3a3d44], accent: [BLUE, CORAL, MUSTARD] } };
 }
 
-function telephoto(t: number): Kind {
+export function telephoto(t: number): Kind {
   const b = builder(t);
   // Lies along x: rear mount on the left, glass on the right.
   b.cyl(0.12, 0.1, -0.42, 0, 0, 0x1e1f25, 'x');
@@ -558,6 +567,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     drone, cinemaCamera, telephoto, indexCard, marker,
     terminal, bikeComputer, gpu,
     phone, vrHeadset, splitMonitor, clipboard, docsBooklet, bunny,
+    // Film production objects stay out of the pile: ?gallery only, for review.
+    ...(GALLERY ? FILM_KINDS : []),
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
