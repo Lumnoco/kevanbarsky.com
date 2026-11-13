@@ -1,5 +1,5 @@
-// MIN-mode hero (KEV-417): the pile's objects drawn like a CAD isometric: each one resting in its
-// natural pose, all seen from the same angle, hidden lines removed. They sit in rows tilted 45°
+// MIN-mode hero (KEV-417): the pile's objects drawn like a CAD plan view from straight above: each one resting in its
+// natural pose, hidden lines removed. They sit in rows tilted 45°
 // that drift slowly in alternating directions. No physics, no lighting: flat fills and lines.
 // The objects come from pile-parts.ts, so the two modes always show the same things.
 import * as THREE from 'three';
@@ -13,8 +13,8 @@ export interface WireOptions {
 const STRENGTH = 0.38; // line colour: this far from the background toward the ink, so it stays faint
 const SPEED = 14; // px per second along a row
 const LINE_PX = 1.1; // silhouette thickness on screen
-// Classic isometric view: tipped 35.26° toward the viewer, turned 45°.
-const ISO = new THREE.Euler(Math.atan(1 / Math.SQRT2), -Math.PI / 4, 0, 'XYZ');
+// Top-down plan view: each object's top faces the viewer.
+const ISO = new THREE.Euler(Math.PI / 2, 0, 0, 'XYZ');
 const ROW = new THREE.Vector2(Math.SQRT1_2, Math.SQRT1_2); // along a row: up and to the right
 const ACROSS = new THREE.Vector2(-Math.SQRT1_2, Math.SQRT1_2);
 
