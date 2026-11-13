@@ -14,6 +14,7 @@ export interface WireOptions {
 
 const STRENGTH = 0.38; // line colour: this far from the background toward the ink, so it stays faint
 const LINE_PX = 1.1; // silhouette thickness on screen
+const MIN_PART_PX = 2.5; // parts smaller than this (bounding radius on screen) are left out
 const ROW = new THREE.Vector2(Math.SQRT1_2, Math.SQRT1_2); // along a row: up and to the right
 const ACROSS = new THREE.Vector2(-Math.SQRT1_2, Math.SQRT1_2);
 const DEG = Math.PI / 180;
@@ -45,8 +46,13 @@ function drawing(make: Make, size: number): Drawing {
   const k = size / radius;
 
   const kind = make(LINE_PX / k);
-  const main = kind.parts.filter((p) => p.shell);
-  const parts = main.length ? main : kind.parts;
+  // Keep every part big enough to read at this size (the GPU's PCIe edge, heatsink fins, fan
+  // blades), and drop only specks like the bunny's nose. Outlined-or-not is no guide: the pile
+  // leaves many real details without an ink outline.
+  const parts = kind.parts.filter((p) => {
+    p.geo.computeBoundingSphere();
+    return p.geo.boundingSphere!.radius * k >= MIN_PART_PX;
+  });
   const merge = (list: THREE.BufferGeometry[]) => {
     const g = mergeGeometries(list.map((x) => { x.deleteAttribute('uv'); x.deleteAttribute('normal'); return x; }))!;
     g.translate(-center.x, -center.y, -center.z);
