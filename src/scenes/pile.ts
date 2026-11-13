@@ -75,15 +75,6 @@ export function builder(t: number) {
         color,
       });
     },
-    /** An ellipsoid (radii rx, ry, rz) turned by `rot`; the ink shell grows each radius by t. */
-    blob(rx: number, ry: number, rz: number, x: number, y: number, z: number, rot: THREE.Euler, color: Color, outline = true, seg = 18) {
-      parts.push({
-        geo: new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).scale(rx, ry, rz),
-        shell: outline ? new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).scale(rx + t, ry + t, rz + t) : null,
-        matrix: place(x, y, z, rot),
-        color,
-      });
-    },
     /** Torus lying flat (ring around the y axis). A fatter tube is the same as pushing along normals. */
     ring(R: number, r: number, x: number, y: number, z: number, color: Color) {
       parts.push({
@@ -481,20 +472,23 @@ export function docsBooklet(t: number): Kind {
 
 export function bunny(t: number): Kind {
   const b = builder(t);
-  // Our own homage to the classic graphics test bunny: sitting, hunched, ears laid back along
-  // the head, a round haunch and a little tail. Faces +x; seen from the side it reads best.
+  // Our own homage to the classic graphics test bunny, built like the rest of the set from
+  // chunky boxes: sitting, hunched, a box head, flat slab ears swept back, a cube tail. Faces +x.
   const E = (x = 0, y = 0, z = 0) => new THREE.Euler(x, y, z);
-  b.blob(0.22, 0.21, 0.2, -0.11, 0.2, 0, E(), 'fur'); // haunch
-  b.blob(0.17, 0.18, 0.15, 0.08, 0.22, 0, E(0, 0, -0.5), 'fur'); // hunched chest and back
-  b.blob(0.13, 0.11, 0.11, 0.24, 0.34, 0, E(0, 0, -0.3), 'fur'); // head, nose tipped down
+  b.box(0.32, 0.26, 0.32, -0.1, 0.13, 0, 'fur'); // haunch
+  b.boxR(0.24, 0.24, 0.32, -0.15, 0.22, 0, E(0, 0, 0.75), 'fur', true); // rump, bevelled round the back
+  b.boxR(0.28, 0.22, 0.28, 0.07, 0.24, 0, E(0, 0, -0.45), 'fur', true); // hunched back and chest
+  b.boxR(0.2, 0.16, 0.18, 0.25, 0.38, 0, E(0, 0, -0.2), 'fur', true); // head
+  b.boxR(0.07, 0.09, 0.12, 0.36, 0.35, 0, E(0, 0, -0.2), 'fur', true); // muzzle
   for (const s of [-1, 1]) {
-    b.blob(0.15, 0.032, 0.05, 0.1, 0.44, 0.055 * s, E(0.12 * s, -0.15 * s, -0.42), 'fur', true, 14); // ear, laid back
-    b.blob(0.06, 0.035, 0.045, 0.2, 0.035, 0.07 * s, E(), 'fur', true, 12); // front paw
-    b.blob(0.14, 0.045, 0.06, -0.06, 0.045, 0.12 * s, E(), 'fur', true, 14); // hind foot, tucked under
-    b.blob(0.018, 0.018, 0.018, 0.3, 0.37, 0.085 * s, E(), 0x1b1b24, false, 8); // eye
+    b.boxR(0.3, 0.03, 0.075, 0.07, 0.5, 0.05 * s, E(0.12 * s, -0.1 * s, -0.55), 'fur', true); // ear, swept back
+    b.boxR(0.22, 0.012, 0.035, 0.075, 0.518, 0.05 * s, E(0.12 * s, -0.1 * s, -0.55), 0xf2b8bf); // inner ear
+    b.box(0.1, 0.05, 0.07, 0.22, 0.025, 0.07 * s, 'fur'); // front paw
+    b.box(0.22, 0.06, 0.08, -0.07, 0.03, 0.15 * s, 'fur'); // hind foot
+    b.box(0.03, 0.03, 0.012, 0.3, 0.41, 0.092 * s, 0x1b1b24, false); // eye
   }
-  b.blob(0.022, 0.018, 0.022, 0.365, 0.315, 0, E(), 0xf2a0a8, false, 8); // nose
-  b.blob(0.055, 0.055, 0.055, -0.33, 0.2, 0, E(), 0xfdfcf8, true, 12); // tail
+  b.box(0.02, 0.025, 0.04, 0.4, 0.355, 0, 0xf2a0a8, false); // nose
+  b.box(0.09, 0.09, 0.09, -0.29, 0.22, 0, 0xfdfcf8); // tail
   b.cbox(0.7, 0.5, 0.36, 0, 0.25, 0);
   return { name: 'bunny', ...b, variants: { fur: [0xece4d6, 0xe8dcc8] } };
 }
