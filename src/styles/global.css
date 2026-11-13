@@ -17,6 +17,31 @@
   color-scheme: dark;
 }
 
+/* KEV-417 MIN mode: calm paper look that follows the device's light/dark setting. MAX keeps the
+   dusk tokens above. Base.astro sets data-mode on <html> before paint. */
+:root[data-mode='min'] {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --ink: #18181d;
+  --ink-2: #45444f;
+  --ink-3: #75747f;
+  --line: #e2e0d9;
+  --accent: #3550e6;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-mode='min'] {
+    --bg: #141417;
+    --surface: #1c1c21;
+    --ink: #ecebe6;
+    --ink-2: #b9b8c2;
+    --ink-3: #85848f;
+    --line: #2e2e36;
+    --accent: #7d90ff;
+    color-scheme: dark;
+  }
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }

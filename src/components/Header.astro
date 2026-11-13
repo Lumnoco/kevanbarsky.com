@@ -161,6 +161,16 @@ const isActive = (href: string) => path.startsWith(href);
     .wide-text { display: none; }
     .narrow { display: list-item; }
     .contact { padding: 7px 9px; border: 0; }
+    /* KEV-417: room for the MIN/MAX pill. Email is still in the menu. */
+    li:has(> .contact) { display: none; }
+    .mode button { padding: 4px 8px; font-size: 0.66rem; letter-spacing: 0.06em; }
+    nav a.pill { padding: 7px 12px; }
+    .bar { gap: 6px; }
+    ul { gap: 2px; }
+    .logo { gap: 8px; }
+    summary { padding: 7px 6px; }
+    .mark { display: none; }
+    nav li, summary svg { flex: none; }
   }
 </style>
 
