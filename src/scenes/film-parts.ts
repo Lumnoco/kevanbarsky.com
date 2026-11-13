@@ -44,66 +44,19 @@ export function studioCamera(t: number): Kind {
   return { name: 'studio camera', ...b, variants: { ped: [0x5c6b78, 0x45474f], body: [0x3a3d44, 0x5c6b78] } };
 }
 
-/** Rocket engine tests at Vector Launch: a high-speed camera in an armoured blast box. */
-export function blastBox(t: number): Kind {
-  const b = builder(t);
-  b.box(0.6, 0.44, 0.62, 0, 0.26, 0, 'box');
-  b.box(0.62, 0.04, 0.64, 0, 0.02, 0, GREY); // skid plate
-  // Thick front window, framed and bolted, with the camera's lens looking out.
-  b.box(0.46, 0.34, 0.04, 0, 0.27, 0.32, STEEL_DARK);
-  b.box(0.36, 0.24, 0.02, 0, 0.27, 0.345, 0x14202a, false); // dark glass
-  b.cyl(0.085, 0.01, 0, 0.27, 0.357, GREY, 'z', false); // lens barrel behind the glass
-  b.cyl(0.06, 0.01, 0, 0.27, 0.36, GLASS, 'z', false);
-  b.boxR(0.2, 0.025, 0.005, -0.07, 0.33, 0.362, new THREE.Euler(0, 0, 0.6), 0xbfe3ee, false); // glare streak
-  for (const x of [-0.2, 0.2]) for (const y of [0.13, 0.41]) b.cyl(0.018, 0.02, x, y, 0.345, STEEL, 'z', false, 10);
-  // Hazard band, lifting handles and a cable gland on the side.
-  b.box(0.602, 0.05, 0.622, 0, 0.44, 0, MUSTARD, false);
-  for (let i = 0; i < 5; i++) b.boxR(0.05, 0.052, 0.01, -0.22 + i * 0.11, 0.44, 0.312, new THREE.Euler(0, 0, 0.7), BLACK, false);
-  for (const z of [-0.16, 0.16]) {
-    b.box(0.03, 0.08, 0.03, -0.14, 0.52, z, GREY);
-    b.box(0.03, 0.08, 0.03, 0.14, 0.52, z, GREY);
-    b.box(0.31, 0.03, 0.03, 0, 0.57, z, GREY);
-  }
-  b.cyl(0.04, 0.06, 0.32, 0.18, -0.12, GREY, 'x');
-  b.cbox(0.62, 0.5, 0.66, 0, 0.25, 0.01);
-  return { name: 'blast box', ...b, variants: { box: [0x7d8794, 0x6f7a3f] } };
-}
-
-/** Live news from helicopters: a gyro-stabilised camera ball on its nose mount. */
-export function gimbalBall(t: number): Kind {
-  const b = builder(t);
-  const R = 0.32;
-  b.sphere(R, 0, R, 0, 'shell');
-  b.ring(R + 0.002, 0.012, 0, R + 0.06, 0, 0xa7adb6); // seam where the turret turns
-  // Two windows on the front: the main zoom lens and a smaller one beside it.
-  b.cyl(0.16, 0.08, 0, R, R - 0.03, DARK, 'z');
-  b.cyl(0.11, 0.01, 0, R, R + 0.015, GLASS, 'z', false);
-  b.box(0.05, 0.05, 0.005, -0.04, R + 0.05, R + 0.022, 0xffffff, false); // glint
-  b.cyl(0.05, 0.06, 0.2, R + 0.12, R - 0.1, DARK, 'z');
-  b.cyl(0.032, 0.01, 0.2, R + 0.12, R - 0.065, 0x5dcaa5, 'z', false);
-  // The neck and mounting plate that would bolt it to the helicopter's nose.
-  b.cyl(0.12, 0.14, 0, 2 * R + 0.04, 0, GREY);
-  b.box(0.4, 0.04, 0.4, 0, 2 * R + 0.12, 0, DARK);
-  b.ccyl(R, 2 * R, 0, R, 0);
-  b.cbox(0.4, 0.2, 0.4, 0, 2 * R + 0.06, 0);
-  return { name: 'gimbal ball', ...b, variants: { shell: [0xeeeeea, 0x5c6b78] } };
-}
-
-/** A 1000 W plasma light for cinema at Hive: a finned head with barn doors, on a yoke over its ballast. */
+/** A 1000 W plasma light for cinema at Hive: a finned head with barn doors, hung from a yoke with a stand spigot on top. */
 export function plasmaLight(t: number): Kind {
   const b = builder(t);
-  const Y = 0.52; // head centre height
-  // Ballast box as the base, with a dial and a switch.
-  b.box(0.46, 0.16, 0.32, 0, 0.08, 0, GREY);
-  b.cyl(0.035, 0.02, -0.12, 0.08, 0.165, STEEL, 'z', false);
-  b.box(0.05, 0.03, 0.01, 0.1, 0.08, 0.162, 'accent', false);
-  b.cyl(0.04, 0.12, 0, 0.22, 0, STEEL_DARK); // stem
-  // Yoke.
-  b.box(0.48, 0.04, 0.06, 0, 0.28, 0, BLACK);
+  const Y = 0.34; // head centre height (it rests on its lower barn door)
+  const TOP = Y + 0.3; // yoke crossbar
+  // Yoke over the head: arms down to the tilt locks, and the spigot that drops into a light stand.
+  b.box(0.52, 0.045, 0.07, 0, TOP, 0, BLACK);
   for (const s of [-1, 1]) {
-    b.box(0.04, 0.28, 0.06, s * 0.24, 0.4, 0, BLACK);
-    b.cyl(0.045, 0.05, s * 0.275, Y, 0, STEEL, 'x'); // tilt lock knobs
+    b.box(0.045, 0.32, 0.07, s * 0.24, Y + 0.15, 0, BLACK);
+    b.cyl(0.045, 0.05, s * 0.285, Y, 0, STEEL, 'x'); // tilt lock knobs
   }
+  b.cyl(0.035, 0.2, 0, TOP + 0.12, 0, STEEL); // spigot
+  b.cyl(0.05, 0.03, 0, TOP + 0.035, 0, STEEL_DARK); // its collar
   // Head: a drum with cooling fins at the back and a bright plasma lens up front.
   b.cyl(0.19, 0.4, 0, Y, -0.02, 'body', 'z');
   for (let i = 0; i < 4; i++) b.cyl(0.205, 0.02, 0, Y, -0.2 + i * 0.05, GREY, 'z', false);
@@ -115,9 +68,11 @@ export function plasmaLight(t: number): Kind {
   b.boxR(0.36, 0.012, 0.16, 0, Y - 0.24, 0.27, new THREE.Euler(0.5, 0, 0), BLACK, true);
   b.boxR(0.012, 0.3, 0.13, -0.24, Y, 0.26, new THREE.Euler(0, 0.5, 0), BLACK, true);
   b.boxR(0.012, 0.3, 0.13, 0.24, Y, 0.26, new THREE.Euler(0, -0.5, 0), BLACK, true);
-  b.cbox(0.46, 0.16, 0.32, 0, 0.08, 0);
   b.ccyl(0.21, 0.46, 0, Y, 0.02, 'z');
-  return { name: 'plasma light', ...b, variants: { body: [CORAL, 0x3a3d44, TEAL], accent: [TEAL, CORAL] } };
+  b.cbox(0.36, 0.08, 0.16, 0, Y - 0.27, 0.27); // lower barn door: its lowest point
+  b.cbox(0.52, 0.32, 0.07, 0, Y + 0.16, 0);
+  b.ccyl(0.035, 0.2, 0, TOP + 0.12, 0);
+  return { name: 'plasma light', ...b, variants: { body: [CORAL, 0x3a3d44, TEAL] } };
 }
 
-export const FILM_KINDS = [studioCamera, blastBox, gimbalBall, plasmaLight];
+export const FILM_KINDS = [studioCamera, plasmaLight];

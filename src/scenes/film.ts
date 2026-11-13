@@ -1,15 +1,14 @@
 // Film production chapter diorama (KEV-416): Kevan's camera and lighting gear knolled on a
-// cutting mat, in two squared-up rows. Back: high-speed camera in its blast box (Vector Launch),
-// studio camera on its pedestal (KPBS), helicopter gimbal ball (live news). Front: plasma light
-// (Hive), cinema camera and telephoto lens from the hero pile. Motion lives in diorama.ts.
+// cutting mat, in two squared-up rows. Back: plasma light (Hive), studio camera on its pedestal
+// (KPBS). Front: cinema camera and telephoto lens from the hero pile. More pieces to come once
+// Kevan picks them (the blast box and gimbal ball were cut). Motion lives in diorama.ts.
 import * as THREE from 'three';
 import { builder, cinemaCamera, telephoto, type Kind } from './pile';
-import { blastBox, gimbalBall, plasmaLight, studioCamera } from './film-parts';
+import { plasmaLight, studioCamera } from './film-parts';
 import { T_WORLD, startDiorama, type Diorama, type DioramaDef } from './diorama';
 
 const MAT = { w: 5.7, d: 3.7, top: 0.03, z: 0.05 };
 const BACK = -0.95, FRONT = 1.05; // row lines (world z)
-const COL = [-1.95, 0, 1.95];
 
 /** A self-healing cutting mat: grid lines, a heavier line every fifth, a ruler strip on the front edge. */
 function mat(t: number): Kind {
@@ -45,14 +44,11 @@ const FILM: DioramaDef = {
     bakeStatic(mat(T_WORLD));
     solid(MAT.w / 2, MAT.top / 2, MAT.d / 2, new THREE.Vector3(0, MAT.top / 2, MAT.z));
     const y = MAT.top;
-    // Back row: the tall pieces.
-    add(blastBox, 1.6, COL[0], BACK, { box: 0x7d8794 }, y);
-    add(studioCamera, 1.1, COL[1], BACK - 0.1, { ped: 0x5c6b78, body: 0x3a3d44 }, y);
-    add(gimbalBall, 1.55, COL[2], BACK, { shell: 0xeeeeea }, y);
-    // Front row: the low pieces, lenses pointing right like a knolled kit.
-    add(plasmaLight, 1.55, COL[0], FRONT, { body: 0xf26b5b, accent: 0x2bb3a3 }, y);
-    add(cinemaCamera, 1.2, COL[1] - 0.15, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
-    add(telephoto, 1.55, COL[2], FRONT, { body: 0xf4f3ef, accent: 0xf26b5b }, y);
+    // Back row: the tall pieces. Front row: the low ones, lenses pointing right like a knolled kit.
+    add(plasmaLight, 1.55, -1.35, BACK + 0.05, { body: 0xf26b5b }, y);
+    add(studioCamera, 1.1, 1.15, BACK - 0.1, { ped: 0x5c6b78, body: 0x3a3d44 }, y);
+    add(cinemaCamera, 1.2, -1.1, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
+    add(telephoto, 1.55, 1.35, FRONT, { body: 0xf4f3ef, accent: 0xf26b5b }, y);
   },
 };
 
