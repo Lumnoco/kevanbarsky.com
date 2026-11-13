@@ -223,6 +223,12 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   .flora-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(80% 90% at 25% 50%, rgb(0 0 0 / 0.35), transparent 70%); }
   /* Full-bleed grid (not the centred .wrap): the words hug the left edge, the viewport takes the rest. */
   .flora-grid { position: relative; width: 100%; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding: 64px clamp(20px, 3vw, 48px) 0; }
+  /* Desktop: anchor the chapters just under the header instead of centring them in the full
+     screen, which left ~150px of empty space above "Technology development". */
+  @media (min-width: 761px) {
+    .flora-pin { align-items: flex-start; }
+    .flora-grid { align-items: start; padding-top: clamp(104px, 14vh, 140px); }
+  }
   .flora-list { list-style: none; margin: 0; padding: 0; }
   .flora-list li + li { margin-top: clamp(16px, 8vh, 96px); }
   .flora-list button {
