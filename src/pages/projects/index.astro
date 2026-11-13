@@ -1,26 +1,17 @@
 ---
-// Past-work entries draw only from profile/stories.md (New_Job_Learning); personal projects
-// only from their own READMEs. No employer images or assets until Kevan confirms the rights.
-// The personal repos are private, so don't link to them until they go public.
+// Past-work entries draw only from profile/stories.md and profile/master-resume.md
+// (New_Job_Learning); personal projects only from their own READMEs. No employer images or
+// assets until Kevan confirms the rights. The personal repos are private, so don't link to them
+// until they go public.
+// KEV-418: grouped into the same three chapters as the home page (src/data/chapters.ts).
 import Base from '../../layouts/Base.astro';
+import ChapterBand from '../../components/ChapterBand.astro';
+import { chapters, chapterOrder } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
 
-const personal = [
-  {
-    id: 'garmin-ride',
-    title: 'Garmin Ride',
-    where: 'Garmin Edge 540 · Connect IQ app',
-    body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
-  },
-  {
-    id: 'exact-extract',
-    title: 'Exact Extract',
-    where: 'iPhone and iPad · Bluetooth',
-    body: 'A custom iOS app for my pressure-profiling espresso machine: machine control only, with no account or registration and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. It already connects, uploads a pressure curve, and starts and stops shots.',
-  },
-];
+type Entry = { id?: string; title: string; where: string; body: string; learned?: string; link?: { label: string; href: string } };
 
-const pastWork = [
+const miris: Entry[] = [
   {
     title: 'miris.com/vs: showing the difference',
     where: 'Miris · demo for sales and BD',
@@ -41,26 +32,112 @@ const pastWork = [
     learned: 'Next time I’d work with a DevOps engineer from the start and get their requirements up front.',
   },
 ];
+
+const film: Entry[] = [
+  {
+    title: 'High-speed footage of rocket engine tests',
+    where: 'Vector Launch · 2018–2019',
+    body: 'I defined imaging requirements with engineering for on-vehicle, field, and test-site imaging, and shot high-speed footage of engine test runs that engineers used to review startup, shutdown, flow separation, and failures. As Chief Drone Pilot for test and launch imaging, I also built an IP-based live broadcast system with simultaneous playout to multiple CDNs.',
+    learned: 'How to balance stakeholder needs.',
+  },
+  {
+    title: 'Live news from helicopters',
+    where: 'Helinet Aviation Services · 2017',
+    body: 'I shot live news from helicopters on Shotover and Cineflex systems, ran the microwave downlinks, and troubleshot camera, gimbal, and microwave systems in flight alongside ABC7 engineers.',
+    learned: 'How to apply systems to loose requirements in order to deliver.',
+  },
+  {
+    title: 'A plasma light for cinema',
+    where: 'Hive Lighting · 2015–2016',
+    body: 'My first PM role: I supervised the development and launch of a 1000W plasma light for cinema and research, and set up its QA workflows.',
+    learned: 'The importance of a solid QA workflow early in development.',
+  },
+  {
+    title: 'The RAW recorder that was wrong end to end',
+    where: 'Freelance camera technician · around 2016',
+    body: 'Production wanted a new Sony camera recording RAW to a third-party recorder, which, unknown to me, wrote the magenta/green offset 180 degrees from where it should be. I caught it while downloading footage on set and went to production with three options: color correct, shoot in something other than RAW, or switch cameras. They chose to correct, so I corrected and re-exported the files by hand and kept the shoot going.',
+    learned: 'Trust but verify. Test the full end-to-end chain before the shoot, not after.',
+  },
+];
+
+const personal: Entry[] = [
+  {
+    id: 'garmin-ride',
+    title: 'Garmin Ride',
+    where: 'Garmin Edge 540 · Connect IQ app',
+    body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
+  },
+  {
+    id: 'exact-extract',
+    title: 'Exact Extract',
+    where: 'iPhone and iPad · Bluetooth',
+    body: 'A custom iOS app for my pressure-profiling espresso machine: machine control only, with no account or registration and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. It already connects, uploads a pressure curve, and starts and stops shots.',
+  },
+  {
+    id: 'home-pi',
+    title: 'The house Pi',
+    where: 'Raspberry Pi · AirPlay to Sonos',
+    body: 'A Raspberry Pi that runs Home Assistant and Pi-hole for the house, plus a bridge I wrote that makes a Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
+  },
+];
 ---
-<Base title="Projects" description="Projects by Kevan Barsky: live tools and past work.">
+<Base title="Projects" description="Projects by Kevan Barsky: product work at Miris, film production, and tools built on his own time.">
   <div class="page">
     <div class="wrap">
       <span class="eyebrow">Projects</span>
       <h1>Things I’ve built</h1>
-      <p class="lede">Tools I build on my own time, and product work from Miris.</p>
+      <p class="lede">The same three chapters as the home page: product work at Miris, the film years before it, and tools I build on my own time.</p>
+      <nav class="jump" aria-label="Chapters">
+        {chapterOrder.map((k) => {
+          const c = chapters[k];
+          return <a href={`#${c.id}`} style={`--c-bg:${c.bg};--c-ink:${c.ink};--c-eye:${c.eye}`}>{c.word}</a>;
+        })}
+      </nav>
 
-      <h2 class="section">My own projects</h2>
+      <ChapterBand chapter="tech">
+        <p>Nearly 4 years as a PM on a 3D streaming platform for developers, after starting as the first member of its imaging team. The patents are on the <a href="/resume/#patents">resume</a>.</p>
+      </ChapterBand>
+      <div class="grid">
+        {miris.map((p) => (
+          <article class="card">
+            <span class="eyebrow">{p.where}</span>
+            <h3>{p.title}</h3>
+            <p>{p.body}</p>
+            {p.learned && <p class="learned"><strong>What I learned:</strong> {p.learned}</p>}
+            {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
+          </article>
+        ))}
+      </div>
+
+      <ChapterBand chapter="film">
+        <p>I came up behind the camera. What each job taught me about product, in a line.</p>
+      </ChapterBand>
+      <div class="grid">
+        {film.map((p) => (
+          <article class="card">
+            <span class="eyebrow">{p.where}</span>
+            <h3>{p.title}</h3>
+            <p>{p.body}</p>
+            {p.learned && <p class="learned"><strong>What I learned:</strong> {p.learned}</p>}
+          </article>
+        ))}
+      </div>
+
+      <ChapterBand chapter="personal">
+        <p>Tools I build on my own time, for the things I actually use.</p>
+      </ChapterBand>
       <a class="feature" href="/projects/bag-designer/">
         <div class="thumb" aria-hidden="true">
           <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
         </div>
         <div>
+          <span class="eyebrow">Live project · runs in your browser</span>
           <h3>Bag Designer</h3>
-          <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs. Runs entirely in your browser.</p>
+          <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs.</p>
           <span class="go">Open it →</span>
         </div>
       </a>
-      <div class="past personal">
+      <div class="grid three">
         {personal.map((p) => (
           <article class="card" id={p.id}>
             <span class="eyebrow">{p.where}</span>
@@ -70,25 +147,34 @@ const pastWork = [
         ))}
       </div>
       <p class="soon">More projects are coming as their repos go public.</p>
-
-      <h2 class="section" id="miris">Product work at Miris</h2>
-      <div class="past">
-        {pastWork.map((p) => (
-          <article class="card">
-            <span class="eyebrow">{p.where}</span>
-            <h3>{p.title}</h3>
-            <p>{p.body}</p>
-            <p class="learned"><strong>What I learned:</strong> {p.learned}</p>
-            {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
-          </article>
-        ))}
-      </div>
     </div>
   </div>
 </Base>
 
 <style>
-  .section { font-size: 1.5rem; margin-top: 48px; }
+  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .jump a {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    background: var(--c-bg);
+    color: var(--c-ink);
+    border: 1px solid color-mix(in srgb, var(--c-eye) 40%, transparent);
+  }
+  .jump a:hover { border-color: var(--c-eye); color: var(--c-ink); }
+  :global(html[data-mode='min']) .jump a { background: none; color: var(--ink); border-color: var(--line); }
+  :global(html[data-mode='min']) .jump a:hover { border-color: var(--accent); color: var(--accent); }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
+  .grid p { color: var(--ink-2); }
+  .card { scroll-margin-top: 100px; }
+  .learned { font-size: 0.95rem; }
+  .learned strong { color: var(--ink); }
+  .go { color: var(--accent); font-weight: 500; }
+
   .feature {
     display: grid;
     grid-template-columns: 180px 1fr;
@@ -101,19 +187,17 @@ const pastWork = [
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
   .feature:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.35); }
+  .feature .eyebrow { margin-bottom: 0.5rem; }
   .thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--bg); color: var(--accent); }
   .feature p { color: var(--ink-2); }
-  .go { color: var(--accent); font-weight: 500; }
-  .personal { margin-top: 16px; }
-  .personal .card { scroll-margin-top: 100px; }
   .soon { color: var(--ink-3); font-size: 0.93rem; margin-top: 14px; }
-  .past { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-  .past p { color: var(--ink-2); }
-  .learned { font-size: 0.95rem; }
-  .learned strong { color: var(--ink); }
+
+  @media (max-width: 960px) {
+    .grid.three { grid-template-columns: 1fr 1fr; }
+  }
   @media (max-width: 760px) {
     .feature { grid-template-columns: 1fr; gap: 16px; }
     .thumb { aspect-ratio: 16 / 7; }
-    .past { grid-template-columns: 1fr; }
+    .grid, .grid.three { grid-template-columns: 1fr; }
   }
 </style>

@@ -1,0 +1,27 @@
+---
+// KEV-418: a small chip naming the home-page chapter a resume entry belongs to. MAX shows the
+// chapter's Dusk colours; MIN is a plain outline. Hidden when printing.
+interface Props { c: { id: string; word: string; bg: string; eye: string; ink: string } }
+const { c } = Astro.props;
+---
+<a class="ctag" href={`/projects/#${c.id}`} style={`--c-bg:${c.bg};--c-eye:${c.eye};--c-ink:${c.ink}`}>{c.word} →</a>
+
+<style>
+  .ctag {
+    display: inline-block;
+    margin: 0 0 8px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    background: var(--c-bg);
+    color: var(--c-ink);
+    border: 1px solid color-mix(in srgb, var(--c-eye) 45%, transparent);
+  }
+  .ctag:hover { color: var(--c-ink); border-color: var(--c-eye); }
+  :global(html[data-mode='min']) .ctag { background: none; color: var(--ink-3); border-color: var(--line); }
+  :global(html[data-mode='min']) .ctag:hover { color: var(--accent); border-color: var(--accent); }
+  @media print { .ctag { display: none; } }
+</style>

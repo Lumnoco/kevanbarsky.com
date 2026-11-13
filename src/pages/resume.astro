@@ -2,11 +2,17 @@
 // Text comes only from profile/resume-general.md and profile/master-resume.md in the
 // New_Job_Learning repo. Don't add claims that aren't in those files.
 import Base from '../layouts/Base.astro';
+import ChapterTag from '../components/ChapterTag.astro';
 import { contactLinks } from '../data/site';
+import { chapters, type ChapterKey } from '../data/chapters';
+
+// KEV-418: each job carries the home-page chapter it belongs to, linking to that part of /projects/.
+const tag = (k: ChapterKey) => chapters[k];
 
 const jobs = [
   {
     title: 'Product Manager',
+    chapter: 'tech' as ChapterKey,
     org: 'Miris, Inc. (formerly Illuscio)',
     where: 'Remote',
     when: 'Jan 2023 – Oct 2026',
@@ -23,6 +29,7 @@ const jobs = [
   },
   {
     title: 'Research Photographer & Engineer',
+    chapter: 'tech' as ChapterKey,
     org: 'Illuscio, Inc. (now Miris)',
     where: 'Los Angeles',
     when: 'Oct 2019 – Jan 2023',
@@ -34,6 +41,7 @@ const jobs = [
   },
   {
     title: 'Senior Film Production Engineer',
+    chapter: 'film' as ChapterKey,
     org: 'Vector Launch, Inc.',
     where: 'Huntington Beach, CA',
     when: 'Aug 2018 – Aug 2019',
@@ -103,17 +111,19 @@ const education = [
               <h3>{j.title} <span class="org">· {j.org}</span></h3>
               <p class="when">{j.where} · {j.when}</p>
             </div>
+            <ChapterTag c={tag(j.chapter)} />
             {j.intro && <p>{j.intro}</p>}
             <ul>{j.bullets.map((b) => <li>{b}</li>)}</ul>
           </article>
         ))}
         <article class="job">
           <div class="job-head"><h3>Earlier experience</h3></div>
+          <ChapterTag c={tag('film')} />
           <ul>{earlier.map(([t, o, d]) => <li><strong>{t}</strong>, {o}: {d}</li>)}</ul>
         </article>
       </section>
 
-      <section>
+      <section id="patents">
         <h2>Patents</h2>
         <p class="note">17 granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky">Full list on Justia</a>.</p>
         <div class="table-wrap">
@@ -160,6 +170,11 @@ const education = [
   th { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); }
   tr:last-child td { border-bottom: 0; }
   .nums { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #patents { scroll-margin-top: 96px; }
+  @media print {
+    section { margin-bottom: 24px; }
+    .table-wrap { background: none; }
+  }
   @media (max-width: 640px) {
     .skills { grid-template-columns: 1fr; gap: 2px; }
     .skills dd { margin-bottom: 10px; }
