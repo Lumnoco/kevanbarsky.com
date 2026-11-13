@@ -26,7 +26,7 @@ export interface WireConfig {
 
 // Tuned by Kevan at /dev/wire, 2026-11-13.
 export const WIRE_DEFAULTS: WireConfig = {
-  cell: 240,
+  cell: 150,
   cellMobile: 118,
   size: 0.45,
   speed: 20,
