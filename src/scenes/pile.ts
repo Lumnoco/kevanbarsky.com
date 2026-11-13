@@ -557,8 +557,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     portafilter, dslr, stickyNote, piBoard,
     drone, cinemaCamera, telephoto, indexCard, marker,
     terminal, bikeComputer, gpu,
-    // Candidates for the Miris hub diorama: gallery only, never in the hero pile.
-    ...(GALLERY ? [phone, vrHeadset, splitMonitor, clipboard, docsBooklet, bunny] : []),
+    phone, vrHeadset, splitMonitor, clipboard, docsBooklet, bunny,
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
