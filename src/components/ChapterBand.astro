@@ -1,0 +1,94 @@
+---
+// KEV-418: a section header in a home-page chapter's colours. MAX: the chapter's Dusk colour with
+// its blurred close-up, like the landing page. MIN: a plain heading with a small chapter dot, so
+// the page reads as a clean document. Print always gets the plain version.
+import { chapters, chapterOrder, type ChapterKey } from '../data/chapters';
+
+interface Props {
+  chapter: ChapterKey;
+  /** Anchor id for the section; defaults to the chapter's id. */
+  id?: string;
+  /** Show "Chapter n of 3" above the heading. */
+  numbered?: boolean;
+}
+const { chapter, id, numbered = true } = Astro.props;
+const c = chapters[chapter];
+const n = chapterOrder.indexOf(chapter) + 1;
+---
+<header class="band" id={id ?? c.id} style={`--c-bg:${c.bg};--c-eye:${c.eye};--c-ink:${c.ink}`}>
+  <img class="band-img" src={`/chapters/${c.img}.webp`} alt="" loading="lazy" aria-hidden="true" />
+  <div class="band-copy">
+    {numbered && <span class="eyebrow band-eye">Chapter {n} of {chapterOrder.length}</span>}
+    <h2>{c.word}</h2>
+    <slot />
+  </div>
+</header>
+
+<style>
+  .band {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    margin: 56px 0 18px;
+    padding: clamp(24px, 4vw, 44px);
+    border-radius: var(--radius);
+    background: var(--c-bg);
+    color: var(--c-ink);
+    scroll-margin-top: 96px;
+  }
+  .band-img {
+    position: absolute;
+    z-index: -1;
+    right: -8%;
+    top: 50%;
+    width: min(70%, 640px);
+    height: auto;
+    transform: translateY(-50%) rotate(-4deg);
+    filter: blur(22px) brightness(0.6) saturate(0.9);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .band::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.3), transparent 70%);
+  }
+  .band-copy { max-width: 62ch; }
+  .band-eye { color: var(--c-eye); margin-bottom: 0.6rem; }
+  .band h2 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.5rem); color: var(--c-ink); }
+  .band :global(p) { margin: 0.7em 0 0; color: color-mix(in srgb, var(--c-ink) 82%, transparent); }
+
+  /* MIN and print: a plain heading with a chapter-coloured dot. */
+  :global(html[data-mode='min']) .band {
+    background: none;
+    color: var(--ink);
+    padding: 22px 0 0;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+  }
+  :global(html[data-mode='min']) .band-img,
+  :global(html[data-mode='min']) .band::after { display: none; }
+  :global(html[data-mode='min']) .band-eye { color: var(--ink-3); }
+  :global(html[data-mode='min']) .band h2 { color: var(--ink); }
+  :global(html[data-mode='min']) .band :global(p) { color: var(--ink-2); }
+  .band h2::before {
+    content: '';
+    display: none;
+    width: 0.42em;
+    height: 0.42em;
+    margin-right: 0.4em;
+    border-radius: 50%;
+    vertical-align: 0.18em;
+    background: var(--c-bg);
+    box-shadow: inset 0 0 0 1.5px var(--c-eye);
+  }
+  :global(html[data-mode='min']) .band h2::before { display: inline-block; }
+
+  @media print {
+    .band { background: none !important; color: #0d0f14; padding: 14px 0 0; border-top: 1px solid #d5d9e0; border-radius: 0; }
+    .band-img, .band::after { display: none; }
+    .band h2, .band-eye, .band :global(p) { color: inherit !important; }
+  }
+</style>
