@@ -25,6 +25,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#eceef1" />
+    <!-- KEV-417: set MIN/MAX before first paint so the page never flashes the wrong mode.
+         Default is MAX; a saved choice wins. Storage can throw in private windows. -->
+    <script is:inline>
+      (function () {
+        var m = 'max';
+        try { var s = localStorage.getItem('mode'); if (s === 'min' || s === 'max') m = s; } catch (e) {}
+        document.documentElement.dataset.mode = m;
+      })();
+    </script>
     <slot name="head" />
   </head>
   <body>

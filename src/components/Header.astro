@@ -27,6 +27,12 @@ const isActive = (href: string) => path.startsWith(href);
             </a>
           </li>
         )}
+        <li>
+          <div class="mode" role="group" aria-label="Site mode">
+            <button type="button" data-mode="min">Min</button>
+            <button type="button" data-mode="max">Max</button>
+          </div>
+        </li>
         {resume && (
           <li>
             <a href={resume.href} class="pill" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
@@ -102,6 +108,29 @@ const isActive = (href: string) => path.startsWith(href);
   .contact { border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); padding: 6px 13px; }
   .contact:hover { border-color: var(--accent); }
   .icon { flex: none; }
+
+  /* KEV-417 MIN/MAX pill: the active half is filled. */
+  .mode {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  .mode button {
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .mode button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+  .mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .narrow { display: none; }
 
   .menu { position: relative; }
@@ -136,6 +165,21 @@ const isActive = (href: string) => path.startsWith(href);
 </style>
 
 <script>
+  // KEV-417: MIN/MAX toggle. Base.astro sets <html data-mode> before paint; this keeps the
+  // pill in sync, saves the choice, and fires `modechange` for scenes to react to.
+  const root = document.documentElement;
+  const modeButtons = document.querySelectorAll<HTMLButtonElement>('.site-header .mode button');
+  const syncMode = () => modeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === root.dataset.mode)));
+  syncMode();
+  modeButtons.forEach((b) => b.addEventListener('click', () => {
+    const mode = b.dataset.mode as 'min' | 'max';
+    if (root.dataset.mode === mode) return;
+    root.dataset.mode = mode;
+    try { localStorage.setItem('mode', mode); } catch {}
+    syncMode();
+    window.dispatchEvent(new CustomEvent('modechange', { detail: { mode } }));
+  }));
+
   // Close the phone menu on outside click or Escape.
   const menu = document.querySelector<HTMLDetailsElement>('.site-header .menu');
   if (menu) {
