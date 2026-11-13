@@ -10,6 +10,9 @@
   --line: #2c2c35;
   --accent: #4a68ff;
   --accent-ink: #ffffff;
+  --accent-hi: #8ea0ff; /* highlight and shade of the accent (logo dot) */
+  --accent-lo: #1229a8;
+  --shadow-rgb: 20 30 80; /* tint for drop shadows */
   --radius: 14px;
   --gutter: clamp(16px, 4vw, 48px);
   --max: 1180px;
@@ -17,29 +20,39 @@
   color-scheme: dark;
 }
 
-/* KEV-417 MIN mode: calm paper look that follows the device's light/dark setting. MAX keeps the
-   dusk tokens above. Base.astro sets data-mode on <html> before paint. */
+/* KEV-417 MIN mode: calm paper look that follows the device's light/dark setting, with PNW fir
+   green as the one accent (name, buttons, links, focus, logo dot). MAX keeps the dusk tokens
+   above. Base.astro sets data-mode on <html> before paint. */
 :root[data-mode='min'] {
   --bg: #f6f5f1;
   --surface: #ffffff;
   --ink: #18181d;
-  --ink-2: #45444f;
-  --ink-3: #75747f;
-  --line: #e2e0d9;
-  --accent: #3550e6;
-  --name: #2f6b4f; /* PNW fir green, for the name in the MIN hero */
+  --ink-2: #44474a;
+  --ink-3: #737a76;
+  --line: #e0e1da;
+  --accent: #2f6b4f;
+  --accent-ink: #ffffff;
+  --accent-hi: #7fb894;
+  --accent-lo: #1b4230;
+  --name: #2f6b4f;
+  --shadow-rgb: 20 45 32;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-mode='min'] {
-    --bg: #141417;
-    --surface: #1c1c21;
-    --ink: #ecebe6;
-    --ink-2: #b9b8c2;
-    --ink-3: #85848f;
-    --line: #2e2e36;
-    --accent: #7d90ff;
-    --name: #8cc5a2; /* lighter sage of the same green, for dark backgrounds */
+    /* Charcoal with a hint of green; the accent turns to a lighter sage to read on it. */
+    --bg: #131614;
+    --surface: #1b1f1c;
+    --ink: #ebece6;
+    --ink-2: #b7bcb6;
+    --ink-3: #838a84;
+    --line: #2b312d;
+    --accent: #8cc5a2;
+    --accent-ink: #0f2219;
+    --accent-hi: #c6e5d1;
+    --accent-lo: #3f7458;
+    --name: #8cc5a2;
+    --shadow-rgb: 0 0 0;
     color-scheme: dark;
   }
 }
@@ -135,3 +148,6 @@ p { margin: 0 0 1em; }
     color-scheme: light;
   }
 }
+
+/* MIN: selected text in the accent green. */
+:root[data-mode='min'] ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
