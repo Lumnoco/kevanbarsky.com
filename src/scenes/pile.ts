@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeroScene, SceneOptions } from './types';
 import { FILM_KINDS } from './film-parts';
+import { PROJECTS_KINDS } from './projects-parts';
 import { AXIS_ROT, PILE_KINDS, type ColliderDef, type Kind } from './pile-parts';
 export * from './pile-parts';
 
@@ -63,8 +64,8 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
 
   const kinds = [
     ...PILE_KINDS,
-    // Film production objects stay out of the pile: ?gallery only, for review.
-    ...(GALLERY ? FILM_KINDS : []),
+    // Film and Personal projects chapter objects stay out of the pile: ?gallery only, for review.
+    ...(GALLERY ? [...FILM_KINDS, ...PROJECTS_KINDS] : []),
   ].map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);

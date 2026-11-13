@@ -9,10 +9,10 @@ const floraChapters = [
     caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: 'Work at Miris', href: '/projects/#miris' } },
   { word: 'Film production', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'film',
     caption: 'I came up behind the camera: TV production at KPBS, high-speed footage of rocket engine tests at Vector Launch, live news from helicopters, and a plasma light for cinema at Hive.', cta: { label: 'Resume', href: '/resume/' } },
-  { word: 'Personal projects', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
-    caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls.', cta: { label: 'All projects', href: '/projects/' } },
+  { word: 'Personal projects', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'projects',
+    caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls, and a Raspberry Pi that runs the house, down to the speakers.', cta: { label: 'All projects', href: '/projects/' } },
 ];
-const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll: 'Knolling flat-lay' } as const;
+const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projects: 'Knolling flat-lay' } as const;
 ---
 <Base>
   <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
@@ -60,7 +60,8 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
                     </svg>
                   )}
                   {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a medium-format still camera, a studio TV camera on its pedestal, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
-                  {(c.diorama === 'knoll' || c.diorama === 'film') && (
+                  {c.diorama === 'projects' && <canvas class="d-canvas" aria-label="Personal projects knolled on kraft pattern paper: a studio monitor speaker, a zip pouch, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears. Tap to knock things loose; they tidy themselves back up." />}
+                  {(c.diorama === 'projects' || c.diorama === 'film') && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
                     </svg>
@@ -485,6 +486,7 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
     };
     live('.d-kanban .d-canvas', () => import('../scenes/hub').then((m) => m.startHub)); // the PM as the hub
     live('.d-film .d-canvas', () => import('../scenes/film').then((m) => m.startFilm)); // knolled camera gear
+    live('.d-projects .d-canvas', () => import('../scenes/projects').then((m) => m.startProjects)); // knolled side projects
   }
 
   const idle = (cb: () => void) =>
