@@ -24,18 +24,30 @@ export interface WireConfig {
   poses: Record<string, Pose>;
 }
 
+// Tuned by Kevan at /dev/wire, 2026-11-13.
 export const WIRE_DEFAULTS: WireConfig = {
-  cell: 104,
-  cellMobile: 76,
-  size: 0.44,
-  speed: 14,
-  rowShift: 7,
+  cell: 124,
+  cellMobile: 110,
+  size: 0.51,
+  speed: 0,
+  rowShift: 0,
   view: 90,
   order: [
-    'portafilter', 'medium format camera', 'sticky note pad', 'pi board', 'drone', 'cinema camera',
-    'telephoto lens', 'index cards', 'marker', 'terminal', 'graphics card', 'bike computer',
+    'medium format camera', 'portafilter', 'sticky note pad', 'pi board', 'drone', 'telephoto lens',
+    'bike computer', 'index cards', 'cinema camera', 'marker', 'terminal', 'graphics card',
     'phone', 'vr headset', 'split-screen monitor', 'clipboard', 'docs booklet', 'bunny',
   ],
-  hidden: [],
-  poses: {},
+  hidden: ['marker', 'phone', 'index cards', 'telephoto lens', 'clipboard', 'split-screen monitor'],
+  poses: {
+    'medium format camera': [0, 90, -90],
+    'split-screen monitor': [-90, 0, 0],
+    'bike computer': [-90, 0, 0],
+    bunny: [-90, 45, -45],
+    'graphics card': [0, 0, 180],
+    'cinema camera': [90, 180, 0],
+    'sticky note pad': [0, 0, 180],
+    drone: [-90, 0, 0],
+    terminal: [-90, 0, 0],
+    'vr headset': [-90, 0, 0],
+  },
 };
