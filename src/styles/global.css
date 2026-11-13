@@ -27,26 +27,26 @@
   --bg: #f6f5f1;
   --surface: #ffffff;
   --ink: #18181d;
-  --ink-2: #44474a;
-  --ink-3: #737a76;
-  --line: #e0e1da;
+  --ink-2: #45444f;
+  --ink-3: #75747f;
+  --line: #e2e0d9;
   --accent: #2f6b4f;
   --accent-ink: #ffffff;
   --accent-hi: #7fb894;
   --accent-lo: #1b4230;
   --name: #2f6b4f;
-  --shadow-rgb: 20 45 32;
+  --shadow-rgb: 20 20 25;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-mode='min'] {
-    /* Charcoal with a hint of green; the accent turns to a lighter sage to read on it. */
-    --bg: #131614;
-    --surface: #1b1f1c;
-    --ink: #ebece6;
-    --ink-2: #b7bcb6;
-    --ink-3: #838a84;
-    --line: #2b312d;
+    /* Neutral near-black; the accent turns to a lighter sage to read on it. */
+    --bg: #141417;
+    --surface: #1c1c21;
+    --ink: #ecebe6;
+    --ink-2: #b9b8c2;
+    --ink-3: #85848f;
+    --line: #2e2e36;
     --accent: #8cc5a2;
     --accent-ink: #0f2219;
     --accent-hi: #c6e5d1;
