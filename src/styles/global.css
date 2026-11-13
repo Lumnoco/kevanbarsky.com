@@ -32,11 +32,12 @@
   --ink-2: #45444f;
   --ink-3: #75747f;
   --line: #e2e0d9;
-  --accent: #2f6b4f;
+  /* Lighter spruce, kept above WCAG AA: accent 4.9:1 with white text, name 3.7:1 (large text). */
+  --accent: #3f7c5c;
   --accent-ink: #ffffff;
-  --accent-hi: #7fb894;
-  --accent-lo: #1b4230;
-  --name: #2f6b4f;
+  --accent-hi: #8cc5a2;
+  --accent-lo: #2f6b4f;
+  --name: #4f8a68;
   --shadow-rgb: 20 20 25;
   color-scheme: light;
 }
