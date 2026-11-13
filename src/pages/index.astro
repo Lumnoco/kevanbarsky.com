@@ -52,7 +52,6 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
           <div class="flora-panels">
             {floraChapters.map((c, i) => (
               <figure class="fp" data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
-                <h2 class="fp-title">{c.word}</h2>
                 <div class={`diorama d-${c.diorama}`}>
                   {c.diorama === 'kanban' && <canvas class="d-canvas" aria-label="A kanban board of index cards and sticky notes, with markers in a tray, at the centre of a desk among a terminal, test clipboard, docs, demo monitor, phone and VR headset. Tap to knock things loose; they tidy themselves back up." />}
                   {c.diorama === 'kanban' && (
@@ -172,14 +171,22 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .intro { cursor: pointer; touch-action: pan-y; }
-  .story[data-scene='pile'] .intro .copy {
-    background: color-mix(in srgb, #0f0d0c 62%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-radius: var(--radius);
-    padding: 28px 32px;
-    cursor: auto;
+  /* Name block (KEV-417), the same in both modes: no box, the name first in bold sage, the role
+     under it. Over the busy pit, a soft dark fade behind the text column and a dark shadow on
+     the letters keep it readable while the pit stays visible. */
+  .story[data-scene='pile'] .intro .copy { display: flex; flex-direction: column; align-items: flex-start; cursor: auto; }
+  .story[data-scene='pile'] .intro::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgb(14 14 17 / 0.82) 0%, rgb(14 14 17 / 0.6) 30%, rgb(14 14 17 / 0) 62%);
   }
+  .story[data-scene='pile'] .intro h1 {
+    order: -1; margin-bottom: 0.15em; font-weight: 800; letter-spacing: -0.035em;
+    text-shadow: 0 2px 18px rgb(0 0 0 / 0.75), 0 1px 3px rgb(0 0 0 / 0.6);
+  }
+  .story[data-scene='pile'] .intro .eyebrow { margin-bottom: 1.4rem; }
+  .story[data-scene='pile'] .intro .eyebrow,
+  .story[data-scene='pile'] .intro .lede { text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.7); }
+  :global(html[data-mode='min']) .story .intro::before { display: none; }
   /* Peek: the intro ends short of the screen bottom and the first section slides over the
      bottom of the pile, like the objects fell into a bucket. The pile's floor stays at the
      screen edge, hidden behind this section. */
@@ -187,14 +194,15 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   .story[data-scene='pile'] .chapter.intro { min-height: calc(100vh - var(--peek)); min-height: calc(100svh - var(--peek)); }
   .story[data-gallery] .intro .copy { visibility: hidden; } /* ?gallery review view: objects only */
   .story[data-gallery] .intro { touch-action: none; } /* drags turn the objects instead of scrolling */
-  /* Light text on the dark glass name card. */
-  .story[data-scene='pile'] .intro h1 { color: #f4f3ef; }
-  .story[data-scene='pile'] .intro .eyebrow,
-  .story[data-scene='pile'] .intro .lede { color: #c9c8d6; }
-  .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #5c5b6e; }
+  /* Light text over the dark fade. */
+  .story[data-scene='pile'] .intro h1 { color: var(--name); }
+  .story[data-scene='pile'] .intro .eyebrow { color: #d4d3de; }
+  .story[data-scene='pile'] .intro .lede { color: #eeedf3; }
+  .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #8a8998; background: rgb(14 14 17 / 0.55); }
   @media (max-width: 760px) {
     .story[data-scene='pile'] { --peek: 64px; }
-    .story[data-scene='pile'] .intro .copy { padding: 20px; }
+    /* Phones: the text sits at the bottom, so the fade rises from there. */
+    .story[data-scene='pile'] .intro::before { background: linear-gradient(0deg, rgb(14 14 17 / 0.88) 0%, rgb(14 14 17 / 0.6) 38%, rgb(14 14 17 / 0) 70%); }
   }
 
   /* KEV-416 mockup (?chapters=flora): one pinned section replaces the stacked chapters. A tall
@@ -276,9 +284,8 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
     .diorama :global(.glow) { animation: none; }
   }
 
-  /* KEV-417 MIN mode. Hero: no ball pit (the wireframe rows land in step 3), plain name card.
-     Chapters: plain stacked sections, no pinning, colour fades or blurred photos. */
-  .fp-title { display: none; }
+  /* KEV-417 MIN mode. Hero: outline drawings instead of the ball pit. Chapters: the same pinned
+     scroll as MAX in calm colours. */
   /* Hero layers: dusk, ball pit, outline rows. MAX → MIN fades softly (the transition lives on
      the MIN state); MIN → MAX snaps instantly (no transition on the MAX state). */
   .stage-wrap canvas { position: absolute; inset: 0; }
@@ -301,38 +308,23 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
   :global(html[data-mode='min']) .story .intro .eyebrow { color: var(--ink-2); margin-bottom: 1.4rem; }
   :global(html[data-mode='min']) .story .intro .lede { color: var(--ink); }
   :global(html[data-mode='min']) .story .intro .btn:not(.primary) { color: var(--ink); border-color: var(--ink); background: var(--bg); }
-  /* Chapters slide up over the bottom of the drawings as their own sheet, like MAX's peek. */
+  /* Chapters: the same pinned scroll as MAX (words on the left, the active chapter's diorama on
+     the right), minus the colour fades and blurred photos. The section slides up over the
+     bottom of the drawings as its own sheet, like MAX's peek. */
   :global(html[data-mode='min']) .story .flora {
-    height: auto; padding: clamp(64px, 10vh, 120px) 0 120px;
     background: var(--bg); border-top: 1px solid var(--line); border-radius: 28px 28px 0 0;
     box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.25);
   }
-  :global(html[data-mode='min']) .flora-pin { position: static; height: auto; overflow: visible; display: block; }
-  :global(html[data-mode='min']) .flora-bg,
-  :global(html[data-mode='min']) .flora-list { display: none; }
-  :global(html[data-mode='min']) .flora-grid { display: block; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
-  :global(html[data-mode='min']) .flora-panels { display: flex; flex-direction: column; gap: clamp(72px, 12vh, 140px); }
-  :global(html[data-mode='min']) .fp { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: none; }
-  :global(html[data-mode='min']) .fp-title { display: block; font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 500; margin-bottom: 0.6em; }
+  :global(html[data-mode='min']) .flora-bg { display: none; }
+  :global(html[data-mode='min']) .flora-list button { color: var(--ink); }
+  :global(html[data-mode='min']) .flora-list button.on { color: var(--name); }
   :global(html[data-mode='min']) .diorama { background: var(--surface); border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :global(html[data-mode='min']) .d-label { color: var(--ink-3); }
   /* Each chapter sets its own pale --c-ink inline, so MIN colours go on the text directly. */
   :global(html[data-mode='min']) .fp figcaption p { color: var(--ink-2); }
   :global(html[data-mode='min']) .fp .btn { color: var(--ink); border-color: var(--ink); }
   :global(html[data-mode='min']) .fp .btn:hover { color: var(--bg); }
-  /* Desktop: title, caption and button on the left, diorama on the right, like MAX. Phones
-     keep the source order: title, diorama, caption. */
-  @media (min-width: 761px) {
-    :global(html[data-mode='min']) .fp {
-      display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr);
-      grid-template-areas: 'title dio' 'cap dio'; column-gap: clamp(32px, 4vw, 72px); align-items: center;
-    }
-    :global(html[data-mode='min']) .fp-title { grid-area: title; align-self: end; }
-    :global(html[data-mode='min']) .fp .diorama { grid-area: dio; }
-    :global(html[data-mode='min']) .fp figcaption { grid-area: cap; align-self: start; margin-top: 0; flex-direction: column; align-items: flex-start; }
-    :global(html[data-mode='min']) .fp figcaption p { flex: none; }
-  }
   @media (max-width: 760px) {
-    :global(html[data-mode='min']) .diorama { margin-inline: calc(-1 * var(--gutter)); }
     :global(html[data-mode='min']) .story .flora { border-radius: 20px 20px 0 0; }
   }
 
@@ -444,19 +436,9 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
     // Progress through the tall track picks the chapter; each chapter gets an equal slice.
     const range = () => flora.offsetHeight - innerHeight;
     const update = () => {
-      // KEV-417 MIN: chapters are stacked, so the active one is the panel nearest the screen middle.
-      if (document.documentElement.dataset.mode === 'min') {
-        const mid = innerHeight / 2;
-        const dist = panels.map((p) => { const r = p.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - mid); });
-        const i = dist.indexOf(Math.min(...dist));
-        if (i === active) onChapter.forEach((f) => f(i)); // visibility changes even when the nearest panel doesn't
-        set(i);
-        return;
-      }
       const p = Math.min(0.9999, Math.max(0, -flora.getBoundingClientRect().top / range()));
       set(Math.floor(p * n));
     };
-    addEventListener('modechange', update);
     addEventListener('scroll', update, { passive: true });
     addEventListener('resize', update);
     update();
@@ -472,13 +454,7 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', knoll:
         const d = await start(cv, { reducedMotion: params.get('motion') === 'reduce' });
         cv.parentElement!.classList.add('live');
         const mine = panels.findIndex((p) => p.contains(cv));
-        // MIN (stacked): run whenever any of it is on screen; MAX (pinned): only while its chapter is active.
-        const f = (i: number) => {
-          if (document.documentElement.dataset.mode === 'min') {
-            const r = cv.getBoundingClientRect();
-            d.setActive(r.bottom > 0 && r.top < innerHeight);
-          } else d.setActive(i === mine);
-        };
+        const f = (i: number) => d.setActive(i === mine);
         onChapter.push(f);
         f(active);
       }).catch((err) => console.warn(`Diorama ${sel} unavailable.`, err));
