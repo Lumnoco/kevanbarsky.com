@@ -319,15 +319,17 @@ export function gpu(t: number): Kind {
   b.box(0.06, 0.03, 0.008, 0.31, 0.0, 0.163, 0x76b900, false); // green logo
   b.box(0.02, 0.2, 0.34, -0.41, 0.0, 0, STEEL_DARK); // I/O bracket
   // PCIe edge: the board pokes out of the long edge opposite the GeForce strip, near the
-  // bracket, with its gold fingers.
-  b.box(0.42, 0.02, 0.05, -0.15, -0.055, -0.18, 0x2e7d4f, false); // board lip
-  b.box(0.3, 0.022, 0.035, -0.14, -0.055, -0.195, 0xe0b040, false); // gold fingers
+  // bracket, with its gold fingers. It sticks out well past the cooler (KEV-417) so the card
+  // still reads as a GPU from straight above, and the fingers have the key notch near the bracket.
+  b.box(0.42, 0.02, 0.1, -0.15, -0.055, -0.2, 0x2e7d4f, true); // board lip
+  b.box(0.05, 0.022, 0.06, -0.3, -0.055, -0.22, 0xe0b040, false); // gold fingers, short run
+  b.box(0.24, 0.022, 0.06, -0.12, -0.055, -0.22, 0xe0b040, false); // gold fingers, long run
   // Display outputs on the bracket: three DisplayPort and one HDMI.
   for (const z of [-0.11, -0.04, 0.03]) b.box(0.012, 0.03, 0.05, -0.424, 0.0, z, 0x1e1f25, false);
   b.box(0.012, 0.03, 0.06, -0.424, 0.0, 0.11, 0x1e1f25, false);
   // Power connector on the top edge, by the logo strip.
   b.box(0.07, 0.05, 0.03, 0.17, 0.0, 0.17, 0x1e1f25, false);
-  b.cbox(0.84, 0.16, 0.34, -0.01, 0.0, 0);
+  b.cbox(0.84, 0.16, 0.42, -0.01, 0.0, -0.04); // reaches the PCIe edge too
   return { name: 'graphics card', ...b, variants: { frame: [0xbfc2c8, 0xbfc2c8, 0x9aa0aa] } };
 }
 
