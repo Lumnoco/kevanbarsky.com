@@ -121,7 +121,9 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   scene.add(new THREE.AmbientLight(0xffffff, 1.25), sun);
   {
     const b = builder(T_WORLD);
-    b.box(DESK.halfW * 2 + 7, 0.12, DESK.z1 - DESK.z0 + 3.4, 0, -0.06, (DESK.z0 + DESK.z1) / 2 - 1.1, DESK.color); // bleeds off the panel
+    // Bleeds well off the panel on every side, so taller panels (KEV-417: the chapters fill the
+    // screen height) never see past its edges. Looks only; the physics walls below are unchanged.
+    b.box(DESK.halfW * 2 + 24, 0.12, DESK.z1 - DESK.z0 + 24, 0, -0.06, (DESK.z0 + DESK.z1) / 2, DESK.color);
     scene.add(bake({ name: 'desk', ...b, variants: {} }, {}, fill, ink));
   }
 
