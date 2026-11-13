@@ -277,18 +277,19 @@ export function cinemaCamera(t: number): Kind {
 
 export function telephoto(t: number): Kind {
   const b = builder(t);
-  // Lies along x: rear mount on the left, glass on the right.
+  // Nikon-style telephoto: all black, one thin gold ring near the front. Lies along x: rear
+  // mount on the left, glass on the right.
   b.cyl(0.12, 0.1, -0.42, 0, 0, 0x1e1f25, 'x');
   b.cyl(0.15, 0.3, -0.22, 0, 0, 'body', 'x');
-  b.cyl(0.156, 0.03, -0.02, 0, 0, 'accent', 'x');
   b.cyl(0.17, 0.25, 0.12, 0, 0, 'body', 'x');
+  b.cyl(0.176, 0.02, 0.235, 0, 0, 'accent', 'x', false); // gold ring
   b.cyl(0.18, 0.1, 0.3, 0, 0, 0x1e1f25, 'x'); // focus ring
-  b.cyl(0.21, 0.16, 0.43, 0, 0, 0x2e3038, 'x'); // lens hood
+  b.cyl(0.21, 0.16, 0.43, 0, 0, 'body', 'x'); // lens hood
   b.cyl(0.15, 0.02, 0.52, 0, 0, 0x3d6fb8, 'x', false); // glass
-  b.box(0.2, 0.07, 0.12, -0.12, -0.18, 0, 0x2e3038); // tripod foot
+  b.box(0.2, 0.07, 0.12, -0.12, -0.18, 0, 0x1e1f25); // tripod foot
   b.ccyl(0.17, 0.9, 0.0, 0, 0, 'x');
   b.cbox(0.2, 0.07, 0.12, -0.12, -0.18, 0);
-  return { name: 'telephoto lens', ...b, variants: { body: [0xf4f3ef, 0xf4f3ef, 0x2e3038], accent: [CORAL, MUSTARD, TEAL, BLUE] } };
+  return { name: 'telephoto lens', ...b, variants: { body: [0x2a2b31], accent: [0xd4a537] } };
 }
 
 export function indexCard(t: number): Kind {
