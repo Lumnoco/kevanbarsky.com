@@ -75,36 +75,73 @@ export function plasmaLight(t: number): Kind {
   return { name: 'plasma light', ...b, variants: { body: [CORAL, 0x3a3d44, TEAL] } };
 }
 
-/** A clapperboard lying face up: chalk lines on the slate, striped sticks hinged slightly open. */
+/**
+ * A timecode clapperboard lying face up, closed. The two sticks sit side by side along the top
+ * edge; their stripes slant opposite ways, so with the clapper shut they line up into chevrons
+ * across the seam (the visual sync mark for the clap). Below: a hinge block, a black timecode
+ * strip, and a white board ruled into roll/scene/take, prod, dir/DoP and note/date boxes.
+ */
 export function slate(t: number): Kind {
   const b = builder(t);
-  const W = 0.6, ST = 0.035, SD = 0.07; // stick length, thickness, depth
-  const CHALK = 0xe9ece6;
-  // The slate: a dark board with ruled rows and a few chalked entries.
-  b.box(W, 0.03, 0.42, 0, 0.015, 0.02, 0x22232a);
-  for (const z of [-0.06, 0.08]) b.box(W - 0.06, 0.003, 0.008, 0, 0.031, z, CHALK, false);
-  b.box(0.008, 0.003, 0.14, -0.05, 0.031, 0.01, CHALK, false);
-  b.box(0.008, 0.003, 0.14, 0.12, 0.031, 0.01, CHALK, false);
-  for (const [x, z, w] of [[-0.18, -0.13, 0.2], [0.12, -0.13, 0.12], [-0.18, 0.01, 0.1], [0.03, 0.01, 0.08], [0.2, 0.01, 0.1], [-0.1, 0.16, 0.26]]) {
-    b.box(w, 0.003, 0.018, x, 0.031, z, CHALK, false);
-  }
-  // Clapper sticks along the back edge: the lower one fixed, the upper one swung open on its hinge.
-  const hx = -W / 2, hz = -0.19 - SD / 2;
-  const stick = (y: number, a: number) => {
-    const c = Math.cos(a), s = Math.sin(a);
-    const at = (u: number) => [hx + u * c, hz - u * s] as const;
-    const [cx, cz] = at(W / 2);
-    b.boxR(W, ST, SD, cx, y, cz, new THREE.Euler(0, a, 0), 0x16171c, true);
-    for (let i = 0; i < 5; i++) {
-      const [x, z] = at(0.07 + i * 0.12);
-      b.boxR(0.045, 0.003, 0.075, x, y + ST / 2 + 0.001, z, new THREE.Euler(0, a + 0.6, 0), 0xf4f3ef, false);
-    }
+  const W = 0.66, D = 0.5; // board width (x) and depth (z, toward the viewer)
+  const ST = 0.042, SD = 0.075; // stick thickness and depth
+  const INKL = 0x16171c, FACE = 0xf4f3ef, BOARD = 0x2b2c34;
+  const top = 0.03; // board top
+  const fy = top + 0.002; // white face
+  // Board: dark body, white face inset so a dark frame shows round it.
+  b.box(W, top, D, 0, top / 2, 0, BOARD);
+  b.box(W - 0.026, 0.004, D - 0.026, 0, fy, 0, FACE, false);
+  // Timecode strip with 8 seven-segment digits in pairs.
+  const tz0 = -D / 2 + 0.025, tz1 = tz0 + 0.1, tzc = (tz0 + tz1) / 2;
+  b.box(W - 0.05, 0.004, tz1 - tz0, 0, fy + 0.003, tzc, INKL, false);
+  const LED = 0xd5dbe4, ly = fy + 0.0055, sw = 0.007, dw = 0.042, dh = 0.066;
+  const digit = (cx: number) => {
+    for (const z of [-dh / 2, 0, dh / 2]) b.box(dw - sw, 0.002, sw, cx, ly, tzc + z, LED, false); // across
+    for (const x of [-dw / 2, dw / 2]) for (const z of [-dh / 4, dh / 4]) b.box(sw, 0.002, dh / 2 - sw, cx + x, ly, tzc + z, LED, false); // down
   };
-  stick(ST / 2, 0);
-  stick(ST * 1.5, 0.32);
-  b.cyl(0.022, ST * 2.2, hx + 0.02, ST, hz, STEEL); // hinge pin
-  b.cbox(W, 0.03, 0.42, 0, 0.015, 0.02);
-  b.cbox(W, ST * 2, SD + 0.12, 0, ST, hz - 0.05);
+  const pairW = 2 * dw + 0.018, colon = 0.03;
+  const total = 4 * pairW + 3 * colon;
+  for (let p = 0; p < 4; p++) {
+    const x0 = -total / 2 + p * (pairW + colon);
+    digit(x0 + dw / 2);
+    digit(x0 + dw * 1.5 + 0.018);
+    if (p < 3) for (const z of [-0.016, 0.016]) b.box(0.008, 0.002, 0.008, x0 + pairW + colon / 2, ly, tzc + z, LED, false);
+  }
+  // Ruled boxes on the white part, each with a short label dash in its corner.
+  const gz0 = tz1 + 0.012, gz1 = D / 2 - 0.02, gx0 = -W / 2 + 0.02, gx1 = W / 2 - 0.02;
+  const rows = [gz0, gz0 + 0.085, gz0 + 0.155, gz0 + 0.235, gz1];
+  const line = (w: number, d: number, x: number, z: number) => b.box(w, 0.002, d, x, fy + 0.003, z, INKL, false);
+  for (const z of rows.slice(1, -1)) line(gx1 - gx0, 0.006, 0, z);
+  const cells: [number, number, number][] = []; // x0, x1, row
+  const third = (gx1 - gx0) / 3;
+  line(0.006, rows[1] - rows[0], gx0 + third, (rows[0] + rows[1]) / 2);
+  line(0.006, rows[1] - rows[0], gx0 + 2 * third, (rows[0] + rows[1]) / 2);
+  cells.push([gx0, gx0 + third, 0], [gx0 + third, gx0 + 2 * third, 0], [gx0 + 2 * third, gx1, 0], [gx0, gx1, 1]);
+  const mid = 0.05;
+  for (const r of [2, 3]) {
+    line(0.006, rows[r + 1] - rows[r], mid, (rows[r] + rows[r + 1]) / 2);
+    cells.push([gx0, mid, r], [mid, gx1, r]);
+  }
+  for (const [x0, , r] of cells) line(0.05, 0.012, x0 + 0.04, rows[r] + 0.02);
+  // Clapper sticks behind the board: the fixed one against it, the hinged one behind that, shut.
+  const zL = -D / 2 - SD / 2, zU = -D / 2 - SD * 1.5;
+  const HB = 0.1; // hinge block width
+  const sx0 = -W / 2 + HB, sx1 = W / 2;
+  for (const z of [zL, zU]) b.box(sx1 - sx0, ST, SD, (sx0 + sx1) / 2, ST / 2, z, 0x3a3d44);
+  b.box(HB, ST + 0.006, SD * 2, -W / 2 + HB / 2, (ST + 0.006) / 2, (zL + zU) / 2, 0x6b6e76);
+  for (const x of [-W / 2 + 0.03, -W / 2 + HB - 0.03]) for (const z of [zL, zU]) b.cyl(0.011, 0.006, x, ST + 0.007, z, 0x2b2c34, 'y', false, 10);
+  // Chevrons: colour chips, then a black-to-white grey scale. Slant opposite ways on the two
+  // sticks so each stripe meets its partner exactly at the seam.
+  const chips = [0x2fbf4f, 0xf5e04a, 0x2f8ff0, 0xe8333a, 0x16171c, 0x55585f, 0x868991, 0xb3b6bc, 0xdcdde0, 0xffffff];
+  const slant = 0.5, n = chips.length, pitch = (sx1 - sx0 - 0.02) / n;
+  const len = (SD - 0.012) / Math.cos(slant);
+  chips.forEach((col, i) => {
+    const xc = sx0 + 0.01 + pitch * (i + 0.5) - (Math.tan(slant) * SD) / 2; // centre so the seam crossing is shared
+    b.boxR(pitch * 0.78, 0.003, len, xc, ST + 0.0015, zU, new THREE.Euler(0, slant, 0), col, false);
+    b.boxR(pitch * 0.78, 0.003, len, xc, ST + 0.0015, zL, new THREE.Euler(0, -slant, 0), col, false);
+  });
+  b.cbox(W, top, D, 0, top / 2, 0);
+  b.cbox(W, ST + 0.006, SD * 2, 0, (ST + 0.006) / 2, (zL + zU) / 2);
   return { name: 'slate', ...b, variants: {} };
 }
 
