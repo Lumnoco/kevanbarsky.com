@@ -215,7 +215,7 @@ export async function startHub(canvas: HTMLCanvasElement, opts: { reducedMotion?
   // back of each column, flat ones at the front, so nothing hides behind the board or each other.
   const stations: { make: (t: number) => Kind; scale: number; x: number; z: number; yaw: number; choose: Record<string, number> }[] = [
     { make: terminal, scale: 1.4, x: -2.55, z: -1.05, yaw: 0.3, choose: { shell: 0xb9bcc4 } }, // engineering
-    { make: vrHeadset, scale: 1.3, x: -2.5, z: 0.15, yaw: 0.9, choose: { shell: 0xefe6d8, strap: 0x45474f } },
+    { make: vrHeadset, scale: 1.3, x: -2.5, z: 0.2, yaw: 0.3, choose: { shell: 0xefe6d8, strap: 0x45474f } },
     { make: clipboard, scale: 1.4, x: -2.5, z: 1.4, yaw: 0.15, choose: { board: 0xb07a45 } }, // QA
     { make: splitMonitor, scale: 1.4, x: 2.55, z: -1.05, yaw: -0.3, choose: {} }, // sales demo
     { make: docsBooklet, scale: 1.4, x: 2.5, z: 0.1, yaw: -0.15, choose: { cover: BLUE } }, // docs

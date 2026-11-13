@@ -397,18 +397,30 @@ export function phone(t: number): Kind {
 
 export function vrHeadset(t: number): Kind {
   const b = builder(t);
-  // Visor facing +z, strap loop behind it.
-  b.box(0.5, 0.26, 0.22, 0, 0, 0, 'shell');
-  b.box(0.44, 0.2, 0.02, 0, 0, 0.115, 0x1e1f25, false); // dark front glass
-  b.box(0.1, 0.03, 0.012, -0.12, 0.05, 0.127, 0x5a6b85, false); // glint
-  b.box(0.46, 0.22, 0.06, 0, 0, -0.14, 0x3a3b44); // face cushion
-  b.box(0.04, 0.07, 0.34, -0.25, 0, -0.3, 'strap');
-  b.box(0.04, 0.07, 0.34, 0.25, 0, -0.3, 'strap');
-  b.box(0.54, 0.07, 0.04, 0, 0, -0.48, 'strap');
-  b.box(0.2, 0.14, 0.05, 0, 0, -0.48, 'shell'); // battery pad
-  b.cbox(0.5, 0.26, 0.28, 0, 0, -0.03);
-  b.cbox(0.54, 0.07, 0.36, 0, 0, -0.33);
-  return { name: 'vr headset', ...b, variants: { shell: [0xefe6d8, 0xf4f3ef, BLACK], strap: [0x45474f, BLACK] } };
+  // A standalone VR headset: a wide, shallow visor that wraps round at the sides (centre block plus
+  // two angled wings), dark glossy front with tracking cameras at the corners, a soft face cushion
+  // behind, and a strap loop (side bands, rear band, top strap). Visor faces +z.
+  const E = (x = 0, y = 0, z = 0) => new THREE.Euler(x, y, z);
+  const GLASS = 0x16171d;
+  b.box(0.3, 0.24, 0.16, 0, 0, 0, 'shell'); // visor centre
+  b.box(0.3, 0.205, 0.012, 0, -0.005, 0.083, GLASS, false);
+  for (const s of [-1, 1]) {
+    const th = 0.45 * s; // wings turn back round the sides
+    b.boxR(0.16, 0.24, 0.15, 0.215 * s, 0, -0.03, E(0, th, 0), 'shell', true);
+    b.boxR(0.15, 0.205, 0.012, 0.247 * s, -0.005, 0.044, E(0, th, 0), GLASS);
+    b.boxR(0.05, 0.05, 0.014, 0.27 * s, -0.055, 0.046, E(0, th, 0), 0x7d8cab); // tracking camera
+    b.boxR(0.024, 0.024, 0.016, 0.27 * s, -0.055, 0.048, E(0, th, 0), 0x0b0c10);
+    b.box(0.03, 0.06, 0.36, 0.28 * s, 0, -0.3, 'strap'); // side band
+  }
+  b.box(0.1, 0.03, 0.006, -0.07, 0.05, 0.09, 0x6f80a0, false); // gloss streak
+  b.box(0.5, 0.2, 0.06, 0, 0, -0.11, 0x4a4b55); // face cushion
+  b.box(0.36, 0.11, 0.062, 0, 0, -0.11, 0x1e1f25, false); // the opening for the eyes
+  b.box(0.59, 0.06, 0.03, 0, 0, -0.48, 'strap'); // rear band
+  b.box(0.06, 0.03, 0.42, 0, 0.135, -0.29, 'strap'); // top strap
+  b.box(0.2, 0.13, 0.05, 0, 0.02, -0.49, 'shell'); // rear pad
+  b.cbox(0.6, 0.26, 0.24, 0, 0, -0.02);
+  b.cbox(0.6, 0.1, 0.42, 0, 0, -0.32);
+  return { name: 'vr headset', ...b, variants: { shell: [0xf4f3ef, 0xefe6d8, 0x2b2c34], strap: [0x45474f, BLACK] } };
 }
 
 export function splitMonitor(t: number): Kind {
