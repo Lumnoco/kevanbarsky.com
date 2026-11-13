@@ -1,25 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
-import { mirisVsDemo, site } from '../data/site';
+import { site } from '../data/site';
 
-// KEV-416 mockup: Flora-style pinned chapters, shown with ?chapters=flora. Each chapter has a
-// Dusk colour, a blurred close-up of one pile object behind it, and a placeholder diorama.
+// KEV-416 landing page: the hero pile, then three pinned chapters (Flora-style). Each has a
+// Dusk colour, a blurred close-up of one pile object behind it, a diorama and one CTA.
 const floraChapters = [
-  { word: 'Product', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb', img: 'product', diorama: 'kanban',
-    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers.', cta: { label: 'Resume', href: '/resume/' } },
-  { word: 'Solutions', bg: '#26215c', eye: '#afa9ec', ink: '#eeedfe', img: 'solutions', diorama: 'graph',
-    caption: 'Sales needed to show the difference, so I built miris.com/vs for early BD calls.', cta: { label: 'See the comparison ↗', href: mirisVsDemo, ext: true } },
-  { word: 'Building with AI', bg: '#4b1528', eye: '#ed93b1', ink: '#fbeaf0', img: 'ai', diorama: 'terminal',
-    caption: 'No QA, no docs team: Claude Code automated ~40 end-to-end flows and wrote the first beta docs.', cta: { label: 'What I build', href: '/projects/' } },
-  { word: 'Imaging', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'knoll',
-    caption: 'TV, rocket tests, helicopter news, 3D capture rigs, and 17 granted US patents.', cta: { label: 'Full resume', href: '/resume/' } },
-  { word: 'Hobbies', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
-    caption: 'Things I build on my own time: a bag designer, a Garmin ride app, espresso controls.', cta: { label: 'All projects', href: '/projects/' } },
+  { word: 'At Miris', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb', img: 'product', diorama: 'kanban',
+    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers: sales tooling like miris.com/vs, ~40 end-to-end tests automated with Claude Code, and the first beta docs.', cta: { label: 'Work at Miris', href: '/projects/#miris' } },
+  { word: 'Before Miris', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee', img: 'imaging', diorama: 'knoll',
+    caption: 'I came up through imaging: TV at KPBS, rocket engine tests, helicopter news, 3D capture rigs at Illuscio, and 17 granted US patents.', cta: { label: 'Resume', href: '/resume/' } },
+  { word: 'Projects', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8', img: 'projects', diorama: 'knoll',
+    caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls.', cta: { label: 'All projects', href: '/projects/' } },
 ];
-const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → one solution', terminal: 'Terminal wired to devices', knoll: 'Knolling flat-lay' } as const;
+const dioramaLabel = { kanban: 'Kanban board', knoll: 'Knolling flat-lay' } as const;
 ---
 <Base>
-  <div class="story" id="story" data-scene={site.heroScene}>
+  <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
     <div class="stage-wrap" aria-hidden="true">
       <canvas class="stage"></canvas>
     </div>
@@ -39,58 +35,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
       </div>
     </section>
 
-    <section class="chapter" data-chapter>
-      <div class="wrap">
-        <div class="copy">
-          <span class="eyebrow">01 · Product at Miris</span>
-          <h2>3D streaming for developers</h2>
-          <p>Nearly 4 years as a product manager on a 3D streaming platform for developers: one of three PMs supporting engineers, designers, marketers, and business development.</p>
-          <p class="roots"><span>Roots</span> Rocket engine tests taught me how to balance stakeholder needs.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" data-chapter>
-      <div class="wrap">
-        <div class="copy">
-          <span class="eyebrow">02 · Show, don't describe</span>
-          <h2>Making the difference visible</h2>
-          <p>Sales needed tooling to show how Miris' technology fit into the marketplace. I designed and built miris.com/vs, a Miris stream side by side with Draco-compressed and uncompressed glTF, used on most early BD calls.</p>
-          <div class="ctas">
-            <a class="btn" href={mirisVsDemo} target="_blank" rel="noopener">See the comparison ↗</a>
-          </div>
-          <p class="roots"><span>Roots</span> Helicopter news taught me how to apply systems to loose requirements in order to deliver.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" data-chapter>
-      <div class="wrap">
-        <div class="copy">
-          <span class="eyebrow">03 · Building with AI</span>
-          <h2>Building what was missing</h2>
-          <p>No QA: I used Claude Code to automate ~40 end-to-end flows in Playwright and handed the suite to DevOps for CI. No engineering support for docs: I used AI tools to work through the code base and wrote the first docs for the beta, with an interactive code playground.</p>
-          <p>On my own time I build tools too, like a custom ride app for my Garmin bike computer.</p>
-          <p class="roots"><span>Roots</span> Launching a plasma light at Hive taught me the importance of a solid QA workflow early in development.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" data-chapter>
-      <div class="wrap">
-        <div class="copy">
-          <span class="eyebrow">04 · Where it started</span>
-          <h2>I came up through imaging</h2>
-          <p>TV production at KPBS, high-speed footage of rocket engine tests at Vector Launch, and live news from helicopters. Then first member of the Imaging Team at Illuscio, adapting 3D capture rigs and producing the datasets the streaming software was built on.</p>
-          <p>Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.</p>
-          <div class="ctas">
-            <a class="btn primary" href="/resume/">Full resume</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="flora" id="flora" hidden style={`--steps:${floraChapters.length}`}>
+    <section class="flora" id="flora" style={`--steps:${floraChapters.length}`}>
       <div class="flora-pin">
         <div class="flora-bg" aria-hidden="true">
           {floraChapters.map((c, i) => (
@@ -113,20 +58,6 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
                     </svg>
                   )}
-                  {c.diorama === 'graph' && (
-                    <svg viewBox="0 0 300 180" aria-hidden="true">
-                      {[30, 75, 120, 160].map((y) => <path d={`M60 ${y} C150 ${y} 150 90 230 90`} class="s-wire" />)}
-                      {[30, 75, 120, 160].map((y) => <rect x="22" y={y - 12} width="40" height="24" rx="5" class="s-node" />)}
-                      <rect x="222" y="66" width="60" height="48" rx="8" class="s-hub" />
-                    </svg>
-                  )}
-                  {c.diorama === 'terminal' && (
-                    <svg viewBox="0 0 300 180" aria-hidden="true">
-                      <path d="M120 90 C180 90 180 45 232 45" class="s-wire glow" /><path d="M120 90 C180 90 180 135 232 135" class="s-wire glow" />
-                      <rect x="24" y="48" width="96" height="84" rx="6" class="s-node" /><path d="M38 72 l10 8 -10 8 M54 90 h30" class="s-line" />
-                      <rect x="232" y="24" width="42" height="42" rx="8" class="s-hub" /><rect x="232" y="114" width="42" height="42" rx="6" class="s-hub" />
-                    </svg>
-                  )}
                   {c.diorama === 'knoll' && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
@@ -136,7 +67,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
                 </div>
                 <figcaption>
                   <p>{c.caption}</p>
-                  <a class="btn" href={c.cta.href} {...(c.cta.ext ? { target: '_blank', rel: 'noopener' } : {})}>{c.cta.label}</a>
+                  <a class="btn" href={c.cta.href}>{c.cta.label}</a>
                 </figcaption>
               </figure>
             ))}
@@ -145,35 +76,6 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
       </div>
     </section>
   </div>
-
-  <section class="more">
-    <div class="wrap">
-      <div class="more-head">
-        <h2>Things I build on my own time</h2>
-        <a class="go" href="/projects/">All projects →</a>
-      </div>
-      <div class="grid">
-        <a class="tile" href="/projects/bag-designer/">
-          <span class="eyebrow">Live in your browser</span>
-          <h3>Bag Designer</h3>
-          <p>A parametric pattern drafter for bags and cycling tops.</p>
-          <span class="go">Try it →</span>
-        </a>
-        <a class="tile" href="/projects/#garmin-ride">
-          <span class="eyebrow">Garmin Edge app</span>
-          <h3>Garmin Ride</h3>
-          <p>A ride screen with real hierarchy, and turn guidance you can read at speed.</p>
-          <span class="go">Read more →</span>
-        </a>
-        <a class="tile" href="/projects/#exact-extract">
-          <span class="eyebrow">iOS app</span>
-          <h3>Exact Extract</h3>
-          <p>Bluetooth control for my espresso machine, with no account and data kept local.</p>
-          <span class="go">Read more →</span>
-        </a>
-      </div>
-    </div>
-  </section>
 </Base>
 
 <style>
@@ -214,8 +116,6 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
   .intro .copy { max-width: 560px; }
   .chapter p { color: var(--ink-2); }
   .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
-  .roots { font-size: 0.92rem; color: var(--ink-2); border-left: 2px solid var(--accent); padding-left: 12px; margin-top: 1.2rem; }
-  .roots span { display: block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
   .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
   .scroll-hint {
     margin-top: 12vh;
@@ -233,23 +133,6 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     background: linear-gradient(var(--ink-3), transparent);
   }
 
-  .more { position: relative; z-index: 1; padding: 40px 0 90px; background: var(--bg); }
-  .more-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 20px; margin-bottom: 18px; }
-  .more-head h2 { font-size: 1.5rem; margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .tile {
-    display: flex;
-    flex-direction: column;
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 26px;
-    text-decoration: none;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-  }
-  .tile:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(20 30 80 / 0.35); }
-  .tile p { color: var(--ink-2); flex: 1; }
-  .tile .eyebrow { margin-bottom: 0.6rem; }
-  .go { color: var(--accent); font-weight: 500; }
 
   /* Phones: text sits in a frosted card under the object. */
   @media (max-width: 760px) {
@@ -265,8 +148,7 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     }
     .intro .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
     .scroll-hint { display: none; }
-    .grid { grid-template-columns: 1fr; }
-  }
+    }
 
   /* The pile (KEV-416): a glass box of objects behind the intro only; later chapters are plain text for now. */
   .story[data-scene='pile'] .stage-wrap {
@@ -280,7 +162,6 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
   }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
   :global(html:not(.no-3d)) .story[data-scene='pile'] .intro { cursor: pointer; touch-action: pan-y; }
-  .story[data-scene='pile'] .chapter:not(.intro) { min-height: 0; padding: 72px 0; }
   .story[data-scene='pile'] .intro .copy {
     background: color-mix(in srgb, #0f0d0c 62%, transparent);
     backdrop-filter: blur(14px);
@@ -294,39 +175,20 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
      screen edge, hidden behind this section. */
   .story[data-scene='pile'] { --peek: 76px; }
   .story[data-scene='pile'] .chapter.intro { min-height: calc(100vh - var(--peek)); min-height: calc(100svh - var(--peek)); }
-  .story[data-scene='pile'] .intro + .chapter { z-index: 1; }
   .story[data-gallery] .intro .copy { visibility: hidden; } /* ?gallery review view: objects only */
   .story[data-gallery] .intro { touch-action: none; } /* drags turn the objects instead of scrolling */
-  /* One solid Dusk colour per chapter: background, label colour, text colour. */
-  .story[data-scene='pile'] .chapter:not(.intro) { background: var(--c-bg); }
-  .story[data-scene='pile'] section:nth-of-type(2) { --c-bg: #0c2a4a; --c-eye: #85b7eb; --c-ink: #e6f1fb; } /* product: midnight blue */
-  .story[data-scene='pile'] section:nth-of-type(3) { --c-bg: #26215c; --c-eye: #afa9ec; --c-ink: #eeedfe; } /* solutions: midnight violet */
-  .story[data-scene='pile'] section:nth-of-type(4) { --c-bg: #4b1528; --c-eye: #ed93b1; --c-ink: #fbeaf0; } /* AI: plum */
-  .story[data-scene='pile'] section:nth-of-type(5) { --c-bg: #04342c; --c-eye: #5dcaa5; --c-ink: #e1f5ee; } /* imaging: deep forest */
-  .story[data-scene='pile'] .chapter:not(.intro) .eyebrow,
-  .story[data-scene='pile'] .chapter:not(.intro) .roots span { color: var(--c-eye); }
-  .story[data-scene='pile'] .chapter:not(.intro) h2 { color: var(--c-ink); }
-  .story[data-scene='pile'] .chapter:not(.intro) p { color: color-mix(in srgb, var(--c-ink) 82%, transparent); }
-  .story[data-scene='pile'] .chapter:not(.intro) .roots { border-left-color: var(--c-eye); }
-  .story[data-scene='pile'] .chapter:not(.intro) .btn:not(.primary) { color: var(--c-ink); border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); }
   /* Light text on the dark glass name card. */
   .story[data-scene='pile'] .intro h1 { color: #f4f3ef; }
   .story[data-scene='pile'] .intro .eyebrow,
   .story[data-scene='pile'] .intro .lede { color: #c9c8d6; }
   .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #5c5b6e; }
-  /* Hobbies (the projects grid): charcoal. */
-  .story[data-scene='pile'] ~ .more { background: #2c2c2a; }
   @media (max-width: 760px) {
     .story[data-scene='pile'] { --peek: 64px; }
     .story[data-scene='pile'] .intro .copy { padding: 20px; }
-    .story[data-scene='pile'] .intro + .chapter .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
   }
 
   /* KEV-416 mockup (?chapters=flora): one pinned section replaces the stacked chapters. A tall
      track scrolls past a sticky full-screen frame; the active chapter follows scroll position. */
-  .flora { display: none; }
-  .story[data-chapters='flora'] .chapter:not(.intro) { display: none; }
-  .story[data-chapters='flora'] ~ .more { display: none; }
   .story[data-chapters='flora'] .flora { display: block; position: relative; z-index: 1; height: calc(var(--steps) * 85svh + 100svh); }
   .flora-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; align-items: center; }
   .flora-bg { position: absolute; inset: 0; }
@@ -447,11 +309,9 @@ const dioramaLabel = { kanban: 'Kanban board', graph: 'Node graph: inputs → on
     }
   }
 
-  // KEV-416 mockup: ?chapters=flora swaps the stacked chapters for the pinned Flora-style section.
-  if (params.get('chapters') === 'flora') {
-    story.dataset.chapters = 'flora';
+  // Pinned chapters: scroll position through the tall track picks the active chapter.
+  {
     const flora = document.getElementById('flora') as HTMLElement;
-    flora.hidden = false;
     const words = [...flora.querySelectorAll<HTMLButtonElement>('.flora-list button')];
     const panels = [...flora.querySelectorAll<HTMLElement>('.fp')];
     const bgs = [...flora.querySelectorAll<HTMLElement>('.fbg')];
