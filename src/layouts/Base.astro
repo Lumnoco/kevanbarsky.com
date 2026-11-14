@@ -24,14 +24,26 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#eceef1" />
+    <!-- KEV-426: browser bar color. The static value is MAX's background (the default mode, and
+         what non-JS readers like link unfurlers see); the script below keeps it in step with MIN. -->
+    <meta name="theme-color" content="#0e0e11" />
     <!-- KEV-417: set MIN/MAX before first paint so the page never flashes the wrong mode.
          Default is MAX; a saved choice wins. Storage can throw in private windows. -->
     <script is:inline>
       (function () {
+        var root = document.documentElement;
         var m = 'max';
         try { var s = localStorage.getItem('mode'); if (s === 'min' || s === 'max') m = s; } catch (e) {}
-        document.documentElement.dataset.mode = m;
+        root.dataset.mode = m;
+        // theme-color = the page background (--bg in global.css): MAX dark; MIN follows the OS.
+        var meta = document.querySelector('meta[name="theme-color"]');
+        var dark = window.matchMedia('(prefers-color-scheme: dark)');
+        var paint = function () {
+          meta.content = root.dataset.mode !== 'min' ? '#0e0e11' : dark.matches ? '#141417' : '#f6f5f1';
+        };
+        paint();
+        window.addEventListener('modechange', paint);
+        if (dark.addEventListener) dark.addEventListener('change', paint);
       })();
     </script>
     <slot name="head" />
