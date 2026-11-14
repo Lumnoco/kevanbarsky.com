@@ -42,12 +42,25 @@ interface Obj {
   still: number;
 }
 
-export default async function createPile({ mobile, reducedMotion }: SceneOptions): Promise<HeroScene> {
+export interface PileOptions extends SceneOptions {
+  /** Objects to drop; defaults to the hero mix. The /projects banners pass their chapter's set (KEV-422). */
+  kinds?: readonly ((t: number) => Kind)[];
+  /** How full the box gets before filling stops, as a fraction of the view's height. */
+  fillTo?: number;
+  /** Fill speed multiplier: how many objects may be falling at once, relative to the hero. */
+  rate?: number;
+  /** Most objects in the box (desktop, phone). Flat objects need more to build up a pile. */
+  cap?: [desktop: number, phone: number];
+  /** Object size multiplier. */
+  scale?: number;
+}
+
+export default async function createPile({ mobile, reducedMotion, kinds: only, fillTo = 0.7, rate = 1, cap, scale = 1 }: PileOptions): Promise<HeroScene> {
   await initRapier();
 
   // Objects scale with the box; on phones the box is narrow, so each object reads big.
-  const S = mobile ? 2.0 : 1.85;
-  const CAP = mobile ? 60 : 160;
+  const S = (mobile ? 2.0 : 1.85) * scale;
+  const CAP = cap ? cap[mobile ? 1 : 0] : mobile ? 60 : 160;
   const OUTLINE = 0.024 / S;
 
   const scene = new THREE.Scene();
@@ -62,11 +75,11 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   sun.position.set(-4, 7, 6);
   scene.add(hemi, sun);
 
-  const kinds = [
+  const kinds = (only ? [...only] : [
     ...PILE_KINDS,
     // Film and Personal projects chapter objects stay out of the pile: ?gallery only, for review.
     ...(GALLERY ? [...FILM_KINDS, ...PROJECTS_KINDS] : []),
-  ].map((k) => k(OUTLINE));
+  ]).map((k) => k(OUTLINE));
   const perKind = Math.ceil(CAP / kinds.length);
   const scaleM = new THREE.Matrix4().makeScale(S, S, S);
 
@@ -208,7 +221,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
   // ---- filling: drop objects in from above until the settled pile reaches the top
   // Few objects in the air at once: with big objects, a large airborne batch overshoots the
   // target height and buries the hero.
-  const maxInFlight = mobile ? 5 : 14;
+  const maxInFlight = Math.round((mobile ? 5 : 14) * rate);
   const perFrame = 1;
   let filling = true;
   // The width is split into columns about one object wide. New objects drop into the lower
@@ -249,7 +262,7 @@ export default async function createPile({ mobile, reducedMotion }: SceneOptions
     }
     // Stop at about two-thirds of the view: with big objects a full-height pile jams against the
     // top edge, never settles, and keeps the page drawing.
-    const target = box.floor + 0.7 * (box.top - box.floor);
+    const target = box.floor + fillTo * (box.top - box.floor);
     const avgTop = colTop.reduce((a, b) => a + b, 0) / colTop.length;
     if (objs.length >= CAP || avgTop > target) {
       filling = false;

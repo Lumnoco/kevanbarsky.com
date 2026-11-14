@@ -10,6 +10,8 @@ import { WIRE_DEFAULTS, type WireConfig } from './wire-config';
 export interface WireOptions {
   reducedMotion: boolean;
   config?: WireConfig;
+  /** Objects to draw; defaults to the hero pile. The /projects banners pass their chapter's set (KEV-422). */
+  kinds?: readonly Make[];
 }
 
 const STRENGTH = 0.38; // line colour: this far from the background toward the ink, so it stays faint
@@ -70,7 +72,7 @@ function drawing(make: Make, size: number): Drawing {
   return { name: kind.name, fill, shell, edges };
 }
 
-export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = WIRE_DEFAULTS }: WireOptions) {
+export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = WIRE_DEFAULTS, kinds = PILE_KINDS }: WireOptions) {
   const mobile = matchMedia('(max-width: 760px)').matches;
   let cfg = config;
   const cell = () => (mobile ? cfg.cellMobile : cfg.cell);
@@ -103,7 +105,7 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
     const size = cell() * cfg.size;
     if (size === builtSize) return;
     drawings.forEach((d) => { d.fill.dispose(); d.shell.dispose(); d.edges.dispose(); });
-    drawings = PILE_KINDS.map((make) => drawing(make, size));
+    drawings = kinds.map((make) => drawing(make, size));
     builtSize = size;
   }
   /** The repeating sequence: `order` first, then anything it leaves out, minus `hidden`. */
