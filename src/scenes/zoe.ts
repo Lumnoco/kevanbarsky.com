@@ -91,12 +91,16 @@ export function zoe(t: number): Kind {
    * A smooth sweep from a to b with a soft-square (superellipse) cross-section. profile(u) gives
    * its size [w across in the side view, d through the body] at u = 0..1 along the way.
    */
-  function loft(a: V, b: V, profile: (u: number) => [number, number], color: number, ROWS = 14): Piece {
-    return sweep([a, b], profile, color, ROWS);
+  function loft(a: V, b: V, profile: (u: number) => [number, number], color: number, ROWS = 14, buried = 0): Piece {
+    return sweep([a, b], profile, color, ROWS, buried);
   }
 
   /** loft along a smooth curve through several points (for bent limbs). */
-  function sweep(pts: V[], profile: (u: number) => [number, number], color: number, ROWS = 14): Piece {
+  /**
+   * `buried`: the fraction of the way (from the start) that sits inside the body. The ink shell
+   * fades in over it, so the outline doesn't poke out through the body's surface there.
+   */
+  function sweep(pts: V[], profile: (u: number) => [number, number], color: number, ROWS = 14, buried = 0): Piece {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
     const len = curve.getLength(), Z = new THREE.Vector3(0, 0, 1);
     const RING = 28;
@@ -104,7 +108,8 @@ export function zoe(t: number): Kind {
       const pos: number[] = [], idx: number[] = [];
       for (let r = 0; r <= ROWS; r++) {
         const [pw, pd] = profile(r / ROWS), u = r / ROWS;
-        const w = pw + 2 * grow, d = pd + 2 * grow;
+        const g = grow * (buried ? Math.min(1, Math.max(0, (u - buried * 0.5) / (buried * 0.5))) : 1);
+        const w = pw + 2 * g, d = pd + 2 * g;
         const c = curve.getPointAt(u), tg = curve.getTangentAt(u);
         const side = new THREE.Vector3(-tg.y, tg.x, 0).normalize();
         for (let i = 0; i < RING; i++) {
@@ -175,11 +180,11 @@ export function zoe(t: number): Kind {
   }
 
   /**
-   * A flush painted round spot of radius r: four square decals turned 22.5 degrees apart, which
-   * overlap into a 16-sided disc following the surface. Clusters of these make the smudges.
+   * A flush painted round spot of radius r: six square decals turned 15 degrees apart, which
+   * overlap into a 24-sided disc following the surface. Clusters of these make the smudges.
    */
   function spot(target: Piece, p: THREE.Vector3, n: THREE.Vector3, r: number, color: number, lift = 0.002) {
-    for (const a of [0, 22.5, 45, 67.5]) decal(target, [p.x, p.y, p.z], [n.x, n.y, n.z], 1.8 * r, 1.8 * r, color, lift, a, r);
+    for (const a of [0, 15, 30, 45, 60, 75]) decal(target, [p.x, p.y, p.z], [n.x, n.y, n.z], 1.8 * r, 1.8 * r, color, lift, a, r);
   }
 
   /**
@@ -224,13 +229,13 @@ export function zoe(t: number): Kind {
   const tail = loft(TL, TT, (u) => {
     const w = (0.12 - 0.045 * u) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
     return [w, w * 0.78];
-  }, SILVER, 18);
+  }, SILVER, 18, 0.2);
   patches(tail, TL, TT, 4, 61, 0.028, [0.3, 0.8]);
 
   // Neck rises out of the shoulders with a concave sweep: it narrows fast near the body, then
   // runs slim, so the back dips into it and the throat curves in above the chest.
   const NECK_A: V = [0.13, 0.5, 0], NECK_B: V = [0.32, 0.69, 0];
-  const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.17 * Math.pow(1 - u, 2.2), 0.2 + 0.03 * Math.pow(1 - u, 2.2)], SILVER);
+  const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.17 * Math.pow(1 - u, 2.2), 0.2 + 0.03 * Math.pow(1 - u, 2.2)], SILVER, 14, 0.45);
   const ax = new THREE.Vector3(NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], 0).normalize();
   const fwd: V = [ax.y, -ax.x, 0]; // the neck's front, facing forward and down
   const along = 90 - Math.atan2(ax.y, ax.x) * (180 / Math.PI); // the decal's roll to run along the neck
@@ -250,7 +255,7 @@ export function zoe(t: number): Kind {
     // broad thigh tapering to a slim hock, copper painted on below the knee.
     const hz = z * 0.092;
     const leg = sweep([[hx + 0.03, 0.42, hz], [hx - 0.02, 0.27, hz], [hx - 0.07, 0.14, zz], [hx - 0.035, 0.035, zz]],
-      (u) => [0.068 + 0.11 * Math.pow(1 - u, 2.2), 0.068 + 0.022 * (1 - u)], SILVER, 22);
+      (u) => [0.068 + 0.11 * Math.pow(1 - u, 2.2), 0.068 + 0.022 * (1 - u)], SILVER, 22, 0.25);
     patches(leg, [hx + 0.03, 0.42, z * 0.02], [hx - 0.02, 0.27, z * 0.02], 1, z > 0 ? 41 : 43, 0.035, [0.1, 0.7], [0, 0, -z]);
     decal(leg, [hx - 0.05, 0.13, zz], [0, 0, z], 0.18, 0.16, COPPER, 0.0015, 0, 0.26);
     box([0.1, 0.06, 0.09], [hx - 0.015, 0.03, zz], WHITE, 0.028);
@@ -266,7 +271,7 @@ export function zoe(t: number): Kind {
   box([0.095, 0.082, 0.09], [0.15, -0.008, 0], WHITE, 0.036, [0.72, 0.68]);
   box([0.03, 0.026, 0.04], [0.196, 0.012, 0], NOSE, 0.013, [1, 1], false);
   // Blaze: one white stripe from between the eyes, over the brow and back across the crown.
-  decal(skull, [FX, 0.065, 0], [1, 0, 0], 0.05, 0.13, WHITE, 0.0015, 0, 0.06);
+  decal(skull, [FX, 0.065, 0], [1, 0, 0], 0.032, 0.13, WHITE, 0.0015, 0, 0.06);
   decal(skull, [0.07, TOP, 0], [0, 1, 0], 0.15, 0.045, WHITE, 0.0015, 0, 0.14);
   for (const z of [1, -1]) {
     // Copper brows over big brown eyes; her right brow (z+) has a dark stripe across its top.
@@ -279,11 +284,12 @@ export function zoe(t: number): Kind {
     decal(skull, [FX, 0.014, z * 0.05], [1, 0, 0], 0.028, 0.03, COPPER, 0.0015, 0, 0.03);
     const ck = hitOn(skull, new THREE.Vector3(0.08, -0.02, 0), new THREE.Vector3(0.2, -0.1, z));
     if (ck) spot(skull, ck.p, ck.n, 0.034, COPPER);
-    // Drop ears: soft dark flaps set high, flaring out, with a copper fringe.
+    // Drop ears: soft dark flaps set high, flaring out, gold underneath.
     // Thick at the base where it grows out of the skull, thinning and narrowing to the tip.
     frame = head.clone().multiply(at([0.035, 0.11, z * 0.075], [-z * 38, 0, -14]));
     const ear = piece([0.11, 0.075, 0.032], at([0, -0.04, z * 0.006], [0, 0, -90]), HEAD, 0.014, true, [0.8, 0.45]);
-    decal(ear, [0, -0.085, z * (0.006 - 0.008)], [0, 0, -z], 0.06, 0.025, COPPER, 0.0015, 0, 0.04);
+    // Gold (copper) on the whole underside: a thin projection box that catches only the inner face.
+    decal(ear, [0, -0.04, z * -0.006], [0, 0, -z], 0.09, 0.13, COPPER, 0.0015, 0, 0.012);
     frame = head;
   }
   frame = new THREE.Matrix4();
