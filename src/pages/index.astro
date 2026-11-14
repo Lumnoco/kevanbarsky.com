@@ -7,11 +7,11 @@ import { chapters } from '../data/chapters';
 // Dusk colour (names, colours and images from data/chapters.ts), a blurred close-up of one pile object behind it, a diorama and one CTA.
 const floraChapters = [
   { ...chapters.tech, diorama: 'kanban',
-    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: 'Work at Miris', href: `/projects/#${chapters.tech.id}` } },
+    caption: 'Nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: 'Work at Miris', href: `/projects/#${chapters.tech.id}` } },
   { ...chapters.film, diorama: 'film',
-    caption: 'I came up behind the camera: TV production at KPBS, high-speed footage of rocket engine tests at Vector Launch, live news from helicopters, and a plasma light for cinema at Hive.', cta: { label: 'Film work', href: `/projects/#${chapters.film.id}` } },
+    caption: 'I started my career in film: TV production at KPBS, flying drones, filming car chases from helicopters, building plasma lights for cinema at Hive, and running high-speed cameras on rocket engine test fires at Vector Launch.', cta: { label: 'Film work', href: `/projects/#${chapters.film.id}` } },
   { ...chapters.personal, diorama: 'projects',
-    caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls, and a Raspberry Pi that runs the house, down to the speakers.', cta: { label: 'All projects', href: `/projects/#${chapters.personal.id}` } },
+    caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: 'All projects', href: `/projects/#${chapters.personal.id}` } },
 ];
 ---
 <Base>
@@ -24,9 +24,9 @@ const floraChapters = [
     <section class="chapter intro" data-chapter>
       <div class="wrap">
         <div class="copy">
-          <span class="eyebrow">Seattle · Product manager</span>
+          <span class="eyebrow">Product management · Prototyping · Caffeinated bike shenanigans</span>
           <h1>Kevan Barsky</h1>
-          <p class="lede">I turn hard technology into products people actually use.</p>
+          <p class="lede">I turn technology into products people use.</p>
           <div class="ctas">
             <a class="btn primary" href="/resume/">Resume</a>
             <a class="btn" href="/projects/">Projects</a>
