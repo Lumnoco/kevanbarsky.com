@@ -17,19 +17,20 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 
 ## Correctness
 
-1. **P3 (was P1) · The hero ball pit crashes on the dev server only.** On the long-running shared
-   dev server (port 4401), most loads throw `RangeError: Invalid array length` at `fillStep`
-   ([pile.ts:251](../src/scenes/pile.ts:251)) on the second animation frame, and the hero stays
-   empty. **Production build: 0 errors in 3 of 3 loads** (2 desktop, 1 phone at 375 px), with the
-   pile rendering. So visitors aren't affected.
-   - Ruled out: a 0-size canvas (it was 1024×768), the screen size passed to the scene (the
-     scene receives it once and it's correct), and other sessions' edits (it still crashes with
-     a clean checkout at 951a7ff).
-   - Root cause **UNVERIFIED**. Any edit to pile.ts makes it go away until the next dev server
-     restart, which points to stale dev-server module state, not a code bug. The in-app browser
-     pane also barely runs animation frames, which makes it a poor place to debug timing.
-   - Next step: restart the dev server (`npx astro dev stop`, then `npm run dev`) and check
-     whether it still crashes. Recheck on a real phone with the production build before launch.
+1. **FIXED (KEV-425) · The hero ball pit crashed when the page started before its window had a
+   size.** A new or background tab, prerendering, or an embedded browser reports a 0×0 window at
+   first. The runtime passed 0/0 to the pile, its walls were built at NaN width, and `fillStep`
+   threw `RangeError: Invalid array length`. The page then switched to text-only for good while
+   the pile kept running hidden. A 0-wide window also matched the phone media query, so desktops
+   got phone scale.
+   - Fix: the runtime waits for a real size (plus a ResizeObserver on the canvas), only trusts
+     the width for phone detection once it's non-zero, and the pile doesn't drop objects before
+     its walls exist.
+   - Verified: in a fresh tab (the exact repro) it went from crashing to 92 objects and no errors.
+     Earlier "crashes" after normal reloads were the browser pane's console keeping old errors
+     across page loads; a fresh tab gives a clean console.
+   - Not verified: a real phone. The pane's phone emulation stalls the pile at 1 object with or
+     without the fix (it doesn't deliver animation frames), so it can't test this.
 2. **P2 · `theme-color` is light (`#eceef1`) on a dark site.** iOS Safari and Android Chrome
    tint their toolbar with it, so you get a pale grey bar over a near-black page.
    [Base.astro:27](../src/layouts/Base.astro). Use `#0e0e11`, or two tags with
@@ -145,4 +146,4 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 2. #4 bundle size (biggest real-world cost)
 3. #10/#11 recruiter path (PDF, LinkedIn, copy email)
 4. #15–#17 accessibility of the pinned chapters
-5. The rest as polish (including #1, the dev-only crash)
+5. The rest as polish

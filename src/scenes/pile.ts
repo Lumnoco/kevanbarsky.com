@@ -229,7 +229,7 @@ export default async function createPile({ mobile, reducedMotion, kinds: only, f
   let colTop: number[] = [];
   const columns = () => Math.min(16, Math.max(3, Math.round((2 * box.halfW) / (0.9 * S))));
   function fillStep() {
-    if (!filling) return;
+    if (!filling || !built) return; // KEV-425: no walls until the first real resize
     if (GALLERY) {
       // One of each kind, in kind order, left to right then top to bottom.
       // ?gallery=portafilter,bike shows just the objects whose names contain those words.

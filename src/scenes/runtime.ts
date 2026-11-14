@@ -24,7 +24,8 @@ const v3 = (a: [number, number, number]) => new THREE.Vector3(...a);
 
 export async function startHero({ canvas, story, sceneName, reduceMotion = false }: StartOptions) {
   const reducedMotion = reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  // KEV-425: a 0-wide window (not laid out yet) matches max-width, so only trust width once it's real.
+  const mobile = matchMedia(innerWidth > 0 ? '(max-width: 760px), (pointer: coarse)' : '(pointer: coarse)').matches;
 
   const load = scenes[sceneName] ?? scenes.kit;
   const { default: factory } = await load();
@@ -65,6 +66,9 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   function resize() {
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
+    // KEV-425: a page opened before its window has a size (new or background tab, prerender)
+    // reports 0×0. Wait for a real size; the ResizeObserver below calls this again.
+    if (!w || !h) return;
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(w, h);
@@ -83,6 +87,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   }
   resize();
   addEventListener('resize', resize);
+  const sizeWatch = new ResizeObserver(() => resize());
+  sizeWatch.observe(canvas);
 
   // Scroll progress through the story section (GSAP ScrollTrigger, smoothed by Lenis).
   const scroll = { target: 0, current: 0 };
@@ -294,6 +300,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     if (tick) gsap.ticker.remove(tick);
     lenis?.destroy();
     removeEventListener('resize', resize);
+    sizeWatch.disconnect();
     removeEventListener('resize', requestRender);
     removeEventListener('pointermove', onPointer);
     story.removeEventListener('pointerdown', onDown);
