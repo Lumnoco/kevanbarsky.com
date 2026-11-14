@@ -222,7 +222,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     }
   }
   function goFree(o: Obj) {
-    o.body.setEnabled(true); // Rapier can't change a disabled body's type
+    o.body.setEnabled(true); // a waiting body is disabled; put it back in the sim before it falls
     o.body.setBodyType(DYN, true);
     o.mode = 'free';
   }
