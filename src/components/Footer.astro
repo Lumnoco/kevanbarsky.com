@@ -1,10 +1,14 @@
 ---
 import { contactLinks, site } from '../data/site';
 import CopyEmail from './CopyEmail.astro';
+import ZoeFace from './ZoeFace.astro';
 import { getNav } from '../data/posts';
 const nav = await getNav();
+// KEV-430: Zoë peeks over the footer on every page except her own; she leads to /zoe/.
+const peek = !Astro.url.pathname.startsWith('/zoe');
 ---
 <footer class="site-footer">
+  {peek && <a class="zoe-peek" href="/zoe/" aria-label="Zoë wants to play fetch" title="Zoë wants to play fetch"><ZoeFace paws /></a>}
   <div class="wrap row">
     <div>
       <strong>{site.name}</strong>
@@ -23,4 +27,15 @@ const nav = await getNav();
   .muted { color: var(--ink-3); margin-left: 10px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; }
   a { text-decoration: none; }
+  /* Zoë's head and paws resting on the footer's top border. The link clips at the border, so
+     when she ducks she disappears behind it. */
+  .zoe-peek { position: absolute; right: max(16px, 8%); bottom: calc(100% - 3px); width: 58px; padding-top: 10px; overflow: hidden; line-height: 0; }
+  .zoe-peek :global(svg) { width: 100%; height: auto; transition: transform 0.2s ease-out; transform-origin: 50% 100%; }
+  .zoe-peek:hover :global(svg), .zoe-peek:focus-visible :global(svg) { transform: translateY(-5px) rotate(-5deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Now and then she ducks down and pops back up. */
+    .zoe-peek :global(svg) { animation: peek 9s ease-in-out 3s infinite; }
+    .zoe-peek:hover :global(svg) { animation: none; }
+    @keyframes peek { 0%, 84%, 100% { transform: none; } 88%, 90% { transform: translateY(85%); } 95% { transform: translateY(-3px) rotate(4deg); } }
+  }
 </style>

@@ -1,0 +1,788 @@
+// Zoë fetch (KEV-430): the hidden /zoe page. Five of the site's objects sit in a tray at the
+// front; drag one and flick it into the yard and Zoë runs it down and brings it back. On the
+// third fetch she brings back Kevan's résumé instead and leaves it with you, then does zoomies.
+// Rapier throws the objects; Zoë herself is animated (zoe-rig.ts), not simulated.
+// Reduced motion: no flight and no running. A throw cuts straight to the object in her mouth.
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d';
+import { builder, bunny, dslr, gpu, piBoard, vrHeadset, type Kind } from './pile-parts';
+import { INK, toonRamp } from './pile';
+import { createZoeRig } from './zoe-rig';
+
+export interface FetchOptions {
+  canvas: HTMLCanvasElement;
+  mobile: boolean;
+  reducedMotion: boolean;
+  /** Zoë is out fetching (busy) or back and waiting for the next throw (ready). */
+  onState?(state: 'ready' | 'busy'): void;
+  /** She brought the résumé (the payoff). */
+  onResume?(): void;
+  /** Each frame: where a speech bubble above Zoë's head should point, in canvas CSS pixels. */
+  onAnchor?(x: number, y: number, show: boolean): void;
+  /** She's being petted: float a heart from this point (canvas CSS pixels). */
+  onPet?(x: number, y: number): void;
+  /** She brought the résumé back after you threw it: level 1, 2, 3, then 4 (she's had enough). */
+  onSpice?(level: number): void;
+  /** She ran right up to the camera with the résumé: time to open it. */
+  onFourthWall?(): void;
+  /** The résumé on the ground was clicked. */
+  onResumeClick?(): void;
+}
+export interface FetchGame {
+  /** Throw a random object from the tray (the keyboard and button path); `resume` throws the résumé. */
+  throwOne(resume?: boolean): void;
+  /** Dev aid: where the résumé is and what Zoë is doing. */
+  debug(): unknown;
+  dispose(): void;
+}
+
+const DOG = 1.3; // Zoë's scale in the yard
+const PAYOFF = 3; // the fetch that brings the résumé
+const GRAVITY = 14;
+const RUN = 5.2; // her top speed, a gallop
+const TROT = 1.9; // walking home
+
+type V3 = THREE.Vector3;
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const yawOf = (dx: number, dz: number) => Math.atan2(-dz, dx); // rotation.y that points +x along (dx, dz)
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** The résumé: a sheet of paper with a coral heading and grey lines. Lies flat in x/z. */
+function resumeKind(t: number): Kind {
+  const b = builder(t);
+  b.box(0.3, 0.008, 0.4, 0, 0, 0, 0xf4f3ef);
+  b.box(0.16, 0.003, 0.03, -0.05, 0.0055, -0.15, 0xf26b5b, false);
+  for (let i = 0; i < 9; i++) {
+    const w = i % 3 === 0 ? 0.13 : 0.22;
+    b.box(w, 0.003, 0.012, -0.11 + w / 2, 0.0055, -0.09 + i * 0.03, 0x8a8998, false);
+  }
+  return { name: 'résumé', parts: b.parts, colliders: b.colliders, variants: {} };
+}
+
+/** One kind as two meshes (flat vertex colours, ink shell), centred, scaled to `size` long. */
+function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.Material, ink: THREE.Material) {
+  // Build once to measure, then again with an outline that comes out the same width on all.
+  const measure = make(0.01);
+  const box = new THREE.Box3();
+  for (const p of measure.parts) {
+    const g = p.geo.clone().applyMatrix4(p.matrix);
+    g.computeBoundingBox();
+    box.union(g.boundingBox!);
+    g.dispose();
+  }
+  const dims = box.getSize(v3());
+  const sc = size / Math.max(dims.x, dims.y, dims.z);
+  const kind = make(0.012 / sc);
+  const centre = box.getCenter(v3());
+  const at = new THREE.Matrix4().makeScale(sc, sc, sc).multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
+  const chosen: Record<string, number> = {};
+  for (const [key, list] of Object.entries(kind.variants)) chosen[key] = list[0];
+  const geos = (shell: boolean) => {
+    const pos: number[] = [], nrm: number[] = [], col: number[] = [];
+    const c = new THREE.Color();
+    for (const p of kind.parts) {
+      const src = shell ? p.shell : p.geo;
+      if (!src) continue;
+      const g = (src.index ? src.toNonIndexed() : src.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(at, p.matrix));
+      if (!g.attributes.normal) g.computeVertexNormals();
+      c.setHex(typeof p.color === 'number' ? p.color : chosen[p.color]);
+      const a = g.attributes.position, n = g.attributes.normal;
+      for (let i = 0; i < a.count; i++) {
+        pos.push(a.getX(i), a.getY(i), a.getZ(i));
+        nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+        col.push(c.r, c.g, c.b);
+      }
+      g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    if (!shell) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return geo;
+  };
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(geos(false), fill);
+  group.add(body, new THREE.Mesh(geos(true), ink));
+  return { group, body, half: dims.multiplyScalar(sc / 2) };
+}
+
+export async function startFetch(o: FetchOptions): Promise<FetchGame> {
+  const { canvas, mobile, reducedMotion: still } = o;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(mobile ? 1.75 : 2, devicePixelRatio));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+
+  const bg = new THREE.Color(getComputedStyle(document.body).backgroundColor || '#0e0e11');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(bg, 9, 20);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+  sun.position.set(-4, 7, 6);
+  scene.add(sun);
+
+  const ramp = toonRamp();
+  const fill = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ramp, vertexColors: true });
+  fill.toneMapped = false;
+  const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  ink.toneMapped = false;
+
+  // The yard: a lighter disc that fades into the page, and soft blob shadows.
+  const groundMat = new THREE.MeshToonMaterial({ color: 0x2a2f3a, gradientMap: ramp });
+  groundMat.toneMapped = false;
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 96), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, fog: false });
+  const blobGeo = new THREE.CircleGeometry(0.5, 32);
+  const blob = (sx: number, sz: number) => {
+    const m = new THREE.Mesh(blobGeo, blobMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.004;
+    m.scale.set(sx, sz, 1);
+    scene.add(m);
+    return m;
+  };
+
+  // ---- camera and layout
+  const camera = new THREE.PerspectiveCamera(mobile ? 52 : 38, 1, 0.1, 60);
+  const lay = {
+    trayZ: mobile ? 2.9 : 2.7,
+    spacing: mobile ? 0.5 : 0.85,
+    size: mobile ? 0.36 : 0.42,
+    home: mobile ? v3(0.55, 0, 1.75) : v3(1.9, 0, 1.6),
+  };
+  const lookAt = v3(0, 0.1, mobile ? 0.2 : 0.4);
+  const camDir = v3(0, mobile ? 0.6 : 0.5, 1).normalize(); // from the yard toward the camera
+  // Points that must stay in view: both ends of the tray, and Zoë at home.
+  const mustSee = [
+    v3(-2 * lay.spacing - lay.size, 0, lay.trayZ + lay.size), v3(2 * lay.spacing + lay.size, 0, lay.trayZ + lay.size),
+    lay.home.clone().add(v3(0.9, 1.1, 0)), lay.home.clone().add(v3(-0.9, 0, 0.4)),
+    v3(0, 0, lay.trayZ + 0.45 + lay.size), // the VR headset once she's nudged it forward
+  ];
+
+  // ---- Zoë
+  const rig = createZoeRig(fill, ink);
+  rig.root.scale.setScalar(DOG);
+  scene.add(rig.root);
+  const dogBlob = blob(1.15 * DOG, 0.5 * DOG);
+  const zo = {
+    pos: lay.home.clone(),
+    heading: 0,
+    speed: 0,
+    turn: 0,
+    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge',
+    t: 0, // time in the current state
+    carrying: null as Item | null,
+    bow: 0,
+    lap: 0,
+    idle: 0, // time spent waiting with nothing happening
+    antic: 'bow' as 'bow' | 'out', // what she does while you wind up a throw
+    out: v3(), // her waiting spot out in the field
+    caught: false, // took it out of the air
+    jump: 0, // time left in a catching jump
+    petFrom: 'home' as 'home' | 'waitOut',
+    hearts: 0,
+    nudged: false, // pushed the VR headset aside to make room for the résumé
+    charged: false,
+  };
+  const JUMP = 0.42;
+  // An invisible box around her body: tap or stroke it to pet her.
+  const petBox = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.34), new THREE.MeshBasicMaterial({ visible: false }));
+  petBox.position.set(0.12, 0.45, 0);
+  rig.root.add(petBox);
+  const faceVisitor = () => yawOf(-lay.home.x * 0.6, camera.position.z - lay.home.z);
+  zo.heading = faceVisitor();
+
+  // ---- physics: the ground and a fence just outside the view
+  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+  world.timestep = 1 / 60;
+  const fence = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  let fenceColliders: RAPIER.Collider[] = [];
+  const yard = { halfW: 4, back: -10 };
+  function buildFence() {
+    for (const c of fenceColliders) world.removeCollider(c, false);
+    const add = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
+      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.9).setRestitution(0.2), fence);
+    const W = yard.halfW;
+    fenceColliders = [
+      add(40, 1, 40, 0, -1, 0),
+      add(1, 20, 40, -W - 1, 0, 0),
+      add(1, 20, 40, W + 1, 0, 0),
+      add(40, 20, 1, 0, 0, yard.back - 1),
+      add(40, 20, 1, 0, 0, lay.trayZ + 0.6),
+    ];
+  }
+
+  // ---- the tray
+  interface Item {
+    mesh: THREE.Group;
+    body: THREE.Mesh;
+    half: V3;
+    slot: V3;
+    rb: RAPIER.RigidBody | null;
+    blob: THREE.Mesh;
+    mode: 'tray' | 'drag' | 'flying' | 'carried' | 'settling';
+    spin: number;
+  }
+  const kinds = [dslr, gpu, vrHeadset, piBoard, bunny];
+  const items: Item[] = kinds.map((k, i) => {
+    const { group, body, half } = objectMesh(k, lay.size, fill, ink);
+    const slot = v3((i - 2) * lay.spacing, half.y + 0.02, lay.trayZ);
+    group.position.copy(slot);
+    scene.add(group);
+    return { mesh: group, body, half, slot, rb: null, blob: blob(lay.size * 1.2, lay.size), mode: 'tray', spin: i * 1.3 };
+  });
+  const paper = objectMesh(resumeKind, 0.42, fill, ink);
+  paper.group.visible = false;
+  scene.add(paper.group);
+  let fetches = 0;
+  let spice = 0; // times she's brought the résumé back after you threw it
+  let paperItem: Item | null = null; // the résumé, once it's in the tray
+  const middle = items[2].slot.clone(); // the VR headset's spot, where the résumé goes
+  let resumeOut = false; // she has delivered it; it stays on the ground
+  let thrown: Item | null = null;
+
+  // ---- sizing
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.clearViewOffset();
+    // Back the camera away until the tray and Zoë fit, so narrow windows still show everything.
+    for (let dist = 7.5; dist < 30; dist += 0.25) {
+      camera.position.copy(lookAt).addScaledVector(camDir, dist);
+      camera.lookAt(lookAt);
+      camera.updateMatrixWorld();
+      if (mustSee.every((p) => { const q = p.clone().project(camera); return Math.abs(q.x) < 0.9 && q.y > -0.85; })) break;
+    }
+    // Then slide the picture down so the tray sits near the bottom edge, with more yard above.
+    const low = Math.min(...mustSee.map((p) => p.clone().project(camera).y));
+    camera.setViewOffset(w, h, 0, -Math.max(0, low + 0.82) * h / 2, w, h);
+    const fog = scene.fog as THREE.Fog;
+    fog.near = camera.position.distanceTo(lookAt) + 3;
+    fog.far = fog.near + 12;
+    // The fence sits at the edge of the view a few metres out.
+    const depth = camera.position.z + 3;
+    const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * depth;
+    yard.halfW = Math.min(6, halfW * 0.85);
+    buildFence();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  resize();
+
+  // ---- input: drag an object from the tray and flick it
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const plane = new THREE.Plane();
+  const hit = v3();
+  let drag: { item: Item; id: number; hist: { x: number; y: number; t: number }[]; offset: V3; x0: number; y0: number; t0: number } | null = null;
+  const toNdc = (e: PointerEvent) => {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+  };
+  const waiting = () => zo.state === 'home' || zo.state === 'goOut' || zo.state === 'waitOut' || zo.state === 'pet';
+  const ready = () => waiting() && !thrown;
+  let petting: number | null = null; // pointer id stroking her
+  let lastState: 'ready' | 'busy' | null = null;
+  const report = () => {
+    const s = ready() ? 'ready' : 'busy';
+    if (s !== lastState) o.onState?.((lastState = s));
+  };
+
+  function onDown(e: PointerEvent) {
+    toNdc(e);
+    if (!ready() && paperItem?.mode === 'tray' && ray.intersectObject(paper.body).length) {
+      o.onResumeClick?.();
+      return;
+    }
+    if (!ready() || drag) return;
+    const hits = ray.intersectObjects([...items.filter((it) => it.mode === 'tray').map((it) => it.body), petBox]);
+    if (!hits.length) return;
+    if (hits[0].object === petBox) {
+      startPet();
+      petting = e.pointerId;
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
+    }
+    const item = items.find((it) => it.body === hits[0].object)!;
+    // Winding up: sometimes she play bows, sometimes she trots out into the field to wait.
+    if (zo.state === 'home' || zo.state === 'pet') {
+      zo.antic = !still && Math.random() < 0.5 ? 'out' : 'bow';
+      if (zo.antic === 'out') goOut();
+      else zo.state = 'home';
+    }
+    // Drag on a plane facing the camera through the object.
+    plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(v3()).negate(), item.mesh.position);
+    ray.ray.intersectPlane(plane, hit);
+    drag = { item, id: e.pointerId, hist: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }], offset: item.mesh.position.clone().sub(hit), x0: e.clientX, y0: e.clientY, t0: e.timeStamp };
+    item.mode = 'drag';
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  function onMove(e: PointerEvent) {
+    if (petting === e.pointerId) {
+      if (zo.state === 'pet') zo.t = Math.min(zo.t, 0.2); // stroking keeps it going
+      return;
+    }
+    if (!drag || e.pointerId !== drag.id) {
+      if (e.pointerType === 'mouse') {
+        toNdc(e);
+        const over = (ready() && ray.intersectObjects(items.filter((it) => it.mode === 'tray').map((it) => it.body)).length) || (resumeOut && ray.intersectObject(paper.body).length);
+        const pet = !over && waiting() && ray.intersectObject(petBox).length;
+        canvas.style.cursor = over ? 'grab' : pet ? 'pointer' : '';
+      }
+      return;
+    }
+    toNdc(e);
+    if (ray.ray.intersectPlane(plane, hit)) {
+      const p = hit.add(drag.offset);
+      p.y = Math.max(drag.item.half.y, p.y);
+      p.z = Math.min(p.z, lay.trayZ + 0.3);
+      drag.item.mesh.position.copy(p);
+    }
+    drag.hist.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    while (drag.hist.length > 2 && e.timeStamp - drag.hist[0].t > 100) drag.hist.shift();
+  }
+  function onUp(e: PointerEvent) {
+    if (petting === e.pointerId) petting = null;
+    if (!drag || e.pointerId !== drag.id) return;
+    const { item, hist, x0, y0, t0 } = drag;
+    drag = null;
+    // A tap on the résumé opens it.
+    if (item === paperItem && Math.hypot(e.clientX - x0, e.clientY - y0) < 10 && e.timeStamp - t0 < 400) {
+      settleToSlot(item);
+      o.onResumeClick?.();
+      return;
+    }
+    canvas.style.cursor = '';
+    const a = hist[0], b = hist[hist.length - 1];
+    const dt = Math.max(0.016, (b.t - a.t) / 1000);
+    const H = canvas.clientHeight;
+    const up = -(b.y - a.y) / H / dt; // view heights per second, upward
+    const side = (b.x - a.x) / H / dt;
+    if (up > 0.5 && e.timeStamp - b.t < 120) launch(item, up, side);
+    else if (still) launch(item, 1.5, 0); // reduced motion: letting go anywhere throws
+    else settleToSlot(item);
+  }
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+
+  // ---- throwing
+  function launch(item: Item, up: number, side: number) {
+    thrown = item;
+    if (still) {
+      // No flight: hide it, then cut to it in her mouth.
+      item.mode = 'carried';
+      item.mesh.visible = false;
+      item.blob.visible = false;
+      zo.state = 'grab';
+      zo.t = 0;
+      return;
+    }
+    const p = Math.min(4, Math.max(0.5, up));
+    const forward = Math.min(11, 3 + 2.1 * p), lift = Math.min(7.5, 2.4 + 1.3 * p);
+    const pos = item.mesh.position;
+    const rb = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(pos.x, pos.y, pos.z)
+        .setRotation(item.mesh.quaternion)
+        .setLinvel(Math.max(-3.5, Math.min(3.5, side * 2.2)), lift, -forward)
+        .setAngvel({ x: -6 - Math.random() * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 })
+        .setLinearDamping(0.1)
+        .setAngularDamping(0.6)
+        .setCcdEnabled(true),
+    );
+    world.createCollider(RAPIER.ColliderDesc.cuboid(item.half.x, item.half.y, item.half.z).setFriction(0.8).setRestitution(0.25).setDensity(1), rb);
+    item.rb = rb;
+    item.mode = 'flying';
+    zo.state = 'chase';
+    zo.t = 0;
+    zo.caught = false;
+    zo.nudged = false;
+  }
+  function goOut() {
+    // Halfway into the field, a little to one side, then wait there for the throw.
+    const side = (Math.random() - 0.5) * Math.min(2, yard.halfW);
+    zo.out.set(side, 0, mobile ? -1.2 : -2.2);
+    zo.state = 'goOut';
+    zo.t = 0;
+    zo.idle = 0;
+  }
+  function startPet() {
+    if (zo.state !== 'pet') zo.petFrom = zo.state === 'waitOut' || zo.state === 'goOut' ? 'waitOut' : 'home';
+    zo.state = 'pet';
+    zo.t = 0;
+    zo.idle = 0;
+    zo.hearts = 0;
+  }
+  function throwOne(resume = false) {
+    if (!ready()) return;
+    const free = items.filter((it) => it.mode === 'tray' && (!resume || it === paperItem));
+    const it = free[Math.floor(Math.random() * free.length)];
+    if (it) launch(it, 1.4 + Math.random() * 1.6, (Math.random() - 0.5) * 1.2);
+  }
+  const tweens: { obj: THREE.Object3D; from: V3; to: V3; qa: THREE.Quaternion; qb: THREE.Quaternion; t: number; dur: number; done?: () => void }[] = [];
+  function tween(obj: THREE.Object3D, to: V3, q: THREE.Quaternion, dur: number, done?: () => void) {
+    for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === obj) tweens.splice(i, 1);
+    tweens.push({ obj, from: obj.position.clone(), to, qa: obj.quaternion.clone(), qb: q, t: 0, dur, done });
+  }
+  function settleToSlot(item: Item, dur = 0.3) {
+    item.mode = 'settling';
+    tween(item.mesh, item.slot.clone(), new THREE.Quaternion(), dur, () => (item.mode = 'tray'));
+  }
+
+  // ---- Zoë's brain
+  const mouthWorld = () => rig.mouth.getWorldPosition(v3());
+  function steer(dt: number, target: V3, top: number, arrive = 0.25) {
+    const dx = target.x - zo.pos.x, dz = target.z - zo.pos.z;
+    const dist = Math.hypot(dx, dz);
+    const want = yawOf(dx, dz);
+    const diff = wrap(want - zo.heading);
+    const maxTurn = (zo.speed > 3 ? 3.2 : 5) * dt;
+    const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
+    zo.heading = wrap(zo.heading + turn);
+    zo.turn = turn / dt;
+    // Slow for sharp turns and on arrival.
+    const goal = Math.min(top, Math.max(0.6, (dist - arrive) * 3)) * (Math.abs(diff) > 1.4 ? 0.35 : 1);
+    zo.speed += (goal - zo.speed) * (1 - Math.exp(-dt * 3.5));
+    zo.pos.x += Math.cos(zo.heading) * zo.speed * dt;
+    zo.pos.z -= Math.sin(zo.heading) * zo.speed * dt;
+    return dist;
+  }
+  function carry(thing: THREE.Object3D) {
+    rig.mouth.attach(thing);
+    // Held across the jaws: long side sideways.
+    tween(thing, v3(0.02, -0.02, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.18);
+  }
+  function setDown(thing: THREE.Object3D, at: V3, q: THREE.Quaternion, done?: () => void) {
+    scene.attach(thing);
+    tween(thing, at, q, still ? 0.01 : 0.35, done);
+  }
+
+  function think(dt: number) {
+    zo.t += dt;
+    const it = thrown;
+    switch (zo.state) {
+      case 'home': {
+        zo.speed *= Math.exp(-dt * 6);
+        // Turn to face the visitor, or what's being dragged.
+        const look = drag ? drag.item.mesh.position : camera.position;
+        const want = yawOf(look.x - zo.pos.x, look.z - zo.pos.z);
+        if (!still) zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 3)));
+        zo.bow = drag && !still && zo.antic === 'bow' ? 1 : 0;
+        // Left alone a while, she may wander out into the field to wait for a throw.
+        zo.idle = drag ? 0 : zo.idle + dt;
+        if (!still && zo.idle > 7 && Math.random() < dt * 0.15) goOut();
+        break;
+      }
+      case 'goOut': {
+        zo.bow = 0;
+        if (steer(dt, zo.out, TROT * 1.4, 0.05) < 0.1) {
+          zo.state = 'waitOut';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'waitOut': {
+        // Facing you, half crouched, wagging slowly. Gives up after a while.
+        zo.speed *= Math.exp(-dt * 6);
+        const want = yawOf(camera.position.x - zo.pos.x, camera.position.z - zo.pos.z);
+        zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 3)));
+        zo.bow = 0.25;
+        zo.idle = drag ? 0 : zo.idle + dt;
+        if (zo.idle > 14) {
+          zo.state = 'goHome';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'pet': {
+        zo.speed *= Math.exp(-dt * 8);
+        zo.bow = 0;
+        const want = yawOf(camera.position.x - zo.pos.x, camera.position.z - zo.pos.z);
+        if (!still) zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 2)));
+        // A heart every so often while she's being petted.
+        if (zo.t >= zo.hearts * 0.45) {
+          zo.hearts++;
+          const a = anchor();
+          o.onPet?.(a.x, a.y);
+        }
+        if (zo.t > 1.5 && petting === null) {
+          zo.state = zo.petFrom;
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'chase': {
+        zo.bow = 0;
+        if (!it?.rb) break;
+        const p = it.rb.translation();
+        const v = it.rb.linvel();
+        // While it's in the air, run to where it will come down; then to where it is.
+        const target = v3(p.x, 0, p.z);
+        const h = p.y - it.half.y;
+        if (h > 0.08) {
+          const t = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * h))) / GRAVITY;
+          target.set(p.x + v.x * t, 0, p.z + v.z * t);
+        }
+        const dist = steer(dt, target, RUN, 0.45 * DOG);
+        const m = mouthWorld();
+        // Close enough to her mouth on the way down: she jumps and catches it.
+        if (!still && p.y > 0.3 && v.y < 1 && m.distanceTo(v3(p.x, p.y, p.z)) < 0.45) {
+          zo.caught = true;
+          zo.jump = JUMP;
+          zo.state = 'grab';
+          zo.t = 0.25;
+          break;
+        }
+        const near = Math.hypot(m.x - p.x, m.z - p.z);
+        const slow = Math.hypot(v.x, v.y, v.z) < 1.2 && p.y < it.half.y + 0.3;
+        if ((near < 0.35 && slow) || (dist < 0.55 * DOG && slow) || zo.t > 9) {
+          zo.state = 'grab';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'grab': {
+        zo.speed *= Math.exp(-dt * 10);
+        if (zo.t > (still ? 0.35 : 0.22) && it && !zo.carrying && !(it.mode === 'carried' && it.mesh.parent === rig.mouth)) {
+          if (it.rb) {
+            world.removeRigidBody(it.rb);
+            it.rb = null;
+          }
+          if (fetches + 1 === PAYOFF) {
+            // Not this time: she brings the résumé. The object goes back to the tray.
+            paper.group.visible = true;
+            paper.group.position.copy(mouthWorld());
+            carry(paper.group);
+            it.mesh.visible = true;
+            it.blob.visible = true;
+            it.mesh.position.copy(it.slot).setY(it.slot.y + 0.6);
+            it.mesh.quaternion.identity();
+            settleToSlot(it, 0.4);
+            zo.carrying = null;
+          } else {
+            it.mode = 'carried';
+            it.mesh.visible = true;
+            carry(it.mesh);
+            zo.carrying = it;
+            if (it === paperItem) spice++;
+          }
+        }
+        if (zo.t > (still ? 1.3 : 0.45)) {
+          // The résumé, thrown back at her: each time she's a little less patient about it.
+          const resume = !!paperItem && zo.carrying === paperItem;
+          zo.state = resume && spice >= 4 ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
+          if (zo.state === 'charge') o.onSpice?.(spice);
+          zo.t = 0;
+          zo.lap = 0;
+        }
+        break;
+      }
+      case 'return': {
+        // First delivery: stand behind the middle of the tray to make room there.
+        const delivering = paper.group.parent === rig.mouth && !paperItem;
+        const target = delivering ? v3(middle.x, 0, lay.trayZ - 0.8) : v3(zo.carrying!.slot.x * 0.6 + 0.25, 0, lay.trayZ - 0.75);
+        const dist = steer(dt, target, RUN * 0.85, 0.05);
+        if (dist < 0.12) {
+          zo.state = 'drop';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'drop': {
+        zo.speed *= Math.exp(-dt * 10);
+        // Turn to the visitor to hand it over.
+        if (!still) {
+          const want = faceVisitor();
+          zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 6)));
+        }
+        const delivering = paper.group.parent === rig.mouth && !paperItem;
+        if (delivering) {
+          // Nose the VR headset aside, then lay the résumé down in its place.
+          if (zo.t > (still ? 0 : 0.12) && !zo.nudged) {
+            zo.nudged = true;
+            const vr = items[2];
+            vr.slot = v3(middle.x + lay.spacing * 0.5, vr.slot.y, lay.trayZ + 0.45);
+            if (vr.mode === 'tray' || vr.mode === 'settling') {
+              vr.mode = 'settling';
+              tween(vr.mesh, vr.slot.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.6, 0)), still ? 0.01 : 0.4, () => (vr.mode = 'tray'));
+            }
+          }
+          if (zo.t > (still ? 0.01 : 0.55)) {
+            const spot = middle.clone().setY(paper.half.y + 0.003);
+            setDown(paper.group, spot, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.12, 0)), () => {
+              paperItem = { mesh: paper.group, body: paper.body, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
+              items.push(paperItem);
+              resumeOut = true;
+              o.onResume?.();
+            });
+            fetches++;
+            thrown = null;
+          }
+        } else if (zo.t > (still ? 0.01 : 0.3) && zo.carrying) {
+          const item = zo.carrying;
+          zo.carrying = null;
+          item.mode = 'settling';
+          setDown(item.mesh, item.slot.clone(), new THREE.Quaternion(), () => (item.mode = 'tray'));
+          if (item === paperItem) o.onSpice?.(spice);
+          fetches++;
+          thrown = null;
+        }
+        if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1 : 0.6) && !zo.carrying && paper.group.parent !== rig.mouth) {
+          zo.state = fetches === PAYOFF && !still ? 'zoomies' : still ? 'home' : 'goHome';
+          zo.t = 0;
+          zo.lap = 0;
+        }
+        break;
+      }
+      case 'zoomies': {
+        // Two fast laps of the yard, leaning into the turn, then home.
+        const r = mobile ? 1.3 : 2.2, c = v3(0, 0, mobile ? 0.2 : -0.2);
+        zo.lap += dt * (zo.speed / r);
+        const a = zo.lap + Math.atan2(-(zo.pos.z - c.z), zo.pos.x - c.x);
+        const target = v3(c.x + Math.cos(a + 0.5) * r, 0, c.z - Math.sin(a + 0.5) * r);
+        steer(dt, target, RUN * 1.05, 0);
+        if (zo.lap > Math.PI * 4) {
+          zo.state = zo.carrying ? 'return' : 'goHome';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'charge': {
+        // Enough. Straight at you, résumé first, until she fills the screen.
+        if (!still) steer(dt, v3(camera.position.x, 0, camera.position.z), RUN * 1.1, 0);
+        const close = mouthWorld().distanceTo(camera.position) < 1.3;
+        if (!zo.charged && (close || zo.t > (still ? 1.6 : 5))) {
+          zo.charged = true;
+          o.onFourthWall?.();
+        }
+        break;
+      }
+      case 'goHome': {
+        const dist = steer(dt, lay.home, TROT, 0.05);
+        if (dist < 0.1) {
+          zo.state = 'home';
+          zo.t = 0;
+        }
+        break;
+      }
+    }
+  }
+
+  /** The point just above her head, in canvas CSS pixels. */
+  function anchor() {
+    const p = rig.head.getWorldPosition(v3()).add(v3(0, 0.45 * DOG, 0)).project(camera);
+    return { x: ((p.x + 1) / 2) * canvas.clientWidth, y: ((1 - p.y) / 2) * canvas.clientHeight };
+  }
+
+  // ---- loop
+  const clock = new THREE.Clock();
+  let raf = 0;
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, clock.getDelta());
+    if (!still) world.step();
+    think(dt);
+    report();
+
+    // Thrown object follows its body; tray objects turn slowly to show themselves off.
+    for (const it of items) {
+      if (it.rb) {
+        const p = it.rb.translation(), q = it.rb.rotation();
+        it.mesh.position.set(p.x, p.y, p.z);
+        it.mesh.quaternion.set(q.x, q.y, q.z, q.w);
+      } else if (it.mode === 'tray' && !still) {
+        it.spin += dt * 0.5;
+        it.mesh.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(it.spin) * 0.5);
+      }
+      const wp = it.mesh.getWorldPosition(v3());
+      it.blob.visible = it.mesh.visible && it.mode !== 'carried';
+      it.blob.position.set(wp.x, 0.004, wp.z);
+      const s = Math.max(0.3, 1 - wp.y * 0.25);
+      it.blob.scale.set(lay.size * 1.2 * s, lay.size * s, 1);
+    }
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i];
+      tw.t += dt;
+      const k = smooth(Math.min(1, tw.t / tw.dur));
+      tw.obj.position.lerpVectors(tw.from, tw.to, k);
+      tw.obj.quaternion.copy(tw.qa).slerp(tw.qb, k);
+      if (tw.t >= tw.dur) {
+        tweens.splice(i, 1);
+        tw.done?.();
+      }
+    }
+
+    // Zoë.
+    rig.root.position.copy(zo.pos);
+    // A catch is a little hop.
+    if (zo.jump > 0) {
+      zo.jump = Math.max(0, zo.jump - dt);
+      rig.root.position.y = 0.22 * Math.sin(Math.PI * (1 - zo.jump / JUMP));
+    }
+    rig.root.rotation.y = zo.heading;
+    const dipping = !zo.caught && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.45));
+    let look = 0;
+    if ((zo.state === 'home' || zo.state === 'waitOut') && drag) {
+      const d = drag.item.mesh.position;
+      look = wrap(yawOf(d.x - zo.pos.x, d.z - zo.pos.z) - zo.heading);
+    }
+    const wag =
+      zo.state === 'pet' || zo.state === 'zoomies' ? 1
+      : zo.state === 'waitOut' ? (drag ? 0.7 : 0.25) // slow, hopeful wag
+      : zo.state === 'home' ? (spice >= 2 ? 0.12 : drag ? 1 : 0.6) // after a couple of résumé throws, she's not amused
+      : 0.8;
+    rig.animate(dt, {
+      speed: zo.speed / DOG,
+      wag,
+      bow: zo.bow,
+      carry: !!zo.carrying || paper.group.parent === rig.mouth,
+      look,
+      lean: Math.max(-0.3, Math.min(0.3, -zo.turn * zo.speed * 0.03)),
+      dip: dipping && !still ? 1 : 0,
+      pet: zo.state === 'pet' ? 1 : 0,
+      still,
+    });
+    dogBlob.position.set(zo.pos.x, 0.004, zo.pos.z);
+    dogBlob.rotation.z = zo.heading;
+    if (o.onAnchor) {
+      // The bubble only shows while she's with you, not while she's running about.
+      const a = anchor();
+      const calm = zo.state === 'home' || zo.state === 'waitOut' || zo.state === 'pet' || zo.state === 'drop' || zo.state === 'charge';
+      o.onAnchor(a.x, a.y, calm);
+    }
+    renderer.render(scene, camera);
+  }
+  frame();
+
+  return {
+    throwOne,
+    debug: () => ({ paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches }),
+    dispose() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      rig.dispose();
+      world.free();
+      scene.traverse((m) => {
+        if (m instanceof THREE.Mesh && m.geometry !== blobGeo) m.geometry.dispose();
+      });
+      blobGeo.dispose();
+      for (const m of [fill, ink, groundMat, blobMat]) m.dispose();
+      ramp.dispose();
+      renderer.dispose();
+    },
+  };
+}

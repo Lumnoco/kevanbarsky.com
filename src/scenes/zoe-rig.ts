@@ -46,6 +46,10 @@ export interface Motion {
   look: number;
   /** Lean into a turn, radians. */
   lean: number;
+  /** Being petted, 0..1: leans in, tilts her head, wiggles her rear. */
+  pet?: number;
+  /** Head down to pick up or drop, 0..1. */
+  dip?: number;
   /** Reduced motion: hold a calm standing pose. */
   still: boolean;
 }
@@ -222,37 +226,48 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
   // ---- procedural animation
   const rest = new Map(bones.map((b) => [b, b.position.clone()]));
   const hip = at.get(legs.hindL[0])!.clone().setZ(0); // the bow pivots about her hips
-  let phase = 0, time = 0, bowS = 0, wagS = 0.5, speedS = 0;
+  let phase = 0, time = 0, bowS = 0, dipS = 0, petS = 0, wagS = 0.5, speedS = 0;
   const q = new THREE.Quaternion(), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+
+  // Phase offset of each leg in the trot (diagonal pairs) and the gallop (a rotary gallop:
+  // front pair close together, hind pair close together, half a stride apart).
+  const TROT: Record<Leg, number> = { frontR: 0, hindL: 0, frontL: Math.PI, hindR: Math.PI };
+  const GALLOP: Record<Leg, number> = { frontL: 0, frontR: 0.55, hindR: Math.PI, hindL: Math.PI + 0.55 };
 
   function animate(dt: number, s: Motion) {
     time += dt;
     // Ease the inputs so state changes don't snap.
     const k = 1 - Math.exp(-dt * 8);
     bowS += ((s.still ? 0 : s.bow) - bowS) * k;
+    dipS += ((s.dip ?? 0) - dipS) * (1 - Math.exp(-dt * 14));
+    petS += ((s.still ? 0 : s.pet ?? 0) - petS) * (1 - Math.exp(-dt * 5));
     wagS += ((s.still ? 0.2 : s.wag) - wagS) * (1 - Math.exp(-dt * 3));
     speedS += ((s.still ? 0 : s.speed) - speedS) * k;
     const gait = Math.min(1, speedS / 2.2); // 0 standing .. 1 full trot
-    phase += dt * (3 + speedS * 3.4);
+    const run = smooth(2.6, 3.8, speedS); // 0 trot .. 1 gallop
+    // Stride rate rises with speed, then levels off: a galloping dog lengthens its stride.
+    phase += dt * (3 + Math.min(speedS, 3) * 3.4 + Math.max(0, speedS - 3) * 0.8);
 
-    // Body: bob and rock with the stride, lean into turns, bow about the hips.
-    const bob = gait * 0.018 * Math.abs(Math.sin(phase));
-    const pitch = gait * 0.035 * Math.sin(phase * 2) - 0.3 * bowS;
-    body.rotation.set(s.still ? 0 : s.lean, 0, pitch);
+    // Body: the trot bobs twice a stride; the gallop rocks once a stride, nose down as the
+    // front feet land, with a moment of flight. Lean into turns, bow about the hips.
+    const bob = gait * ((1 - run) * 0.018 * Math.abs(Math.sin(phase)) + run * 0.05 * Math.max(0, Math.sin(phase + 0.6)));
+    const pitch = gait * ((1 - run) * 0.035 * Math.sin(phase * 2) + run * 0.09 * Math.sin(phase - 0.4)) - 0.3 * bowS;
+    // Petted: the whole rear wiggles side to side and she leans into your hand.
+    body.rotation.set((s.still ? 0 : s.lean) + petS * 0.06, petS * 0.12 * Math.sin(time * 9), pitch + petS * 0.05);
     const turned = hip.clone().applyEuler(body.rotation);
     body.position.copy(hip).sub(turned).setY(hip.y - turned.y + bob - 0.035 * bowS);
 
-    // Legs: diagonal pairs in step (a trot). Each joint folds while its foot swings forward.
-    // Ranges follow published trot kinematics of healthy dogs (swing-phase flexion): elbow about
-    // 55°, carpus the most (the front paw flips up behind the wrist), hip about 30°, stifle and
-    // hock about 40°. Elbow and hock fold the foot forward; carpus and stifle fold it back.
+    // Legs. Each joint folds while its foot swings forward. Trot ranges follow published trot
+    // kinematics of healthy dogs (swing-phase flexion): elbow about 55°, carpus the most (the
+    // front paw flips up behind the wrist), hip about 30°, stifle and hock about 40°. Elbow and
+    // hock fold the foot forward; carpus and stifle fold it back. The gallop reaches further.
     for (const leg of LEGS) {
       const [u, l, f] = legs[leg];
       const front = leg.startsWith('front');
-      const off = leg === 'frontR' || leg === 'hindL' ? 0 : Math.PI;
-      const ph = phase + off;
-      const swing = gait * Math.sin(ph);
-      const lift = gait * Math.pow(Math.max(0, Math.cos(ph)), 0.8); // 0 in stance, 1 mid-swing
+      const ph = phase + TROT[leg] * (1 - run) + GALLOP[leg] * run;
+      const reach = 1 + 0.6 * run;
+      const swing = gait * reach * Math.sin(ph);
+      const lift = gait * (1 + 0.2 * run) * Math.pow(Math.max(0, Math.cos(ph)), 0.8); // 0 in stance, 1 mid-swing
       const give = gait * 0.08 * Math.max(0, -Math.cos(ph)); // a little flex taking the weight
       if (front) {
         u.rotation.z = 0.4 * swing + bowS * 1.05;
@@ -265,16 +280,18 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
       }
     }
 
-    // Head: counter the bob, look around, up when carrying or bowing.
-    const nod = s.still ? 0 : gait * -0.06 * Math.sin(phase * 2) + (1 - gait) * 0.025 * Math.sin(time * 1.7);
-    head.rotation.set(0, THREE.MathUtils.clamp(s.look, -0.7, 0.7), nod + (s.carry ? 0.22 : 0) + bowS * 0.45);
+    // Head: counter the bob, look around, up when carrying or bowing, down to pick up.
+    const nod = s.still ? 0 : gait * ((1 - run) * -0.06 * Math.sin(phase * 2) - run * 0.08 * Math.sin(phase - 0.4)) + (1 - gait) * 0.025 * Math.sin(time * 1.7);
+    head.rotation.set(petS * (0.32 + 0.06 * Math.sin(time * 2.2)), THREE.MathUtils.clamp(s.look, -0.7, 0.7) + petS * 0.25,
+      nod + (s.carry ? 0.22 : 0) + bowS * 0.45 - dipS * 0.75 + petS * 0.18);
 
     // Tail: a wave travelling from root to tip, the tip whipping widest. Happier = higher,
     // faster and wider, with the tip curling up: the sass.
+    // Galloping, the tail streams out behind and the wag calms.
     const w = wagS;
     const freq = 9 + 9 * w;
-    const amp = s.still ? 0 : 0.18 + 0.32 * w;
-    const lift = [-(0.15 + 0.75 * w), -0.3 * w, -0.45 * w];
+    const amp = s.still ? 0 : (0.18 + 0.32 * w) * (1 - 0.6 * run);
+    const lift = [-(0.15 + 0.75 * w) * (1 - run) - 0.55 * run, -0.3 * w * (1 - run), -0.45 * w * (1 - run) + 0.1 * run];
     const spread = [0.55, 0.9, 1.25];
     tail.forEach((b, i) => {
       q.setFromAxisAngle(wagAxis[i], amp * spread[i] * Math.sin(time * freq - i * 0.95));
