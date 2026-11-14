@@ -11,6 +11,9 @@ interface Props {
 const { title, description = site.description } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+// KEV-426: link-preview image (1200×630 still of the MAX hero). Absolute, as unfurlers require.
+const ogImage = new URL('/og.jpg', Astro.site);
+const ogAlt = 'Kevan Barsky, over a pile of toy-like cameras, bikes and espresso gear';
 ---
 <!doctype html>
 <html lang="en">
@@ -24,6 +27,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogAlt} />
     <!-- KEV-426: browser bar color. The static value is MAX's background (the default mode, and
          what non-JS readers like link unfurlers see); the script below keeps it in step with MIN. -->
     <meta name="theme-color" content="#0e0e11" />
