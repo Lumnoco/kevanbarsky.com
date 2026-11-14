@@ -224,12 +224,12 @@ export function zoe(t: number): Kind {
   }
 
   // A full natural plume of a tail, hanging low: widest in the middle, rounded at the tip.
-  const TL: V = [-0.21, 0.52, 0], TT: V = [-0.42, 0.2, 0];
+  const TL: V = [-0.21, 0.52, 0], TT: V = [-0.37, 0.27, 0];
   const tail = loft(TL, TT, (u) => {
-    const w = (0.09 + 0.08 * Math.sin(Math.PI * u * 0.85)) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
+    const w = (0.07 + 0.05 * Math.sin(Math.PI * u * 0.85)) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
     return [w, w * 0.78];
   }, SILVER, 18);
-  patches(tail, TL, TT, 5, 61, 0.035, [0.3, 0.8]);
+  patches(tail, TL, TT, 4, 61, 0.028, [0.3, 0.8]);
 
   // Neck rises out of the shoulders with a concave sweep: it narrows fast near the body, then
   // runs slim, so the back dips into it and the throat curves in above the chest.
