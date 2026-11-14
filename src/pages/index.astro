@@ -116,6 +116,8 @@ const floraChapters = [
   .story:global(.spinning) .chapter { cursor: grabbing; user-select: none; -webkit-user-select: none; }
   .copy { max-width: 440px; }
   .intro .copy { max-width: 560px; }
+  /* Desktop: keep the three-part eyebrow on one line (it's ~575px, a touch wider than the column). */
+  @media (min-width: 761px) { .intro .eyebrow { white-space: nowrap; } }
   .chapter p { color: var(--ink-2); }
   .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
   .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
