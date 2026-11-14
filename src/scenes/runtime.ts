@@ -4,9 +4,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis, { type VirtualScrollData } from 'lenis';
+// GSAP and Lenis only drive the scroll-camera scenes (bike/kit), so they load on demand below.
+import type { ScrollTrigger } from 'gsap/ScrollTrigger';
+import type Lenis from 'lenis';
+import type { VirtualScrollData } from 'lenis';
 import { scenes } from './index';
 import type { HeroScene, Pose } from './types';
 
@@ -24,7 +25,8 @@ const v3 = (a: [number, number, number]) => new THREE.Vector3(...a);
 
 export async function startHero({ canvas, story, sceneName, reduceMotion = false }: StartOptions) {
   const reducedMotion = reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  // KEV-425: a 0-wide window (not laid out yet) matches max-width, so only trust width once it's real.
+  const mobile = matchMedia(innerWidth > 0 ? '(max-width: 760px), (pointer: coarse)' : '(pointer: coarse)').matches;
 
   const load = scenes[sceneName] ?? scenes.kit;
   const { default: factory } = await load();
@@ -65,6 +67,9 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   function resize() {
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
+    // KEV-425: a page opened before its window has a size (new or background tab, prerender)
+    // reports 0×0. Wait for a real size; the ResizeObserver below calls this again.
+    if (!w || !h) return;
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(renderer.getPixelRatio());
     composer?.setSize(w, h);
@@ -83,6 +88,8 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   }
   resize();
   addEventListener('resize', resize);
+  const sizeWatch = new ResizeObserver(() => resize());
+  sizeWatch.observe(canvas);
 
   // Scroll progress through the story section (GSAP ScrollTrigger, smoothed by Lenis).
   const scroll = { target: 0, current: 0 };
@@ -90,6 +97,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   let step: ((d: VirtualScrollData) => boolean) | null = null;
   let trigger: ScrollTrigger | null = null;
   let tick: ((t: number) => void) | null = null;
+  let untick: (() => void) | null = null;
   let chapterObserver: IntersectionObserver | null = null;
   const chapters = [...story.querySelectorAll<HTMLElement>('[data-chapter]')];
 
@@ -107,11 +115,15 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     }, { threshold: 0.55 });
     chapters.forEach((c) => chapterObserver!.observe(c));
   } else {
+    const [{ gsap }, { ScrollTrigger }, { default: Lenis }] = await Promise.all([
+      import('gsap'), import('gsap/ScrollTrigger'), import('lenis'),
+    ]);
     gsap.registerPlugin(ScrollTrigger);
     lenis = new Lenis({ autoRaf: false, virtualScroll: (d) => (step ? step(d) : true) });
     lenis.on('scroll', ScrollTrigger.update);
     tick = (t: number) => lenis!.raf(t * 1000);
     gsap.ticker.add(tick);
+    untick = () => gsap.ticker.remove(tick!);
     gsap.ticker.lagSmoothing(0);
     trigger = ScrollTrigger.create({
       trigger: story,
@@ -291,9 +303,10 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     io.disconnect();
     chapterObserver?.disconnect();
     trigger?.kill();
-    if (tick) gsap.ticker.remove(tick);
+    untick?.();
     lenis?.destroy();
     removeEventListener('resize', resize);
+    sizeWatch.disconnect();
     removeEventListener('resize', requestRender);
     removeEventListener('pointermove', onPointer);
     story.removeEventListener('pointerdown', onDown);
