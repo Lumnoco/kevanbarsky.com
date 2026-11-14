@@ -54,7 +54,11 @@ How to make it (Kevan to choose):
 - B: Hand-drawn tiles in code, like the concept page but with full material ramps and tile variety. Fully original and lightweight, but the detail ceiling is lower and it takes a lot of time per level.
 - C: CC0 tilesets (e.g. OpenGameArt's City Pixel Tileset and Beach tileset), recolored to one palette. Fastest, but the styles won't match, they have no Seattle specifics, and the interior sets aren't clearly CC0.
 
-Suggested first step: a single pilot section (the level 1 living room) made with A, side by side with B, before committing.
+**Decided 2026-11-14 after the pilot: hybrid (A + hand touches).** The pilot made the level 1 living room both ways.
+- **Pipeline:** `blender/polly/living_room.py` models the room and renders 3 layers (outside, room + floor, foreground) at 640×180 with an orthographic camera tilted 10° and the playfield floor line on row 150. `blender/polly/pixelize.py` builds a shared 40-color k-means palette, makes the alpha hard, and adds silhouette outlines plus darkened pixels at strong edges.
+- **Hand touches on top, drawn in code:** clean up the soft edges, add crisp highlights on edges, and animate the details (steam, lamp glow, rain, water shimmer).
+- **From the pilot to fix in the build:** the sun patch on the floor blows out easily (keep the lights low), and the 640 px strips need seamless wrap or longer level strips.
+- Each level's renders are generated at build time and committed as PNGs under `public/polly/`. The `.blend` files stay gitignored.
 
 ## Finale: Polly takes you to the résumé
 At the end of the beach, Polly finds her favorite "toy": **Zoë**, as a small pixel Aussie, lying on the sand with the résumé she fetched in her own game. Polly steals it (a sister tug-of-war, Polly wins with her long legs braced), runs off the right edge, Zoë chases, and the camera follows both to a pixel "door" labelled **Résumé**. A speech bubble ("Dad's résumé →", wording TBD) is the CTA. This ties the two eggs together. Clicking it opens `/resume/`. Same rule as Zoë: only that deliberate click opens the page (plus an automatic open after the last beat, if you want parity with Zoë's finale).
