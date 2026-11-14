@@ -188,6 +188,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     laps: 2, // zoomies length, in laps
     offTo: v3(), // where she runs off screen to fetch the résumé
     charged: false,
+    look: 0, // head turn set by an action (the nose flick)
+    dipNow: 0, // head-down set by an action
+    handing: false, // the résumé hand-over: its own head moves
   };
   const JUMP = 0.42;
   // An invisible box around her body: tap or stroke it to pet her.
@@ -460,8 +463,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(p.x, Math.max(p.y, item.half.y + 0.05), p.z)
         .setRotation(item.mesh.quaternion)
-        .setLinvel(-4.2, 2.6, -2.2)
-        .setAngvel({ x: -4, y: 5, z: 7 })
+        .setLinvel(-5.5, 2.2, -1.2)
+        .setAngvel({ x: -3, y: 8, z: 9 })
         .setAngularDamping(0.5)
         .setCcdEnabled(true),
     );
@@ -697,12 +700,23 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         }
         const delivering = paper.group.parent === rig.mouth && !paperItem;
         if (delivering) {
-          // Nose the VR headset aside, then lay the résumé down in its place.
-          if (zo.t > (still ? 0 : 0.12) && !zo.nudged) {
-            zo.nudged = true;
+          // Lunge at the VR headset and flick it away with her nose, then lay the résumé down
+          // in its place. Her right is world -x while she faces you, so she swings to her right.
+          zo.handing = true;
+          if (!still) {
+            const t = zo.t;
+            const fwd = v3(Math.cos(zo.heading), 0, -Math.sin(zo.heading));
+            if (t > 0.25 && t < 0.42) zo.pos.addScaledVector(fwd, dt * 2.2); // lunge in
+            else if (t > 0.6 && t < 0.8) zo.pos.addScaledVector(fwd, -dt * 1.8); // step back
+            zo.look = t < 0.25 ? 0 : t < 0.4 ? 0.45 : t < 0.6 ? -0.7 : -0.7 * Math.max(0, 1 - (t - 0.6) / 0.3);
+            zo.dipNow = (t > 0.25 && t < 0.65 ? 0.55 : 0) || (t > 0.85 ? 1 : 0); // nose down, then set it down
+          }
+          if (zo.t > (still ? 0 : 0.42) && !zo.nudged) {
+            zo.nudged = true; // contact
             shove(items[2]);
           }
-          if (zo.t > (still ? 0.01 : 0.85)) {
+          if (zo.t > (still ? 0.01 : 1.0)) {
+            zo.look = 0;
             const spot = middle.clone().setY(paper.half.y + 0.003);
             setDown(paper.group, spot, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.12, 0)), () => {
               paperItem = { mesh: paper.group, body: paper.body, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
@@ -722,8 +736,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           fetches++;
           thrown = null;
         }
-        if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1 : 0.6) && !zo.carrying && paper.group.parent !== rig.mouth) {
+        if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1.35 : 0.6) && !zo.carrying && paper.group.parent !== rig.mouth) {
           zo.laps = 1;
+          zo.handing = false;
+          zo.dipNow = 0;
           zo.state = fetches === PAYOFF && !still ? 'zoomies' : still ? 'home' : 'goHome';
           zo.t = 0;
           zo.lap = 0;
@@ -830,7 +846,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     }
     rig.root.rotation.y = zo.heading;
     const dipping = !zo.caught && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.45));
-    let look = 0;
+    let look = zo.look;
     if ((zo.state === 'home' || zo.state === 'waitOut') && drag) {
       const d = drag.item.mesh.position;
       look = wrap(yawOf(d.x - zo.pos.x, d.z - zo.pos.z) - zo.heading);
@@ -847,7 +863,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       carry: !!zo.carrying || paper.group.parent === rig.mouth,
       look,
       lean: Math.max(-0.3, Math.min(0.3, -zo.turn * zo.speed * 0.03)),
-      dip: dipping && !still ? 1 : 0,
+      dip: still ? 0 : Math.max(dipping && !zo.handing ? 1 : 0, zo.dipNow),
       pet: zo.state === 'pet' ? 1 : 0,
       still,
     });
