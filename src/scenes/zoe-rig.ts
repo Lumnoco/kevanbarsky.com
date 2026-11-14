@@ -204,7 +204,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
   root.add(body);
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
-  const meshes = ([[coatGeo, coatMat], [flatGeo, flatMat], [inkGeo, inkMat]] as const).map(([g, m]) => {
+  ([[coatGeo, coatMat], [flatGeo, flatMat], [inkGeo, inkMat]] as const).map(([g, m]) => {
     const mesh = new THREE.SkinnedMesh(g, m);
     mesh.frustumCulled = false;
     mesh.bind(skeleton, new THREE.Matrix4());
@@ -243,21 +243,25 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
     body.position.copy(hip).sub(turned).setY(hip.y - turned.y + bob - 0.035 * bowS);
 
     // Legs: diagonal pairs in step (a trot). Each joint folds while its foot swings forward.
+    // Ranges follow published trot kinematics of healthy dogs (swing-phase flexion): elbow about
+    // 55°, carpus the most (the front paw flips up behind the wrist), hip about 30°, stifle and
+    // hock about 40°. Elbow and hock fold the foot forward; carpus and stifle fold it back.
     for (const leg of LEGS) {
       const [u, l, f] = legs[leg];
       const front = leg.startsWith('front');
       const off = leg === 'frontR' || leg === 'hindL' ? 0 : Math.PI;
       const ph = phase + off;
-      const swing = gait * 0.5 * Math.sin(ph);
-      const lift = gait * Math.max(0, Math.cos(ph)); // 0 in stance, up to 1 mid-swing
+      const swing = gait * Math.sin(ph);
+      const lift = gait * Math.pow(Math.max(0, Math.cos(ph)), 0.8); // 0 in stance, 1 mid-swing
+      const give = gait * 0.08 * Math.max(0, -Math.cos(ph)); // a little flex taking the weight
       if (front) {
-        u.rotation.z = swing + bowS * 1.05;
-        l.rotation.z = -0.55 * lift + bowS * 0.25;
-        f.rotation.z = -1.0 * lift + bowS * 0.2;
+        u.rotation.z = 0.4 * swing + bowS * 1.05;
+        l.rotation.z = 0.95 * lift + give + bowS * 0.25;
+        f.rotation.z = -1.5 * lift - give + bowS * 0.2;
       } else {
-        u.rotation.z = swing * 0.9 + bowS * 0.3; // stay upright while the body tips forward
-        l.rotation.z = -0.65 * lift;
-        f.rotation.z = 0.85 * lift;
+        u.rotation.z = 0.3 * swing + bowS * 0.3; // stay upright while the body tips forward
+        l.rotation.z = -0.75 * lift - give;
+        f.rotation.z = 0.7 * lift + give;
       }
     }
 
