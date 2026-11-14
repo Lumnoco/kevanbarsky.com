@@ -5,6 +5,22 @@ Polly: our white terrier mix. Zoë's egg is a 3D fetch game at `/zoe`. Polly's i
 ## The game in one line
 Polly runs right, dodging the three things she hates, collecting her favorite toys, and ends by dragging the visitor to the résumé.
 
+## Polly's look (from Kevan's 6 photos, 2026-11-14)
+White terrier × chihuahua × mutt. What the sprite must get right, most recognizable first:
+- **Comically long, thin legs** — the main gag. Exaggerate them in pixel form; the body is a small scruffy loaf on stilts.
+- **Wiry, scruffy white coat** with flyaway wisps on the head, beard and legs (a 1-px ragged outline and a few stray pixels, not a smooth silhouette).
+- **Faint cream stripe** down the back.
+- **Semi-folded ears**: they stand up at the base and tip forward, with pinkish-cream insides. In the side view one ear flops forward.
+- **Bushy brows and beard**, dark brown eyes, a **brown-pink nose** (not black).
+- **Long, plumed tail** carried up and over when she's happy.
+- Expressions: the snaggle-toothed snarl-grin (photo 1) = her "hit" / "NO." face for the grooming stages; the giant yawn = idle; the sleepy curl = the `?still` cover.
+- Optional costume: her **orange jacket** from the beach photo.
+
+The photos stay in `~/Downloads`; they don't go in the repo.
+
+## Her toys (pickups)
+Eagle plush, coffee mug, nylabone, dehydrated cheese, the blue dragon, and **Zoë**. The first five are the pickups scattered through the stages. Zoë is the finale (below).
+
 ## Controls
 One button: tap the screen, Space or click = **jump** (hold = higher jump). Works the same on phone and desktop. No swipes or flicks, since Zoë's flick feel on a real phone is still unverified.
 
@@ -20,13 +36,10 @@ Each stage is a short auto-running stretch with one "villain" theme. Toys float 
 **Getting hit never ends the game.** Polly does an indignant "boing", loses one toy that bounces away, and keeps going. Nobody can get stuck short of the résumé.
 
 ## Finale: Polly takes you to the résumé
-After stage 3, Polly trots back holding her favorite toy, drops it, then grabs the résumé, runs off the right edge of the screen, and the camera follows her to a pixel "door" labelled **Résumé**. A speech bubble ("Dad's résumé →", wording TBD) is the CTA. Clicking it opens `/resume/`. Same rule as Zoë: only that deliberate click opens the page (plus an automatic open after the last beat, if you want parity with Zoë's finale).
+After stage 3, Polly finds her favorite "toy": **Zoë**, as a small pixel Aussie, lying there with the résumé she fetched in her own game. Polly steals it (a sister tug-of-war, Polly wins with her long legs braced), runs off the right edge, Zoë chases, and the camera follows both to a pixel "door" labelled **Résumé**. A speech bubble ("Dad's résumé →", wording TBD) is the CTA. This ties the two eggs together. Clicking it opens `/resume/`. Same rule as Zoë: only that deliberate click opens the page (plus an automatic open after the last beat, if you want parity with Zoë's finale).
 
-## How visitors find her (open question)
-Zoë peeks from the footer on every page. Options for Polly:
-- **A (my pick):** Polly peeks from the *other* side of the footer, only on `/zoe` and the 404 page, so she's a second-level find.
-- B: Both dogs peek from the footer on every page.
-- C: Alternate dogs randomly per page load.
+## How visitors find her (decided)
+**Both dogs peek from the footer on every page**, side by side: Zoë links to `/zoe`, Polly to `/polly`. On `/zoe` only Polly peeks; on `/polly` only Zoë. Polly's footer face is a flat pixel version of her sprite face, to match the game.
 
 ## Tech: right-sized
 - A plain `<canvas>` with `imageSmoothingEnabled = false`, a small hand-written game loop in `src/scenes/polly.ts`, and a page at `src/pages/polly.astro`. **No game engine, no new dependency**, and none of the Three.js/Rapier stack.
@@ -45,8 +58,5 @@ Zoë peeks from the footer on every page. Options for Polly:
 `npm run check` 0 errors, `npm run build` includes `/polly` and no `/dev` routes, play-through on desktop + 375×812 emulation, `?still`, Min mode. A real phone stays UNVERIFIED until you try it.
 
 ## What I need from you
-1. **Photos** of Polly (2–3: side view, face). "White terrier mix" isn't enough to draw a recognizable sprite: ears (up/flop?), tail, coat (wiry/fluffy), any markings or eye/nose color.
-2. **Her favorite toys, by name** (4–6). One of them should be *the* favorite for the finale.
-3. **Tone:** does Polly dodge the grooming (escape artist), or endure it grudgingly?
-4. **Entry point:** A, B or C above.
-5. Quick check: "path time" = **bath time**, right?
+Decided 2026-11-14: photos, look, toys; **tone = escape artist** (every stage ends with Polly getting away, never groomed); entry = both dogs in the footer; stage 1 is **bath time**.
+Assumed unless Kevan objects: Zoë as the final "toy" with the résumé tug-of-war.
