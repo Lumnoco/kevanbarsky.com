@@ -42,12 +42,14 @@ const FILM: DioramaDef = {
     const y = MAT.top;
     // KEV-421: two rows of three, tall and low pieces alternating so neither side or row is
     // heavier. Back: plasma light, drone, still camera. Front: cinema camera, slate, telephoto.
-    add(plasmaLight, 2.0, -1.8, BACK, { body: 0xf26b5b }, y);
-    add(drone, 2.5, 0.02, BACK, { body: 0xcfd2d8, prop: 0x2b2c34 }, y, 0.3);
-    add(dslr, 2.3, 1.85, BACK, { body: 0x2e3038, accent: 0xf26b5b }, y, -0.3); // Mamiya 645-style still camera
-    add(cinemaCamera, 1.25, -1.55, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
-    add(slate, 2.0, 0.25, FRONT + 0.05, {}, y);
-    add(telephoto, 1.6, 1.9, FRONT, {}, y);
+    // Three columns shared by both rows, every piece squared to the mat (no yaw).
+    const COL = [-1.75, 0, 1.75];
+    add(plasmaLight, 2.0, COL[0], BACK, { body: 0xf26b5b }, y);
+    add(drone, 1.8, COL[1], BACK, { body: 0xcfd2d8, prop: 0x2b2c34 }, y);
+    add(dslr, 2.3, COL[2], BACK, { body: 0x2e3038, accent: 0xf26b5b }, y); // Mamiya 645-style still camera
+    add(cinemaCamera, 1.25, COL[0], FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
+    add(slate, 2.0, COL[1], FRONT, {}, y);
+    add(telephoto, 1.6, COL[2], FRONT, {}, y);
   },
 };
 
