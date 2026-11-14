@@ -312,12 +312,13 @@ const glsl = (hex: number) => {
 
 /** Zoë's merle settings, as they appear in the coat shader (and the review page's sliders). */
 export const MERLE_DEFAULTS = {
-  scale: 4.5, // patch frequency: higher = smaller, more patches
-  detail: 0.45, // how ragged the patch edges are
-  black: 0.62, // black threshold: higher = less black
-  grey: 0.4, // grey threshold: higher = less grey around the black
-  marble: 0.75, // separate grey marbling: higher = less
-  stretch: 1.15, // vertical squash of the pattern
+  // Kevan's pick from the review page sliders (2026-11-14): big ragged black patches, no grey.
+  scale: 2.7, // patch frequency: higher = smaller, more patches
+  detail: 1.2, // how ragged the patch edges are
+  black: 0.46, // black threshold: higher = less black
+  grey: 1, // grey threshold: higher = less grey around the black (1 = none)
+  marble: 1.5, // separate grey marbling: higher = less (1.5 = none)
+  stretch: 1.37, // vertical squash of the pattern
 };
 export type MerleSettings = typeof MERLE_DEFAULTS;
 
