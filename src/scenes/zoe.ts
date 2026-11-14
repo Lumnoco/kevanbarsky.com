@@ -247,12 +247,17 @@ export function zoe(t: number): Kind {
   for (const [i, z] of [1, -1].entries()) {
     const fx = z > 0 ? 0.22 : 0.19, hx = HX[i], zz = z * 0.08;
     // Front: white, feathered behind, round paw.
-    seg([fx, 0.34, zz], [fx, 0.05, zz], 0.078, 0.078, WHITE, 0.03);
+    // Each lower leg is one sweep that flares out into its paw (toe a little forward), so the
+    // foot grows out of the leg instead of sitting under it.
+    const flare = (w: number, fw: number, fd: number) => (u: number): [number, number] => {
+      const k = Math.pow(1 - u, 3.5);
+      return [w + fw * k, w + fd * k];
+    };
+    loft([fx + 0.022, 0, zz], [fx, 0.34, zz], flare(0.078, 0.065, 0.028), WHITE, 18);
     box([0.045, 0.17, 0.06], [fx - 0.04, 0.2, zz], WHITE, 0.022, [1, 1], true, [0, 0, -8]); // feathering behind the forearm
-    box([0.1, 0.05, 0.09], [fx + 0.015, 0.025, zz], WHITE, 0.024);
-    // Hind: angled copper hock down to a white paw.
-    seg([hx - 0.05, 0.19, zz], [hx - 0.03, 0.05, zz], 0.068, 0.068, COPPER, 0.028);
-    box([0.1, 0.05, 0.09], [hx, 0.025, zz], WHITE, 0.024);
+    // Hind: angled copper hock flaring into a white-socked paw.
+    const hind = loft([hx + 0.015, 0, zz], [hx - 0.05, 0.2, zz], flare(0.068, 0.065, 0.03), COPPER, 16);
+    decal(hind, [hx, 0.03, zz], [1, 0, 0], 0.2, 0.06, WHITE, 0.0015, 0, 0.22); // white sock
   }
 
   // ------------------------------------------------------------ head
@@ -261,9 +266,9 @@ export function zoe(t: number): Kind {
   frame = head;
   const SKULL: V = [0.19, 0.17, 0.18], FX = 0.03 + SKULL[0] / 2, TOP = 0.04 + SKULL[1] / 2;
   const skull = box(SKULL, [0.03, 0.04, 0], HEAD, 0.06, [0.94, 0.85]);
-  box([0.115, 0.07, 0.088], [0.163, 0.0, 0], WHITE, 0.034, [0.74, 0.7]); // muzzle
-  box([0.08, 0.02, 0.055], [0.162, -0.036, 0], WHITE, 0.009); // chin
-  box([0.03, 0.026, 0.04], [0.222, 0.014, 0], NOSE, 0.013, [1, 1], false);
+  // Muzzle and jaw are one tapered piece, so the chin is part of the snout, not under it.
+  box([0.095, 0.082, 0.09], [0.15, -0.008, 0], WHITE, 0.036, [0.72, 0.68]);
+  box([0.03, 0.026, 0.04], [0.196, 0.012, 0], NOSE, 0.013, [1, 1], false);
   // Blaze: one white stripe from between the eyes, over the brow and back across the crown.
   decal(skull, [FX, 0.065, 0], [1, 0, 0], 0.05, 0.13, WHITE, 0.0015, 0, 0.06);
   decal(skull, [0.07, TOP, 0], [0, 1, 0], 0.15, 0.045, WHITE, 0.0015, 0, 0.14);
@@ -279,9 +284,10 @@ export function zoe(t: number): Kind {
     const ck = hitOn(skull, new THREE.Vector3(0.08, -0.02, 0), new THREE.Vector3(0.2, -0.1, z));
     if (ck) spot(skull, ck.p, ck.n, 0.034, COPPER);
     // Drop ears: soft dark flaps set high, flaring out, with a copper fringe.
-    frame = head.clone().multiply(at([0.035, 0.115, z * 0.08], [-z * 38, 0, -14]));
-    const ear = box([0.074, 0.09, 0.022], [0, -0.036, z * 0.01], HEAD, 0.02);
-    decal(ear, [0, -0.07, z * (0.01 - 0.011)], [0, 0, -z], 0.06, 0.022, COPPER);
+    // Thick at the base where it grows out of the skull, thinning and narrowing to the tip.
+    frame = head.clone().multiply(at([0.035, 0.11, z * 0.075], [-z * 38, 0, -14]));
+    const ear = piece([0.11, 0.075, 0.032], at([0, -0.04, z * 0.006], [0, 0, -90]), HEAD, 0.014, true, [0.8, 0.45]);
+    decal(ear, [0, -0.085, z * (0.006 - 0.008)], [0, 0, -z], 0.06, 0.025, COPPER, 0.0015, 0, 0.04);
     frame = head;
   }
   frame = new THREE.Matrix4();
