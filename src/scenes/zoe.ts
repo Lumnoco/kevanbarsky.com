@@ -233,8 +233,8 @@ export function zoe(t: number): Kind {
 
   // Neck rises out of the shoulders with a concave sweep: it narrows fast near the body, then
   // runs slim, so the back dips into it and the throat curves in above the chest.
-  const NECK_A: V = [0.15, 0.47, 0], NECK_B: V = [0.32, 0.69, 0];
-  const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.27 * Math.pow(1 - u, 2.6), 0.2 + 0.035 * Math.pow(1 - u, 2.6)], SILVER);
+  const NECK_A: V = [0.13, 0.5, 0], NECK_B: V = [0.32, 0.69, 0];
+  const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.17 * Math.pow(1 - u, 2.2), 0.2 + 0.03 * Math.pow(1 - u, 2.2)], SILVER);
   const ax = new THREE.Vector3(NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], 0).normalize();
   const fwd: V = [ax.y, -ax.x, 0]; // the neck's front, facing forward and down
   const along = 90 - Math.atan2(ax.y, ax.x) * (180 / Math.PI); // the decal's roll to run along the neck
@@ -247,17 +247,13 @@ export function zoe(t: number): Kind {
   for (const [i, z] of [1, -1].entries()) {
     const fx = z > 0 ? 0.22 : 0.19, hx = HX[i], zz = z * 0.08;
     // Front: white, feathered behind, round paw.
-    // Each lower leg is one sweep that flares out into its paw (toe a little forward), so the
-    // foot grows out of the leg instead of sitting under it.
-    const flare = (w: number, fw: number, fd: number) => (u: number): [number, number] => {
-      const k = Math.pow(1 - u, 3.5);
-      return [w + fw * k, w + fd * k];
-    };
-    loft([fx + 0.022, 0, zz], [fx, 0.34, zz], flare(0.078, 0.065, 0.028), WHITE, 18);
+    // Legs reach well down into round paws, so there's no thin pinch at the ankle.
+    seg([fx, 0.34, zz], [fx + 0.005, 0.035, zz], 0.078, 0.078, WHITE, 0.034);
+    box([0.105, 0.06, 0.092], [fx + 0.018, 0.03, zz], WHITE, 0.028);
     box([0.045, 0.17, 0.06], [fx - 0.04, 0.2, zz], WHITE, 0.022, [1, 1], true, [0, 0, -8]); // feathering behind the forearm
-    // Hind: angled copper hock flaring into a white-socked paw.
-    const hind = loft([hx + 0.015, 0, zz], [hx - 0.05, 0.2, zz], flare(0.068, 0.065, 0.03), COPPER, 16);
-    decal(hind, [hx, 0.03, zz], [1, 0, 0], 0.2, 0.06, WHITE, 0.0015, 0, 0.22); // white sock
+    // Hind: angled copper hock down into a white paw.
+    seg([hx - 0.05, 0.19, zz], [hx - 0.03, 0.04, zz], 0.07, 0.07, COPPER, 0.032);
+    box([0.1, 0.06, 0.09], [hx - 0.01, 0.03, zz], WHITE, 0.028);
   }
 
   // ------------------------------------------------------------ head
