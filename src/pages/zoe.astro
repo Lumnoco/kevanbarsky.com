@@ -149,9 +149,6 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
         yard.classList.add('leaving');
         setTimeout(() => (location.href = '/resume/'), reducedMotion ? 0 : 350);
       },
-      onResumeClick() {
-        location.href = '/resume/';
-      },
     });
     starting = false;
     if (import.meta.env.DEV) (window as unknown as { zoeGame: FetchGame }).zoeGame = game;

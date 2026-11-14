@@ -27,8 +27,6 @@ export interface FetchOptions {
   onBoop?(): void;
   /** She ran right up to the camera with the résumé: time to open it. */
   onFourthWall?(): void;
-  /** The résumé on the ground was clicked. */
-  onResumeClick?(): void;
 }
 export interface FetchGame {
   /** Throw a random object from the tray (the keyboard and button path); `resume` throws the résumé. */
@@ -255,7 +253,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   let spice = 0; // times she's brought the résumé back after you threw it
   let paperItem: Item | null = null; // the résumé, once it's in the tray
   const middle = items[2].slot.clone(); // the VR headset's spot, where the résumé goes
-  let resumeOut = false; // she has delivered it; it stays on the ground
   let thrown: Item | null = null;
 
   // ---- sizing
@@ -310,10 +307,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   function onDown(e: PointerEvent) {
     toNdc(e);
-    if (!ready() && paperItem?.mode === 'tray' && ray.intersectObject(paper.body).length) {
-      o.onResumeClick?.();
-      return;
-    }
     if (!ready() || drag) return;
     const hits = ray.intersectObjects([...items.filter((it) => it.mode === 'tray').map((it) => it.body), petBox]);
     if (!hits.length) return;
@@ -347,7 +340,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     if (!drag || e.pointerId !== drag.id) {
       if (e.pointerType === 'mouse') {
         toNdc(e);
-        const over = (ready() && ray.intersectObjects(items.filter((it) => it.mode === 'tray').map((it) => it.body)).length) || (resumeOut && ray.intersectObject(paper.body).length);
+        const over = (ready() && ray.intersectObjects(items.filter((it) => it.mode === 'tray').map((it) => it.body)).length);
         const pet = !over && waiting() && ray.intersectObject(petBox).length;
         canvas.style.cursor = over ? 'grab' : pet ? 'pointer' : '';
       }
@@ -368,10 +361,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     if (!drag || e.pointerId !== drag.id) return;
     const { item, hist, x0, y0, t0 } = drag;
     drag = null;
-    // A tap on the résumé opens it.
-    if (item === paperItem && Math.hypot(e.clientX - x0, e.clientY - y0) < 10 && e.timeStamp - t0 < 400) {
+    // A tap, not a throw (even with reduced motion): put it back.
+    if (Math.hypot(e.clientX - x0, e.clientY - y0) < 10 && e.timeStamp - t0 < 400) {
       settleToSlot(item);
-      o.onResumeClick?.();
       return;
     }
     canvas.style.cursor = '';
@@ -742,7 +734,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
             setDown(paper.group, spot, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.12, 0)), () => {
               paperItem = { mesh: paper.group, body: paper.body, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
               items.push(paperItem);
-              resumeOut = true;
               if (still) o.onResume?.(); // otherwise she announces it with a play bow (admire)
             });
             fetches++;
