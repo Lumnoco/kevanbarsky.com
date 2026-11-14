@@ -78,8 +78,8 @@ export function zoe(t: number): Kind {
     });
     return { geo, local: m, world, size: s };
   }
-  const box = (s: V, p: V, color: number, round = 0.03, taper: [number, number] = [1, 1], outline = true) =>
-    piece(s, at(p), color, round, outline, taper);
+  const box = (s: V, p: V, color: number, round = 0.03, taper: [number, number] = [1, 1], outline = true, rot: V = [0, 0, 0]) =>
+    piece(s, at(p, rot), color, round, outline, taper);
 
   /** A square limb or neck from a to b; w across the body (x-ish), d through it (z). */
   function seg(a: V, b: V, w: number, d: number, color: number, round = 0.03) {
@@ -94,7 +94,7 @@ export function zoe(t: number): Kind {
    * (wb, db) at a to (wt, dt) at b along (1-u)^p: it narrows fast near a and then runs slim,
    * so where a is buried in the body the surface curves *in* (concave) to meet it.
    */
-  function loft(a: V, b: V, wb: number, wt: number, db: number, dt: number, color: number, p = 2.6) {
+  function loft(a: V, b: V, wb: number, wt: number, db: number, dt: number, color: number, p = 2.6): Piece {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
     const ax = B.clone().sub(A), len = ax.length();
     ax.normalize();
@@ -136,7 +136,9 @@ export function zoe(t: number): Kind {
       g.computeVertexNormals();
       return g;
     };
-    parts.push({ geo: make(0), shell: make(t), matrix: frame.clone(), color });
+    const geo = make(0);
+    parts.push({ geo, shell: make(t), matrix: frame.clone(), color });
+    return { geo, local: new THREE.Matrix4(), world: frame.clone(), size: [len, wb, db] };
   }
 
   /**
@@ -213,7 +215,8 @@ export function zoe(t: number): Kind {
     const hx = HX[i];
     const th = seg([hx + 0.02, 0.5, z * 0.1], [hx - 0.05, 0.26, z * 0.1], 0.15, 0.09, SILVER, 0.045);
     merle(th, z > 0 ? '+z' : '-z', 2, z > 0 ? 41 : 43, 0.08, 0.045);
-    for (const [y, a] of [[0.4, -150], [0.33, -130], [0.27, -112]]) tuft([hx - 0.08, y, z * 0.1], a, 0.085, 0.065, COPPER, z * 10);
+    // Copper breeches: one soft panel of fur down the back of the thigh.
+    box([0.06, 0.22, 0.075], [hx - 0.08, 0.39, z * 0.1], COPPER, 0.028, [1, 1], true, [0, 0, -16]);
   }
 
   // A full natural plume of a tail, hanging low, fur fanning off its underside.
@@ -225,8 +228,12 @@ export function zoe(t: number): Kind {
   // Neck and a trim white ruff.
   // Neck rises out of the shoulders with a concave sweep (back dips into it, throat curves in
   // above the chest); the white throat is a second, slimmer sweep in front.
-  loft([0.15, 0.47, 0], [0.35, 0.75, 0], 0.44, 0.17, 0.235, 0.2, SILVER);
-  loft([0.25, 0.4, 0], [0.37, 0.66, 0], 0.3, 0.13, 0.225, 0.19, WHITE);
+  const NECK_A: V = [0.15, 0.47, 0], NECK_B: V = [0.35, 0.75, 0];
+  const neck = loft(NECK_A, NECK_B, 0.44, 0.17, 0.235, 0.2, SILVER);
+  // White throat painted onto the front of the neck, so it stays flush with it.
+  const ax = new THREE.Vector3(NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], 0).normalize();
+  const fwd: V = [ax.y, -ax.x, 0]; // the neck's front, facing forward and down
+  decal(neck, [0.33, 0.56, 0], fwd, 0.3, 0.42, WHITE, 0.0015, 90 - Math.atan2(ax.y, ax.x) * (180 / Math.PI), 0.2);
 
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
@@ -234,7 +241,7 @@ export function zoe(t: number): Kind {
     const fx = z > 0 ? 0.28 : 0.25, hx = HX[i], zz = z * 0.08;
     // Front: white, feathered behind, round paw.
     seg([fx, 0.34, zz], [fx, 0.05, zz], 0.078, 0.078, WHITE, 0.03);
-    for (const y of [0.24, 0.16]) tuft([fx - 0.03, y, zz], -150, 0.075, 0.05, WHITE);
+    box([0.045, 0.17, 0.06], [fx - 0.04, 0.2, zz], WHITE, 0.022, [1, 1], true, [0, 0, -8]); // feathering behind the forearm
     box([0.1, 0.05, 0.09], [fx + 0.015, 0.025, zz], WHITE, 0.024);
     // Hind: angled copper hock down to a white paw.
     seg([hx - 0.05, 0.19, zz], [hx - 0.03, 0.05, zz], 0.068, 0.068, COPPER, 0.028);
