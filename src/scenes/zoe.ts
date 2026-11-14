@@ -310,6 +310,28 @@ const glsl = (hex: number) => {
   return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 };
 
+/** Zoë's merle settings, as they appear in the coat shader (and the review page's sliders). */
+export const MERLE_DEFAULTS = {
+  scale: 4.5, // patch frequency: higher = smaller, more patches
+  detail: 0.45, // how ragged the patch edges are
+  black: 0.62, // black threshold: higher = less black
+  grey: 0.4, // grey threshold: higher = less grey around the black
+  marble: 0.75, // separate grey marbling: higher = less
+  stretch: 1.15, // vertical squash of the pattern
+};
+export type MerleSettings = typeof MERLE_DEFAULTS;
+
+/** Shared shader uniforms: change `.value` to retune every merle material live. */
+export const merleUniforms = {
+  uScale: { value: MERLE_DEFAULTS.scale },
+  uDetail: { value: MERLE_DEFAULTS.detail },
+  uBlack: { value: MERLE_DEFAULTS.black },
+  uGrey: { value: MERLE_DEFAULTS.grey },
+  uMarble: { value: MERLE_DEFAULTS.marble },
+  uStretch: { value: MERLE_DEFAULTS.stretch },
+  uSeed: { value: new THREE.Vector3() }, // shifts the noise: a different pattern, same character
+};
+
 /**
  * Turns a toon material into Zoë's blue merle coat: ragged black patches with grey marbling,
  * from 3D noise on the model-space position, so the pattern runs across body, neck and tail
@@ -317,17 +339,22 @@ const glsl = (hex: number) => {
  */
 export function merleCoat<M extends THREE.Material>(mat: M): M {
   mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, merleUniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCoat;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCoat;\n' + SNOISE)
+      .replace('#include <common>', `#include <common>
+        varying vec3 vCoat;
+        uniform float uScale, uDetail, uBlack, uGrey, uMarble, uStretch;
+        uniform vec3 uSeed;
+        ${SNOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 q = vCoat * vec3(1.0, 1.15, 1.0);
-        float big = snoise(q * 4.5) + 0.45 * snoise(q * 11.0 + 4.7) + 0.18 * snoise(q * 28.0 + 1.3);
-        float marble = snoise(q * 7.0 + 9.1) + 0.35 * snoise(q * 19.0 + 2.2);
-        if (big > 0.62) diffuseColor.rgb = ${glsl(MERLE)};
-        else if (big > 0.4 || marble > 0.75) diffuseColor.rgb = ${glsl(SLATE)};`);
+        vec3 q = vCoat * vec3(1.0, uStretch, 1.0) * uScale + uSeed;
+        float big = snoise(q) + uDetail * snoise(q * 2.45 + 4.7) + 0.18 * snoise(q * 6.2 + 1.3);
+        float marble = snoise(q * 1.55 + 9.1) + 0.35 * snoise(q * 4.2 + 2.2);
+        if (big > uBlack) diffuseColor.rgb = ${glsl(MERLE)};
+        else if (big > uGrey || marble > uMarble) diffuseColor.rgb = ${glsl(SLATE)};`);
   };
   mat.customProgramCacheKey = () => 'zoe-merle';
   return mat;

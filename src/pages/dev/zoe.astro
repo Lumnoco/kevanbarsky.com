@@ -7,19 +7,28 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zoë review</title>
-    <style>
+    <style is:global>
       html, body { margin: 0; height: 100%; background: #16161c; }
       canvas { display: block; width: 100vw; height: 100vh; }
       .lab { position: fixed; color: #9aa; font: 12px system-ui; }
+      #merle { position: fixed; top: 12px; left: 12px; width: 230px; padding: 12px; border-radius: 10px;
+        background: rgba(30, 31, 38, 0.92); color: #dfe3ea; font: 12px/1.35 system-ui; display: none; }
+      #merle label { display: block; margin: 8px 0 2px; }
+      #merle label span { float: right; color: #9fb4ff; font-variant-numeric: tabular-nums; }
+      #merle input[type=range] { width: 100%; }
+      #merle button { margin: 10px 6px 0 0; padding: 5px 9px; border: 0; border-radius: 6px; background: #3d7be0; color: #fff; font: inherit; cursor: pointer; }
+      #merle button.alt { background: #45474f; }
+      #merle pre { margin: 10px 0 0; padding: 6px; background: #16161c; border-radius: 6px; white-space: pre-wrap; user-select: all; font-size: 11px; }
     </style>
   </head>
   <body>
     <canvas id="c"></canvas>
+    <div id="merle"></div>
     <script>
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { INK, toonRamp } from '../../scenes/pile';
-      import { merleCoat, zoe } from '../../scenes/zoe';
+      import { MERLE_DEFAULTS, merleCoat, merleUniforms, zoe, type MerleSettings } from '../../scenes/zoe';
 
       const canvas = document.getElementById('c') as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -90,7 +99,54 @@
         });
       }
       if (only === 'orbit') {
-        // ?view=orbit: drag to orbit, scroll or pinch to zoom.
+        // ?view=orbit: drag to orbit, scroll or pinch to zoom; the panel retunes the merle live.
+        const SLIDERS: [keyof MerleSettings, string, number, number, number][] = [
+          ['scale', 'Patch size (higher = smaller)', 1.5, 10, 0.1],
+          ['detail', 'Ragged edges', 0, 1.2, 0.01],
+          ['black', 'Black amount (higher = less)', 0, 1.2, 0.01],
+          ['grey', 'Grey amount (higher = less)', -0.4, 1, 0.01],
+          ['marble', 'Grey marbling (higher = less)', 0.2, 1.5, 0.01],
+          ['stretch', 'Vertical squash', 0.5, 2, 0.01],
+        ];
+        const KEY = { scale: 'uScale', detail: 'uDetail', black: 'uBlack', grey: 'uGrey', marble: 'uMarble', stretch: 'uStretch' } as const;
+        const panel = document.getElementById('merle')!;
+        panel.style.display = 'block';
+        panel.innerHTML = '<b>Merle</b>' + SLIDERS.map(([k, label, min, max, step]) =>
+          `<label>${label} <span id="v-${k}"></span><input id="s-${k}" type="range" min="${min}" max="${max}" step="${step}"></label>`).join('') +
+          '<button id="new">New pattern</button><button id="rand" class="alt">Randomize all</button><button id="reset" class="alt">Reset</button><pre id="out"></pre>';
+        const out = document.getElementById('out')!;
+        const show = () => {
+          const v: Record<string, number> = {};
+          for (const [k] of SLIDERS) {
+            v[k] = +merleUniforms[KEY[k]].value.toFixed(2);
+            (document.getElementById(`s-${k}`) as HTMLInputElement).value = String(v[k]);
+            document.getElementById(`v-${k}`)!.textContent = v[k].toFixed(2);
+          }
+          const sd = merleUniforms.uSeed.value;
+          out.textContent = JSON.stringify({ ...v, seed: [+sd.x.toFixed(1), +sd.y.toFixed(1), +sd.z.toFixed(1)] });
+        };
+        for (const [k] of SLIDERS) {
+          document.getElementById(`s-${k}`)!.addEventListener('input', (e) => {
+            merleUniforms[KEY[k]].value = +(e.target as HTMLInputElement).value;
+            show();
+          });
+        }
+        const reseed = () => merleUniforms.uSeed.value.set(Math.random() * 200 - 100, Math.random() * 200 - 100, Math.random() * 200 - 100);
+        document.getElementById('new')!.onclick = () => { reseed(); show(); };
+        document.getElementById('rand')!.onclick = () => {
+          reseed();
+          for (const [k, , min, max] of SLIDERS) {
+            // Stay in the middle of each range so a random coat still reads as merle.
+            merleUniforms[KEY[k]].value = min + (max - min) * (0.25 + Math.random() * 0.5);
+          }
+          show();
+        };
+        document.getElementById('reset')!.onclick = () => {
+          for (const [k] of SLIDERS) merleUniforms[KEY[k]].value = MERLE_DEFAULTS[k];
+          merleUniforms.uSeed.value.set(0, 0, 0);
+          show();
+        };
+        show();
         renderer.setScissorTest(false);
         dog.position.set(0, -0.4, 0);
         pivot.rotation.set(0, THREE.MathUtils.degToRad(-35), 0);
