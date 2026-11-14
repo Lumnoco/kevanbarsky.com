@@ -37,6 +37,25 @@ Each stage is a place Polly flees to, so the levels read as one story. Toys floa
 
 **Getting hit never ends the game.** Polly does an indignant "boing", loses one toy that bounces away, and keeps going. Nobody can get stuck short of the résumé.
 
+## Background art direction (decided 2026-11-14: highly detailed, 16-bit action-platformer era)
+Kevan liked the Mega Man X–era SNES backgrounds. We borrow the **era's techniques**, never that game's art, layouts or palettes.
+
+What makes those backgrounds read as detailed:
+- **4–5 parallax layers:** a sky gradient, a far silhouette (hills, skyline), a detailed mid layer, the playfield, and a **foreground layer** that passes in front of Polly (railings, plants, a doorframe).
+- **The walkable ground is the most detailed thing on screen:** varied materials, cracks, grout, pebbles and rugs.
+- **Few props, reused often:** a small set of decorations repeated, which reads as a theme instead of clutter.
+- **Material ramps:** each material gets 4–6 shades, with cooler shadows and warmer highlights, plus one light direction per level and rim highlights on edges. Dithering is used only in sky and shadow gradients.
+- **Built from 16×16 tiles:** detail comes from tile variety and hand placement, not from raising the resolution. The game stays at 320×180.
+- **Animated tiles:** rain, water shimmer, steam, a flickering café sign, waves.
+- **Contrast with the player:** backgrounds stay a step darker and less saturated, so white Polly with her dark outline always pops.
+
+How to make it (Kevan to choose):
+- **A (recommended): a Blender-to-pixel pipeline, then hand cleanup.** Model each level's places as simple 3D sets in Blender, render each parallax layer at 1× with flat or toon lighting, quantize to a fixed palette per level (about 32–48 colors, no blended edges), then hand-fix the pixels. This is the approach the game Dead Cells used to make dense pixel scenes. It suits real places (your living room, the Space Needle, the Sound), keeps lighting consistent, and uses Blender, which already works here. It's free, but it's the most build time.
+- B: Hand-drawn tiles in code, like the concept page but with full material ramps and tile variety. Fully original and lightweight, but the detail ceiling is lower and it takes a lot of time per level.
+- C: CC0 tilesets (e.g. OpenGameArt's City Pixel Tileset and Beach tileset), recolored to one palette. Fastest, but the styles won't match, they have no Seattle specifics, and the interior sets aren't clearly CC0.
+
+Suggested first step: a single pilot section (the level 1 living room) made with A, side by side with B, before committing.
+
 ## Finale: Polly takes you to the résumé
 At the end of the beach, Polly finds her favorite "toy": **Zoë**, as a small pixel Aussie, lying on the sand with the résumé she fetched in her own game. Polly steals it (a sister tug-of-war, Polly wins with her long legs braced), runs off the right edge, Zoë chases, and the camera follows both to a pixel "door" labelled **Résumé**. A speech bubble ("Dad's résumé →", wording TBD) is the CTA. This ties the two eggs together. Clicking it opens `/resume/`. Same rule as Zoë: only that deliberate click opens the page (plus an automatic open after the last beat, if you want parity with Zoë's finale).
 
