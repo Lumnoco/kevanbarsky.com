@@ -40,7 +40,9 @@ export async function startBannerPile(chapter: ChapterKey, canvas: HTMLCanvasEle
   const pile = await createPile({ mobile, reducedMotion, kinds: KINDS[chapter], ...PILE[chapter],
     // Phones: a narrow box overshoots and buries the copy, so fewer in the air and stop lower.
     rate: mobile ? 1.5 : 3,
-    fillTo: mobile ? Math.min(0.3, PILE[chapter].fillTo) : PILE[chapter].fillTo }); // Kevan: fills 3x as fast as the hero
+    fillTo: mobile ? Math.min(0.3, PILE[chapter].fillTo) : PILE[chapter].fillTo, // Kevan: fills 3x as fast as the hero
+    // Phones: pieces sized for desktop loom over a narrow banner and reach the copy.
+    scale: mobile ? PILE[chapter].scale * 0.65 : PILE[chapter].scale });
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));

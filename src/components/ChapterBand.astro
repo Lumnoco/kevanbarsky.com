@@ -57,7 +57,8 @@ const n = chapterOrder.indexOf(chapter) + 1;
   :global(html.no-3d) .band-stage, .band.no-3d .band-stage { display: none; }
   :global(html.no-3d) .band, .band.no-3d { min-height: 0; }
   @media (max-width: 760px) {
-    .band { min-height: 380px; }
+    /* A fixed strip under the copy for the pile, so a long caption (Technology) isn't buried. */
+    .band { min-height: 380px; padding-bottom: 200px; }
     /* Phones: the copy sits on top and the pile below, so the fade drops from the top. */
     .band::after { background: linear-gradient(180deg, rgb(14 14 17 / 0.9) 0%, rgb(14 14 17 / 0.75) 40%, rgb(14 14 17 / 0) 78%); }
   }

@@ -13,7 +13,6 @@ const floraChapters = [
   { ...chapters.personal, diorama: 'projects',
     caption: 'Things I build on my own time: a bag pattern designer, a Garmin ride app, Bluetooth espresso controls, and a Raspberry Pi that runs the house, down to the speakers.', cta: { label: 'All projects', href: `/projects/#${chapters.personal.id}` } },
 ];
-const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projects: 'Knolling flat-lay' } as const;
 ---
 <Base>
   <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
@@ -67,7 +66,6 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projec
                       {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
                     </svg>
                   )}
-                  <span class="d-label">Diorama placeholder · {dioramaLabel[c.diorama as keyof typeof dioramaLabel]}</span>
                 </div>
                 <figcaption>
                   <p>{c.caption}</p>
@@ -264,10 +262,10 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projec
   .diorama svg { width: 78%; height: auto; }
   .d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s ease; cursor: pointer; touch-action: pan-y; }
   .d-canvas.ready { opacity: 1; }
-  .diorama.live svg, .diorama.live .d-label { display: none; }
+  .diorama.live svg { display: none; }
   /* A diorama with a live 3D version never flashes its placeholder sketch while loading; the
      sketch shows only if the 3D can't run. */
-  .diorama:has(.d-canvas):not(.failed) svg, .diorama:has(.d-canvas):not(.failed) .d-label { display: none; }
+  .diorama:has(.d-canvas):not(.failed) svg { display: none; }
   .diorama :global(.s-col) { fill: rgb(255 255 255 / 0.06); stroke: rgb(255 255 255 / 0.18); }
   .diorama :global(.s-card) { stroke: #000; stroke-width: 2.5; }
   .diorama :global(.k0) { fill: #ffe066; }
@@ -279,7 +277,6 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projec
   .diorama :global(.glow) { filter: drop-shadow(0 0 6px var(--c-eye)); stroke-dasharray: 6 8; animation: wire 1.2s linear infinite; }
   .diorama :global(.s-line) { fill: none; stroke: var(--c-eye); stroke-width: 3; stroke-linecap: round; }
   @keyframes wire { to { stroke-dashoffset: -28; } }
-  .d-label { position: absolute; left: 14px; right: 14px; bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--c-ink) 60%, transparent); }
   .fp figcaption { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
   .fp figcaption p { margin: 0; flex: 1 1 260px; color: color-mix(in srgb, var(--c-ink) 85%, transparent); font-size: 1.05rem; }
   .fp .btn { color: var(--c-ink); border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); }
@@ -292,7 +289,6 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projec
     .diorama { margin-inline: -20px; aspect-ratio: 5 / 3.6; max-height: none; border-radius: 0; border-inline: 0; }
     .diorama svg { width: 86%; }
     .fp figcaption { margin-top: 14px; }
-    .d-label { font-size: 0.6rem; }
     .fp figcaption p { font-size: 0.95rem; flex-basis: 100%; }
     .fbg img { width: 150vw; right: -55vw; top: 62%; }
   }
@@ -341,7 +337,6 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projec
   :global(html[data-mode='min']) .flora-list button { color: var(--ink); }
   :global(html[data-mode='min']) .flora-list button.on { color: var(--name); }
   :global(html[data-mode='min']) .diorama { background: var(--surface); border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  :global(html[data-mode='min']) .d-label { color: var(--ink-3); }
   /* Each chapter sets its own pale --c-ink inline, so MIN colours go on the text directly. */
   :global(html[data-mode='min']) .fp figcaption p { color: var(--ink-2); }
   :global(html[data-mode='min']) .fp .btn { color: var(--ink); border-color: var(--ink); }
