@@ -4,6 +4,17 @@ import wasm from 'vite-plugin-wasm';
 
 // Static output for GitHub Pages on the custom domain (served from the root, so no `base`).
 export default defineConfig({
+  integrations: [
+    {
+      // KEV-424: the Zoë model review page exists on the dev server only, never in the build.
+      name: 'dev-review-pages',
+      hooks: {
+        'astro:config:setup': ({ command, injectRoute }) => {
+          if (command === 'dev') injectRoute({ pattern: '/dev/zoe', entrypoint: './src/dev/zoe.astro' });
+        },
+      },
+    },
+  ],
   site: 'https://kevanbarsky.com',
   output: 'static',
   trailingSlash: 'ignore',

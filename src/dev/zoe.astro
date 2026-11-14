@@ -1,0 +1,201 @@
+---
+// Dev-only review page for the Zoë model (KEV-424): four fixed views in the pile's toon style,
+// ?view=face close-ups, ?view=orbit with merle sliders and a joint wiggle test.
+// Lives outside src/pages: astro.config.mjs injects /dev/zoe only under `astro dev`.
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zoë review</title>
+    <style is:global>
+      html, body { margin: 0; height: 100%; background: #16161c; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      .lab { position: fixed; color: #9aa; font: 12px system-ui; }
+      #merle { position: fixed; top: 12px; left: 12px; width: 230px; padding: 12px; border-radius: 10px;
+        background: rgba(30, 31, 38, 0.92); color: #dfe3ea; font: 12px/1.35 system-ui; display: none; }
+      #merle label { display: block; margin: 8px 0 2px; }
+      #merle label span { float: right; color: #9fb4ff; font-variant-numeric: tabular-nums; }
+      #merle input[type=range] { width: 100%; }
+      #merle button { margin: 10px 6px 0 0; padding: 5px 9px; border: 0; border-radius: 6px; background: #3d7be0; color: #fff; font: inherit; cursor: pointer; }
+      #merle button.alt { background: #45474f; }
+      #merle pre { margin: 10px 0 0; padding: 6px; background: #16161c; border-radius: 6px; white-space: pre-wrap; user-select: all; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="merle"></div>
+    <script>
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { INK, toonRamp } from '../scenes/pile';
+      import { MERLE_DEFAULTS, merleCoat, merleUniforms, zoe, type MerleSettings } from '../scenes/zoe';
+
+      const canvas = document.getElementById('c') as HTMLCanvasElement;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.setScissorTest(true);
+
+      const scene = new THREE.Scene();
+      scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+      sun.position.set(-4, 7, 6);
+      scene.add(sun);
+
+      const fill = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp() });
+      fill.toneMapped = false;
+      const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+      ink.toneMapped = false;
+      const kind = zoe(0.012);
+      const dog = new THREE.Group();
+      // One group per joint, placed at its pivot; each part goes in its joint's group.
+      const joints: Record<string, THREE.Group> = {};
+      const holder = (b?: string) => {
+        if (!b || !kind.bones?.[b]) return dog;
+        if (!joints[b]) {
+          joints[b] = new THREE.Group();
+          joints[b].position.set(...kind.bones[b]);
+          dog.add(joints[b]);
+        }
+        return joints[b];
+      };
+      const local = (b: string | undefined, m: THREE.Matrix4) => {
+        const pv = b && kind.bones?.[b];
+        return pv ? new THREE.Matrix4().makeTranslation(-pv[0], -pv[1], -pv[2]).multiply(m) : m.clone();
+      };
+      for (const p of kind.parts) {
+        const m = new THREE.Mesh(p.geo, p.merle ? merleCoat(fill.clone()) : fill.clone());
+        (m.material as THREE.MeshToonMaterial).color.setHex(p.color as number);
+        m.applyMatrix4(local(p.bone, p.matrix));
+        holder(p.bone).add(m);
+        if (p.shell) {
+          const s = new THREE.Mesh(p.shell, ink);
+          s.applyMatrix4(local(p.bone, p.matrix));
+          holder(p.bone).add(s);
+        }
+      }
+      // Spin a pivot holding the dog, so close-ups can turn around her head.
+      const pivot = new THREE.Group();
+      pivot.add(dog);
+      scene.add(pivot);
+
+      // Turn the dog, not the camera, so the light stays put like in the pile.
+      // [name, yaw, pitch, camera distance, look-at height]; ?view=face for head close-ups.
+      const views: [string, number, number, number?, number?][] = [
+        ['three-quarter', -35, 10], ['side (near)', 0, 4], ['front', -90, 6], ['side (far) / tail', 180, 4],
+      ];
+      const faces: [string, number, number, number?, number?][] = [
+        ['face 3/4', -40, 6, 1.0, 1], ['face side', 0, 4, 1.0, 1], ['face front', -65, 4, 1.0, 1], ['face up', -50, 25, 1.0, 1],
+      ];
+      const params = new URLSearchParams(location.search);
+      const only = params.get('view');
+      const list = only === 'face' ? faces : only ? views.filter(([n]) => n.startsWith(only)) : views;
+      const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+
+      function draw() {
+        const W = innerWidth, H = innerHeight;
+        renderer.setSize(W, H, false);
+        const cols = list.length > 1 ? 2 : 1, rows = Math.ceil(list.length / cols);
+        const w = W / cols, h = H / rows;
+        list.forEach(([, yaw, pitch, dist = 3.1, face = 0], i) => {
+          const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+          renderer.setViewport(x, y, w, h);
+          renderer.setScissor(x, y, w, h);
+          renderer.setClearColor(0x16161c);
+          renderer.clear();
+          dog.position.set(face ? -0.47 : 0, face ? -0.72 : -0.4, 0);
+          pivot.rotation.set(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0);
+          cam.aspect = w / h;
+          cam.position.set(0, 0, dist);
+          cam.lookAt(0, 0, 0);
+          cam.updateProjectionMatrix();
+          renderer.render(scene, cam);
+        });
+      }
+      if (only === 'orbit') {
+        // ?view=orbit: drag to orbit, scroll or pinch to zoom; the panel retunes the merle live.
+        const SLIDERS: [keyof MerleSettings, string, number, number, number][] = [
+          ['scale', 'Patch size (higher = smaller)', 1.5, 10, 0.1],
+          ['detail', 'Ragged edges', 0, 1.2, 0.01],
+          ['black', 'Black amount (higher = less)', 0, 1.2, 0.01],
+          ['grey', 'Grey amount (higher = less)', -0.4, 1, 0.01],
+          ['marble', 'Grey marbling (higher = less)', 0.2, 1.5, 0.01],
+          ['stretch', 'Vertical squash', 0.5, 2, 0.01],
+        ];
+        const KEY = { scale: 'uScale', detail: 'uDetail', black: 'uBlack', grey: 'uGrey', marble: 'uMarble', stretch: 'uStretch' } as const;
+        const panel = document.getElementById('merle')!;
+        panel.style.display = 'block';
+        panel.innerHTML = '<b>Merle</b>' + SLIDERS.map(([k, label, min, max, step]) =>
+          `<label>${label} <span id="v-${k}"></span><input id="s-${k}" type="range" min="${min}" max="${max}" step="${step}"></label>`).join('') +
+          '<button id="new">New pattern</button><button id="rand" class="alt">Randomize all</button><button id="reset" class="alt">Reset</button><pre id="out"></pre>' +
+          '<label style="margin-top:12px"><input id="wig" type="checkbox"> Wiggle joints (rig test)</label>';
+        const wig = document.getElementById('wig') as HTMLInputElement;
+        const out = document.getElementById('out')!;
+        const show = () => {
+          const v: Record<string, number> = {};
+          for (const [k] of SLIDERS) {
+            v[k] = +merleUniforms[KEY[k]].value.toFixed(2);
+            (document.getElementById(`s-${k}`) as HTMLInputElement).value = String(v[k]);
+            document.getElementById(`v-${k}`)!.textContent = v[k].toFixed(2);
+          }
+          const sd = merleUniforms.uSeed.value;
+          out.textContent = JSON.stringify({ ...v, seed: [+sd.x.toFixed(1), +sd.y.toFixed(1), +sd.z.toFixed(1)] });
+        };
+        for (const [k] of SLIDERS) {
+          document.getElementById(`s-${k}`)!.addEventListener('input', (e) => {
+            merleUniforms[KEY[k]].value = +(e.target as HTMLInputElement).value;
+            show();
+          });
+        }
+        const reseed = () => merleUniforms.uSeed.value.set(Math.random() * 200 - 100, Math.random() * 200 - 100, Math.random() * 200 - 100);
+        document.getElementById('new')!.onclick = () => { reseed(); show(); };
+        document.getElementById('rand')!.onclick = () => {
+          reseed();
+          for (const [k, , min, max] of SLIDERS) {
+            // Stay in the middle of each range so a random coat still reads as merle.
+            merleUniforms[KEY[k]].value = min + (max - min) * (0.25 + Math.random() * 0.5);
+          }
+          show();
+        };
+        document.getElementById('reset')!.onclick = () => {
+          for (const [k] of SLIDERS) merleUniforms[KEY[k]].value = MERLE_DEFAULTS[k];
+          merleUniforms.uSeed.value.set(0, 0, 0);
+          show();
+        };
+        show();
+        renderer.setScissorTest(false);
+        dog.position.set(0, -0.4, 0);
+        pivot.rotation.set(0, THREE.MathUtils.degToRad(-35), 0);
+        cam.position.set(0, 0.35, 3);
+        const controls = new OrbitControls(cam, canvas);
+        controls.enableDamping = true;
+        controls.minDistance = 0.6;
+        controls.maxDistance = 6;
+        const tick = () => {
+          const W = innerWidth, H = innerHeight;
+          if (canvas.width !== Math.floor(W * renderer.getPixelRatio())) renderer.setSize(W, H, false);
+          cam.aspect = W / H;
+          cam.updateProjectionMatrix();
+          renderer.setViewport(0, 0, W, H);
+          controls.update();
+          // Rig test: a trot (diagonal legs in step), a tail wag and a head nod.
+          const tt = wig.checked ? performance.now() / 1000 : 0;
+          const swing = (b: string, ph: number) => joints[b] && (joints[b].rotation.z = wig.checked ? 0.45 * Math.sin(tt * 7 + ph) : 0);
+          swing('frontR', 0); swing('hindL', 0); swing('frontL', Math.PI); swing('hindR', Math.PI);
+          if (joints.tail) joints.tail.rotation.x = wig.checked ? 0.5 * Math.sin(tt * 11) : 0;
+          if (joints.head) joints.head.rotation.z = wig.checked ? 0.12 * Math.sin(tt * 3.5) : 0;
+          renderer.setClearColor(0x16161c);
+          renderer.clear();
+          renderer.render(scene, cam);
+          requestAnimationFrame(tick);
+        };
+        tick();
+      } else {
+        addEventListener('resize', draw);
+        draw();
+      }
+    </script>
+  </body>
+</html>

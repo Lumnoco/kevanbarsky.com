@@ -11,6 +11,10 @@ export interface Part {
   shell: THREE.BufferGeometry | null;
   matrix: THREE.Matrix4;
   color: Color;
+  /** Draw with a merle coat (see zoe.ts merleCoat) instead of a flat colour. */
+  merle?: boolean;
+  /** The joint this part moves with (a key of Kind.bones); absent = the body. */
+  bone?: string;
 }
 export type ColliderDef =
   | { kind: 'box'; half: [number, number, number]; pos: [number, number, number] }
@@ -20,6 +24,8 @@ export interface Kind {
   parts: Part[];
   colliders: ColliderDef[];
   variants: Record<string, number[]>;
+  /** Joint pivots in the object's space, for animation: parts with `bone` turn about these. */
+  bones?: Record<string, [number, number, number]>;
 }
 
 export const AXIS_ROT = { x: new THREE.Euler(0, 0, Math.PI / 2), y: new THREE.Euler(), z: new THREE.Euler(Math.PI / 2, 0, 0) };
