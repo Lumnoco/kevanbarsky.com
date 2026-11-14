@@ -1,0 +1,148 @@
+# Site review, 2026-11-13
+
+Senior UI/web review of kevanbarsky.com at `main` 3c91be9, run on the local dev server
+(desktop 1280×800 and phone 375×812, MAX and MIN modes), plus a production build and `astro check`.
+
+**What I checked:** every page in the browser, console errors, built bundle sizes, page metadata
+and accessibility markup, and the home page, header, global CSS and pile scene source.
+**What I didn't check:** a real phone, Safari, Android/Chrome, a 320 px screen, Lighthouse scores,
+or screen reader output.
+
+Baseline: `astro build` passes. `astro check` reports `0 errors, 0 warnings, 2 hints` (unused
+`bar` in bike-parts.ts, unused `ColliderDef` in pile.ts).
+
+Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
+
+---
+
+## Correctness
+
+1. **P3 (was P1) · The hero ball pit crashes on the dev server only.** On the long-running shared
+   dev server (port 4401), most loads throw `RangeError: Invalid array length` at `fillStep`
+   ([pile.ts:251](../src/scenes/pile.ts:251)) on the second animation frame, and the hero stays
+   empty. **Production build: 0 errors in 3 of 3 loads** (2 desktop, 1 phone at 375 px), with the
+   pile rendering. So visitors aren't affected.
+   - Ruled out: a 0-size canvas (it was 1024×768), the screen size passed to the scene (the
+     scene receives it once and it's correct), and other sessions' edits (it still crashes with
+     a clean checkout at 951a7ff).
+   - Root cause **UNVERIFIED**. Any edit to pile.ts makes it go away until the next dev server
+     restart, which points to stale dev-server module state, not a code bug. The in-app browser
+     pane also barely runs animation frames, which makes it a poor place to debug timing.
+   - Next step: restart the dev server (`npx astro dev stop`, then `npm run dev`) and check
+     whether it still crashes. Recheck on a real phone with the production build before launch.
+2. **P2 · `theme-color` is light (`#eceef1`) on a dark site.** iOS Safari and Android Chrome
+   tint their toolbar with it, so you get a pale grey bar over a near-black page.
+   [Base.astro:27](../src/layouts/Base.astro). Use `#0e0e11`, or two tags with
+   `media="(prefers-color-scheme…)"` to cover MIN-light.
+3. **P3 · README says GitHub Pages; the plan is now Cloudflare.** Fix the deploy section when
+   hosting is decided.
+
+## Performance
+
+4. **P1 · The home page loads about 1.9 MB of gzipped JavaScript for 3D.** The `pile` chunk is
+   4.3 MB raw / **1.66 MB gzipped**, mostly because `@dimforge/rapier3d-compat` inlines its
+   physics WASM as base64. three.js adds 144 KB and runtime 62 KB (gzipped). Text renders first,
+   so the page is readable early. Still, on cellular it's a lot of data and CPU for a hero.
+   - Options: the non-compat `@dimforge/rapier3d` loads the `.wasm` as a separate file (about
+     30% smaller, compressed better, cached separately). Or pre-bake the settled pile so the
+     hero doesn't need physics until someone taps it. Or skip physics on phones.
+5. **P2 · Four WebGL contexts on one page** (the hero plus three diorama canvases), each with its
+   own physics. iOS Safari limits contexts and memory, and older iPhones are where this usually
+   breaks first. The dioramas already pause when inactive, which helps. Consider one shared
+   renderer, or creating each diorama only when its chapter first becomes active.
+6. **P3 · GSAP and Lenis still ship in the runtime chunk** but are only used by the old
+   scroll-camera scenes (bike/kit). The pile is a `fixed` scene. Lazy-load them, or remove
+   the old scenes (see #22).
+
+## Usability and UX
+
+7. **P1 · Hide "Blog" until there's a post.** In production it leads to "No posts yet". An empty
+   blog in the main nav makes the site look abandoned. The draft template stays in dev.
+8. **P2 · MIN / MAX isn't self-explanatory.** Visitors won't know it's a "3D on/off" or
+   "calm/playful" switch. On a phone it also takes the header's best spot. Ideas: rename it
+   ("Simple / 3D"), use an icon with a tooltip, or move it to the footer. Also, MIN follows the
+   OS light/dark setting while MAX is always dark, so on a dark-mode Mac MIN still looks dark and
+   the change seems small.
+9. **P2 · The pinned chapter section is long.** About 3.5 screens of scrolling for 3 chapters
+   (`--steps × 85svh + 100svh`). On a phone it can feel like scrolling isn't doing anything.
+   Shorten it to about 60svh per step, and add a small progress cue (1/3 · 2/3 · 3/3, or dots).
+10. **P2 · Recruiter path: no resume PDF and no LinkedIn.** Hiring managers usually want a PDF to
+    forward, and a LinkedIn link to check. Print styles already exist, so a "Download PDF"
+    (generated at build time, or print-to-PDF) is cheap. Adding LinkedIn to `contactLinks` is
+    your call.
+11. **P2 · Contact is only a `mailto:` link.** On a desktop with no mail app set up, clicking
+    does nothing visible. Add a "copy address" fallback (click copies it and shows "Copied"), or
+    show the address in the menu as the footer does.
+12. **P2 · The Projects page is a wall of text.** 11 long paragraphs with no images (on purpose,
+    until image rights are confirmed). Ways to make it skimmable without images: one bold
+    outcome line per card ("Used by BD in most first calls", "~40 Playwright tests"), small tag
+    chips (Prototype · 3D · Automation), and reuse each chapter's diorama or a still of it as the
+    band art.
+13. **P3 · The hero eyebrow wraps to two lines at 1280 px**, leaving "SHENANIGANS" on its own
+    line. Add `text-wrap: balance`, or shorten it.
+14. **P3 · The intro gives no hint you can tap the pit.** It's the most fun thing on the page and
+    nothing invites it. A small "tap the pile" hint that fades after the first interaction would
+    help.
+
+## Accessibility
+
+15. **P2 · Hidden chapter panels are unreachable without scrolling.** Inactive panels are
+    `visibility: hidden`, so screen readers and keyboard users only get the active chapter's
+    text and CTA. Clicking a chapter word scrolls the page there, which works but is awkward.
+    Leave all three captions in the accessibility tree (hide them visually only), or make the
+    words a proper tab list (`role="tablist"`, arrow keys).
+16. **P2 · `aria-current="false"` on the chapter buttons.** Remove the attribute instead of
+    setting it to "false". For tab-like buttons, `aria-pressed` or `aria-selected` fits better.
+17. **P2 · The diorama canvases have `aria-label` but no role.** A label on a plain `<canvas>` is
+    often ignored. Add `role="img"`. The hero canvases are correctly `aria-hidden`.
+18. **P3 · Visual order and reading order differ in the hero.** The eyebrow comes first in the
+    HTML but CSS `order: -1` shows the name first. Screen readers read the eyebrow before the
+    `h1`. Put the HTML in the visual order and remove the `order` rule.
+19. **P3 · The home page has only an `h1`; the chapters have no headings.** The three chapter
+    names are buttons. Add a visually hidden `h2` for each chapter's caption so headings
+    navigation works.
+
+## SEO and sharing
+
+20. **P1 · No `og:image` or Twitter card.** Links shared in iMessage, Slack or LinkedIn will show
+    a bare text preview. Add a 1200×630 still of the pile with your name. It's a one-time render
+    from the scene. Add `twitter:card=summary_large_image` too.
+21. **P2 · No sitemap or robots.txt.** `@astrojs/sitemap` is one line of config. Optionally add
+    JSON-LD `Person` markup (name, job title, `sameAs` links).
+
+## Code health
+
+22. **P3 · Old hero code is still around.** `index.astro` keeps CSS for the bike scene
+    (`.scroll-hint`, `.spinning`, phone chapter cards), and `bike.ts`, `kit.ts` and
+    `bike-parts.ts` (1,000+ lines) still build. `?scene=bike` keeps them reachable. If the bike
+    hero is retired, delete them; git history keeps them.
+23. **P3 · Colors are hard-coded outside the tokens** in index.astro (`#0e0e11`, `#1c1a2b`,
+    `rgb(14 14 17 / …)`, `#eee`, `#d4d3de`). Move them into `--dusk-*` variables in
+    global.css so MIN and MAX stay in sync.
+24. **P3 · Print uses a blue accent** (`#2a4bff`) when the brand is sage/spruce. Use
+    `--accent: #3f7c5c`.
+25. **P3 · `chunkSizeWarningLimit: 900` no longer stops the warning** (the chunk is 4.3 MB).
+    Fix #4, or set the limit to match reality so real regressions still show.
+26. **P3 · Fix the two `astro check` hints** (unused `bar` and `ColliderDef`).
+
+## What's working well
+
+- The plain HTML text renders first, with a real no-WebGL fallback (`?3d=off`) and Data Saver
+  detection.
+- Reduced motion is handled with care: settled pile, no smooth scroll, transitions off.
+- A skip link, visible focus rings, `aria-current` on nav links, and Escape and outside-click
+  close the phone menu.
+- MIN/MAX is applied before first paint, so the page never flashes the wrong mode.
+- No horizontal scroll at 375 px. The phone header fits at 375.
+- Content rules (no phone number, no employer assets, dev-only tools excluded from the build)
+  are written down and followed.
+- The visual identity is distinctive: toon-shaded 3D objects, the pinned chapters with blurred
+  backdrops, and the outline mode. It feels like you, not a template.
+
+## Suggested order
+
+1. #20 og:image, #7 hide Blog, #2 theme-color: all small, all visible
+2. #4 bundle size (biggest real-world cost)
+3. #10/#11 recruiter path (PDF, LinkedIn, copy email)
+4. #15–#17 accessibility of the pinned chapters
+5. The rest as polish (including #1, the dev-only crash)
