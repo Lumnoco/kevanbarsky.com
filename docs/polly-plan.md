@@ -33,8 +33,8 @@ One button: tap the screen, Space or click = **jump** (hold = higher jump). Work
    - **Eagle:** temporary flight. Holding the button makes her rise, releasing lets her glide, and she flies over everything.
    - **Blue dragon:** fire breath. A pixel flame burns the next obstacles ahead of her into puffs of smoke.
    - **Dehydrated cheese:** invincible zoomies. Faster, with a sparkle trail, and obstacles bounce off her.
-   - **Nylabone:** a shield that absorbs one hit; she chomps the obstacle. *(assumed, Kevan to confirm)*
-   - **Coffee mug:** slow motion for everything except Polly. *(assumed, Kevan to confirm)*
+   - **Nylabone:** a shield that absorbs one hit; she chomps the obstacle.
+   - **Coffee mug:** slow motion for everything except Polly.
    - Zoë is the finale, not a pickup.
 6. **Between levels:** the escape moment (shaking dry, the blanket, finding Zoë), then a title card such as "Level 2 · Nail trim" that continues on a tap or after 2 s.
 7. **Pause:** automatic when the tab or app is hidden. P or Esc on a keyboard, and a small pause button on phones.
