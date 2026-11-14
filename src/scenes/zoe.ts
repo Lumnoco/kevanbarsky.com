@@ -220,7 +220,7 @@ export function zoe(t: number): Kind {
   const TA: V = [-0.25, 0.49, 0], TB: V = [0.29, 0.47, 0];
   const torso = loft(TA, TB, (u) => [(0.26 + 0.05 * u) * cap(u), (0.25 + 0.02 * u) * cap(u)], SILVER, 24);
   patches(torso, TA, TB, 18, 11, 0.045, [0.18, 0.64], [1, -0.3, 0]);
-  decal(torso, [0.29, 0.43, 0], [1, 0, 0], 0.32, 0.36, WHITE, 0.0015, 0, 0.2); // pure white chest
+  decal(torso, [0.29, 0.43, 0], [1, 0, 0], 0.22, 0.36, WHITE, 0.0015, 0, 0.1); // pure white chest, grey comes forward on the sides
 
   const HX = [-0.13, -0.17];
 
@@ -241,7 +241,7 @@ export function zoe(t: number): Kind {
   const along = 90 - Math.atan2(ax.y, ax.x) * (180 / Math.PI); // the decal's roll to run along the neck
   patches(neck, NECK_A, NECK_B, 3, 83, 0.035, [0.35, 0.8], fwd);
   // White throat painted on so it stays flush with the neck.
-  decal(neck, [0.31, 0.52, 0], fwd, 0.32, 0.44, WHITE, 0.0015, along, 0.24);
+  decal(neck, [0.31, 0.52, 0], fwd, 0.2, 0.44, WHITE, 0.0015, along, 0.14);
 
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
