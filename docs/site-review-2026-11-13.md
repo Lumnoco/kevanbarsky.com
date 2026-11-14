@@ -84,9 +84,16 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     forward, and a LinkedIn link to check. Print styles already exist, so a "Download PDF"
     (generated at build time, or print-to-PDF) is cheap. Adding LinkedIn to `contactLinks` is
     your call.
+    **Done (KEV-429), PDF:** `/resume/` has a "Download PDF" button for
+    `public/Kevan-Barsky-Resume.pdf`, made from the page's print styles by headless Chrome
+    (`npm run build && npm run pdf`, then commit the PDF). Committed rather than built in CI, so
+    Cloudflare needs no browser; regenerate it whenever the resume changes. **LinkedIn: pending
+    Kevan** (add to `contactLinks` in `src/data/site.ts`).
 11. **P2 · Contact is only a `mailto:` link.** On a desktop with no mail app set up, clicking
     does nothing visible. Add a "copy address" fallback (click copies it and shows "Copied"), or
     show the address in the menu as the footer does.
+    **Done (KEV-429):** `CopyEmail.astro` adds a Copy button beside every mailto link (header icon,
+    phone menu, resume, footer): copies, shows "Copied", announced via `aria-live`.
 12. **P2 · The Projects page is a wall of text.** 11 long paragraphs with no images (on purpose,
     until image rights are confirmed). Ways to make it skimmable without images: one bold
     outcome line per card ("Used by BD in most first calls", "~40 Playwright tests"), small tag

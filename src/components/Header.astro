@@ -1,5 +1,6 @@
 ---
 import { contactLinks, site } from '../data/site';
+import CopyEmail from './CopyEmail.astro';
 import { getNav } from '../data/posts';
 const nav = await getNav();
 const path = Astro.url.pathname;
@@ -28,6 +29,7 @@ const isActive = (href: string) => path.startsWith(href);
               <span class="wide-text">Contact</span>
             </a>
           </li>
+          <li class="wide"><CopyEmail address={email.label} icon /></li>
         )}
         <li>
           <div class="mode" role="group" aria-label="Site mode">
@@ -47,7 +49,7 @@ const isActive = (href: string) => path.startsWith(href);
             </summary>
             <ul class="panel">
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a></li>)}
-              {email && <li><a href={email.href}>{email.label}</a></li>}
+              {email && <li class="panel-email"><a href={email.href}>{email.label}</a><CopyEmail address={email.label} /></li>}
             </ul>
           </details>
         </li>
@@ -154,6 +156,7 @@ const isActive = (href: string) => path.startsWith(href);
     border: 1px solid var(--line);
   }
   .panel a { display: block; border-radius: 10px; padding: 10px 12px; }
+  .panel-email { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; }
   .panel a[aria-current='page'] { background: var(--bg); }
 
   /* Phones: name, email icon, Resume, and a menu for the rest. */
