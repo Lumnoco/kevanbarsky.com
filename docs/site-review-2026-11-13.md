@@ -100,19 +100,19 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 
 ## Accessibility
 
-15. **P2 · Hidden chapter panels are unreachable without scrolling.** Inactive panels are
+15. **FIXED (KEV-428) · P2 · Hidden chapter panels are unreachable without scrolling.** Inactive panels are
     `visibility: hidden`, so screen readers and keyboard users only get the active chapter's
     text and CTA. Clicking a chapter word scrolls the page there, which works but is awkward.
     Leave all three captions in the accessibility tree (hide them visually only), or make the
     words a proper tab list (`role="tablist"`, arrow keys).
-16. **P2 · `aria-current="false"` on the chapter buttons.** Remove the attribute instead of
+16. **FIXED (KEV-428) · P2 · `aria-current="false"` on the chapter buttons.** Remove the attribute instead of
     setting it to "false". For tab-like buttons, `aria-pressed` or `aria-selected` fits better.
-17. **P2 · The diorama canvases have `aria-label` but no role.** A label on a plain `<canvas>` is
+17. **FIXED (KEV-428) · P2 · The diorama canvases have `aria-label` but no role.** A label on a plain `<canvas>` is
     often ignored. Add `role="img"`. The hero canvases are correctly `aria-hidden`.
-18. **P3 · Visual order and reading order differ in the hero.** The eyebrow comes first in the
+18. **FIXED (KEV-428) · P3 · Visual order and reading order differ in the hero.** The eyebrow comes first in the
     HTML but CSS `order: -1` shows the name first. Screen readers read the eyebrow before the
     `h1`. Put the HTML in the visual order and remove the `order` rule.
-19. **P3 · The home page has only an `h1`; the chapters have no headings.** The three chapter
+19. **FIXED (KEV-428) · P3 · The home page has only an `h1`; the chapters have no headings.** The three chapter
     names are buttons. Add a visually hidden `h2` for each chapter's caption so headings
     navigation works.
 
