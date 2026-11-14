@@ -9,7 +9,7 @@ import ChapterBand from '../../components/ChapterBand.astro';
 import { chapters, chapterOrder } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
 
-type Entry = { id?: string; title: string; where: string; body: string; learned?: string; link?: { label: string; href: string } };
+type Entry = { id?: string; title: string; where: string; body: string; link?: { label: string; href: string } };
 
 const miris: Entry[] = [
   {
@@ -17,46 +17,39 @@ const miris: Entry[] = [
     where: 'Miris · demo for sales and BD',
     body: 'When prospects asked how Miris differed from pixel streaming or glTF delivery, sales had nothing to show them. After hearing the team describe the problem at lunch, I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, then worked with our UI/UX designer to match the style guidelines. BD used it often to start conversations.',
     link: { label: 'See the comparison ↗', href: mirisVsDemo },
-    learned: 'A demo has to look like the buyer’s world. Prospects who sold furniture couldn’t make the leap from a detailed turbofan cutaway to their own customers’ experience.',
   },
   {
     title: 'Marketing imagery from 3D streams',
     where: 'Miris · internal tool for marketing',
     body: 'Marketing couldn’t get full-fidelity imagery out of our 3D streams: there was no way they knew of to force the highest level of detail, capture with an alpha channel for the background, or make key-framed video. When I needed footage of streamed assets on a tight deadline to play behind the CTO’s SIGGRAPH 2026 talk, I built a capture tool with Claude Code on the Miris web SDK that makes stills, alpha-channel captures, and video rendered from a captured camera track. Our in-house graphic designer then used it for blogs, emails, web pages, and slide decks.',
-    learned: 'Interview the stakeholder thoroughly before building. Had I asked the CTO more up front, I’d have saved a whole morning’s work and output the videos once.',
   },
   {
     title: 'Automated testing when there was no QA',
     where: 'Miris · web portal',
     body: 'Nothing checked that basic customer functionality stayed stable as engineers shipped changes. With a senior PM I wrote test steps for the core flows, then used Claude Code to automate about 40 of them in Playwright and handed the suite to DevOps for CI/CD. It caught engineering changes nobody had announced, which also flagged docs that needed updating.',
-    learned: 'Next time I’d work with a DevOps engineer from the start and get their requirements up front.',
   },
 ];
 
 const film: Entry[] = [
   {
-    title: 'High-speed footage of rocket engine tests',
+    title: 'Filming rocket engine tests',
     where: 'Vector Launch · 2018–2019',
-    body: 'I defined imaging requirements with engineering for on-vehicle, field, and test-site imaging, and shot high-speed footage of engine test runs that engineers used to review startup, shutdown, flow separation, and failures. As Chief Drone Pilot for test and launch imaging, I also built an IP-based live broadcast system with simultaneous playout to multiple CDNs.',
-    learned: 'How to balance stakeholder needs.',
+    body: 'I shot high-speed footage of engine test runs so engineers could study startup and shutdown, nozzle flow separation, shock diamonds, and failures, and filmed the same runs for marketing. I was also Chief Drone Pilot for test and launch imaging, and built an IP-based live broadcast system that played out to several CDNs at once.',
   },
   {
     title: 'Live news from helicopters',
     where: 'Helinet Aviation Services · 2017',
-    body: 'I shot live news from helicopters on Shotover and Cineflex systems, ran the microwave downlinks, and troubleshot camera, gimbal, and microwave systems in flight alongside ABC7 engineers.',
-    learned: 'How to apply systems to loose requirements in order to deliver.',
+    body: 'Five months over Los Angeles shooting live news on Shotover and Cineflex camera systems. I composed the shots, ran the microwave downlinks, and kept the cameras, gimbals, and microwave gear working in the air and on the ground with Helinet’s crew and ABC7’s broadcast engineers.',
   },
   {
     title: 'A plasma light for cinema',
     where: 'Hive Lighting · 2015–2016',
-    body: 'My first PM role: I supervised the development and launch of a 1000W plasma light for cinema and research, and set up its QA workflows.',
-    learned: 'The importance of a solid QA workflow early in development.',
+    body: 'Hive made plasma lights for film sets and research labs. I worked with its design and manufacturing teams to bring a 1000W plasma light from development to launch, and set up its QA workflows.',
   },
   {
     title: 'The RAW recorder that was wrong end to end',
-    where: 'Freelance camera technician · around 2016',
-    body: 'Production wanted a new Sony camera recording RAW to a third-party recorder, which, unknown to me, wrote the magenta/green offset 180 degrees from where it should be. I caught it while downloading footage on set and went to production with three options: color correct, shoot in something other than RAW, or switch cameras. They chose to correct, so I corrected and re-exported the files by hand and kept the shoot going.',
-    learned: 'Trust but verify. Test the full end-to-end chain before the shoot, not after.',
+    where: 'Freelance camera work · around 2016',
+    body: 'Production wanted a new Sony camera recording RAW to a third-party recorder. I took the vendors’ word that the pairing worked, and it didn’t: the recorder wrote the magenta/green offset 180 degrees off. I caught it while downloading footage on set and brought production three options: color correct, shoot something other than RAW, or switch cameras. They chose to correct, so I fixed and re-exported every clip by hand and the shoot kept going.',
   },
 ];
 
@@ -103,14 +96,13 @@ const personal: Entry[] = [
             <span class="eyebrow">{p.where}</span>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
-            {p.learned && <p class="learned"><strong>What I learned:</strong> {p.learned}</p>}
             {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
       </div>
 
       <ChapterBand chapter="film">
-        <p>I came up behind the camera. What each job taught me about product, in a line.</p>
+        <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests.</p>
       </ChapterBand>
       <div class="grid">
         {film.map((p) => (
@@ -118,7 +110,6 @@ const personal: Entry[] = [
             <span class="eyebrow">{p.where}</span>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
-            {p.learned && <p class="learned"><strong>What I learned:</strong> {p.learned}</p>}
           </article>
         ))}
       </div>
@@ -171,8 +162,6 @@ const personal: Entry[] = [
   .grid.three { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
   .grid p { color: var(--ink-2); }
   .card { scroll-margin-top: 100px; }
-  .learned { font-size: 0.95rem; }
-  .learned strong { color: var(--ink); }
   .go { color: var(--accent); font-weight: 500; }
 
   .feature {
