@@ -1,5 +1,7 @@
 ---
-import { contactLinks, nav, site } from '../data/site';
+import { contactLinks, site } from '../data/site';
+import { getNav } from '../data/posts';
+const nav = await getNav();
 ---
 <footer class="site-footer">
   <div class="wrap row">

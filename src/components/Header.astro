@@ -1,5 +1,7 @@
 ---
-import { contactLinks, nav, site } from '../data/site';
+import { contactLinks, site } from '../data/site';
+import { getNav } from '../data/posts';
+const nav = await getNav();
 const path = Astro.url.pathname;
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
 const links = nav.filter((item) => !item.primary);
