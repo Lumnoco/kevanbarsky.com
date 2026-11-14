@@ -31,7 +31,12 @@ const deg = (d: number) => (d * Math.PI) / 180;
 
 /** Small seeded RNG so the merle pattern is the same on every load. */
 function rng(seed: number) {
-  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  // Scramble small seeds and skip the first draws: a plain Lehmer generator seeded with 19 starts
+  // with several near-zero values, which skewed every pattern toward one side.
+  seed = (Math.imul(seed, 2654435761) >>> 0) % 2147483646 + 1;
+  const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 8; i++) next();
+  return next;
 }
 
 /** Narrows a box toward its +x end (height by ky, depth by kz), keeping smooth normals. */
@@ -78,14 +83,6 @@ export function zoe(t: number): Kind {
   }
   const box = (s: V, p: V, color: number, round = 0.03, taper: [number, number] = [1, 1], outline = true, rot: V = [0, 0, 0]) =>
     piece(s, at(p, rot), color, round, outline, taper);
-
-  /** A square limb or neck from a to b; w across the body (x-ish), d through it (z). */
-  function seg(a: V, b: V, w: number, d: number, color: number, round = 0.03) {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
-    const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-    return piece([w, A.distanceTo(B), d], m, color, round);
-  }
 
   /**
    * A smooth sweep from a to b with a soft-square (superellipse) cross-section. profile(u) gives
@@ -202,7 +199,7 @@ export function zoe(t: number): Kind {
       const c = A.clone().lerp(B, span[0] + rand() * (span[1] - span[0]));
       if (!hitOn(target, c, d)) continue;
       i++;
-      const black = rand() < 0.5, k = size * (0.6 + rand() * 0.7), blobs = 3 + Math.floor(rand() * 3);
+      const black = rand() < 0.68, k = size * (0.5 + rand() * 0.9), blobs = 3 + Math.floor(rand() * 3);
       for (let j = 0; j < blobs; j++) {
         const dj = d.clone().add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(j ? k * 4 : 0));
         const h = hitOn(target, c, dj);
@@ -219,7 +216,11 @@ export function zoe(t: number): Kind {
   const cap = (u: number) => Math.pow(1 - Math.pow(Math.abs(2 * u - 1), 4), 0.25);
   const TA: V = [-0.25, 0.49, 0], TB: V = [0.29, 0.47, 0];
   const torso = loft(TA, TB, (u) => [(0.26 + 0.05 * u) * cap(u), (0.25 + 0.02 * u) * cap(u)], SILVER, 24);
-  patches(torso, TA, TB, 18, 11, 0.045, [0.18, 0.64], [1, -0.3, 0]);
+  // Merle the way it grows: big marbled areas over the back on both sides, a few medium
+  // smudges lower down, never on the white chest.
+  patches(torso, TA, TB, 3, 19, 0.075, [0.2, 0.62], [0.3, -0.6, -1]); // near side (+z)
+  patches(torso, TA, TB, 3, 29, 0.075, [0.2, 0.62], [0.3, -0.6, 1]); // far side
+  patches(torso, TA, TB, 6, 11, 0.04, [0.18, 0.64], [1, -0.3, 0]);
   decal(torso, [0.29, 0.43, 0], [1, 0, 0], 0.22, 0.36, WHITE, 0.0015, 0, 0.1); // pure white chest, grey comes forward on the sides
 
   const HX = [-0.13, -0.17];
@@ -248,8 +249,10 @@ export function zoe(t: number): Kind {
   for (const [i, z] of [1, -1].entries()) {
     const fx = z > 0 ? 0.22 : 0.19, hx = HX[i], zz = z * 0.08;
     // Front: white, round paw.
-    // Legs reach well down into round paws, so there's no thin pinch at the ankle.
-    seg([fx, 0.34, zz], [fx + 0.005, 0.035, zz], 0.078, 0.078, WHITE, 0.034);
+    // Like the hind legs: one smooth sweep from the shoulder (inside the body) past the elbow,
+    // tapering to the wrist and easing forward into the round paw.
+    sweep([[fx - 0.01, 0.4, zz], [fx - 0.008, 0.26, zz], [fx, 0.1, zz], [fx + 0.01, 0.035, zz]],
+      (u) => [0.068 + 0.06 * Math.pow(1 - u, 2.2), 0.068 + 0.016 * (1 - u)], WHITE, 20, 0.25);
     box([0.105, 0.06, 0.092], [fx + 0.018, 0.03, zz], WHITE, 0.028);
     // One smooth sweep from the hip (inside the body) through knee and hock down into the paw:
     // broad thigh tapering to a slim hock, copper painted on below the knee.
@@ -263,25 +266,25 @@ export function zoe(t: number): Kind {
 
   // ------------------------------------------------------------ head
   // Small and soft: a rounded wedge narrowing to a short slim muzzle, set just under big eyes.
-  const head = at([0.33, 0.665 - DROP, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.15, 1.15, 1.15));
+  const head = at([0.33, 0.675 - DROP, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.26, 1.26, 1.26));
   frame = head;
   const SKULL: V = [0.19, 0.17, 0.18], FX = 0.03 + SKULL[0] / 2, TOP = 0.04 + SKULL[1] / 2;
-  const skull = box(SKULL, [0.03, 0.04, 0], HEAD, 0.06, [0.94, 0.85]);
+  const skull = box(SKULL, [0.03, 0.04, 0], HEAD, 0.072, [0.94, 0.85]);
   // Muzzle and jaw are one tapered piece, so the chin is part of the snout, not under it.
   box([0.095, 0.082, 0.09], [0.15, -0.008, 0], WHITE, 0.036, [0.72, 0.68]);
   box([0.03, 0.026, 0.04], [0.196, 0.012, 0], NOSE, 0.013, [1, 1], false);
   // Blaze: one white stripe from between the eyes, over the brow and back across the crown.
-  decal(skull, [FX, 0.065, 0], [1, 0, 0], 0.032, 0.13, WHITE, 0.0015, 0, 0.06);
+  decal(skull, [FX, 0.065, 0], [1, 0, 0], 0.032, 0.13, WHITE, 0.0015, 0, 0.07);
   decal(skull, [0.07, TOP, 0], [0, 1, 0], 0.15, 0.045, WHITE, 0.0015, 0, 0.14);
   for (const z of [1, -1]) {
     // Copper brows over big brown eyes; her right brow (z+) has a dark stripe across its top.
-    decal(skull, [FX, 0.102, z * 0.047], [1, 0, 0], 0.044, 0.022, COPPER, 0.0015, 0, 0.03);
-    if (z > 0) decal(skull, [FX, 0.11, 0.05], [1, 0, 0], 0.05, 0.01, MERLE, 0.003, -8, 0.03);
-    decal(skull, [FX, 0.058, z * 0.046], [1, 0, 0], 0.042, 0.05, EYE, 0.0015, 0, 0.03);
-    decal(skull, [FX, 0.056, z * 0.046], [1, 0, 0], 0.025, 0.03, NOSE, 0.003, 0, 0.03);
-    decal(skull, [FX, 0.067, z * 0.04], [1, 0, 0], 0.011, 0.011, WHITE, 0.0045, 0, 0.03);
+    decal(skull, [FX, 0.102, z * 0.047], [1, 0, 0], 0.044, 0.022, COPPER, 0.0015, 0, 0.07);
+    if (z > 0) decal(skull, [FX, 0.11, 0.05], [1, 0, 0], 0.05, 0.01, MERLE, 0.003, -8, 0.07);
+    decal(skull, [FX, 0.058, z * 0.046], [1, 0, 0], 0.042, 0.05, EYE, 0.0015, 0, 0.07);
+    decal(skull, [FX, 0.056, z * 0.046], [1, 0, 0], 0.025, 0.03, NOSE, 0.003, 0, 0.07);
+    decal(skull, [FX, 0.067, z * 0.04], [1, 0, 0], 0.011, 0.011, WHITE, 0.0045, 0, 0.07);
     // Copper under the eyes and on the cheeks.
-    decal(skull, [FX, 0.014, z * 0.05], [1, 0, 0], 0.028, 0.03, COPPER, 0.0015, 0, 0.03);
+    decal(skull, [FX, 0.014, z * 0.05], [1, 0, 0], 0.028, 0.03, COPPER, 0.0015, 0, 0.07);
     const ck = hitOn(skull, new THREE.Vector3(0.08, -0.02, 0), new THREE.Vector3(0.2, -0.1, z));
     if (ck) spot(skull, ck.p, ck.n, 0.034, COPPER);
     // Drop ears: soft dark flaps set high, flaring out, gold underneath.
