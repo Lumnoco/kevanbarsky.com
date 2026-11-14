@@ -92,17 +92,21 @@ export function zoe(t: number): Kind {
    * its size [w across in the side view, d through the body] at u = 0..1 along the way.
    */
   function loft(a: V, b: V, profile: (u: number) => [number, number], color: number, ROWS = 14): Piece {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const ax = B.clone().sub(A), len = ax.length();
-    ax.normalize();
-    const side = new THREE.Vector3(-ax.y, ax.x, 0).normalize(), Z = new THREE.Vector3(0, 0, 1);
+    return sweep([a, b], profile, color, ROWS);
+  }
+
+  /** loft along a smooth curve through several points (for bent limbs). */
+  function sweep(pts: V[], profile: (u: number) => [number, number], color: number, ROWS = 14): Piece {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+    const len = curve.getLength(), Z = new THREE.Vector3(0, 0, 1);
     const RING = 28;
     const make = (grow: number) => {
       const pos: number[] = [], idx: number[] = [];
       for (let r = 0; r <= ROWS; r++) {
         const [pw, pd] = profile(r / ROWS), u = r / ROWS;
         const w = pw + 2 * grow, d = pd + 2 * grow;
-        const c = A.clone().addScaledVector(ax, len * u);
+        const c = curve.getPointAt(u), tg = curve.getTangentAt(u);
+        const side = new THREE.Vector3(-tg.y, tg.x, 0).normalize();
         for (let i = 0; i < RING; i++) {
           const th = (i / RING) * Math.PI * 2, cs = Math.cos(th), sn = Math.sin(th);
           const e = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.5); // superellipse, n = 4
@@ -119,7 +123,7 @@ export function zoe(t: number): Kind {
       // Caps (both ends end up buried in the body and head, but keep it closed).
       for (const [r, flip] of [[0, true], [ROWS, false]] as const) {
         const ci = pos.length / 3;
-        const c = A.clone().addScaledVector(ax, (len * r) / ROWS);
+        const c = curve.getPointAt(r / ROWS);
         pos.push(c.x, c.y, c.z);
         for (let i = 0; i < RING; i++) {
           const v0 = r * RING + i, v1 = r * RING + ((i + 1) % RING);
@@ -213,19 +217,12 @@ export function zoe(t: number): Kind {
   patches(torso, TA, TB, 18, 11, 0.045, [0.18, 0.64], [1, -0.3, 0]);
   decal(torso, [0.29, 0.43, 0], [1, 0, 0], 0.32, 0.36, WHITE, 0.0015, 0, 0.2); // pure white chest
 
-  // Hind thighs: smooth sweeps, broad where they meet the body and tapering toward the hock.
   const HX = [-0.13, -0.17];
-  for (const [i, z] of [1, -1].entries()) {
-    const hx = HX[i];
-    const TH_A: V = [hx + 0.03, 0.5, z * 0.095], TH_B: V = [hx - 0.05, 0.23, z * 0.09];
-    const th = loft(TH_A, TH_B, (u) => [0.09 + 0.08 * Math.pow(1 - u, 1.5), 0.075 + 0.015 * (1 - u)], SILVER, 14);
-    patches(th, [TH_A[0], TH_A[1], z * 0.02], [TH_B[0], TH_B[1], z * 0.02], 1, z > 0 ? 41 : 43, 0.035, [0.2, 0.6], [0, 0, -z]);
-  }
 
   // A smooth tail hanging low, tapering to a rounded tip.
-  const TL: V = [-0.21, 0.52, 0], TT: V = [-0.37, 0.27, 0];
+  const TL: V = [-0.21, 0.52, 0], TT: V = [-0.39, 0.24, 0];
   const tail = loft(TL, TT, (u) => {
-    const w = (0.09 - 0.035 * u) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
+    const w = (0.12 - 0.045 * u) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
     return [w, w * 0.78];
   }, SILVER, 18);
   patches(tail, TL, TT, 4, 61, 0.028, [0.3, 0.8]);
@@ -249,9 +246,14 @@ export function zoe(t: number): Kind {
     // Legs reach well down into round paws, so there's no thin pinch at the ankle.
     seg([fx, 0.34, zz], [fx + 0.005, 0.035, zz], 0.078, 0.078, WHITE, 0.034);
     box([0.105, 0.06, 0.092], [fx + 0.018, 0.03, zz], WHITE, 0.028);
-    // Hind: angled copper hock down into a white paw.
-    loft([hx - 0.052, 0.2, zz], [hx - 0.03, 0.035, zz], (u) => [0.074 - 0.008 * u, 0.07 - 0.006 * u], COPPER, 8);
-    box([0.1, 0.06, 0.09], [hx - 0.01, 0.03, zz], WHITE, 0.028);
+    // One smooth sweep from the hip (inside the body) through knee and hock down into the paw:
+    // broad thigh tapering to a slim hock, copper painted on below the knee.
+    const hz = z * 0.092;
+    const leg = sweep([[hx + 0.03, 0.42, hz], [hx - 0.02, 0.27, hz], [hx - 0.07, 0.14, zz], [hx - 0.035, 0.035, zz]],
+      (u) => [0.068 + 0.11 * Math.pow(1 - u, 2.2), 0.068 + 0.022 * (1 - u)], SILVER, 22);
+    patches(leg, [hx + 0.03, 0.42, z * 0.02], [hx - 0.02, 0.27, z * 0.02], 1, z > 0 ? 41 : 43, 0.035, [0.1, 0.7], [0, 0, -z]);
+    decal(leg, [hx - 0.05, 0.13, zz], [0, 0, z], 0.18, 0.16, COPPER, 0.0015, 0, 0.26);
+    box([0.1, 0.06, 0.09], [hx - 0.015, 0.03, zz], WHITE, 0.028);
   }
 
   // ------------------------------------------------------------ head
