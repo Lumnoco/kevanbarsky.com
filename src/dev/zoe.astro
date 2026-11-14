@@ -1,6 +1,7 @@
 ---
-// Dev-only review page for the Zoë model: four fixed views in the pile's toon style.
-// Remove (or keep out of the build) before Zoë ships.
+// Dev-only review page for the Zoë model (KEV-424): four fixed views in the pile's toon style,
+// ?view=face close-ups, ?view=orbit with merle sliders and a joint wiggle test.
+// Lives outside src/pages: astro.config.mjs injects /dev/zoe only under `astro dev`.
 ---
 <html lang="en">
   <head>
@@ -27,8 +28,8 @@
     <script>
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-      import { INK, toonRamp } from '../../scenes/pile';
-      import { MERLE_DEFAULTS, merleCoat, merleUniforms, zoe, type MerleSettings } from '../../scenes/zoe';
+      import { INK, toonRamp } from '../scenes/pile';
+      import { MERLE_DEFAULTS, merleCoat, merleUniforms, zoe, type MerleSettings } from '../scenes/zoe';
 
       const canvas = document.getElementById('c') as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -49,15 +50,30 @@
       ink.toneMapped = false;
       const kind = zoe(0.012);
       const dog = new THREE.Group();
+      // One group per joint, placed at its pivot; each part goes in its joint's group.
+      const joints: Record<string, THREE.Group> = {};
+      const holder = (b?: string) => {
+        if (!b || !kind.bones?.[b]) return dog;
+        if (!joints[b]) {
+          joints[b] = new THREE.Group();
+          joints[b].position.set(...kind.bones[b]);
+          dog.add(joints[b]);
+        }
+        return joints[b];
+      };
+      const local = (b: string | undefined, m: THREE.Matrix4) => {
+        const pv = b && kind.bones?.[b];
+        return pv ? new THREE.Matrix4().makeTranslation(-pv[0], -pv[1], -pv[2]).multiply(m) : m.clone();
+      };
       for (const p of kind.parts) {
         const m = new THREE.Mesh(p.geo, p.merle ? merleCoat(fill.clone()) : fill.clone());
         (m.material as THREE.MeshToonMaterial).color.setHex(p.color as number);
-        m.applyMatrix4(p.matrix);
-        dog.add(m);
+        m.applyMatrix4(local(p.bone, p.matrix));
+        holder(p.bone).add(m);
         if (p.shell) {
           const s = new THREE.Mesh(p.shell, ink);
-          s.applyMatrix4(p.matrix);
-          dog.add(s);
+          s.applyMatrix4(local(p.bone, p.matrix));
+          holder(p.bone).add(s);
         }
       }
       // Spin a pivot holding the dog, so close-ups can turn around her head.
@@ -113,7 +129,9 @@
         panel.style.display = 'block';
         panel.innerHTML = '<b>Merle</b>' + SLIDERS.map(([k, label, min, max, step]) =>
           `<label>${label} <span id="v-${k}"></span><input id="s-${k}" type="range" min="${min}" max="${max}" step="${step}"></label>`).join('') +
-          '<button id="new">New pattern</button><button id="rand" class="alt">Randomize all</button><button id="reset" class="alt">Reset</button><pre id="out"></pre>';
+          '<button id="new">New pattern</button><button id="rand" class="alt">Randomize all</button><button id="reset" class="alt">Reset</button><pre id="out"></pre>' +
+          '<label style="margin-top:12px"><input id="wig" type="checkbox"> Wiggle joints (rig test)</label>';
+        const wig = document.getElementById('wig') as HTMLInputElement;
         const out = document.getElementById('out')!;
         const show = () => {
           const v: Record<string, number> = {};
@@ -162,6 +180,12 @@
           cam.updateProjectionMatrix();
           renderer.setViewport(0, 0, W, H);
           controls.update();
+          // Rig test: a trot (diagonal legs in step), a tail wag and a head nod.
+          const tt = wig.checked ? performance.now() / 1000 : 0;
+          const swing = (b: string, ph: number) => joints[b] && (joints[b].rotation.z = wig.checked ? 0.45 * Math.sin(tt * 7 + ph) : 0);
+          swing('frontR', 0); swing('hindL', 0); swing('frontL', Math.PI); swing('hindR', Math.PI);
+          if (joints.tail) joints.tail.rotation.x = wig.checked ? 0.5 * Math.sin(tt * 11) : 0;
+          if (joints.head) joints.head.rotation.z = wig.checked ? 0.12 * Math.sin(tt * 3.5) : 0;
           renderer.setClearColor(0x16161c);
           renderer.clear();
           renderer.render(scene, cam);

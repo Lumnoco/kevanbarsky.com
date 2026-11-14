@@ -51,6 +51,9 @@ export function zoe(t: number): Kind {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
   let frame = new THREE.Matrix4();
+  // The joint the next parts belong to (see BONES); undefined = the body.
+  let bone: string | undefined;
+  const bones: Record<string, V> = {};
   const at = (p: V, rot: V = [0, 0, 0]) =>
     new THREE.Matrix4().compose(
       new THREE.Vector3(...p),
@@ -64,6 +67,7 @@ export function zoe(t: number): Kind {
     const world = frame.clone().multiply(m);
     const geo = wedge(new RoundedBoxGeometry(s[0], s[1], s[2], 3, r), taper);
     parts.push({
+      bone,
       geo,
       shell: outline ? wedge(new RoundedBoxGeometry(s[0] + 2 * t, s[1] + 2 * t, s[2] + 2 * t, 3, r + t), taper) : null,
       matrix: world,
@@ -130,7 +134,7 @@ export function zoe(t: number): Kind {
       return g;
     };
     const geo = make(0);
-    parts.push({ geo, shell: make(t), matrix: frame.clone(), color, merle: color === SILVER });
+    parts.push({ bone, geo, shell: make(t), matrix: frame.clone(), color, merle: color === SILVER });
     return { geo, local: new THREE.Matrix4(), world: frame.clone(), size: [len, 0, 0] };
   }
 
@@ -151,7 +155,7 @@ export function zoe(t: number): Kind {
     for (let i = 0; i < pos.count; i++) {
       pos.setXYZ(i, pos.getX(i) + nrm.getX(i) * lift, pos.getY(i) + nrm.getY(i) * lift, pos.getZ(i) + nrm.getZ(i) * lift);
     }
-    parts.push({ geo, shell: null, matrix: frame.clone(), color });
+    parts.push({ bone, geo, shell: null, matrix: frame.clone(), color });
   }
 
   /** Where a ray from `from` (pushed out along dir) back along -dir meets the piece: point and outward normal. */
@@ -186,10 +190,13 @@ export function zoe(t: number): Kind {
 
   // A smooth tail hanging low, tapering to a rounded tip.
   const TL: V = [-0.21, 0.52, 0], TT: V = [-0.39, 0.24, 0];
-  const tail = loft(TL, TT, (u) => {
+  bone = 'tail';
+  bones.tail = [TL[0], TL[1] - DROP, 0];
+  loft(TL, TT, (u) => {
     const w = (0.12 - 0.045 * u) * (u > 0.7 ? Math.pow(Math.max(0, 1 - Math.pow((u - 0.7) / 0.3, 3)), 1 / 3) : 1);
     return [w, w * 0.78];
   }, SILVER, 18, 0.2);
+  bone = undefined;
 
   // Neck rises out of the shoulders with a concave sweep: it narrows fast near the body, then
   // runs slim, so the back dips into it and the throat curves in above the chest.
@@ -204,7 +211,10 @@ export function zoe(t: number): Kind {
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
   for (const [i, z] of [1, -1].entries()) {
-    const fx = z > 0 ? 0.22 : 0.19, hx = HX[i], zz = z * 0.08;
+    const fx = z > 0 ? 0.22 : 0.19, hx = HX[i], zz = z * 0.08, side = z > 0 ? 'R' : 'L';
+    // Each leg turns about its shoulder or hip, which sits inside the body.
+    bone = 'front' + side;
+    bones[bone] = [fx - 0.01, 0.4, zz];
     // Front: white, round paw.
     // Like the hind legs: one smooth sweep from the shoulder (inside the body) past the elbow,
     // tapering to the wrist and easing forward into the round paw.
@@ -214,16 +224,21 @@ export function zoe(t: number): Kind {
     // One smooth sweep from the hip (inside the body) through knee and hock down into the paw:
     // broad thigh tapering to a slim hock, copper painted on below the knee.
     const hz = z * 0.092;
+    bone = 'hind' + side;
+    bones[bone] = [hx + 0.03, 0.42, hz];
     const leg = sweep([[hx + 0.03, 0.42, hz], [hx - 0.02, 0.27, hz], [hx - 0.07, 0.14, zz], [hx - 0.035, 0.035, zz]],
       (u) => [0.068 + 0.11 * Math.pow(1 - u, 2.2), 0.068 + 0.022 * (1 - u)], SILVER, 22, 0.25);
     decal(leg, [hx - 0.05, 0.13, zz], [0, 0, z], 0.18, 0.16, COPPER, 0.0015, 0, 0.26);
     box([0.1, 0.06, 0.09], [hx - 0.015, 0.03, zz], WHITE, 0.028);
   }
+  bone = undefined;
 
   // ------------------------------------------------------------ head
   // Small and soft: a rounded wedge narrowing to a short slim muzzle, set just under big eyes.
   const head = at([0.33, 0.675 - DROP, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.26, 1.26, 1.26));
   frame = head;
+  bone = 'head';
+  bones.head = [0.31, 0.665 - DROP, 0];
   const SKULL: V = [0.19, 0.17, 0.18], FX = 0.03 + SKULL[0] / 2, TOP = 0.04 + SKULL[1] / 2;
   const skull = box(SKULL, [0.03, 0.04, 0], HEAD, 0.072, [0.94, 0.85]);
   // Muzzle and jaw are one tapered piece, so the chin is part of the snout, not under it.
@@ -252,9 +267,10 @@ export function zoe(t: number): Kind {
     frame = head;
   }
   frame = new THREE.Matrix4();
+  bone = undefined;
 
   colliders.push({ kind: 'box', half: [0.5, 0.41, 0.16], pos: [0, 0.41, 0] });
-  return { name: 'zoe', parts, colliders, variants: {} };
+  return { name: 'zoe', parts, colliders, variants: {}, bones };
 }
 
 // ---------------------------------------------------------------- merle coat
