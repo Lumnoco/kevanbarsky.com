@@ -282,8 +282,9 @@ export function telephoto(t: number): Kind {
   // mount on the left, glass on the right.
   b.cyl(0.12, 0.1, -0.42, 0, 0, 0x1e1f25, 'x');
   b.cyl(0.15, 0.3, -0.22, 0, 0, 'body', 'x');
-  b.cyl(0.17, 0.25, 0.12, 0, 0, 'body', 'x');
-  b.cyl(0.176, 0.018, 0.234, 0, 0, 'accent', 'x', false); // gold ring, ending short of the barrel's end face (no z-fight)
+  // Front barrel runs from the rear barrel's end (-0.07) to the focus ring (0.25), so no gaps.
+  b.cyl(0.17, 0.32, 0.09, 0, 0, 'body', 'x');
+  b.cyl(0.176, 0.018, 0.231, 0, 0, 'accent', 'x', false); // gold ring, short of the barrel's end (no z-fight)
   b.cyl(0.18, 0.1, 0.3, 0, 0, 0x1e1f25, 'x'); // focus ring
   b.cyl(0.21, 0.16, 0.43, 0, 0, 'body', 'x'); // lens hood
   b.cyl(0.15, 0.02, 0.52, 0, 0, 0x3d6fb8, 'x', false); // glass
