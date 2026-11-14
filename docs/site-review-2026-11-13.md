@@ -31,10 +31,13 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
      across page loads; a fresh tab gives a clean console.
    - Not verified: a real phone. The pane's phone emulation stalls the pile at 1 object with or
      without the fix (it doesn't deliver animation frames), so it can't test this.
-2. **P2 · `theme-color` is light (`#eceef1`) on a dark site.** iOS Safari and Android Chrome
+2. **FIXED (KEV-426) · `theme-color` is light (`#eceef1`) on a dark site.** iOS Safari and Android Chrome
    tint their toolbar with it, so you get a pale grey bar over a near-black page.
    [Base.astro:27](../src/layouts/Base.astro). Use `#0e0e11`, or two tags with
    `media="(prefers-color-scheme…)"` to cover MIN-light.
+   **Done (KEV-426):** static `#0e0e11`; the pre-paint script switches it to MIN's background
+   (`#f6f5f1` light, `#141417` dark) and follows mode and OS changes. A `media` tag alone
+   couldn't, since MAX is dark on every OS.
 3. **P3 · README says GitHub Pages; the plan is now Cloudflare.** Fix the deploy section when
    hosting is decided.
 
@@ -57,8 +60,10 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 
 ## Usability and UX
 
-7. **P1 · Hide "Blog" until there's a post.** In production it leads to "No posts yet". An empty
+7. **FIXED (KEV-426) · Hide "Blog" until there's a post.** In production it leads to "No posts yet". An empty
    blog in the main nav makes the site look abandoned. The draft template stays in dev.
+   **Done (KEV-426):** `getNav()` in `src/data/posts.ts` drops Blog from header, phone menu and
+   footer until a non-draft post exists; `/blog/` still builds. Dev counts drafts.
 8. **P2 · MIN / MAX isn't self-explanatory.** Visitors won't know it's a "3D on/off" or
    "calm/playful" switch. On a phone it also takes the header's best spot. Ideas: rename it
    ("Simple / 3D"), use an icon with a tooltip, or move it to the footer. Also, MIN follows the
@@ -105,9 +110,11 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 
 ## SEO and sharing
 
-20. **P1 · No `og:image` or Twitter card.** Links shared in iMessage, Slack or LinkedIn will show
+20. **FIXED (KEV-426) · No `og:image` or Twitter card.** Links shared in iMessage, Slack or LinkedIn will show
     a bare text preview. Add a 1200×630 still of the pile with your name. It's a one-time render
     from the scene. Add `twitter:card=summary_large_image` too.
+    **Done (KEV-426):** `public/og.jpg` (1200×630, under 200 KB, headless-Chrome capture of the MAX
+    hero, header and buttons hidden, eyebrow and tagline enlarged to read when shrunk) plus og:image, og:url, twitter card tags with absolute URLs.
 21. **P2 · No sitemap or robots.txt.** `@astrojs/sitemap` is one line of config. Optionally add
     JSON-LD `Person` markup (name, job title, `sameAs` links).
 
