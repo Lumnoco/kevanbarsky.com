@@ -15,6 +15,8 @@ export interface PollyOptions {
   onAnnounce?(text: string): void;
   /** Polly reached this level (the page remembers it for "Continue"). */
   onReached?(level: number): void;
+  /** Where the level PNGs live (default /polly/). */
+  assets?: string;
 }
 export interface PollyGame {
   /** The one button went down / up (tap, click, Space, ↑, W). */
@@ -73,7 +75,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     const load = (name: string) => new Promise<HTMLImageElement>((res, rej) => {
       const im = new Image();
       im.onload = () => res(im); im.onerror = rej;
-      im.src = `/polly/${lv.strip}-${name}.png`;
+      im.src = `${opt.assets ?? '/polly/'}${lv.strip}-${name}.png`;
     });
     const [room, outside, fore] = await Promise.all([load('room'), load('outside'), load('fore')]);
     const toCanvas = (im: HTMLImageElement) => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d')!.drawImage(im, 0, 0); return c; };
