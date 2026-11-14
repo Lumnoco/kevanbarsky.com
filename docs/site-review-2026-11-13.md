@@ -43,20 +43,28 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 
 ## Performance
 
-4. **P1 · The home page loads about 1.9 MB of gzipped JavaScript for 3D.** The `pile` chunk is
+4. **FIXED (KEV-427) · The home page loads about 1.9 MB of gzipped JavaScript for 3D.** The `pile` chunk is
    4.3 MB raw / **1.66 MB gzipped**, mostly because `@dimforge/rapier3d-compat` inlines its
    physics WASM as base64. three.js adds 144 KB and runtime 62 KB (gzipped). Text renders first,
    so the page is readable early. Still, on cellular it's a lot of data and CPU for a hero.
    - Options: the non-compat `@dimforge/rapier3d` loads the `.wasm` as a separate file (about
      30% smaller, compressed better, cached separately). Or pre-bake the settled pile so the
      hero doesn't need physics until someone taps it. Or skip physics on phones.
+   **Done (KEV-427):** switched to non-compat `@dimforge/rapier3d` 0.21.0 via `vite-plugin-wasm`;
+   the engine is now a separate `.wasm` file (3.0 MB raw, 1.14 MB gz, 0.83 MB brotli), fetched
+   once and cached across deploys. JS the home page fetches: **1,837 → 1,368 KB gzipped**
+   (1,357 → 1,020 KB brotli), production build. The WASM is now most of what's left; going
+   further needs a product call (pre-baked pile, or no physics on phones).
 5. **P2 · Four WebGL contexts on one page** (the hero plus three diorama canvases), each with its
    own physics. iOS Safari limits contexts and memory, and older iPhones are where this usually
    breaks first. The dioramas already pause when inactive, which helps. Consider one shared
    renderer, or creating each diorama only when its chapter first becomes active.
-6. **P3 · GSAP and Lenis still ship in the runtime chunk** but are only used by the old
+6. **FIXED (KEV-427) · GSAP and Lenis still ship in the runtime chunk** but are only used by the old
    scroll-camera scenes (bike/kit). The pile is a `fixed` scene. Lazy-load them, or remove
    the old scenes (see #22).
+   **Done (KEV-427):** `runtime.ts` imports them only on the scroll-camera path; the home page no
+   longer fetches them (49 KB gz saved, counted above). That path is type-checked but wasn't run,
+   since no live page uses bike/kit.
 
 ## Usability and UX
 
@@ -129,8 +137,10 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     global.css so MIN and MAX stay in sync.
 24. **P3 · Print uses a blue accent** (`#2a4bff`) when the brand is sage/spruce. Use
     `--accent: #3f7c5c`.
-25. **P3 · `chunkSizeWarningLimit: 900` no longer stops the warning** (the chunk is 4.3 MB).
+25. **FIXED (KEV-427) · `chunkSizeWarningLimit: 900` no longer stops the warning** (the chunk is 4.3 MB).
     Fix #4, or set the limit to match reality so real regressions still show.
+    **Done (KEV-427):** largest chunk is now three.js at 344 KB; limit set to 700 so the build is
+    quiet but a real regression still warns.
 26. **P3 · Fix the two `astro check` hints** (unused `bar` and `ColliderDef`).
 
 ## What's working well
