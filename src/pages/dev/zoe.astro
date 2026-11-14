@@ -17,6 +17,7 @@
     <canvas id="c"></canvas>
     <script>
       import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { INK, toonRamp } from '../../scenes/pile';
       import { zoe } from '../../scenes/zoe';
 
@@ -88,8 +89,33 @@
           renderer.render(scene, cam);
         });
       }
-      addEventListener('resize', draw);
-      draw();
+      if (only === 'orbit') {
+        // ?view=orbit: drag to orbit, scroll or pinch to zoom.
+        renderer.setScissorTest(false);
+        dog.position.set(0, -0.4, 0);
+        pivot.rotation.set(0, THREE.MathUtils.degToRad(-35), 0);
+        cam.position.set(0, 0.35, 3);
+        const controls = new OrbitControls(cam, canvas);
+        controls.enableDamping = true;
+        controls.minDistance = 0.6;
+        controls.maxDistance = 6;
+        const tick = () => {
+          const W = innerWidth, H = innerHeight;
+          if (canvas.width !== Math.floor(W * renderer.getPixelRatio())) renderer.setSize(W, H, false);
+          cam.aspect = W / H;
+          cam.updateProjectionMatrix();
+          renderer.setViewport(0, 0, W, H);
+          controls.update();
+          renderer.setClearColor(0x16161c);
+          renderer.clear();
+          renderer.render(scene, cam);
+          requestAnimationFrame(tick);
+        };
+        tick();
+      } else {
+        addEventListener('resize', draw);
+        draw();
+      }
     </script>
   </body>
 </html>

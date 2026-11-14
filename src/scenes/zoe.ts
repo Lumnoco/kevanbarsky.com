@@ -233,14 +233,14 @@ export function zoe(t: number): Kind {
 
   // Neck rises out of the shoulders with a concave sweep: it narrows fast near the body, then
   // runs slim, so the back dips into it and the throat curves in above the chest.
-  const NECK_A: V = [0.15, 0.47, 0], NECK_B: V = [0.35, 0.75, 0];
+  const NECK_A: V = [0.15, 0.47, 0], NECK_B: V = [0.32, 0.69, 0];
   const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.27 * Math.pow(1 - u, 2.6), 0.2 + 0.035 * Math.pow(1 - u, 2.6)], SILVER);
   const ax = new THREE.Vector3(NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], 0).normalize();
   const fwd: V = [ax.y, -ax.x, 0]; // the neck's front, facing forward and down
   const along = 90 - Math.atan2(ax.y, ax.x) * (180 / Math.PI); // the decal's roll to run along the neck
   patches(neck, NECK_A, NECK_B, 3, 83, 0.035, [0.35, 0.8], fwd);
   // White throat painted on so it stays flush with the neck.
-  decal(neck, [0.32, 0.54, 0], fwd, 0.32, 0.5, WHITE, 0.0015, along, 0.24);
+  decal(neck, [0.31, 0.52, 0], fwd, 0.32, 0.44, WHITE, 0.0015, along, 0.24);
 
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
@@ -257,7 +257,7 @@ export function zoe(t: number): Kind {
 
   // ------------------------------------------------------------ head
   // Small and soft: a rounded wedge narrowing to a short slim muzzle, set just under big eyes.
-  const head = at([0.36, 0.72 - DROP, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.15, 1.15, 1.15));
+  const head = at([0.33, 0.665 - DROP, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.15, 1.15, 1.15));
   frame = head;
   const SKULL: V = [0.19, 0.17, 0.18], FX = 0.03 + SKULL[0] / 2, TOP = 0.04 + SKULL[1] / 2;
   const skull = box(SKULL, [0.03, 0.04, 0], HEAD, 0.06, [0.94, 0.85]);
