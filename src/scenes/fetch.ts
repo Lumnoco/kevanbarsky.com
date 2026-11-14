@@ -456,7 +456,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   /** The résumé hangs from her mouth facing you, heading up, like a sign. */
   function hangSign() {
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3(0, 0, -1), v3(1, 0, 0), v3(0, -1, 0)));
-    tween(paper.group, v3(0.06, -0.3 / DOG, 0), q, 0.01);
+    // Top edge between her jaws: the sheet is 0.4 long at 0.8 scale, so its centre sits 0.15 lower.
+    tween(paper.group, v3(0.03, -0.15 / DOG, 0), q, 0.01);
     paper.group.scale.setScalar(0.8 / DOG);
   }
 
