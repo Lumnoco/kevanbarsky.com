@@ -38,7 +38,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   .hud .btn { pointer-events: auto; }
   .hud .btn:disabled { opacity: 0.45; cursor: default; }
   /* Zoë's speech bubble: follows the point above her head (onAnchor), tail pointing at her. */
-  .bubble { position: absolute; left: 0; top: 0; width: max-content; max-width: min(280px, calc(100% - 32px)); padding: 12px 14px;
+  .bubble { position: absolute; left: 0; top: 0; width: min(260px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 14px;
     border-radius: 14px; background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
     transform: translate(var(--bx, 0px), var(--by, 0px)); }
   .bubble[hidden] { display: none; }
@@ -75,6 +75,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   const card = document.getElementById('card')!;
   const yard = document.querySelector('.yard')!;
   const say = document.getElementById('say')!;
+  const bubble = { x: 0, y: 0, seen: 0, placed: false };
   // What Zoë says each time you throw the résumé away and she brings it back.
   const SPICE = [
     'You dropped this. My dad’s résumé.',
@@ -107,13 +108,21 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
       },
       onAnchor(x, y, show) {
         if (card.hidden) return;
-        card.classList.toggle('away', !show);
-        // Centre over her head, kept inside the yard; the tail still points at her.
+        // Show at once; hide only after she's been on the move a moment, so it never flickers.
+        const now = performance.now();
+        if (show) bubble.seen = now;
+        card.classList.toggle('away', now - bubble.seen > 400);
+        // Glide toward the point above her head, kept inside the yard; the tail points at her.
         const w = card.offsetWidth, h = card.offsetHeight, W = canvas.clientWidth;
-        const left = Math.min(W - w - 16, Math.max(16, x - w / 2));
-        card.style.setProperty('--bx', `${left}px`);
-        card.style.setProperty('--by', `${Math.max(150, y - h - 12)}px`);
-        card.style.setProperty('--tail', `${Math.min(w - 20, Math.max(20, x - left))}px`);
+        const tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
+        const ty = Math.max(150, y - h - 12);
+        const k = bubble.placed ? 0.2 : 1;
+        bubble.x += (tx - bubble.x) * k;
+        bubble.y += (ty - bubble.y) * k;
+        bubble.placed = true;
+        card.style.setProperty('--bx', `${bubble.x}px`);
+        card.style.setProperty('--by', `${bubble.y}px`);
+        card.style.setProperty('--tail', `${Math.min(w - 20, Math.max(20, x - bubble.x))}px`);
       },
       onPet(x, y) {
         const heart = document.createElement('span');

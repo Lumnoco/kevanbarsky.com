@@ -172,7 +172,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     heading: 0,
     speed: 0,
     turn: 0,
-    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge',
+    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge' | 'runOff' | 'offstage' | 'admire',
     t: 0, // time in the current state
     carrying: null as Item | null,
     bow: 0,
@@ -185,6 +185,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     petFrom: 'home' as 'home' | 'waitOut',
     hearts: 0,
     nudged: false, // pushed the VR headset aside to make room for the résumé
+    laps: 2, // zoomies length, in laps
+    offTo: v3(), // where she runs off screen to fetch the résumé
     charged: false,
   };
   const JUMP = 0.42;
@@ -223,8 +225,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     slot: V3;
     rb: RAPIER.RigidBody | null;
     blob: THREE.Mesh;
-    mode: 'tray' | 'drag' | 'flying' | 'carried' | 'settling';
+    mode: 'tray' | 'drag' | 'flying' | 'carried' | 'settling' | 'shoved';
     spin: number;
+    /** Lies where it landed (shoved off the tray): don't turn it upright to show off. */
+    noSpin?: boolean;
+    rest?: number;
   }
   const kinds = [dslr, gpu, vrHeadset, piBoard, bunny];
   const items: Item[] = kinds.map((k, i) => {
@@ -439,6 +444,33 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     tween(item.mesh, item.slot.clone(), new THREE.Quaternion(), dur, () => (item.mode = 'tray'));
   }
 
+  /** A hard nose shove: the object tumbles off into the yard and stays where it lands. */
+  function shove(item: Item) {
+    if (item.mode === 'flying' || item.mode === 'carried') return;
+    for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === item.mesh) tweens.splice(i, 1);
+    if (still) {
+      item.slot = v3(middle.x - 1.4 * lay.spacing, item.half.y, lay.trayZ - 1.3);
+      item.mesh.position.copy(item.slot);
+      item.mode = 'tray';
+      item.noSpin = true;
+      return;
+    }
+    const p = item.mesh.position;
+    const rb = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(p.x, Math.max(p.y, item.half.y + 0.05), p.z)
+        .setRotation(item.mesh.quaternion)
+        .setLinvel(-4.2, 2.6, -2.2)
+        .setAngvel({ x: -4, y: 5, z: 7 })
+        .setAngularDamping(0.5)
+        .setCcdEnabled(true),
+    );
+    world.createCollider(RAPIER.ColliderDesc.cuboid(item.half.x, item.half.y, item.half.z).setFriction(0.8).setRestitution(0.3).setDensity(1), rb);
+    item.rb = rb;
+    item.mode = 'shoved';
+    item.rest = 0;
+  }
+
   // ---- Zoë's brain
   const mouthWorld = () => rig.mouth.getWorldPosition(v3());
   function steer(dt: number, target: V3, top: number, arrive = 0.25) {
@@ -558,8 +590,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
             world.removeRigidBody(it.rb);
             it.rb = null;
           }
-          if (fetches + 1 === PAYOFF) {
-            // Not this time: she brings the résumé. The object goes back to the tray.
+          if (fetches + 1 === PAYOFF && still) {
+            // Reduced motion: no running off, she simply has the résumé instead.
             paper.group.visible = true;
             paper.group.position.copy(mouthWorld());
             carry(paper.group);
@@ -580,10 +612,68 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (zo.t > (still ? 1.3 : 0.45)) {
           // The résumé, thrown back at her: each time she's a little less patient about it.
           const resume = !!paperItem && zo.carrying === paperItem;
-          zo.state = resume && spice >= 4 ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
+          // Third fetch: she has an idea, and runs off screen with it.
+          const payoff = !still && fetches + 1 === PAYOFF && !paperItem;
+          if (payoff) {
+            const side = zo.pos.x >= 0 ? 1 : -1;
+            zo.offTo.set(side * (yard.halfW + 4), 0, -2.5);
+          }
+          zo.laps = 2;
+          zo.state = payoff ? 'runOff' : resume && spice >= 4 ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
           if (zo.state === 'charge') o.onSpice?.(spice);
           zo.t = 0;
           zo.lap = 0;
+        }
+        break;
+      }
+      case 'runOff': {
+        // Out of the yard past the edge of the screen...
+        const dist = steer(dt, zo.offTo, RUN, 0);
+        const ndc = zo.pos.clone().project(camera);
+        if (Math.abs(ndc.x) > 1.25 || dist < 0.3) {
+          // ...where she swaps it for the résumé. The object drops back into the tray.
+          const it = zo.carrying!;
+          zo.carrying = null;
+          scene.attach(it.mesh);
+          it.mesh.position.copy(it.slot).setY(it.slot.y + 1.5);
+          it.mesh.quaternion.identity();
+          settleToSlot(it, 0.5);
+          paper.group.visible = true;
+          rig.mouth.add(paper.group);
+          paper.group.position.set(0.02, -0.02, 0);
+          paper.group.quaternion.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+          paper.group.scale.setScalar(1 / DOG);
+          zo.state = 'offstage';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'offstage': {
+        zo.speed *= Math.exp(-dt * 6);
+        if (zo.t > 0.8) {
+          zo.state = 'return';
+          zo.t = 0;
+        }
+        break;
+      }
+      case 'admire': {
+        // Back behind the résumé, then a big play bow at it.
+        const spot = v3(middle.x, 0, lay.trayZ - 0.85);
+        const dist = zo.bow > 0 ? 0 : steer(dt, spot, TROT * 1.4, 0.02);
+        if (dist < 0.1 || zo.bow > 0) {
+          zo.speed *= Math.exp(-dt * 8);
+          const want = faceVisitor();
+          zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 6)));
+          if (zo.bow === 0) {
+            zo.bow = 1;
+            zo.t = 0.02;
+            o.onResume?.();
+          }
+          if (zo.t > 2.4) {
+            zo.bow = 0;
+            zo.state = 'goHome';
+            zo.t = 0;
+          }
         }
         break;
       }
@@ -610,20 +700,15 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           // Nose the VR headset aside, then lay the résumé down in its place.
           if (zo.t > (still ? 0 : 0.12) && !zo.nudged) {
             zo.nudged = true;
-            const vr = items[2];
-            vr.slot = v3(middle.x + lay.spacing * 0.5, vr.slot.y, lay.trayZ + 0.45);
-            if (vr.mode === 'tray' || vr.mode === 'settling') {
-              vr.mode = 'settling';
-              tween(vr.mesh, vr.slot.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.6, 0)), still ? 0.01 : 0.4, () => (vr.mode = 'tray'));
-            }
+            shove(items[2]);
           }
-          if (zo.t > (still ? 0.01 : 0.55)) {
+          if (zo.t > (still ? 0.01 : 0.85)) {
             const spot = middle.clone().setY(paper.half.y + 0.003);
             setDown(paper.group, spot, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.12, 0)), () => {
               paperItem = { mesh: paper.group, body: paper.body, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
               items.push(paperItem);
               resumeOut = true;
-              o.onResume?.();
+              if (still) o.onResume?.(); // otherwise she announces it with a play bow (admire)
             });
             fetches++;
             thrown = null;
@@ -638,6 +723,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           thrown = null;
         }
         if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1 : 0.6) && !zo.carrying && paper.group.parent !== rig.mouth) {
+          zo.laps = 1;
           zo.state = fetches === PAYOFF && !still ? 'zoomies' : still ? 'home' : 'goHome';
           zo.t = 0;
           zo.lap = 0;
@@ -645,14 +731,15 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         break;
       }
       case 'zoomies': {
-        // Two fast laps of the yard, leaning into the turn, then home.
-        const r = mobile ? 1.3 : 2.2, c = v3(0, 0, mobile ? 0.2 : -0.2);
+        // Fast laps of the yard, leaning into the turn.
+        const r = zo.laps < 2 ? (mobile ? 0.8 : 1.1) : mobile ? 1.3 : 2.2, c = v3(0, 0, mobile ? 0.6 : 0.4);
         zo.lap += dt * (zo.speed / r);
         const a = zo.lap + Math.atan2(-(zo.pos.z - c.z), zo.pos.x - c.x);
         const target = v3(c.x + Math.cos(a + 0.5) * r, 0, c.z - Math.sin(a + 0.5) * r);
         steer(dt, target, RUN * 1.05, 0);
-        if (zo.lap > Math.PI * 4) {
-          zo.state = zo.carrying ? 'return' : 'goHome';
+        if (zo.lap > Math.PI * 2 * zo.laps) {
+          zo.state = zo.carrying ? 'return' : fetches === PAYOFF ? 'admire' : 'goHome';
+          zo.bow = 0;
           zo.t = 0;
         }
         break;
@@ -700,7 +787,19 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         const p = it.rb.translation(), q = it.rb.rotation();
         it.mesh.position.set(p.x, p.y, p.z);
         it.mesh.quaternion.set(q.x, q.y, q.z, q.w);
-      } else if (it.mode === 'tray' && !still) {
+        if (it.mode === 'shoved') {
+          // Once it has come to rest, it stays there: its new spot.
+          const v = it.rb.linvel();
+          it.rest = Math.hypot(v.x, v.y, v.z) < 0.05 ? (it.rest ?? 0) + dt : 0;
+          if (it.rest > 0.4) {
+            world.removeRigidBody(it.rb);
+            it.rb = null;
+            it.slot = it.mesh.position.clone();
+            it.mode = 'tray';
+            it.noSpin = true;
+          }
+        }
+      } else if (it.mode === 'tray' && !still && !it.noSpin) {
         it.spin += dt * 0.5;
         it.mesh.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(it.spin) * 0.5);
       }
@@ -757,7 +856,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     if (o.onAnchor) {
       // The bubble only shows while she's with you, not while she's running about.
       const a = anchor();
-      const calm = zo.state === 'home' || zo.state === 'waitOut' || zo.state === 'pet' || zo.state === 'drop' || zo.state === 'charge';
+      const calm = ['home', 'waitOut', 'pet', 'drop', 'charge', 'admire', 'goHome'].includes(zo.state);
       o.onAnchor(a.x, a.y, calm);
     }
     renderer.render(scene, camera);

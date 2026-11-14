@@ -226,7 +226,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
   // ---- procedural animation
   const rest = new Map(bones.map((b) => [b, b.position.clone()]));
   const hip = at.get(legs.hindL[0])!.clone().setZ(0); // the bow pivots about her hips
-  let phase = 0, time = 0, bowS = 0, dipS = 0, petS = 0, wagS = 0.5, speedS = 0;
+  let phase = 0, wagPhase = 0, time = 0, bowS = 0, dipS = 0, petS = 0, wagS = 0.5, speedS = 0;
   const q = new THREE.Quaternion(), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
 
   // Phase offset of each leg in the trot (diagonal pairs) and the gallop (a rotary gallop:
@@ -290,11 +290,13 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
     // Galloping, the tail streams out behind and the wag calms.
     const w = wagS;
     const freq = 9 + 9 * w;
+    // Advance the wag by its current speed; time * freq would jump whenever the speed changes.
+    wagPhase += dt * freq;
     const amp = s.still ? 0 : (0.18 + 0.32 * w) * (1 - 0.6 * run);
     const lift = [-(0.15 + 0.75 * w) * (1 - run) - 0.55 * run, -0.3 * w * (1 - run), -0.45 * w * (1 - run) + 0.1 * run];
     const spread = [0.55, 0.9, 1.25];
     tail.forEach((b, i) => {
-      q.setFromAxisAngle(wagAxis[i], amp * spread[i] * Math.sin(time * freq - i * 0.95));
+      q.setFromAxisAngle(wagAxis[i], amp * spread[i] * Math.sin(wagPhase - i * 0.95));
       qz.setFromAxisAngle(Z, lift[i]);
       b.quaternion.copy(qz).multiply(q);
     });
