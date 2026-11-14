@@ -1,5 +1,14 @@
 # Zoë fetch: decisions for Kevan (KEV-430)
 
+## Kevan's picks (2026-11-14)
+1. Way in: Zoë peeks over the footer; click her to open `/zoe`.
+2. Throw: a tray of 5 site objects: medium format camera, GPU, VR headset, Pi board, bunny.
+3. Payoff: on the 3rd fetch she brings the résumé and leaves it with the visitor; play continues if they want. "Hire my dad" → `/resume`.
+4. Beats: play bow, zoomies. (No drop-short, no shake-off.)
+5. Reduced motion: still Zoë; each throw cuts to the object in her mouth.
+
+The options as first written follow.
+
 A hidden page at `/zoe` (not in the nav or sitemap). You throw things, Zoë fetches them, and on fetch N she trots back with your résumé and a "Hire my dad" button. Pick one per question; **my pick is first**.
 
 ## 1. The way in
