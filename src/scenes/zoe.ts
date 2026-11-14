@@ -89,12 +89,54 @@ export function zoe(t: number): Kind {
     return piece([w, A.distanceTo(B), d], m, color, round);
   }
 
-  /** Like seg, but wide at a and narrowing toward b (w and d scaled by taper at b), to blend into the body. */
-  function flare(a: V, b: V, w: number, d: number, color: number, round: number, taper: [number, number]) {
+  /**
+   * A smooth neck-like sweep from a to b with a soft-square cross-section whose size eases from
+   * (wb, db) at a to (wt, dt) at b along (1-u)^p: it narrows fast near a and then runs slim,
+   * so where a is buried in the body the surface curves *in* (concave) to meet it.
+   */
+  function loft(a: V, b: V, wb: number, wt: number, db: number, dt: number, color: number, p = 2.6) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), B.clone().sub(A).normalize());
-    const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-    return piece([A.distanceTo(B), w, d], m, color, round, true, taper);
+    const ax = B.clone().sub(A), len = ax.length();
+    ax.normalize();
+    const side = new THREE.Vector3(-ax.y, ax.x, 0).normalize(), Z = new THREE.Vector3(0, 0, 1);
+    const RING = 28, ROWS = 14;
+    const make = (grow: number) => {
+      const pos: number[] = [], idx: number[] = [];
+      for (let r = 0; r <= ROWS; r++) {
+        const u = r / ROWS, k = Math.pow(1 - u, p);
+        const w = wt + (wb - wt) * k + 2 * grow, d = dt + (db - dt) * k + 2 * grow;
+        const c = A.clone().addScaledVector(ax, len * u);
+        for (let i = 0; i < RING; i++) {
+          const th = (i / RING) * Math.PI * 2, cs = Math.cos(th), sn = Math.sin(th);
+          const e = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.5); // superellipse, n = 4
+          const q = c.clone().addScaledVector(side, (e(cs) * w) / 2).addScaledVector(Z, (e(sn) * d) / 2);
+          pos.push(q.x, q.y, q.z);
+        }
+      }
+      for (let r = 0; r < ROWS; r++) {
+        for (let i = 0; i < RING; i++) {
+          const a0 = r * RING + i, a1 = r * RING + ((i + 1) % RING), b0 = a0 + RING, b1 = a1 + RING;
+          idx.push(a0, a1, b0, a1, b1, b0);
+        }
+      }
+      // Caps (both ends end up buried in the body and head, but keep it closed).
+      for (const [r, flip] of [[0, true], [ROWS, false]] as const) {
+        const ci = pos.length / 3;
+        const c = A.clone().addScaledVector(ax, (len * r) / ROWS);
+        pos.push(c.x, c.y, c.z);
+        for (let i = 0; i < RING; i++) {
+          const v0 = r * RING + i, v1 = r * RING + ((i + 1) % RING);
+          if (flip) idx.push(ci, v1, v0);
+          else idx.push(ci, v0, v1);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+    parts.push({ geo: make(0), shell: make(t), matrix: frame.clone(), color });
   }
 
   /**
@@ -181,10 +223,10 @@ export function zoe(t: number): Kind {
   merle(plume, '-z', 2, 67, 0.08, 0.06);
 
   // Neck and a trim white ruff.
-  // Neck rises out of the shoulders: wide at its base inside the body, narrowing to the head,
-  // so the back line flows up into it. The ruff tapers into the chest the same way.
-  flare([0.12, 0.5, 0], [0.32, 0.7, 0], 0.3, 0.27, SILVER, 0.08, [0.62, 0.78]);
-  flare([0.24, 0.4, 0], [0.37, 0.64, 0], 0.2, 0.26, WHITE, 0.07, [0.65, 0.8]);
+  // Neck rises out of the shoulders with a concave sweep (back dips into it, throat curves in
+  // above the chest); the white throat is a second, slimmer sweep in front.
+  loft([0.15, 0.47, 0], [0.35, 0.75, 0], 0.44, 0.17, 0.235, 0.2, SILVER);
+  loft([0.25, 0.4, 0], [0.37, 0.66, 0], 0.3, 0.13, 0.225, 0.19, WHITE);
 
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
