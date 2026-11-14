@@ -1,22 +1,27 @@
-// Zoë (easter egg, draft): Kevan's blue merle Australian Shepherd, in the pile's toy style
-// (toon fill + ink shell per primitive) but built from more, smaller pieces: ellipsoid blobs
-// and tapered limbs. Merle marbling is patch blobs sunk into the coat with no outline.
+// Zoë (easter egg, KEV-424): Kevan's blue merle Australian Shepherd, in the pile's toy style
+// (toon fill + ink shell per piece). Square like the other objects: softly rounded boxes,
+// with the merle coat, blaze and copper points painted on as thin flat plates (no outline).
+// Markings follow Kevan's photos: dark merle head with a white blaze and muzzle, copper brows
+// and cheeks, brown eyes, dark drop ears, big white ruff and front legs, copper hind legs,
+// white feet, full grey plume of a tail.
 // Body runs along x (nose at +x), head turned toward the viewer (+z); paws rest on y = 0.
-// Review with ?gallery=zoe on the landing page.
+// Review with ?gallery=zoe on the landing page, or the four views at /dev/zoe/.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { type ColliderDef, type Kind, type Part } from './pile-parts';
 
 type V = [number, number, number];
-type Color = number;
+type Face = '+z' | '-z' | '+y';
 
-const SILVER = 0xb4bcc8; // blue merle base: blue-grey
-const SLATE = 0x6a7381; // darker marbling
+const SILVER = 0xaeb6c2; // blue merle base: blue-grey
+const SLATE = 0x6a7381; // grey marbling
 const MERLE = 0x2b2c34; // black patches
+const HEAD = 0x454a55; // the darker merle of her head and ears
 const WHITE = 0xf4f3ef;
-const COPPER = 0xc8743a; // tan points
+const COPPER = 0xc8743a;
 const NOSE = 0x1b1c21;
-const IRIS = 0x7cc0ec;
-const TONGUE = 0xe9737c;
+const EYE = 0x5a321c; // brown
+const PLATE = 0.006; // painted-on marking thickness
 
 const deg = (d: number) => (d * Math.PI) / 180;
 
@@ -29,8 +34,6 @@ export function zoe(t: number): Kind {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
   let frame = new THREE.Matrix4();
-  const push = (geo: THREE.BufferGeometry, shell: THREE.BufferGeometry | null, local: THREE.Matrix4, color: Color) =>
-    parts.push({ geo, shell, matrix: frame.clone().multiply(local), color });
   const at = (p: V, rot: V = [0, 0, 0]) =>
     new THREE.Matrix4().compose(
       new THREE.Vector3(...p),
@@ -38,118 +41,127 @@ export function zoe(t: number): Kind {
       new THREE.Vector3(1, 1, 1),
     );
 
-  /** Ellipsoid with radii r at p, turned by rot (degrees). */
-  function blob(r: V, p: V, color: Color, rot: V = [0, 0, 0], outline = true, seg = 22) {
-    const rows = Math.round(seg * 0.75);
-    const geo = new THREE.SphereGeometry(1, seg, rows).scale(...r);
-    const shell = outline ? new THREE.SphereGeometry(1, seg, rows).scale(r[0] + t, r[1] + t, r[2] + t) : null;
-    push(geo, shell, at(p, rot), color);
+  /** A softly rounded box of size s, placed by local matrix m (inside the current frame). Returns its world matrix. */
+  function piece(s: V, m: THREE.Matrix4, color: number, round = 0.025, outline = true) {
+    const r = Math.min(round, Math.min(...s) / 2 - 0.001);
+    const matrix = frame.clone().multiply(m);
+    parts.push({
+      geo: new RoundedBoxGeometry(s[0], s[1], s[2], 2, r),
+      shell: outline ? new RoundedBoxGeometry(s[0] + 2 * t, s[1] + 2 * t, s[2] + 2 * t, 2, r + t) : null,
+      matrix,
+      color,
+    });
+    return matrix;
   }
+  const box = (s: V, p: V, color: number, rot: V = [0, 0, 0], round = 0.025) => piece(s, at(p, rot), color, round);
+  /** A painted marking: a thin plate with no outline. */
+  const paint = (s: V, p: V, color: number, rot: V = [0, 0, 0]) => piece(s, at(p, rot), color, 0.002, false);
 
-  /** Tapered round limb from a (radius ra) to b (radius rb), with ball ends. */
-  function limb(a: V, b: V, ra: number, rb: number, color: Color, outline = true) {
+  /** A square limb or neck from a to b; w across the body (x-ish), d through it (z). */
+  function seg(a: V, b: V, w: number, d: number, color: number, round = 0.022) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const len = A.distanceTo(B);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
     const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-    push(new THREE.CylinderGeometry(rb, ra, len, 18, 1, true), outline ? new THREE.CylinderGeometry(rb + t, ra + t, len, 18, 1, true) : null, m, color);
-    blob([ra, ra, ra], a, color, [0, 0, 0], outline, 16);
-    blob([rb, rb, rb], b, color, [0, 0, 0], outline, 16);
+    const len = A.distanceTo(B);
+    return { m: piece([w, len, d], m, color, round), size: [w, len, d] as V };
   }
 
-  /** Merle marbling: patches sunk into an ellipsoid (centre c, radii r) so only a low cap shows. */
-  function merle(c: V, r: V, n: number, seed: number, size: number, upper = 0.15) {
+  /**
+   * Merle marbling: n streaky plates painted flat on one face of a piece (world matrix m, size s),
+   * kept inside the face's flat area. Mostly long and lying along the piece's x.
+   */
+  function merle(m: THREE.Matrix4, s: V, face: Face, n: number, seed: number, big = 0.1, round = 0.025) {
     const rand = rng(seed);
+    const [u, v, nrm, hu, hv, off] =
+      face === '+y' ? [new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), s[2] / 2, s[0] / 2, s[1] / 2]
+      : face === '+z' ? [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), s[0] / 2, s[1] / 2, s[2] / 2]
+      : [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), s[0] / 2, s[1] / 2, s[2] / 2];
     for (let i = 0; i < n; i++) {
-      const th = rand() * Math.PI * 2;
-      const y = upper + rand() * (1 - upper) * 0.95; // mostly on the top and sides
-      const s = Math.sqrt(1 - y * y);
-      const d = new THREE.Vector3(Math.cos(th) * s, y, Math.sin(th) * s);
-      const surf = new THREE.Vector3(d.x * r[0], d.y * r[1], d.z * r[2]);
-      const nrm = new THREE.Vector3(d.x / r[0], d.y / r[1], d.z / r[2]).normalize();
-      const k = size * (0.6 + rand() * 0.8);
-      const p = surf.addScaledVector(nrm, -0.62 * k).add(new THREE.Vector3(...c));
-      const col = rand() < 0.55 ? MERLE : SLATE;
-      blob([k * (1 + rand() * 0.6), k, k * (1 + rand() * 0.4)], [p.x, p.y, p.z], col, [0, rand() * 180, 0], false, 14);
+      const long = big * (0.4 + rand() * 0.6), short = long * (0.4 + rand() * 0.35);
+      const ang = (face === '+y' ? Math.PI / 2 : 0) + (rand() - 0.5) * 0.7;
+      const reach = Math.max(long, short) / 2 + round;
+      if (hu - reach <= 0 || hv - reach <= 0) continue;
+      const pu = (rand() * 2 - 1) * (hu - reach), pv = (rand() * 2 - 1) * (hv - reach);
+      const du = u.clone().multiplyScalar(Math.cos(ang)).addScaledVector(v, Math.sin(ang));
+      const dv = nrm.clone().cross(du);
+      const local = new THREE.Matrix4().makeBasis(du, dv, nrm)
+        .setPosition(u.clone().multiplyScalar(pu).addScaledVector(v, pv).addScaledVector(nrm, off + PLATE / 2));
+      parts.push({
+        geo: new RoundedBoxGeometry(long, short, PLATE, 1, 0.002),
+        shell: null,
+        matrix: m.clone().multiply(local),
+        color: rand() < 0.45 ? MERLE : SLATE,
+      });
     }
   }
 
   // ------------------------------------------------------------ body
-  const TORSO: V = [0, 0.47, 0], TORSO_R: V = [0.27, 0.15, 0.14];
-  const CHEST: V = [0.19, 0.46, 0], CHEST_R: V = [0.15, 0.185, 0.145];
-  const RUMP: V = [-0.2, 0.49, 0], RUMP_R: V = [0.16, 0.16, 0.145];
-  blob(TORSO_R, TORSO, SILVER, [0, 0, 3]);
-  blob(CHEST_R, CHEST, SILVER);
-  blob(RUMP_R, RUMP, SILVER);
-  blob([0.09, 0.15, 0.11], [0.29, 0.43, 0], WHITE, [0, 0, -12]); // white chest bib
-  blob([0.1, 0.035, 0.08], [0.08, 0.34, 0], WHITE, [0, 0, 4], false); // white under the belly
-  merle(TORSO, TORSO_R, 9, 11, 0.05);
-  merle(CHEST, CHEST_R, 4, 23, 0.045, 0.35);
-  merle(RUMP, RUMP_R, 6, 37, 0.05);
-
-  // Shoulders and thighs, both sides.
-  for (const z of [1, -1]) {
-    blob([0.085, 0.13, 0.05], [0.2, 0.45, z * 0.105], SILVER, [0, 0, -14]);
-    blob([0.12, 0.15, 0.06], [-0.21, 0.4, z * 0.1], SILVER, [0, 0, 16]);
-    merle([-0.21, 0.4, z * 0.1], [0.12, 0.15, 0.06], 3, z > 0 ? 51 : 53, 0.04, -0.4);
-  }
+  const TORSO: V = [0.6, 0.27, 0.27];
+  const torso = box(TORSO, [-0.02, 0.48, 0], SILVER, [0, 0, 0], 0.045);
+  merle(torso, TORSO, '+z', 6, 11, 0.16, 0.045);
+  merle(torso, TORSO, '-z', 6, 13, 0.16, 0.045);
+  merle(torso, TORSO, '+y', 5, 17, 0.16, 0.045);
+  box([0.14, 0.31, 0.26], [0.29, 0.46, 0], WHITE, [0, 0, 0], 0.045); // white chest
+  paint([0.22, PLATE, 0.2], [0.14, 0.345 - PLATE / 2, 0], WHITE); // white under the chest
 
   // ------------------------------------------------------------ legs
   // Near-side legs (z+) a touch forward of the far side, so she isn't standing like a table.
   for (const z of [1, -1]) {
-    const fx = z > 0 ? 0.215 : 0.18, hx = z > 0 ? -0.21 : -0.25, zz = z * 0.075;
-    // Front: grey upper arm, white forearm with feathering behind, white paw.
-    limb([fx, 0.4, zz], [fx + 0.01, 0.22, zz], 0.05, 0.04, SILVER);
-    limb([fx + 0.01, 0.22, zz], [fx + 0.015, 0.05, zz], 0.038, 0.031, WHITE);
-    blob([0.028, 0.07, 0.024], [fx - 0.03, 0.27, zz], WHITE, [0, 0, 12]);
-    blob([0.05, 0.028, 0.037], [fx + 0.035, 0.028, zz], WHITE);
-    // Hind: thigh down to an angled hock, copper below it, white paw, fluffy breeches.
-    limb([hx, 0.36, zz], [hx - 0.06, 0.18, zz], 0.055, 0.04, SILVER);
-    limb([hx - 0.06, 0.18, zz], [hx - 0.035, 0.05, zz], 0.035, 0.031, COPPER);
-    blob([0.05, 0.028, 0.037], [hx - 0.01, 0.028, zz], WHITE);
-    blob([0.055, 0.085, 0.04], [hx - 0.08, 0.32, zz], SILVER, [0, 0, -20]);
+    const fx = z > 0 ? 0.28 : 0.25, hx = z > 0 ? -0.2 : -0.24, zz = z * 0.08;
+    // Front: white, with a feathered back edge and a square paw.
+    seg([fx, 0.4, zz], [fx, 0.05, zz], 0.075, 0.075, WHITE);
+    seg([fx - 0.055, 0.32, zz], [fx - 0.06, 0.15, zz], 0.03, 0.055, WHITE, 0.012);
+    box([0.1, 0.045, 0.085], [fx + 0.015, 0.0225, zz], WHITE, [0, 0, 0], 0.018);
+    // Hind: grey thigh with copper breeches behind, angled copper hock, white paw.
+    const th = seg([hx + 0.02, 0.5, z * 0.1], [hx - 0.05, 0.22, z * 0.1], 0.14, 0.08, SILVER);
+    if (z > 0) merle(th.m, th.size, '+z', 3, 41, 0.08);
+    else merle(th.m, th.size, '-z', 3, 43, 0.08);
+    seg([hx - 0.1, 0.42, z * 0.1], [hx - 0.08, 0.22, z * 0.1], 0.045, 0.07, COPPER, 0.015);
+    seg([hx - 0.05, 0.24, zz], [hx - 0.03, 0.05, zz], 0.065, 0.065, COPPER);
+    box([0.1, 0.045, 0.085], [hx, 0.0225, zz], WHITE, [0, 0, 0], 0.018);
   }
 
   // ------------------------------------------------------------ tail
-  // A natural, plumed tail hanging low with a little lift at the tip.
-  const tail: V[] = [[-0.33, 0.56, 0], [-0.42, 0.52, 0], [-0.48, 0.44, 0], [-0.51, 0.35, 0], [-0.5, 0.27, 0], [-0.47, 0.21, 0]];
-  const tr = [0.045, 0.05, 0.05, 0.045, 0.038, 0.028];
-  for (let i = 0; i < tail.length - 1; i++) limb(tail[i], tail[i + 1], tr[i], tr[i + 1], SILVER);
-  // Feathering: one long plume of fur hanging under the tail.
-  blob([0.06, 0.13, 0.042], [-0.5, 0.36, 0], SILVER, [0, 0, -18]);
-  blob([0.03, 0.03, 0.025], [-0.465, 0.195, 0], WHITE); // white tip
-  merle([-0.45, 0.42, 0], [0.06, 0.12, 0.05], 3, 71, 0.03, -0.6);
+  // A full natural plume, hanging low and widening, grey with a little marbling.
+  seg([-0.28, 0.58, 0], [-0.42, 0.49, 0], 0.1, 0.09, SILVER, 0.035);
+  const plume = seg([-0.39, 0.53, 0], [-0.47, 0.25, 0], 0.15, 0.11, SILVER, 0.045);
+  merle(plume.m, plume.size, '+z', 2, 61, 0.08, 0.045);
+  merle(plume.m, plume.size, '-z', 2, 67, 0.08, 0.045);
 
   // ------------------------------------------------------------ neck and ruff
-  limb([0.25, 0.55, 0], [0.37, 0.73, 0], 0.11, 0.085, SILVER);
-  blob([0.12, 0.17, 0.155], [0.29, 0.61, 0], SILVER, [0, 0, -30]); // the ruff
-  blob([0.07, 0.13, 0.12], [0.36, 0.6, 0], WHITE, [0, 0, -25]); // white collar in front
-  merle([0.29, 0.61, 0], [0.12, 0.17, 0.155], 5, 83, 0.045, -0.2);
+  const neck = seg([0.22, 0.54, 0], [0.31, 0.68, 0], 0.2, 0.22, SILVER, 0.04);
+  merle(neck.m, neck.size, '-z', 3, 83, 0.08, 0.04);
+  merle(neck.m, neck.size, '+z', 3, 89, 0.08, 0.04);
+  seg([0.31, 0.45, 0], [0.37, 0.64, 0], 0.14, 0.25, WHITE, 0.05); // the big white ruff
+  for (const z of [1, -1]) paint([0.07, 0.09, PLATE], [0.34, 0.64, z * 0.11], COPPER, [0, 0, -25]); // copper down the jaw line
 
   // ------------------------------------------------------------ head
   // Built around the top of the neck, then turned toward the viewer and tipped up a little.
-  frame = at([0.38, 0.75, 0], [0, -28, 6]);
-  blob([0.12, 0.1, 0.1], [0.05, 0.05, 0], SILVER); // skull
-  blob([0.075, 0.065, 0.078], [0.13, 0.045, 0], SILVER); // stop / brow
-  merle([0.04, 0.06, 0], [0.12, 0.1, 0.1], 4, 97, 0.035, 0.2);
-  // Muzzle: white blaze down the middle, copper cheeks, black nose.
-  blob([0.085, 0.05, 0.055], [0.2, 0.0, 0], WHITE);
-  blob([0.11, 0.022, 0.024], [0.12, 0.09, 0], WHITE, [0, 0, -18], false); // blaze up the forehead
-  for (const z of [1, -1]) blob([0.05, 0.04, 0.03], [0.14, -0.005, z * 0.055], COPPER, [0, 0, -10]);
-  blob([0.026, 0.022, 0.032], [0.282, 0.012, 0], NOSE);
-  // Open, happy mouth: lower jaw and a bit of tongue.
-  blob([0.07, 0.022, 0.043], [0.18, -0.048, 0], WHITE, [0, 0, 6]);
-  blob([0.04, 0.009, 0.026], [0.215, -0.066, 0], TONGUE, [0, 0, -22]);
-  // Eyes (blue for now), copper brow dots.
+  const head = at([0.36, 0.72, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.35, 1.35, 1.35));
+  frame = head;
+  const SKULL: V = [0.2, 0.18, 0.2], FX = 0.03 + SKULL[0] / 2; // front face of the skull
+  const skull = box(SKULL, [0.03, 0.04, 0], HEAD, [0, 0, 0], 0.035);
+  merle(skull, SKULL, '+y', 3, 97, 0.07, 0.035);
+  // White blaze up the face and over the crown.
+  paint([PLATE, 0.15, 0.065], [FX + PLATE / 2, 0.035, 0], WHITE);
+  paint([0.11, PLATE, 0.05], [0.07, 0.13 + PLATE / 2, 0], WHITE);
+  // White muzzle and chin, black nose.
+  box([0.13, 0.1, 0.13], [0.18, -0.02, 0], WHITE, [0, 0, 0], 0.03);
+  box([0.1, 0.03, 0.1], [0.16, -0.08, 0], WHITE, [0, 0, 0], 0.012);
+  box([0.04, 0.04, 0.06], [0.25, 0.015, 0], NOSE, [0, 0, 0], 0.014);
   for (const z of [1, -1]) {
-    blob([0.02, 0.019, 0.012], [0.155, 0.06, z * 0.068], IRIS, [0, z * 25, 0], true, 14);
-    blob([0.009, 0.01, 0.006], [0.162, 0.06, z * 0.077], NOSE, [0, z * 25, 0], false, 10);
-    blob([0.016, 0.009, 0.01], [0.135, 0.1, z * 0.055], COPPER, [0, 0, 0], false, 10);
-  }
-  // Semi-erect ears: a triangle-ish flap that rises, then breaks and tips forward at the top third.
-  for (const z of [1, -1]) {
-    blob([0.04, 0.055, 0.015], [0.01, 0.15, z * 0.068], MERLE, [z * -14, 0, -18]);
-    blob([0.03, 0.022, 0.013], [0.04, 0.198, z * 0.074], MERLE, [z * -14, 0, -75]);
+    // Copper brows over brown eyes, copper cheeks down the sides of the face.
+    paint([PLATE, 0.022, 0.035], [FX + PLATE / 2, 0.1, z * 0.055], COPPER);
+    paint([PLATE, 0.04, 0.035], [FX + PLATE / 2, 0.06, z * 0.055], EYE);
+    paint([PLATE, 0.02, 0.018], [FX + PLATE * 1.5, 0.06, z * 0.055], NOSE);
+    paint([PLATE, 0.008, 0.008], [FX + PLATE * 2.5, 0.067, z * 0.05], WHITE);
+    paint([PLATE, 0.045, 0.06], [FX + PLATE / 2, -0.015, z * 0.068], COPPER);
+    paint([0.13, 0.075, PLATE], [0.06, -0.01, z * (SKULL[2] / 2 + PLATE / 2)], COPPER);
+    // Drop ears: dark flaps hinged at the top of the skull, hanging and flaring out, copper fringe.
+    frame = head.clone().multiply(at([0.035, 0.125, z * 0.09], [-z * 38, 0, -14]));
+    box([0.085, 0.1, 0.022], [0, -0.04, z * 0.012], HEAD, [0, 0, 0], 0.012);
+    paint([0.065, 0.025, PLATE], [0, -0.072, z * (0.012 - 0.011 - PLATE / 2)], COPPER);
+    frame = head;
   }
   frame = new THREE.Matrix4();
 
