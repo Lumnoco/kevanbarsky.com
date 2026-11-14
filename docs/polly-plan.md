@@ -1,6 +1,6 @@
 # Polly easter egg — plan (draft, 2026-11-14)
 
-Polly: our white terrier mix. Zoë's egg is a 3D fetch game at `/zoe`. Polly's is the opposite on purpose: a small **pixel-art side scroller** at `/polly`, about a minute long, ending at the résumé.
+Polly: our white terrier mix. Zoë's egg is a 3D fetch game at `/zoe`. Polly's is the opposite on purpose: a small **pixel-art side scroller** at `/polly`, three levels of 45–90 s each (aim ~60 s), ending at the résumé. Length is not constrained by recruiters (Kevan, 2026-11-14), so no skip link or level picker.
 
 ## The game in one line
 Polly runs right, dodging the three things she hates, collecting her favorite toys, and ends by dragging the visitor to the résumé.
@@ -24,19 +24,21 @@ Eagle plush, coffee mug, nylabone, dehydrated cheese, the blue dragon, and **Zo�
 ## Controls
 One button: tap the screen, Space or click = **jump** (hold = higher jump). Works the same on phone and desktop. No swipes or flicks, since Zoë's flick feel on a real phone is still unverified.
 
-## The three stages (~20 s each)
-Each stage is a short auto-running stretch with one "villain" theme. Toys float along the route; collecting them is the score, and they're shown in a row at the top.
+## The three stages: one escape, home → neighborhood → beach (45–90 s each, aim ~60 s)
+Each stage is a place Polly flees to, so the levels read as one story. Toys float along the route; collecting them is the score, shown in a row at the top.
 
-| Stage | Scene | What she dodges | Stage ends when… |
-|---|---|---|---|
-| 1. Bath time | Bathroom → backyard | Rolling shampoo bottles, a sudsy bath the visitor must jump over, a dripping showerhead | She leaps over the tub and shakes dry (water-spray pixel burst) |
-| 2. Nail trim | Hallway / vet-ish room | Clippers that snap open and closed (time the jump), a nail file sliding along the floor | She hides under a blanket; the clippers give up |
-| 3. Brushing | Living room | Brushes swooping in from above (duck = don't jump), a bouncing comb | She grabs her favorite toy and does zoomies |
+**Level structure:** each level is ~6 sections of ~10 s (e.g. "hallway", "living room") with a short calm beat between them; difficulty ramps within each level and across levels. Every scene has 3 parallax layers (far, mid, ground) for depth.
+
+| Stage | Environment (sections) | What she dodges | Palette | Stage ends when… |
+|---|---|---|---|---|
+| 1. Bath time | **The house:** steamy bathroom → hallway → living room (gray couch, tan leather chair, window, from the photos) → kitchen → dog door | Shampoo bottles, puddles, a thrown towel, laundry basket to jump, a sudsy tub | Warm interior; steam fades as she leaves the bathroom | She bursts out the dog door and shakes dry (water-spray pixel burst) |
+| 2. Nail trim | **Seattle sidewalk:** front steps → wet sidewalk with parked cars → bus stop → coffee shop (coffee-mug pickup) → café patio. Space Needle and hills in the far layer | Clippers snapping at curb height, umbrellas popping open, a rolling nail file, puddles | Gray-green drizzle, rain streaks | She dives under a blanket on the café patio; the clippers give up |
+| 3. Brushing | **Puget Sound beach:** path down to the shore → driftwood logs → tide line with incoming waves → open sand. Islands and a ferry in the far layer. Polly wears her orange jacket | Brushes swooping like gulls (time the jump between them), a bouncing comb, driftwood, waves | Overcast to golden sunset by the end | She meets Zoë on the sand → finale |
 
 **Getting hit never ends the game.** Polly does an indignant "boing", loses one toy that bounces away, and keeps going. Nobody can get stuck short of the résumé.
 
 ## Finale: Polly takes you to the résumé
-After stage 3, Polly finds her favorite "toy": **Zoë**, as a small pixel Aussie, lying there with the résumé she fetched in her own game. Polly steals it (a sister tug-of-war, Polly wins with her long legs braced), runs off the right edge, Zoë chases, and the camera follows both to a pixel "door" labelled **Résumé**. A speech bubble ("Dad's résumé →", wording TBD) is the CTA. This ties the two eggs together. Clicking it opens `/resume/`. Same rule as Zoë: only that deliberate click opens the page (plus an automatic open after the last beat, if you want parity with Zoë's finale).
+At the end of the beach, Polly finds her favorite "toy": **Zoë**, as a small pixel Aussie, lying on the sand with the résumé she fetched in her own game. Polly steals it (a sister tug-of-war, Polly wins with her long legs braced), runs off the right edge, Zoë chases, and the camera follows both to a pixel "door" labelled **Résumé**. A speech bubble ("Dad's résumé →", wording TBD) is the CTA. This ties the two eggs together. Clicking it opens `/resume/`. Same rule as Zoë: only that deliberate click opens the page (plus an automatic open after the last beat, if you want parity with Zoë's finale).
 
 ## How visitors find her (decided)
 **Both dogs peek from the footer on every page**, side by side: Zoë links to `/zoe`, Polly to `/polly`. On `/zoe` only Polly peeks; on `/polly` only Zoë. Polly's footer face is a flat pixel version of her sprite face, to match the game.
