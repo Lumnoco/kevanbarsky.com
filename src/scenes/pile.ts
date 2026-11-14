@@ -3,7 +3,7 @@
 // with instancing (one draw call per part, for all copies). Rapier does the physics; bodies
 // fall asleep once the pile settles, and the runtime stops drawing until someone pokes it.
 import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d';
 import type { HeroScene, SceneOptions } from './types';
 import { FILM_KINDS } from './film-parts';
 import { PROJECTS_KINDS } from './projects-parts';
@@ -11,10 +11,10 @@ import { AXIS_ROT, PILE_KINDS, type ColliderDef, type Kind } from './pile-parts'
 export * from './pile-parts';
 
 export const INK = 0x1b1b24;
-// One shared physics start-up: the hero pile and the kanban diorama both load Rapier, and two
-// overlapping init() calls can leave one world pointing at a discarded copy of the engine.
-let rapierReady: Promise<void> | null = null;
-export const initRapier = () => (rapierReady ??= RAPIER.init());
+// One shared physics start-up for the hero pile and the dioramas. KEV-427: the non-compat Rapier
+// build fetches its .wasm as a separate, cacheable file (vite-plugin-wasm) and is ready as soon as
+// this module is imported, so there's nothing left to start; scenes still await this one entry.
+export const initRapier = (): Promise<void> => Promise.resolve();
 /** Dev review aid: ?gallery lays out one of each object in a still grid instead of the pile. */
 const GALLERY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gallery');
 

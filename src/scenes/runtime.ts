@@ -4,9 +4,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis, { type VirtualScrollData } from 'lenis';
+// GSAP and Lenis only drive the scroll-camera scenes (bike/kit), so they load on demand below.
+import type { ScrollTrigger } from 'gsap/ScrollTrigger';
+import type Lenis from 'lenis';
+import type { VirtualScrollData } from 'lenis';
 import { scenes } from './index';
 import type { HeroScene, Pose } from './types';
 
@@ -96,6 +97,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
   let step: ((d: VirtualScrollData) => boolean) | null = null;
   let trigger: ScrollTrigger | null = null;
   let tick: ((t: number) => void) | null = null;
+  let untick: (() => void) | null = null;
   let chapterObserver: IntersectionObserver | null = null;
   const chapters = [...story.querySelectorAll<HTMLElement>('[data-chapter]')];
 
@@ -113,11 +115,15 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     }, { threshold: 0.55 });
     chapters.forEach((c) => chapterObserver!.observe(c));
   } else {
+    const [{ gsap }, { ScrollTrigger }, { default: Lenis }] = await Promise.all([
+      import('gsap'), import('gsap/ScrollTrigger'), import('lenis'),
+    ]);
     gsap.registerPlugin(ScrollTrigger);
     lenis = new Lenis({ autoRaf: false, virtualScroll: (d) => (step ? step(d) : true) });
     lenis.on('scroll', ScrollTrigger.update);
     tick = (t: number) => lenis!.raf(t * 1000);
     gsap.ticker.add(tick);
+    untick = () => gsap.ticker.remove(tick!);
     gsap.ticker.lagSmoothing(0);
     trigger = ScrollTrigger.create({
       trigger: story,
@@ -297,7 +303,7 @@ export async function startHero({ canvas, story, sceneName, reduceMotion = false
     io.disconnect();
     chapterObserver?.disconnect();
     trigger?.kill();
-    if (tick) gsap.ticker.remove(tick);
+    untick?.();
     lenis?.destroy();
     removeEventListener('resize', resize);
     sizeWatch.disconnect();

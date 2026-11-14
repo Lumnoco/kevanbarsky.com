@@ -8,7 +8,7 @@
 // Light for phones: two draw calls per piece, and no frames once everything is in place or
 // while the panel is off screen.
 import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, builder, initRapier, toonRamp, type Kind } from './pile';
 
