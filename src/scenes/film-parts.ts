@@ -55,7 +55,7 @@ export function plasmaLight(t: number): Kind {
     b.box(0.045, 0.32, 0.07, s * 0.24, Y + 0.15, 0, BLACK);
     b.cyl(0.045, 0.05, s * 0.285, Y, 0, STEEL, 'x'); // tilt lock knobs
   }
-  b.cyl(0.035, 0.2, 0, TOP + 0.12, 0, STEEL); // spigot
+  b.cyl(0.035, 0.2, 0, TOP + 0.122, 0, STEEL); // spigot (its base clears the collar's, no z-fight)
   b.cyl(0.05, 0.03, 0, TOP + 0.035, 0, STEEL_DARK); // its collar
   // Head: a drum with cooling fins at the back and a bright plasma lens up front.
   b.cyl(0.19, 0.4, 0, Y, -0.02, 'body', 'z');

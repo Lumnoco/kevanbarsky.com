@@ -197,8 +197,9 @@ export function drone(t: number): Kind {
   b.box(0.12, 0.07, 0.1, 0, -0.01, 0.24, 'body'); // nose tip
   b.box(0.3, 0.04, 0.07, 0.19, 0.02, 0.13, 0x9aa0aa); // front arms, reaching forward and out
   b.box(0.3, 0.04, 0.07, -0.19, 0.02, 0.13, 0x9aa0aa);
-  b.box(0.26, 0.04, 0.07, 0.17, -0.03, -0.16, 0x9aa0aa); // rear arms, lower and back
-  b.box(0.26, 0.04, 0.07, -0.17, -0.03, -0.16, 0x9aa0aa);
+  // Rear arms sit 0.002 above the body's underside so the two bottoms don't z-fight (KEV-418).
+  b.box(0.26, 0.04, 0.07, 0.17, -0.028, -0.16, 0x9aa0aa); // rear arms, lower and back
+  b.box(0.26, 0.04, 0.07, -0.17, -0.028, -0.16, 0x9aa0aa);
   b.cyl(0.05, 0.07, 0.32, 0.04, 0.2, 0x45474f); // motor caps
   b.cyl(0.05, 0.07, -0.32, 0.04, 0.2, 0x45474f);
   b.cyl(0.05, 0.07, 0.28, -0.01, -0.22, 0x45474f);
@@ -282,7 +283,7 @@ export function telephoto(t: number): Kind {
   b.cyl(0.12, 0.1, -0.42, 0, 0, 0x1e1f25, 'x');
   b.cyl(0.15, 0.3, -0.22, 0, 0, 'body', 'x');
   b.cyl(0.17, 0.25, 0.12, 0, 0, 'body', 'x');
-  b.cyl(0.176, 0.02, 0.235, 0, 0, 'accent', 'x', false); // gold ring
+  b.cyl(0.176, 0.018, 0.234, 0, 0, 'accent', 'x', false); // gold ring, ending short of the barrel's end face (no z-fight)
   b.cyl(0.18, 0.1, 0.3, 0, 0, 0x1e1f25, 'x'); // focus ring
   b.cyl(0.21, 0.16, 0.43, 0, 0, 'body', 'x'); // lens hood
   b.cyl(0.15, 0.02, 0.52, 0, 0, 0x3d6fb8, 'x', false); // glass
@@ -322,8 +323,9 @@ export function gpu(t: number): Kind {
   // bracket, with its gold fingers. It sticks out well past the cooler (KEV-417) so the card
   // still reads as a GPU from straight above, and the fingers have the key notch near the bracket.
   b.box(0.42, 0.02, 0.1, -0.15, -0.055, -0.2, 0x2e7d4f, true); // board lip
-  b.box(0.05, 0.022, 0.06, -0.3, -0.055, -0.22, 0xe0b040, false); // gold fingers, short run
-  b.box(0.24, 0.022, 0.06, -0.12, -0.055, -0.22, 0xe0b040, false); // gold fingers, long run
+  // Fingers stand 0.002 proud of the board edge so the two edges don't z-fight (KEV-418).
+  b.box(0.05, 0.022, 0.06, -0.3, -0.055, -0.222, 0xe0b040, false); // gold fingers, short run
+  b.box(0.24, 0.022, 0.06, -0.12, -0.055, -0.222, 0xe0b040, false); // gold fingers, long run
   // Display outputs on the bracket: three DisplayPort and one HDMI.
   for (const z of [-0.11, -0.04, 0.03]) b.box(0.012, 0.03, 0.05, -0.424, 0.0, z, 0x1e1f25, false);
   b.box(0.012, 0.03, 0.06, -0.424, 0.0, 0.11, 0x1e1f25, false);
@@ -415,7 +417,7 @@ export function vrHeadset(t: number): Kind {
   b.box(0.36, 0.11, 0.062, 0, 0, -0.11, 0x1e1f25, false); // the opening for the eyes
   b.box(0.59, 0.06, 0.03, 0, 0, -0.48, 'strap'); // rear band
   b.box(0.06, 0.03, 0.42, 0, 0.135, -0.29, 'strap'); // top strap
-  b.box(0.2, 0.13, 0.05, 0, 0.02, -0.49, 'shell'); // rear pad
+  b.box(0.2, 0.13, 0.05, 0, 0.02, -0.492, 'shell'); // rear pad, just behind the band's face (no z-fight)
   b.cbox(0.6, 0.26, 0.24, 0, 0, -0.02);
   b.cbox(0.6, 0.1, 0.42, 0, 0, -0.32);
   return { name: 'vr headset', ...b, variants: { shell: [0xf4f3ef, 0xefe6d8, 0x2b2c34], strap: [0x45474f, BLACK] } };
