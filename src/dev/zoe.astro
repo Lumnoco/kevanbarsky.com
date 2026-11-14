@@ -1,6 +1,7 @@
 ---
 // Dev-only review page for the Zoë model (KEV-424): four fixed views in the pile's toon style,
-// ?view=face close-ups, ?view=orbit with merle sliders and a joint wiggle test.
+// ?view=face close-ups, ?view=orbit with merle sliders and a joint wiggle test, ?view=rig for the
+// skinned, animated rig the fetch page uses (KEV-430).
 // Lives outside src/pages: astro.config.mjs injects /dev/zoe only under `astro dev`.
 ---
 <html lang="en">
@@ -30,6 +31,7 @@
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { INK, toonRamp } from '../scenes/pile';
       import { MERLE_DEFAULTS, merleCoat, merleUniforms, zoe, type MerleSettings } from '../scenes/zoe';
+      import { createZoeRig } from '../scenes/zoe-rig';
 
       const canvas = document.getElementById('c') as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -114,7 +116,63 @@
           renderer.render(scene, cam);
         });
       }
-      if (only === 'orbit') {
+      if (only === 'rig') {
+        // ?view=rig: the merged, skinned Zoë from zoe-rig.ts, animated in place. Drag to orbit.
+        scene.remove(pivot);
+        const rig = createZoeRig(fill, ink);
+        rig.root.position.set(0, -0.4, 0);
+        rig.root.rotation.y = THREE.MathUtils.degToRad(-35);
+        scene.add(rig.root);
+        (window as unknown as { rig: unknown }).rig = rig;
+        const panel = document.getElementById('merle')!;
+        panel.style.display = 'block';
+        const ctl = { speed: 2.2, wag: 0.6, bow: false, carry: false, slow: false };
+        panel.innerHTML = '<b>Rig</b>' +
+          '<label>Speed <span id="v-speed"></span><input id="s-speed" type="range" min="0" max="5" step="0.1"></label>' +
+          '<label>Excitement (tail) <span id="v-wag"></span><input id="s-wag" type="range" min="0" max="1" step="0.05"></label>' +
+          '<label><input id="bow" type="checkbox"> Play bow</label>' +
+          '<label><input id="carry" type="checkbox"> Carrying (head up)</label>' +
+          '<label><input id="slow" type="checkbox"> Slow motion (¼)</label>' +
+          '<button id="side" class="alt">Side</button><button id="tq" class="alt">3/4</button><button id="back" class="alt">Tail</button>';
+        for (const k of ['speed', 'wag'] as const) {
+          const el = document.getElementById(`s-${k}`) as HTMLInputElement;
+          el.value = String(ctl[k]);
+          document.getElementById(`v-${k}`)!.textContent = el.value;
+          el.addEventListener('input', () => { ctl[k] = +el.value; document.getElementById(`v-${k}`)!.textContent = el.value; });
+        }
+        for (const k of ['bow', 'carry', 'slow'] as const) {
+          const el = document.getElementById(k) as HTMLInputElement;
+          el.addEventListener('change', () => { ctl[k] = el.checked; });
+        }
+        renderer.setScissorTest(false);
+        cam.position.set(0, 0.35, 3);
+        const controls = new OrbitControls(cam, canvas);
+        controls.enableDamping = true;
+        controls.minDistance = 0.6;
+        controls.maxDistance = 6;
+        const view = (yaw: number) => () => { rig.root.rotation.y = THREE.MathUtils.degToRad(yaw); cam.position.set(0, 0.3, 3); controls.target.set(0, 0, 0); };
+        document.getElementById('side')!.onclick = view(0);
+        document.getElementById('tq')!.onclick = view(-35);
+        document.getElementById('back')!.onclick = view(150);
+        let last = performance.now();
+        const tick = () => {
+          const now = performance.now();
+          const dt = Math.min(0.05, (now - last) / 1000) * (ctl.slow ? 0.25 : 1);
+          last = now;
+          const W = innerWidth, H = innerHeight;
+          if (canvas.width !== Math.floor(W * renderer.getPixelRatio())) renderer.setSize(W, H, false);
+          cam.aspect = W / H;
+          cam.updateProjectionMatrix();
+          renderer.setViewport(0, 0, W, H);
+          controls.update();
+          rig.animate(dt, { speed: ctl.bow ? 0 : ctl.speed, wag: ctl.bow ? 1 : ctl.wag, bow: ctl.bow ? 1 : 0, carry: ctl.carry, look: 0, lean: 0, still: false });
+          renderer.setClearColor(0x16161c);
+          renderer.clear();
+          renderer.render(scene, cam);
+          requestAnimationFrame(tick);
+        };
+        tick();
+      } else if (only === 'orbit') {
         // ?view=orbit: drag to orbit, scroll or pinch to zoom; the panel retunes the merle live.
         const SLIDERS: [keyof MerleSettings, string, number, number, number][] = [
           ['scale', 'Patch size (higher = smaller)', 1.5, 10, 0.1],

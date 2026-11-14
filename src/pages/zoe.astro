@@ -1,0 +1,164 @@
+---
+// Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. MAX plays fetch
+// in 3D (src/scenes/fetch.ts, loaded only here and only in MAX); MIN shows her face and the
+// button. Not in the nav, and asks search engines not to index it.
+import Base from '../layouts/Base.astro';
+import ZoeFace from '../components/ZoeFace.astro';
+const READY = 'Drag something from the front and flick it into the yard. Tap Zoë for pets.';
+---
+<Base title="Zoë" description="Play fetch with Zoë, Kevan's Australian Shepherd.">
+  <meta slot="head" name="robots" content="noindex" />
+  <section class="yard" aria-labelledby="zoe-title">
+    <canvas id="yard" aria-label="Zoë in a yard, with five things to throw at the front"></canvas>
+    <div class="hud">
+      <h1 id="zoe-title">Play fetch with Zoë</h1>
+      <p class="hint" id="hint" aria-live="polite" data-ready={READY}>{READY}</p>
+      <button type="button" class="btn" id="throw">Throw one</button>
+    </div>
+    <aside class="bubble" id="card" hidden aria-live="polite">
+      <p id="say">I brought you something! It's my dad's résumé.</p>
+      <a class="btn primary" href="/resume/">Hire my dad</a>
+    </aside>
+    <div class="min-card">
+      <ZoeFace class="face" />
+      <h1>Zoë</h1>
+      <p>Zoë plays fetch in Max mode. She brought you this anyway.</p>
+      <a class="btn primary" href="/resume/">Hire my dad</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .yard { position: relative; height: 100svh; min-height: 520px; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  /* The site header is fixed over the top of the page. */
+  .hud { position: absolute; top: 96px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
+  .hud h1 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); }
+  .hint { margin: 0 auto 12px; max-width: 34ch; color: var(--ink-2); }
+  .hud .btn { pointer-events: auto; }
+  .hud .btn:disabled { opacity: 0.45; cursor: default; }
+  /* Zoë's speech bubble: follows the point above her head (onAnchor), tail pointing at her. */
+  .bubble { position: absolute; left: 0; top: 0; width: min(260px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 14px;
+    border-radius: 14px; background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
+    transform: translate(var(--bx, 0px), var(--by, 0px)); }
+  .bubble[hidden] { display: none; }
+  .bubble { transition: opacity 0.25s; }
+  .bubble.away { opacity: 0; pointer-events: none; }
+  .yard.finale .hud { opacity: 0; transition: opacity 0.3s; }
+  .yard.leaving canvas { transition: opacity 0.35s; opacity: 0; }
+  /* Hearts while she's petted (added by the script, so :global). */
+  .yard :global(.heart) { position: absolute; z-index: 4; margin: -12px 0 0 -9px; color: #f26b5b; font-size: 22px; pointer-events: none;
+    text-shadow: 0 1px 0 #1b1b24; animation: heart-fade 1.4s ease-out forwards; }
+  @keyframes heart-fade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+  .bubble p { margin: 0 0 10px; font-weight: 600; }
+  .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
+    border: 9px solid transparent; border-top-color: var(--ink); }
+  .min-card { display: none; }
+  :global([data-mode='min']) .yard { height: auto; min-height: 0; }
+  :global([data-mode='min']) canvas, :global([data-mode='min']) .hud, :global([data-mode='min']) .bubble { display: none; }
+  :global([data-mode='min']) .min-card { display: block; max-width: 30rem; margin: 0 auto; padding: 64px 24px 80px; text-align: center; }
+  .min-card .face { width: 140px; }
+  .min-card h1 { margin: 12px 0 6px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .yard :global(.heart) { animation-name: heart-float; }
+    .yard.booped canvas { animation: bump 0.35s ease-out; }
+    @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.04) translateY(-6px); } 60% { transform: scale(0.99) translateX(4px); } 100% { transform: none; } }
+    @keyframes heart-float { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; transform: translateY(-10px) scale(1.1); } 100% { opacity: 0; transform: translateY(-70px) scale(0.9); } }
+    .bubble:not([hidden]) { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
+    @keyframes pop { from { opacity: 0; scale: 0.6; } }
+  }
+</style>
+
+<script>
+  import type { FetchGame } from '../scenes/fetch';
+  const root = document.documentElement;
+  const canvas = document.getElementById('yard') as HTMLCanvasElement;
+  const hint = document.getElementById('hint')!;
+  const btn = document.getElementById('throw') as HTMLButtonElement;
+  const card = document.getElementById('card')!;
+  const yard = document.querySelector('.yard')!;
+  const say = document.getElementById('say')!;
+  const bubble = { x: 0, y: 0, seen: 0, placed: false };
+  // What Zoë says each time you throw the résumé away and she brings it back.
+  const SPICE = [
+    'You dropped this. My dad’s résumé.',
+    'Ahem. The résumé.',
+    'Okay. Last time. Read it.',
+    'Fine. I’ll take you there.',
+  ];
+  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  // ?still forces the reduced-motion version (for testing).
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).has('still');
+  let game: FetchGame | null = null;
+  let starting = false;
+  let paid = false;
+
+  async function start() {
+    if (game || starting || root.dataset.mode === 'min') return;
+    starting = true;
+    const { startFetch } = await import('../scenes/fetch');
+    game = await startFetch({
+      canvas,
+      mobile,
+      reducedMotion,
+      onState(state) {
+        btn.disabled = state === 'busy';
+        hint.textContent = state === 'busy' ? 'Zoë’s on it…' : paid ? 'Keep playing, or go read it.' : hint.dataset.ready!;
+      },
+      onResume() {
+        paid = true;
+        card.hidden = false;
+      },
+      onAnchor(x, y, show) {
+        if (card.hidden) return;
+        // Show at once; hide only after she's been on the move a moment, so it never flickers.
+        const now = performance.now();
+        if (show) bubble.seen = now;
+        card.classList.toggle('away', now - bubble.seen > 400);
+        // Glide toward the point above her head, kept inside the yard; the tail points at her.
+        const w = card.offsetWidth, h = card.offsetHeight, W = canvas.clientWidth;
+        const tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
+        const ty = Math.max(150, y - h - 12);
+        const k = bubble.placed ? 0.2 : 1;
+        bubble.x += (tx - bubble.x) * k;
+        bubble.y += (ty - bubble.y) * k;
+        bubble.placed = true;
+        card.style.setProperty('--bx', `${bubble.x}px`);
+        card.style.setProperty('--by', `${bubble.y}px`);
+        card.style.setProperty('--tail', `${Math.min(w - 20, Math.max(20, x - bubble.x))}px`);
+      },
+      onPet(x, y) {
+        const heart = document.createElement('span');
+        heart.className = 'heart';
+        heart.textContent = '♥';
+        heart.setAttribute('aria-hidden', 'true');
+        heart.style.left = `${x + (Math.random() - 0.5) * 40}px`;
+        heart.style.top = `${y}px`;
+        yard.append(heart);
+        setTimeout(() => heart.remove(), 1400);
+      },
+      onSpice(level) {
+        say.textContent = SPICE[Math.min(level, SPICE.length) - 1];
+        if (level >= SPICE.length) yard.classList.add('finale');
+      },
+      onBoop() {
+        yard.classList.add('booped'); // her nose hits the glass: the picture bumps
+      },
+      onFourthWall() {
+        if (import.meta.env.DEV && new URLSearchParams(location.search).has('stay')) return; // dev: look at the finale
+        yard.classList.add('leaving');
+        setTimeout(() => (location.href = '/resume/'), reducedMotion ? 0 : 350);
+      },
+    });
+    starting = false;
+    if (import.meta.env.DEV) (window as unknown as { zoeGame: FetchGame }).zoeGame = game;
+    if (root.dataset.mode === 'min') stop();
+  }
+  function stop() {
+    game?.dispose();
+    game = null;
+  }
+  btn.addEventListener('click', () => game?.throwOne());
+  addEventListener('modechange', (e) => ((e as CustomEvent<{ mode: string }>).detail.mode === 'min' ? stop() : start()));
+  start();
+</script>

@@ -354,12 +354,15 @@ export const merleUniforms = {
  * from 3D noise on the model-space position, so the pattern runs across body, neck and tail
  * without UVs. Thresholds give the crisp edges of the toy style. Use on parts with `merle`.
  */
-export function merleCoat<M extends THREE.Material>(mat: M): M {
+export function merleCoat<M extends THREE.Material>(mat: M, attr = 'position'): M {
+  // `attr` names the vertex attribute holding each part's own positions: merged meshes
+  // (zoe-rig.ts) keep them in `coat` so the pattern matches the one-mesh-per-part review page.
+  const decl = attr === 'position' ? '' : `\nattribute vec3 ${attr};`;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, merleUniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCoat;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = position;');
+      .replace('#include <common>', `#include <common>${decl}\nvarying vec3 vCoat;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCoat = ${attr};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vCoat;
@@ -373,6 +376,6 @@ export function merleCoat<M extends THREE.Material>(mat: M): M {
         if (big > uBlack) diffuseColor.rgb = ${glsl(MERLE)};
         else if (big > uGrey || marble > uMarble) diffuseColor.rgb = ${glsl(SLATE)};`);
   };
-  mat.customProgramCacheKey = () => 'zoe-merle';
+  mat.customProgramCacheKey = () => `zoe-merle-${attr}`;
   return mat;
 }
