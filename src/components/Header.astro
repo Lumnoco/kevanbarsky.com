@@ -5,6 +5,7 @@ import { getNav } from '../data/posts';
 const nav = await getNav();
 const path = Astro.url.pathname;
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
+const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
 const links = nav.filter((item) => !item.primary);
 const resume = nav.find((item) => item.primary);
 const isActive = (href: string) => path.startsWith(href);
@@ -50,6 +51,7 @@ const isActive = (href: string) => path.startsWith(href);
             <ul class="panel">
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a></li>)}
               {email && <li class="panel-email"><a href={email.href}>{email.label}</a><CopyEmail address={email.label} /></li>}
+              {linkedin && <li><a href={linkedin.href} rel="me">LinkedIn</a></li>}
             </ul>
           </details>
         </li>

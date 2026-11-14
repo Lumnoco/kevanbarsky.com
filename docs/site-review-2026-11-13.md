@@ -87,8 +87,7 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     **Done (KEV-429), PDF:** `/resume/` has a "Download PDF" button for
     `public/Kevan-Barsky-Resume.pdf`, made from the page's print styles by headless Chrome
     (`npm run build && npm run pdf`, then commit the PDF). Committed rather than built in CI, so
-    Cloudflare needs no browser; regenerate it whenever the resume changes. **LinkedIn: pending
-    Kevan** (add to `contactLinks` in `src/data/site.ts`).
+    Cloudflare needs no browser; regenerate it whenever the resume changes. **LinkedIn: added** (footer, phone menu, resume and PDF).
 11. **P2 · Contact is only a `mailto:` link.** On a desktop with no mail app set up, clicking
     does nothing visible. Add a "copy address" fallback (click copies it and shows "Copied"), or
     show the address in the menu as the footer does.
