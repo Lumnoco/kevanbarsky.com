@@ -155,12 +155,7 @@ export function zoe(t: number): Kind {
   merle(torso, '+z', 6, 11, 0.15, 0.085);
   merle(torso, '-z', 6, 13, 0.15, 0.085);
   merle(torso, '+y', 5, 17, 0.15, 0.085);
-  box([0.16, 0.33, 0.27], [0.29, 0.46, 0], WHITE, 0.08); // white chest
-  // Fringe under the belly, white toward the chest; fluff hanging off the chest.
-  for (const [x, len] of [[-0.12, 0.06], [-0.01, 0.075], [0.1, 0.065]]) {
-    for (const z of [0.07, -0.07]) tuft([x + (z > 0 ? 0 : 0.04), 0.37, z], -125, len, 0.11, x > 0.05 ? WHITE : SILVER, 0, 0.1);
-  }
-  for (const z of [0.07, -0.07]) tuft([0.3, 0.33, z], -110, 0.075, 0.11, WHITE, 0, 0.1);
+  box([0.14, 0.3, 0.26], [0.28, 0.47, 0], WHITE, 0.08); // white chest
 
   // Hind thighs with copper breeches behind them.
   const HX = [-0.2, -0.24];
@@ -177,14 +172,11 @@ export function zoe(t: number): Kind {
   merle(plume, '+z', 2, 61, 0.08, 0.06);
   merle(plume, '-z', 2, 67, 0.08, 0.06);
 
-  // Neck and the big white ruff, with grey fluff at its sides.
+  // Neck and a trim white ruff.
   const neck = seg([0.22, 0.54, 0], [0.31, 0.68, 0], 0.2, 0.22, SILVER, 0.07);
   merle(neck, '-z', 2, 83, 0.07, 0.07);
   merle(neck, '+z', 2, 89, 0.07, 0.07);
-  seg([0.3, 0.44, 0], [0.37, 0.66, 0], 0.17, 0.29, WHITE, 0.08);
-  for (const z of [1, -1]) {
-    tuft([0.33, 0.52, z * 0.12], -120, 0.08, 0.1, WHITE, z * 15, 0.08);
-  }
+  seg([0.3, 0.45, 0], [0.36, 0.64, 0], 0.13, 0.25, WHITE, 0.06);
 
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
