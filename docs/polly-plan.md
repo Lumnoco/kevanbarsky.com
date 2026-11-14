@@ -28,7 +28,7 @@ One button: tap the screen, Space or click = **jump** (hold = higher jump). Work
 1. **Finding her:** Polly's pixel face peeks from the footer next to Zoë's, with an ear flick on hover or tap. Clicking it opens `/polly`.
 2. **Start screen:** Polly idles with her yawn under "Tap or press Space to start." Tapping Polly herself gets her snarl-grin. If the browser remembers a level she reached, it offers "Continue."
 3. **Running:** she runs on her own. Jump with tap, Space, ↑ or W. Holding gives a higher jump, and releasing early cuts it short. About 80 ms of grace after leaving a ledge, and an early tap is buffered for about 100 ms. No duck: the level 3 brushes fly high, so the move there is not to jump.
-4. **Hit:** her "NO." face, a small knock-back, and she drops one toy, which bounces away and can be re-grabbed. About 1 s of blinking invulnerability. **Never a game over.** `navigator.vibrate` on hit, which only works on Android; feature-detect it.
+4. **Hit:** her "NO." face and a small knock-back. She **keeps every toy she has collected**, but the hit **ends the power that's running** (decided 2026-11-14 after the gate 1 phone test: dropping a toy let you re-grab it and restart its power). About 1 s of blinking invulnerability. **Never a game over.** `navigator.vibrate` on hit, which only works on Android; feature-detect it.
 5. **Toys = power-ups.** Each activates on pickup, lasts about 4 s with a timer ring around its icon in the toy row, and only one runs at a time (a new one replaces the old). Place each toy just before the section where it shines.
    - **Eagle:** temporary flight. Holding the button makes her rise, releasing lets her glide, and she flies over everything.
    - **Blue dragon:** fire breath. A pixel flame burns the next obstacles ahead of her into puffs of smoke.
@@ -54,7 +54,7 @@ Each stage is a place Polly flees to, so the levels read as one story. Toys floa
 | 2. Nail trim | **Seattle sidewalk:** front steps → wet sidewalk with parked cars → bus stop → coffee shop (coffee-mug pickup) → café patio. Space Needle and hills in the far layer | Clippers snapping at curb height, umbrellas popping open, a rolling nail file, puddles | Gray-green drizzle, rain streaks | She dives under a blanket on the café patio; the clippers give up |
 | 3. Brushing | **Puget Sound beach:** path down to the shore → driftwood logs → tide line with incoming waves → open sand. Islands and a ferry in the far layer. Polly wears her orange jacket | Brushes swooping like gulls (time the jump between them), a bouncing comb, driftwood, waves | Overcast to golden sunset by the end | She meets Zoë on the sand → finale |
 
-**Getting hit never ends the game.** Polly does an indignant "boing", loses one toy that bounces away, and keeps going. Nobody can get stuck short of the résumé.
+**Getting hit never ends the game.** Polly does an indignant "boing", loses whatever power was running (never a toy), and keeps going. Nobody can get stuck short of the résumé.
 
 ## Background art direction (decided 2026-11-14: highly detailed, 16-bit action-platformer era)
 Kevan liked the Mega Man X–era SNES backgrounds. We borrow the **era's techniques**, never that game's art, layouts or palettes.

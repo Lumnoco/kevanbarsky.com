@@ -1,7 +1,7 @@
 // Polly's Escape (KEV-431): the hidden /polly side scroller. A plain 2D canvas at 320×180, scaled
 // up with no smoothing; a fixed-step loop; one button (jump, hold for higher). Polly runs on her own
 // through each level, dodging what she hates and grabbing toys, which are power-ups. Getting hit
-// never ends the game: she loses a toy, which bounces away, and keeps going.
+// never ends the game, and never costs a toy: it only ends the power that's running.
 // The page (src/pages/polly.astro) owns the DOM: cards, buttons, input, the aria-live region.
 import { buildFrames, tint, type Frames, type ToyKind } from './polly-sprites';
 import { buildObstacles, touchUp, rect, disc, W, H, GROUND, LEVELS, type Level, type ObKind, type ObArt } from './polly-levels';
@@ -52,7 +52,7 @@ const PX = 52;               // Polly's home screen x (sprite left)
 const TOY_ORDER: ToyKind[] = ['bone', 'cheese', 'eagle', 'dragon', 'mug'];
 
 interface Ob { kind: ObKind; x: number; y: number; vx: number; vy: number; state: 'wait' | 'fly' | 'still' | 'gone'; t: number; art: ObArt; i: number; spin: number }
-interface Toy { kind: ToyKind; x: number; y: number; vx: number; vy: number; drop: boolean; age: number; taken: boolean }
+interface Toy { kind: ToyKind; x: number; y: number; taken: boolean }
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string; r: number; g: number; screen: boolean }
 
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
@@ -93,7 +93,6 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
   const P = { x: PX, y: GROUND, vy: 0, ground: true, coyote: 0, buffer: 0, held: false, rise: 0, knock: 0, inv: 0, face: 0, run: 0 };
   let obs: Ob[] = [], toys: Toy[] = [], parts: Part[] = [];
   const count: Record<ToyKind, number> = { bone: 0, cheese: 0, eagle: 0, dragon: 0, mug: 0 };
-  const taken: ToyKind[] = [];
   let power: { kind: ToyKind; t: number } | null = null;
   let hits = 0, bot = false, botHold = 0;
   const hitLog: string[] = [];
@@ -107,7 +106,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       const a = OB[o.kind];
       return { kind: o.kind, x: o.x, y: GROUND, vx: 0, vy: 0, state: o.kind === 'towel' ? 'wait' : 'still', t: 0, art: a, i, spin: 0 } as Ob;
     });
-    toys = lv.toys.map((t) => ({ ...t, vx: 0, vy: 0, drop: false, age: 0, taken: false }));
+    toys = lv.toys.map((t) => ({ ...t, taken: false }));
     parts = []; power = null;
   }
   reset(level);
@@ -171,17 +170,13 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     hitLog.push(`${o.kind}@${o.x}${P.ground ? '' : ' air'}`);
     P.inv = 1; P.face = 0.6; P.knock = 18; P.vy = Math.min(P.vy, -150); P.ground = false;
     try { navigator.vibrate?.(60); } catch { /* not on iOS */ }
-    // she drops her newest toy, which bounces away ahead of her and can be grabbed again
-    const k = taken.pop();
-    if (k) {
-      count[k]--;
-      toys.push({ kind: k, x: scroll + P.x + 20, y: P.y - 20, vx: 70, vy: -200, drop: true, age: 0, taken: false });
-    }
+    // she keeps her toys (KEV-431, Kevan 2026-11-14), but the hit ends whatever power was running
+    power = null;
     puff(scroll + P.x + 30, P.y - 22, 6, '#ffffff', 50, 0.4);
   }
 
   function grab(t: Toy) {
-    t.taken = true; count[t.kind]++; taken.push(t.kind);
+    t.taken = true; count[t.kind]++;
     power = { kind: t.kind, t: POWER_T };
     puff(t.x + 8, t.y, 12, '#fff6c8', 70, 0.5);
     if (t.kind === 'eagle') P.vy = Math.min(P.vy, -120);
@@ -248,11 +243,6 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     const gb = grabbox();
     for (const t of toys) {
       if (t.taken) continue;
-      if (t.drop) {
-        t.age += dt; t.vy += 600 * dt; t.x += t.vx * dt; t.y += t.vy * dt;
-        if (t.y > GROUND - 10) { t.y = GROUND - 10; t.vy = -Math.abs(t.vy) * 0.5; t.vx *= 0.7; }
-        if (t.age < 0.4) continue;
-      }
       if (t.x - scroll < -30) continue;
       if (gb.l < t.x + 14 && gb.r > t.x && gb.t < t.y + 7 && gb.b > t.y - 7) grab(t);
     }
@@ -415,7 +405,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       if (t.taken) continue;
       const sx = Math.round(t.x - scroll), im = F.toys[t.kind];
       if (sx > W || sx < -20) continue;
-      const bob = t.drop ? 0 : Math.round(Math.sin(clock * 3 + t.x) * 2);
+      const bob = Math.round(Math.sin(clock * 3 + t.x) * 2);
       g.drawImage(im, sx, Math.round(t.y - im.height / 2) + bob);
     }
   }
@@ -495,7 +485,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       art = await loadArt(lv);
       reset(lv);
       for (const k of TOY_ORDER) count[k] = 0;
-      taken.length = 0; hits = 0;
+      hits = 0;
       setPhase('card');
       opt.onAnnounce?.(`Level ${lv.n}: ${lv.title}.`);
     },
@@ -512,7 +502,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     step(sec) { const n = Math.round(sec / DT); for (let i = 0; i < n; i++) update(DT); draw(); present(); },
     seek(x) { scroll = Math.max(0, Math.min(level.length - W, x)); },
     autoplay(on) { bot = on; },
-    give(kind) { grab({ kind, x: scroll + P.x, y: P.y - 20, vx: 0, vy: 0, drop: false, age: 0, taken: false }); },
+    give(kind) { grab({ kind, x: scroll + P.x, y: P.y - 20, taken: false }); },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
