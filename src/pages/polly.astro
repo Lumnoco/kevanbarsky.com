@@ -1,0 +1,220 @@
+---
+// Polly's Escape (KEV-431): a hidden page. Polly, the white terrier mix, runs from bath time, nail
+// trims and brushing in a pixel side scroller (src/scenes/polly.ts, loaded only here and only in
+// MAX). One button: tap, click, Space, ↑ or W to jump, hold to jump higher. Not in the nav, and
+// asks search engines not to index it.
+import Base from '../layouts/Base.astro';
+---
+<Base title="Polly" description="Polly's Escape: help Kevan's terrier dodge bath time in a tiny pixel side scroller.">
+  <meta slot="head" name="robots" content="noindex" />
+  <section class="polly" id="polly" data-phase="loading" aria-labelledby="polly-title">
+    <div class="stage" id="stage">
+      <canvas id="game" aria-label="Polly, a small white terrier with very long legs, running through the house"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="pane" data-for="loading"><p>Loading…</p></div>
+        <div class="pane" data-for="title">
+          <h1 id="polly-title">Polly’s Escape</h1>
+          <p>It’s bath time. Polly has other plans.</p>
+          <p class="go">Tap or press Space to start</p>
+          <p class="row"><button type="button" class="btn primary" data-act="start">Start</button>
+            <button type="button" class="btn" data-act="continue" hidden>Continue</button></p>
+        </div>
+        <div class="pane" data-for="card"><p class="kicker" id="kicker">Level 1</p><h2 id="level-title">Bath time</h2><p class="go">Tap to go</p></div>
+        <div class="pane" data-for="cleared">
+          <h2>She escaped the bath!</h2>
+          <p>Next up: level 2, nail trim on a rainy Seattle sidewalk. Coming soon.</p>
+          <p class="row"><button type="button" class="btn primary" data-act="again">Play again</button></p>
+        </div>
+        <div class="pane" data-for="paused"><h2>Paused</h2><p class="row"><button type="button" class="btn primary" data-act="resume">Resume</button></p></div>
+      </div>
+      <button type="button" class="pause-btn" id="pause" aria-label="Pause">❚❚</button>
+    </div>
+    <div class="tapzone" id="tap" aria-hidden="true"><span>tap to jump</span></div>
+    <p class="keys">Space, ↑ or click to jump; hold for a higher jump. P to pause.</p>
+    <p class="sr-only" id="live" aria-live="polite"></p>
+    <div class="min-card">
+      <h1>Polly</h1>
+      <p>Polly’s Escape is a little pixel game in Max mode.</p>
+      <a class="btn primary" href="/resume/">See the résumé</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .polly { position: relative; min-height: 100svh; box-sizing: border-box; padding: 84px 16px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .stage { position: relative; width: min(100%, calc((100svh - 160px) * 16 / 9), 1280px); aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden;
+    background: #1b1b24; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; padding: 12px; }
+  .pane { display: none; max-width: 30rem; padding: 14px 20px; border-radius: 10px; background: color-mix(in srgb, #14181c 78%, transparent); color: #f4f2ec; }
+  .pane h1, .pane h2 { margin: 0 0 6px; font-size: clamp(1.2rem, 3.4vw, 2rem); }
+  .pane p { margin: 0 0 6px; }
+  .pane .row { margin: 10px 0 0; display: flex; gap: 8px; justify-content: center; }
+  .pane .btn { pointer-events: auto; }
+  .pane [hidden] { display: none; }
+  .kicker { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; opacity: 0.8; }
+  .go { opacity: 0.85; font-size: 0.95rem; }
+  .polly[data-phase='loading'] .pane[data-for='loading'], .polly[data-phase='title'] .pane[data-for='title'],
+  .polly[data-phase='card'] .pane[data-for='card'], .polly[data-phase='cleared'] .pane[data-for='cleared'],
+  .polly.is-paused .pane[data-for='paused'] { display: block; }
+  .polly.is-paused .pane:not([data-for='paused']) { display: none; }
+  /* The title pane sits low so Polly (left, on the floor) stays visible and tappable. */
+  .polly[data-phase='title'] .overlay { place-items: start end; }
+  .pause-btn { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: 8px; border: 0; background: rgba(20, 24, 28, 0.55); color: #fff;
+    font-size: 14px; display: none; }
+  .polly[data-phase='run'] .pause-btn { display: block; }
+  .tapzone { display: none; }
+  .keys { margin: 0; color: var(--ink-2); font-size: 0.9rem; text-align: center; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Phones held upright: the game on top, the whole lower half one big tap area. */
+  @media (max-width: 760px) and (orientation: portrait) {
+    .polly { padding: 76px 0 0; gap: 0; }
+    .stage { width: 100%; border-radius: 0; }
+    .pane { padding: 10px 14px; font-size: 0.9rem; }
+    .polly[data-phase='title'] .overlay { place-items: center; }
+    .polly[data-phase='title'] .pane[data-for='title'] p:not(.row):not(.go) { display: none; }
+    .tapzone { display: grid; place-items: center; flex: 1; width: 100%; min-height: 240px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--line) 35%, transparent) 14px 15px); }
+    .tapzone span { color: var(--ink-3); letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.8rem; }
+    .keys { display: none; }
+  }
+  /* Phones held sideways: the game fills the screen, over the header. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .polly { position: fixed; inset: 0; z-index: 60; padding: 0; background: #000; justify-content: center; }
+    .stage { width: min(100vw, 100svh * 16 / 9); border-radius: 0; }
+    .keys, .tapzone { display: none; }
+    .polly[data-phase='title'] .pane[data-for='title'] p:not(.row):not(.go) { display: none; }
+  }
+  @media (pointer: coarse) { .polly[data-phase='run'] .pause-btn { display: block; } }
+  @media (pointer: fine) { .polly[data-phase='run'] .pause-btn { display: none; } }
+  .min-card { display: none; }
+  :global([data-mode='min']) .polly { min-height: 0; }
+  :global([data-mode='min']) .stage, :global([data-mode='min']) .tapzone, :global([data-mode='min']) .keys { display: none; }
+  :global([data-mode='min']) .min-card { display: block; max-width: 30rem; margin: 0 auto; padding: 64px 24px 80px; text-align: center; }
+</style>
+
+<script>
+  import type { PollyGame, Phase } from '../scenes/polly';
+  const root = document.documentElement;
+  const section = document.getElementById('polly')!;
+  const stage = document.getElementById('stage')!;
+  const tap = document.getElementById('tap')!;
+  const live = document.getElementById('live')!;
+  const cont = section.querySelector<HTMLButtonElement>('[data-act="continue"]')!;
+  const KEY = 'polly.level';
+  let game: PollyGame | null = null;
+  let starting = false;
+
+  const reached = () => { try { return Number(localStorage.getItem(KEY)) || 1; } catch { return 1; } };
+  function show(phase: Phase | 'loading') {
+    section.dataset.phase = phase;
+    if (phase === 'title') cont.hidden = reached() < 2 || !hasLevel(reached());
+  }
+  let hasLevel = (_n: number) => false;
+
+  async function boot() {
+    if (game || starting || root.dataset.mode === 'min') return;
+    starting = true;
+    const [{ startPolly }, { LEVELS }] = await Promise.all([import('../scenes/polly'), import('../scenes/polly-levels')]);
+    hasLevel = (n) => n <= LEVELS.length;
+    game = await startPolly({
+      canvas: document.getElementById('game') as HTMLCanvasElement,
+      onPhase(phase, level) {
+        show(phase);
+        if (phase === 'card') {
+          document.getElementById('kicker')!.textContent = `Level ${level.n}`;
+          document.getElementById('level-title')!.textContent = level.title;
+        }
+      },
+      onAnnounce(text) { live.textContent = text; },
+      onReached(n) { try { if (n > reached()) localStorage.setItem(KEY, String(n)); } catch { /* private mode */ } },
+    });
+    starting = false;
+    if (import.meta.env.DEV) {
+      (window as unknown as { pollyGame: PollyGame }).pollyGame = game;
+      // Dev only, for scripted play-throughs in a headless browser: ?dev=level:1,x:1400,t:3,bot
+      // starts a level, jumps ahead to level x, lets the bot play t seconds, then freezes the frame.
+      const dev = new URLSearchParams(location.search).get('dev');
+      if (dev) {
+        const o = Object.fromEntries(dev.split(',').map((kv) => kv.split(':')));
+        if ('title' in o) { game.step(Number(o.t ?? 0)); game.pause(true); }
+        else {
+          await game.start(Number(o.level ?? 1));
+          game.advance();
+          if ('bot' in o) game.autoplay(true);
+          if (o.x) game.seek(Number(o.x));
+          if ('press' in o) game.press();
+          if (o.power) game.give(o.power as 'eagle');
+          game.step(Number(o.t ?? 0));
+          game.pause(true);
+        }
+        const pre = document.createElement('pre');
+        pre.id = 'dbg';
+        pre.textContent = JSON.stringify({ vw: innerWidth, ...(game.debug() as object) });
+        document.body.append(pre);
+      }
+    }
+    if (root.dataset.mode === 'min') stop();
+  }
+  function stop() {
+    game?.dispose();
+    game = null;
+  }
+  function setPaused(on: boolean) {
+    if (!game) return;
+    game.pause(on);
+    section.classList.toggle('is-paused', on);
+  }
+
+  // One button. The title screen starts the game (tapping Polly herself gets her snarl instead).
+  function down(e?: PointerEvent) {
+    if (!game) return;
+    if (game.paused) { setPaused(false); return; }
+    if (game.phase === 'title') {
+      if (e && game.hitPolly(e.clientX, e.clientY)) return;
+      game.start(1);
+      return;
+    }
+    game.press();
+  }
+  const up = () => game?.release();
+  for (const el of [stage, tap]) {
+    el.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      e.preventDefault();
+      down(e);
+    });
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  addEventListener('blur', up);
+  const JUMP = new Set([' ', 'Spacebar', 'ArrowUp', 'w', 'W']);
+  addEventListener('keydown', (e) => {
+    if (!game || root.dataset.mode === 'min') return;
+    if ((e.target as HTMLElement).closest('button, a, input')) return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      if (game.phase === 'run' || game.paused) setPaused(!game.paused);
+      return;
+    }
+    if (!JUMP.has(e.key)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    down();
+  });
+  addEventListener('keyup', (e) => { if (JUMP.has(e.key)) up(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && game?.phase === 'run') setPaused(true); });
+
+  section.addEventListener('click', (e) => {
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (!act || !game) return;
+    if (act === 'start') game.start(1);
+    else if (act === 'continue') game.start(reached());
+    else if (act === 'again') game.start(1);
+    else if (act === 'resume') setPaused(false);
+  });
+  document.getElementById('pause')!.addEventListener('click', () => setPaused(true));
+
+  addEventListener('modechange', (e) => ((e as CustomEvent<{ mode: string }>).detail.mode === 'min' ? stop() : boot()));
+  boot();
+</script>
