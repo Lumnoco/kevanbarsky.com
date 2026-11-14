@@ -59,7 +59,7 @@ const dioramaLabel = { kanban: 'Kanban board', film: 'Knolling flat-lay', projec
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
                     </svg>
                   )}
-                  {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a medium-format still camera, a studio TV camera on its pedestal, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
+                  {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a camera drone, a medium-format still camera, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
                   {c.diorama === 'projects' && <canvas class="d-canvas" aria-label="Personal projects knolled on kraft pattern paper: a studio monitor speaker, a zip pouch, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears. Tap to knock things loose; they tidy themselves back up." />}
                   {(c.diorama === 'projects' || c.diorama === 'film') && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">

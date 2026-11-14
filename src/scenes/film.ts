@@ -1,13 +1,13 @@
 // Film production chapter diorama (KEV-416): Kevan's camera and lighting gear knolled on a
-// cutting mat, in two squared-up rows. Back: plasma light (Hive), medium-format still camera,
-// studio camera on its pedestal (KPBS). Front: cinema camera and telephoto lens from the hero pile, with a slate between them. Motion lives in diorama.ts.
+// cutting mat, in two squared-up rows. Back: plasma light (Hive), camera drone, medium-format
+// still camera. Front: cinema camera, slate, telephoto lens. Motion lives in diorama.ts.
 import * as THREE from 'three';
-import { builder, cinemaCamera, dslr, telephoto, type Kind } from './pile';
-import { plasmaLight, slate, studioCamera } from './film-parts';
+import { builder, cinemaCamera, drone, dslr, telephoto, type Kind } from './pile';
+import { plasmaLight, slate } from './film-parts';
 import { T_WORLD, startDiorama, type Diorama, type DioramaDef } from './diorama';
 
-const MAT = { w: 5.7, d: 3.7, top: 0.03, z: 0.05 };
-const BACK = -0.95, FRONT = 1.05; // row lines (world z)
+const MAT = { w: 5.6, d: 4.7, top: 0.03, z: 0.1 };
+const BACK = -0.95, FRONT = 1.65; // row lines (world z)
 
 /** A self-healing cutting mat: grid lines, a heavier line every fifth, a ruler strip on the front edge. */
 function mat(t: number): Kind {
@@ -33,23 +33,21 @@ function mat(t: number): Kind {
 
 const FILM: DioramaDef = {
   name: 'film',
-  desk: { halfW: 3.1, z0: -1.95, z1: 2.3, color: 0x0b4a3d },
-  look: new THREE.Vector3(0, 0.25, 0.15),
-  frame: [
-    ...[-2.75, 2.75].flatMap((x) => [0, 1.0].flatMap((y) => [-1.45, 1.8].map((z) => new THREE.Vector3(x, y, z)))),
-    new THREE.Vector3(0, 1.8, BACK - 0.4), // top of the studio camera's viewfinder
-  ],
+  desk: { halfW: 3.1, z0: -2.6, z1: 2.9, color: 0x0b4a3d },
+  look: new THREE.Vector3(0, 0.2, 0.15),
+  frame: [-2.7, 2.7].flatMap((x) => [0, 1.0].flatMap((y) => [-2.0, 2.25].map((z) => new THREE.Vector3(x, y, z)))),
   build({ bakeStatic, solid, add }) {
     bakeStatic(mat(T_WORLD));
     solid(MAT.w / 2, MAT.top / 2, MAT.d / 2, new THREE.Vector3(0, MAT.top / 2, MAT.z));
     const y = MAT.top;
-    // Back row: the tall pieces. Front row: the low ones, lenses pointing right like a knolled kit.
-    add(plasmaLight, 1.55, -1.85, BACK + 0.05, { body: 0xf26b5b }, y);
-    add(dslr, 1.8, -0.3, BACK, { body: 0x2e3038, accent: 0xf26b5b }, y); // Mamiya 645-style still camera
-    add(studioCamera, 1.1, 1.4, BACK - 0.1, { ped: 0x5c6b78, body: 0x3a3d44 }, y);
-    add(cinemaCamera, 1.2, -1.55, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
-    add(slate, 1.6, 0.25, FRONT + 0.05, {}, y);
-    add(telephoto, 1.55, 1.95, FRONT, {}, y);
+    // KEV-421: two rows of three, tall and low pieces alternating so neither side or row is
+    // heavier. Back: plasma light, drone, still camera. Front: cinema camera, slate, telephoto.
+    add(plasmaLight, 2.0, -1.8, BACK, { body: 0xf26b5b }, y);
+    add(drone, 2.5, 0.02, BACK, { body: 0xcfd2d8, prop: 0x2b2c34 }, y, 0.3);
+    add(dslr, 2.3, 1.85, BACK, { body: 0x2e3038, accent: 0xf26b5b }, y, -0.3); // Mamiya 645-style still camera
+    add(cinemaCamera, 1.25, -1.55, FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
+    add(slate, 2.0, 0.25, FRONT + 0.05, {}, y);
+    add(telephoto, 1.6, 1.9, FRONT, {}, y);
   },
 };
 
