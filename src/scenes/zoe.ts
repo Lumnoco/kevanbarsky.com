@@ -213,20 +213,19 @@ export function zoe(t: number): Kind {
   patches(torso, TA, TB, 18, 11, 0.045, [0.18, 0.64], [1, -0.3, 0]);
   decal(torso, [0.29, 0.43, 0], [1, 0, 0], 0.32, 0.36, WHITE, 0.0015, 0, 0.2); // pure white chest
 
-  // Hind thighs with copper breeches behind them.
+  // Hind thighs: smooth sweeps, broad where they meet the body and tapering toward the hock.
   const HX = [-0.13, -0.17];
   for (const [i, z] of [1, -1].entries()) {
     const hx = HX[i];
-    const th = seg([hx + 0.02, 0.46, z * 0.1], [hx - 0.05, 0.24, z * 0.1], 0.15, 0.09, SILVER, 0.044);
-    patches(th, [hx + 0.02, 0.46, z * 0.02], [hx - 0.05, 0.24, z * 0.02], 1, z > 0 ? 41 : 43, 0.035, [0.2, 0.6], [0, 0, -z]);
-    // Copper breeches: one soft panel of fur down the back of the thigh.
-    box([0.06, 0.22, 0.075], [hx - 0.08, 0.39, z * 0.1], COPPER, 0.028, [1, 1], true, [0, 0, -16]);
+    const TH_A: V = [hx + 0.03, 0.5, z * 0.095], TH_B: V = [hx - 0.05, 0.23, z * 0.09];
+    const th = loft(TH_A, TH_B, (u) => [0.09 + 0.08 * Math.pow(1 - u, 1.5), 0.075 + 0.015 * (1 - u)], SILVER, 14);
+    patches(th, [TH_A[0], TH_A[1], z * 0.02], [TH_B[0], TH_B[1], z * 0.02], 1, z > 0 ? 41 : 43, 0.035, [0.2, 0.6], [0, 0, -z]);
   }
 
-  // A full natural plume of a tail, hanging low: widest in the middle, rounded at the tip.
+  // A smooth tail hanging low, tapering to a rounded tip.
   const TL: V = [-0.21, 0.52, 0], TT: V = [-0.37, 0.27, 0];
   const tail = loft(TL, TT, (u) => {
-    const w = (0.07 + 0.05 * Math.sin(Math.PI * u * 0.85)) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
+    const w = (0.09 - 0.035 * u) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
     return [w, w * 0.78];
   }, SILVER, 18);
   patches(tail, TL, TT, 4, 61, 0.028, [0.3, 0.8]);
@@ -246,13 +245,12 @@ export function zoe(t: number): Kind {
   frame = new THREE.Matrix4();
   for (const [i, z] of [1, -1].entries()) {
     const fx = z > 0 ? 0.22 : 0.19, hx = HX[i], zz = z * 0.08;
-    // Front: white, feathered behind, round paw.
+    // Front: white, round paw.
     // Legs reach well down into round paws, so there's no thin pinch at the ankle.
     seg([fx, 0.34, zz], [fx + 0.005, 0.035, zz], 0.078, 0.078, WHITE, 0.034);
     box([0.105, 0.06, 0.092], [fx + 0.018, 0.03, zz], WHITE, 0.028);
-    box([0.045, 0.17, 0.06], [fx - 0.04, 0.2, zz], WHITE, 0.022, [1, 1], true, [0, 0, -8]); // feathering behind the forearm
     // Hind: angled copper hock down into a white paw.
-    seg([hx - 0.05, 0.19, zz], [hx - 0.03, 0.04, zz], 0.07, 0.07, COPPER, 0.032);
+    loft([hx - 0.052, 0.2, zz], [hx - 0.03, 0.035, zz], (u) => [0.074 - 0.008 * u, 0.07 - 0.006 * u], COPPER, 8);
     box([0.1, 0.06, 0.09], [hx - 0.01, 0.03, zz], WHITE, 0.028);
   }
 
