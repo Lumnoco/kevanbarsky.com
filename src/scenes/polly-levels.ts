@@ -6,7 +6,7 @@ import type { ToyKind } from './polly-sprites';
 
 export const W = 320, H = 180, GROUND = 150;
 export type Draw = CanvasRenderingContext2D;
-export type ObKind = 'bottle' | 'puddle' | 'basket' | 'tub' | 'towel';
+export type ObKind = 'bottle' | 'puddle' | 'basket' | 'tub' | 'towel' | 'clippers' | 'umbrella' | 'file';
 
 export interface ObSpec { kind: ObKind; x: number }
 export interface ToySpec { kind: ToyKind; x: number; y: number }
@@ -21,12 +21,20 @@ export interface Level {
   length: number;         // room strip width
   obstacles: ObSpec[];
   toys: ToySpec[];
-  /** Screen x where Polly leaves (the dog door), once the scroll has stopped at length - W. */
+  /** How she gets away: through the dog door (then shakes dry in the yard) or under a blanket. */
+  exit: 'door' | 'blanket';
+  /** Screen x where Polly leaves, once the scroll has stopped at length - W. */
   exitX: number;
+  /** Parallax of the far layer (the yard through the windows, the sky over the city). */
+  farSpeed: number;
+  /** Read out when she gets away. */
+  escaped: string;
   /** Animated hand touches drawn over the room layer; `s` = scroll, `t` = world time. */
   touches(g: Draw, s: number, t: number): void;
-  /** Drawn over Polly at the exit (the dog-door flap), `k` = 0..1 how far it has swung. */
-  exitFlap(g: Draw, s: number, k: number): void;
+  /** Weather drawn over everything but the foreground (rain). */
+  weather?(g: Draw, s: number, t: number): void;
+  /** The exit prop: the dog-door flap (k = 0..1 how far it has swung) or the blanket (k = 0..1 how hidden she is). */
+  exitDraw(g: Draw, s: number, k: number, t: number): void;
 }
 
 // ---------------- tiny drawing kit ----------------
@@ -96,6 +104,32 @@ export function buildObstacles(): Record<ObKind | 'heap', ObArt> {
     else { rect(g, 0, 3, 16, 4, c); rect(g, 1, 6, 14, 1, d); rect(g, 3, 0, 5, 3, c); rect(g, 9, 7, 5, 2, c); }
     for (let x = 1; x < 16; x += 3) rect(g, x, 4, 1, 1, '#f2b07a');
   });
+  const clippers = (open: boolean) => outlined(22, 12, (g) => {
+    // nail clippers snapping at curb height: red grips, steel jaws
+    rect(g, 0, 7, 9, 3, '#c4402f'); rect(g, 0, 9, 9, 1, '#8a2a20'); rect(g, 8, 6, 3, 4, '#6b737a');
+    rect(g, 10, 8, 12, 2, '#cfd5da'); rect(g, 10, 9, 12, 1, '#aeb6bd');
+    if (open) { for (let i = 0; i < 11; i++) rect(g, 10 + i, 7 - Math.floor(i * 0.6), 1, 2, '#cfd5da'); rect(g, 0, 3, 8, 3, '#c4402f'); }
+    else { rect(g, 10, 6, 12, 2, '#cfd5da'); rect(g, 0, 4, 9, 3, '#c4402f'); }
+    rect(g, 19, 6, 1, 1, '#ffffff');
+  });
+  const umbrella = (open: boolean) => outlined(28, 28, (g) => {
+    const a = '#2f4a6f', b = '#c4402f';
+    rect(g, 13, 8, 2, 20, '#2b2b2b'); rect(g, 11, 26, 3, 2, '#2b2b2b');
+    if (open) {
+      // the canopy, popped open
+      for (let y = 0; y < 11; y++) {
+        const w = Math.round(Math.sqrt(121 - (11 - y) * (11 - y)) * 1.25);
+        for (let x = 14 - w; x < 14 + w; x++) rect(g, x, 2 + y, 1, 1, Math.floor((x + 1) / 5) % 2 ? a : b);
+      }
+      for (let x = 0; x < 28; x += 5) rect(g, x, 13, 3, 1, '#1d2f48');
+      rect(g, 13, 0, 2, 3, '#2b2b2b');
+    } else { rect(g, 11, 2, 6, 14, a); rect(g, 12, 4, 4, 2, b); rect(g, 12, 10, 4, 2, b); rect(g, 13, 0, 2, 3, '#2b2b2b'); }
+  });
+  const file = (k: number) => outlined(18, 5, (g) => {
+    // a rolling emery board
+    rect(g, 0, 0, 18, 5, '#d98fa0'); rect(g, 0, 4, 18, 1, '#b86c80');
+    for (let x = (k ? 1 : 3); x < 18; x += 4) { rect(g, x, 1, 1, 1, '#f4d0d8'); rect(g, x + 2, 3, 1, 1, '#9a5466'); }
+  });
   const heap = outlined(18, 7, (g) => {
     rect(g, 2, 2, 14, 5, '#d2612a'); rect(g, 0, 4, 18, 3, '#d2612a'); rect(g, 5, 0, 7, 3, '#d2612a');
     rect(g, 0, 6, 18, 1, '#a8461c'); rect(g, 6, 1, 4, 1, '#f2b07a'); rect(g, 3, 4, 5, 1, '#a8461c');
@@ -107,6 +141,9 @@ export function buildObstacles(): Record<ObKind | 'heap', ObArt> {
     puddle: { w: 28, h: 5, frames: [puddle], ground: true },
     towel: { w: 18, h: 11, frames: [towel(0), towel(1)] },
     heap: { w: 20, h: 9, frames: [heap] },
+    clippers: { w: 24, h: 14, frames: [clippers(true), clippers(false)] },
+    umbrella: { w: 30, h: 30, frames: [umbrella(false), umbrella(true)] },
+    file: { w: 20, h: 7, frames: [file(0), file(1)] },
   };
 }
 
@@ -189,7 +226,8 @@ export const LEVEL1: Level = {
     { kind: 'dragon', x: 2520, y: 110 }, // burn the kitchen's shampoo row
     { kind: 'mug', x: 3150, y: 114 },    // slow the mudroom's flying towels
   ],
-  exitX: 190,
+  exit: 'door', exitX: 190, farSpeed: 0.3,
+  escaped: 'Polly escaped out the dog door and shook herself dry.',
   touches(g, s, t) {
     // bathroom steam, thinning out as she leaves the bathroom
     const fade = Math.max(0, Math.min(1, 1 - (s - 500) / 700));
@@ -213,7 +251,7 @@ export const LEVEL1: Level = {
     // kettle steam in the kitchen
     steam(g, s, t * 1.4, 2693, 62, 6, 10, 0.4);
   },
-  exitFlap(g, s, k) {
+  exitDraw(g, s, k) {
     const x = 3710 - s, top = 92, h = 35;
     // the flap swings up and in: it gets shorter as it opens
     const fh = Math.max(2, Math.round(h * Math.cos(k * Math.PI * 0.45)));
@@ -223,4 +261,87 @@ export const LEVEL1: Level = {
   },
 };
 
-export const LEVELS: Level[] = [LEVEL1];
+// ---------------- level 2: nail trim (a rainy Seattle sidewalk) ----------------
+// Stretches (640 px each): front steps 0, hillside view 640, bus stop 1280, coffee shop 1920,
+// storefronts 2560, café patio 3200. Foreground props pass at 560, 1180, 1700, 2280, 2600, 3120, 3460.
+const BLANKET_X = 3720;
+export function blanket(g: Draw, x: number, k: number, t: number) {
+  // a plaid patio blanket in a heap; k > 0 means Polly is under it (a lump that wiggles)
+  const lump = Math.round(k * 9), wig = k > 0 ? Math.round(Math.sin(t * 14) * k) : 0;
+  const top = GROUND - 7 - lump;
+  rect(g, x - 1, top - 1, 36, GROUND - top + 1, '#3b3440');
+  for (let y = top; y < GROUND; y++) {
+    const inset = y < top + 3 ? 3 - (y - top) : 0;
+    for (let xx = x + inset + wig * (y < top + 4 ? 1 : 0); xx < x + 34 - inset; xx++) {
+      const c = ((xx - x) >> 2) % 2 ^ ((y - top) >> 2) % 2 ? '#b8473a' : '#e8d3a6';
+      rect(g, xx, y, 1, 1, (xx - x) % 4 === 0 || (y - top) % 4 === 0 ? '#7a2f2a' : c);
+    }
+  }
+  if (k > 0.6) { rect(g, x + 33, GROUND - 6, 3, 2, '#f6f4ef'); rect(g, x + 35, GROUND - 8, 2, 2, '#f6f4ef'); } // her plume of a tail
+}
+
+export const LEVEL2: Level = {
+  n: 2, title: 'Nail trim', place: 'a rainy Seattle sidewalk', strip: 'street', length: 3840,
+  obstacles: ([
+    // front steps
+    ['puddle', 360], ['clippers', 470],
+    // the hillside view
+    ['umbrella', 700], ['puddle', 820], ['clippers', 930], ['file', 1050], ['umbrella', 1130],
+    // the bus stop: everyone's umbrellas going up
+    ['clippers', 1340], ['umbrella', 1450], ['umbrella', 1530], ['puddle', 1600], ['file', 1820], ['clippers', 1860],
+    // the coffee shop (slow motion from the mug)
+    ['umbrella', 2040], ['clippers', 2110], ['umbrella', 2190], ['file', 2360], ['puddle', 2440], ['clippers', 2520],
+    // storefronts
+    ['umbrella', 2680], ['clippers', 2760], ['puddle', 2840], ['umbrella', 2920], ['file', 3020], ['clippers', 3080],
+    // the café patio
+    ['clippers', 3240], ['clippers', 3300], ['umbrella', 3400], ['puddle', 3500],
+  ] as [ObKind, number][]).map(([kind, x]) => ({ kind, x })),
+  toys: [
+    { kind: 'bone', x: 600, y: 110 },    // shield, before the umbrellas
+    { kind: 'cheese', x: 1290, y: 114 }, // zoomies through the bus stop
+    { kind: 'mug', x: 1960, y: 112 },    // the coffee shop: slow the snapping
+    { kind: 'eagle', x: 2580, y: 98 },   // fly over the storefronts
+    { kind: 'dragon', x: 3170, y: 110 }, // burn the patio's clippers
+  ],
+  exit: 'blanket', exitX: 200, farSpeed: 0.15,
+  escaped: 'Polly dove under a blanket on the café patio. The clippers gave up.',
+  touches(g, s, t) {
+    // the neon coffee cup in the café window, flickering now and then
+    const nx = 2205 - s;
+    if (nx > -30 && nx < W + 30) {
+      const on = (Math.sin(t * 3.1) + Math.sin(t * 7.7)) > -1.6;
+      g.globalAlpha = on ? 0.32 : 0.08; disc(g, nx, 33, 13, '#f2b07a');
+      g.globalAlpha = on ? 0.5 : 0.1; disc(g, nx, 33, 6, '#ffd8b0');
+      g.globalAlpha = 1;
+    }
+    // patio string lights twinkling
+    for (let k = 0; k < 16; k++) {
+      const bx = 3333 + k * 33.3 - s;
+      if (bx < -6 || bx > W + 6) continue;
+      g.globalAlpha = 0.25 + 0.2 * Math.sin(t * 2 + k * 1.7);
+      disc(g, bx, 10 + Math.round(Math.sin(Math.PI * ((k % 8) / 8)) * 8), 3, '#ffe2a6');
+    }
+    g.globalAlpha = 1;
+    blanket(g, BLANKET_X - s, 0, t);
+  },
+  weather(g, s, t) {
+    // drizzle: thin slanted streaks, and little splashes on the wet sidewalk
+    g.globalAlpha = 0.45;
+    for (let i = 0; i < 90; i++) {
+      const x = ((hashN(i, 1) * 380 - t * 50 - s * 0.6) % 380 + 380) % 380 - 30;
+      const y = ((hashN(i, 2) * 200 + t * 190) % 200) - 10;
+      rect(g, x, y, 1, 3, '#dfe8ec'); rect(g, x - 1, y + 3, 1, 2, '#dfe8ec');
+    }
+    g.globalAlpha = 0.6;
+    for (let i = 0; i < 10; i++) {
+      const life = (t * 1.6 + hashN(i, 3)) % 1;
+      const x = ((hashN(i, 4) * 340 - s) % 340 + 340) % 340 - 10, y = 152 + hashN(i, 5) * 26;
+      if (life < 0.3) { rect(g, x - 1, y, 1, 1, '#e8f0f2'); rect(g, x + 1, y, 1, 1, '#e8f0f2'); rect(g, x, y - 1 - Math.round(life * 6), 1, 1, '#e8f0f2'); }
+    }
+    g.globalAlpha = 1;
+  },
+  exitDraw(g, s, k, t) { blanket(g, BLANKET_X - s, k, t); },
+};
+const hashN = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+export const LEVELS: Level[] = [LEVEL1, LEVEL2];

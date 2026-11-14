@@ -6,7 +6,7 @@
 import { buildFrames, tint, type Frames, type ToyKind } from './polly-sprites';
 import { buildObstacles, touchUp, rect, disc, W, H, GROUND, LEVELS, type Level, type ObKind, type ObArt } from './polly-levels';
 
-export type Phase = 'loading' | 'title' | 'card' | 'run' | 'exit' | 'shake' | 'cleared';
+export type Phase = 'loading' | 'title' | 'card' | 'run' | 'exit' | 'escape' | 'cleared';
 export interface PollyOptions {
   canvas: HTMLCanvasElement;
   /** The phase changed: the page shows the matching card. */
@@ -24,8 +24,8 @@ export interface PollyGame {
   release(): void;
   /** Is this point (client px) on Polly? The title screen uses it for her snarl. */
   hitPolly(clientX: number, clientY: number): boolean;
-  /** Start a level from the title screen (1-based). */
-  start(level?: number): Promise<void>;
+  /** Start a level (1-based). `keep` carries the toy row over from the level before. */
+  start(level?: number, keep?: boolean): Promise<void>;
   /** Leave a title card early. */
   advance(): void;
   pause(on: boolean): void;
@@ -148,6 +148,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
   const obBox = (o: Ob) => {
     // forgiving boxes: a few pixels inside the art on every side
     if (o.kind === 'towel') return { l: o.x + 3, r: o.x + 15, t: o.y - 6, b: o.y };
+    if (o.kind === 'umbrella' && !o.t) return { l: o.x + 12, r: o.x + 18, t: o.y - 24, b: o.y }; // still furled
     if (o.art.ground) return { l: o.x + 3, r: o.x + o.art.w - 3, t: o.y - 3, b: o.y };
     return { l: o.x + 3, r: o.x + o.art.w - 3, t: o.y - o.art.h + 4, b: o.y };
   };
@@ -226,6 +227,8 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
         if (o.spin && o.y > H + 40) o.state = 'gone';
       }
       if (o.state !== 'still' || o.spin) continue; // thrown towels only count once they land
+      if (o.kind === 'umbrella' && !o.t && o.x - (scroll + P.x + 27) < 110) { o.t = 1; puff(o.x + 14, o.y - 22, 6, '#c9d2d6', 40, 0.3); }
+      if (o.kind === 'file' && o.x - scroll < W + 20) o.x -= 40 * dt * slow;
       if (o.x - scroll > W + 10 || o.x + 40 - scroll < -20) continue;
       // fire breath burns what's just ahead of her
       if (power?.kind === 'dragon') {
@@ -242,6 +245,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     // toys
     const gb = grabbox();
     for (const t of toys) {
+      if (bot) break; // the dev bot plays without toys, to prove every obstacle can be cleared
       if (t.taken) continue;
       if (t.x - scroll < -30) continue;
       if (gb.l < t.x + 14 && gb.r > t.x && gb.t < t.y + 7 && gb.b > t.y - 7) grab(t);
@@ -263,30 +267,32 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
   }
 
   function stepExit(dt: number) {
-    // she trots to the dog door, leaps through it, and the flap swings
+    // she trots to the exit and leaps: through the dog door, or under the blanket
     worldT += dt; P.run += dt;
-    const door = level.exitX;
-    if (phaseT < 4) {
-      if (P.x < door - 6) { P.x += 70 * dt; }
-      else if (P.ground && P.vy === 0 && P.y === GROUND) { P.vy = -230; P.ground = false; }
-      if (!P.ground) { P.vy += GRAV * dt; P.y += P.vy * dt; P.x += 40 * dt; }
-      if (!P.ground && P.y > GROUND - 22 && P.vy > 0) { setPhase('shake'); parts = []; }
-    }
+    const door = level.exit === 'door';
+    const at = level.exitX - (door ? 6 : 16);
+    if (P.x < at && P.ground) { P.x += 70 * dt; }
+    else if (P.ground && P.vy === 0 && P.y === GROUND) { P.vy = door ? -230 : -170; P.ground = false; }
+    if (!P.ground) { P.vy += GRAV * dt; P.y += P.vy * dt; P.x += 40 * dt; }
+    const landed = door ? P.y > GROUND - 22 : P.y > GROUND - 6;
+    if (!P.ground && landed && P.vy > 0) { setPhase('escape'); parts = []; }
   }
 
-  function stepShake(dt: number) {
+  function stepEscape(dt: number) {
     worldT += dt;
-    if (phaseT > 0.4 && phaseT < 1.8 && Math.random() < 0.8) {
+    const done = level.exit === 'door' ? 2.4 : 3.2;
+    if (level.exit === 'door' && phaseT > 0.4 && phaseT < 1.8 && Math.random() < 0.8) {
       // water spray as she shakes dry
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 60;
         parts.push({ x: 140 + 20, y: GROUND - 16, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.6, max: 0.6, c: Math.random() < 0.5 ? '#bfe3f2' : '#ffffff', r: 1, g: 300, screen: true });
       }
     }
-    if (phaseT > 2.4) {
+    if (phaseT > done) {
+      opt.onAnnounce?.(level.escaped);
       opt.onReached?.(level.n + 1);
-      opt.onAnnounce?.('Polly escaped out the dog door and shook herself dry.');
-      setPhase('cleared');
+      if (LEVELS[level.n]) { phase = 'loading'; void api.start(level.n + 1, true); }
+      else setPhase('cleared');
     }
   }
 
@@ -296,9 +302,10 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     if (!P.ground) return;
     const hb = hitbox();
     // a full jump, timed so the arc is centred over the obstacle
-    const speed = SPEED * (power?.kind === 'cheese' ? 1.6 : 1);
+    const base = SPEED * (power?.kind === 'cheese' ? 1.6 : 1);
     for (const o of obs) {
       if (o.state !== 'still' || o.spin) continue;
+      const speed = base + (o.kind === 'file' ? 40 * (power?.kind === 'mug' ? 0.35 : 1) : 0);
       const b = { ...obBox(o) }, gap = b.l - hb.r;
       if (b.r < hb.l) continue;
       // treat a close cluster (the shampoo rows) as one wide obstacle
@@ -321,7 +328,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     if (phase === 'title' || phase === 'card') { worldT += dt; P.run = 0; }
     else if (phase === 'run') stepRun(dt);
     else if (phase === 'exit') stepExit(dt);
-    else if (phase === 'shake') stepShake(dt);
+    else if (phase === 'escape') stepEscape(dt);
     else worldT += dt;
     if (phase === 'card' && phaseT > 2) beginRun();
     stepParts(dt);
@@ -388,7 +395,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
 
   function drawWorld() {
     // outside (through the windows), the room strip, hand touches
-    const ow = art.outside.width, oo = ((scroll * 0.3) % ow + ow) % ow;
+    const ow = art.outside.width, oo = ((scroll * level.farSpeed) % ow + ow) % ow;
     for (let x = -oo; x < W; x += ow) g.drawImage(art.outside, Math.round(x), 0);
     g.drawImage(art.room, -Math.round(scroll), 0);
     level.touches(g, Math.round(scroll), worldT);
@@ -398,7 +405,9 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       if (o.state === 'gone' || o.state === 'wait') continue;
       const sx = Math.round(o.x - scroll);
       if (sx > W || sx < -40) continue;
-      const fr = o.art.frames[o.kind === 'bottle' ? o.i % 2 : Math.floor(worldT * (o.kind === 'towel' ? 8 : 3)) % o.art.frames.length];
+      const fi = o.kind === 'bottle' ? o.i % 2 : o.kind === 'umbrella' ? (o.t ? 1 : 0)
+        : Math.floor(worldT * (o.kind === 'towel' ? 8 : o.kind === 'clippers' ? 4 : o.kind === 'file' ? 6 : 3));
+      const fr = o.art.frames[fi % o.art.frames.length];
       g.drawImage(fr, sx, Math.round(o.y) - fr.height + 1);
     }
     for (const t of toys) {
@@ -411,18 +420,43 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
   }
 
   function draw() {
-    if (phase === 'shake' || phase === 'cleared') return drawYard();
+    const door = level.exit === 'door';
+    if (door && (phase === 'escape' || phase === 'cleared')) return drawYard();
     drawWorld();
-    if (phase !== 'exit' || P.y > 120 || P.x < level.exitX) drawPolly();
-    if (phase === 'exit') level.exitFlap(g, Math.round(scroll), P.ground ? 0 : Math.min(1, phaseT));
+    const hidden = !door && (phase === 'escape' || phase === 'cleared');
+    if (!hidden) drawPolly();
+    if (phase === 'exit' && door) level.exitDraw(g, Math.round(scroll), P.ground ? 0 : Math.min(1, phaseT), worldT);
+    if (hidden) {
+      const k = Math.min(1, phaseT * 3);
+      level.exitDraw(g, Math.round(scroll), k, phase === 'escape' && phaseT < 2.6 ? worldT : 0);
+      drawGivingUp();
+    }
     for (const p of parts) {
       g.globalAlpha = Math.min(1, (p.life / p.max) * 1.5);
       rect(g, (p.screen ? p.x : p.x - scroll) - (p.r >> 1), p.y - (p.r >> 1), p.r, p.r, p.c);
     }
     g.globalAlpha = 1;
+    level.weather?.(g, Math.round(scroll), worldT);
     const fw = art.fore.width;
     g.drawImage(art.fore, -Math.round(scroll * 1.25), 0, fw, H);
     if (phase === 'run' || phase === 'exit') drawHud();
+  }
+
+  function drawGivingUp() {
+    // the clippers come looking, snap at the blanket twice, and give up
+    if (phase !== 'escape') return;
+    const t = phaseT, art = OB.clippers, bx = level.exitX + 40;
+    let x: number, flip = false;
+    if (t < 1.0) x = W + 10 - (W + 10 - bx) * t;
+    else if (t < 2.0) x = bx;
+    else { x = bx + (t - 2) * 120; flip = true; }
+    const snap = t >= 1 && t < 2 ? Math.floor(t * 6) % 2 : Math.floor(t * 8) % 2;
+    const hop = t >= 2 ? Math.abs(Math.sin(t * 12)) * 4 : 0;
+    const fr = art.frames[snap];
+    g.save();
+    if (!flip) { g.translate(Math.round(x) + fr.width, 0); g.scale(-1, 1); g.drawImage(fr, 0, GROUND - fr.height + 1); }
+    else g.drawImage(fr, Math.round(x), Math.round(GROUND - fr.height + 1 - hop));
+    g.restore();
   }
 
   function drawYard() {
@@ -479,13 +513,12 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       if (hit && phase === 'title') snarl = 0.8;
       return hit;
     },
-    async start(n = 1) {
+    async start(n = 1, keep = false) {
       const lv = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, n - 1))];
       phase = 'loading';
       art = await loadArt(lv);
       reset(lv);
-      for (const k of TOY_ORDER) count[k] = 0;
-      hits = 0;
+      if (!keep) { for (const k of TOY_ORDER) count[k] = 0; hits = 0; }
       setPhase('card');
       opt.onAnnounce?.(`Level ${lv.n}: ${lv.title}.`);
     },
