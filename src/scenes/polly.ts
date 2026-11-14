@@ -232,8 +232,8 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       if (o.x - scroll > W + 10 || o.x + 40 - scroll < -20) continue;
       // fire breath burns what's just ahead of her
       if (power?.kind === 'dragon') {
-        const fx = scroll + P.x + 34;
-        if (o.x < fx + 46 && o.x + o.art.w > fx) {
+        const fx = scroll + P.x + 32; // the flame reaches about 34 px past her mouth
+        if (o.x < fx + 34 && o.x + o.art.w > fx - 12) {
           o.state = 'gone';
           for (let i = 0; i < 4; i++) puff(o.x + o.art.w / 2, o.y - 6 - i * 3, 4, i % 2 ? '#8a8790' : '#6a6770', 26, 0.9, 2, -40);
           continue;
@@ -253,8 +253,9 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     // effects
     if (power?.kind === 'cheese' && Math.random() < 0.6) parts.push({ x: scroll + P.x + 6, y: P.y - 8 - Math.random() * 14, vx: -20, vy: -10, life: 0.5, max: 0.5, c: Math.random() < 0.5 ? '#fff6c8' : '#f2b84b', r: 1, g: 0, screen: false });
     if (power?.kind === 'dragon' && Math.random() < 0.9) {
-      const mx = scroll + P.x + 34, my = P.y - 20;
-      parts.push({ x: mx, y: my, vx: 120 + Math.random() * 60, vy: (Math.random() - 0.5) * 30, life: 0.3, max: 0.3, c: Math.random() < 0.5 ? '#f2b84b' : '#e2582a', r: 2, g: -30, screen: false });
+      // embers thrown off the end of the flame
+      const m = mouth();
+      parts.push({ x: scroll + m.x + 18 + Math.random() * 14, y: m.y + (Math.random() - 0.5) * 4, vx: 90 + Math.random() * 50, vy: -10 - Math.random() * 25, life: 0.25, max: 0.25, c: Math.random() < 0.5 ? '#f2b84b' : '#e2582a', r: 1, g: -30, screen: false });
     }
     // reached the end of the house: stop scrolling and head for the exit
     if (scroll >= end && P.ground) { setPhase('exit'); power = null; }
@@ -343,6 +344,29 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     }
   }
 
+  /** Where Polly's mouth is on screen this frame (the run cycle bobs her head by a pixel). */
+  function mouth() {
+    const f = Math.floor(P.run * 10) % 4;
+    const bob = !P.ground ? -1 : f % 2 ? -1 : 0;
+    return { x: Math.round(P.x) + 32, y: Math.round(P.y) - 15 + bob };
+  }
+
+  function drawFlame() {
+    // fire breath: a flickering jet from her open mouth, wide and red at the tip, white-hot at the lips
+    const m = mouth();
+    rect(g, m.x - 4, m.y - 1, 3, 3, '#3b1d22'); // her jaw open
+    const len = 30 + Math.round(Math.sin(clock * 37) * 3 + Math.sin(clock * 23) * 2);
+    for (let i = 0; i < len; i++) {
+      const k = i / len, half = Math.round(0.5 + k * 5 + Math.sin(clock * 40 + i * 0.9) * k * 1.5);
+      const wob = Math.round(Math.sin(clock * 25 + i * 0.5) * k * 1.5);
+      const c = k < 0.15 ? '#fff6c8' : k < 0.45 ? '#f2b84b' : k < 0.75 ? '#e2582a' : '#b8392a';
+      g.globalAlpha = k > 0.85 ? 0.6 : 1;
+      rect(g, m.x + i, m.y - half + wob, 1, half * 2 + 1, c);
+      if (half > 1 && k < 0.8) rect(g, m.x + i, m.y + wob, 1, 1, '#fff6c8'); // the hot core
+    }
+    g.globalAlpha = 1;
+  }
+
   function drawPolly() {
     const air = !P.ground;
     let img: HTMLCanvasElement;
@@ -364,6 +388,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       g.globalAlpha = 1;
     }
     g.drawImage(img, x, y);
+    if (power?.kind === 'dragon' && phase === 'run' && P.face <= 0) drawFlame();
     if (power?.kind === 'bone') {
       // a bubble shield
       g.globalAlpha = 0.5;
