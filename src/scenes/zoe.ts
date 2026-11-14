@@ -30,6 +30,21 @@ function rng(seed: number) {
   return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 
+/** Narrows a box toward its +x end: height by ky and depth by kz at the front face. */
+function wedge(g: THREE.BufferGeometry, [ky, kz]: [number, number]) {
+  if (ky === 1 && kz === 1) return g;
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const f = (pos.getX(i) - min.x) / (max.x - min.x);
+    pos.setY(i, pos.getY(i) * (1 + (ky - 1) * f));
+    pos.setZ(i, pos.getZ(i) * (1 + (kz - 1) * f));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function zoe(t: number): Kind {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
@@ -42,18 +57,19 @@ export function zoe(t: number): Kind {
     );
 
   /** A softly rounded box of size s, placed by local matrix m (inside the current frame). Returns its world matrix. */
-  function piece(s: V, m: THREE.Matrix4, color: number, round = 0.025, outline = true) {
+  function piece(s: V, m: THREE.Matrix4, color: number, round = 0.025, outline = true, taper: [number, number] = [1, 1]) {
     const r = Math.min(round, Math.min(...s) / 2 - 0.001);
     const matrix = frame.clone().multiply(m);
     parts.push({
-      geo: new RoundedBoxGeometry(s[0], s[1], s[2], 2, r),
-      shell: outline ? new RoundedBoxGeometry(s[0] + 2 * t, s[1] + 2 * t, s[2] + 2 * t, 2, r + t) : null,
+      geo: wedge(new RoundedBoxGeometry(s[0], s[1], s[2], 2, r), taper),
+      shell: outline ? wedge(new RoundedBoxGeometry(s[0] + 2 * t, s[1] + 2 * t, s[2] + 2 * t, 2, r + t), taper) : null,
       matrix,
       color,
     });
     return matrix;
   }
-  const box = (s: V, p: V, color: number, rot: V = [0, 0, 0], round = 0.025) => piece(s, at(p, rot), color, round);
+  const box = (s: V, p: V, color: number, rot: V = [0, 0, 0], round = 0.025, taper: [number, number] = [1, 1]) =>
+    piece(s, at(p, rot), color, round, true, taper);
   /** A painted marking: a thin plate with no outline. */
   const paint = (s: V, p: V, color: number, rot: V = [0, 0, 0]) => piece(s, at(p, rot), color, 0.002, false);
 
@@ -133,34 +149,35 @@ export function zoe(t: number): Kind {
   merle(neck.m, neck.size, '-z', 3, 83, 0.08, 0.04);
   merle(neck.m, neck.size, '+z', 3, 89, 0.08, 0.04);
   seg([0.31, 0.45, 0], [0.37, 0.64, 0], 0.14, 0.25, WHITE, 0.05); // the big white ruff
-  for (const z of [1, -1]) paint([0.07, 0.09, PLATE], [0.34, 0.64, z * 0.11], COPPER, [0, 0, -25]); // copper down the jaw line
 
   // ------------------------------------------------------------ head
   // Built around the top of the neck, then turned toward the viewer and tipped up a little.
-  const head = at([0.36, 0.72, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.35, 1.35, 1.35));
+  // Dainty: a smaller, softer head that narrows toward a short slim muzzle, with big eyes.
+  const head = at([0.36, 0.72, 0], [0, -25, 8]).multiply(new THREE.Matrix4().makeScale(1.15, 1.15, 1.15));
   frame = head;
-  const SKULL: V = [0.2, 0.18, 0.2], FX = 0.03 + SKULL[0] / 2; // front face of the skull
-  const skull = box(SKULL, [0.03, 0.04, 0], HEAD, [0, 0, 0], 0.035);
-  merle(skull, SKULL, '+y', 3, 97, 0.07, 0.035);
+  const SKULL: V = [0.19, 0.17, 0.18], FX = 0.03 + SKULL[0] / 2, TAPER = 0.85; // FX: front face of the skull
+  box(SKULL, [0.03, 0.04, 0], HEAD, [0, 0, 0], 0.03, [0.92, TAPER]);
   // White blaze up the face and over the crown.
-  paint([PLATE, 0.15, 0.065], [FX + PLATE / 2, 0.035, 0], WHITE);
-  paint([0.11, PLATE, 0.05], [0.07, 0.13 + PLATE / 2, 0], WHITE);
-  // White muzzle and chin, black nose.
-  box([0.13, 0.1, 0.13], [0.18, -0.02, 0], WHITE, [0, 0, 0], 0.03);
-  box([0.1, 0.03, 0.1], [0.16, -0.08, 0], WHITE, [0, 0, 0], 0.012);
-  box([0.04, 0.04, 0.06], [0.25, 0.015, 0], NOSE, [0, 0, 0], 0.014);
+  paint([PLATE, 0.13, 0.05], [FX + PLATE / 2, 0.035, 0], WHITE);
+  paint([0.1, PLATE, 0.04], [0.07, 0.04 + (SKULL[1] / 2) * 0.96 + PLATE / 2, 0], WHITE, [0, 0, -1.5]);
+  // Short slim white muzzle in two steps, fine chin, small nose set into the tip.
+  box([0.115, 0.07, 0.088], [0.163, 0.0, 0], WHITE, [0, 0, 0], 0.026, [0.74, 0.7]);
+  box([0.08, 0.018, 0.055], [0.162, -0.036, 0], WHITE, [0, 0, 0], 0.008);
+  box([0.026, 0.024, 0.036], [0.222, 0.014, 0], NOSE, [0, 0, 0], 0.011);
+  const side = (x: number) => (SKULL[2] / 2) * (1 + (TAPER - 1) * ((x - 0.03 + SKULL[0] / 2) / SKULL[0]));
+  const lean = Math.atan(((1 - TAPER) * SKULL[2]) / 2 / SKULL[0]) * (180 / Math.PI);
   for (const z of [1, -1]) {
-    // Copper brows over brown eyes, copper cheeks down the sides of the face.
-    paint([PLATE, 0.022, 0.035], [FX + PLATE / 2, 0.1, z * 0.055], COPPER);
-    paint([PLATE, 0.04, 0.035], [FX + PLATE / 2, 0.06, z * 0.055], EYE);
-    paint([PLATE, 0.02, 0.018], [FX + PLATE * 1.5, 0.06, z * 0.055], NOSE);
-    paint([PLATE, 0.008, 0.008], [FX + PLATE * 2.5, 0.067, z * 0.05], WHITE);
-    paint([PLATE, 0.045, 0.06], [FX + PLATE / 2, -0.015, z * 0.068], COPPER);
-    paint([0.13, 0.075, PLATE], [0.06, -0.01, z * (SKULL[2] / 2 + PLATE / 2)], COPPER);
-    // Drop ears: dark flaps hinged at the top of the skull, hanging and flaring out, copper fringe.
-    frame = head.clone().multiply(at([0.035, 0.125, z * 0.09], [-z * 38, 0, -14]));
-    box([0.085, 0.1, 0.022], [0, -0.04, z * 0.012], HEAD, [0, 0, 0], 0.012);
-    paint([0.065, 0.025, PLATE], [0, -0.072, z * (0.012 - 0.011 - PLATE / 2)], COPPER);
+    // Copper brows over big brown eyes, copper under the eyes and low on the cheeks.
+    paint([PLATE, 0.016, 0.03], [FX + PLATE / 2, 0.098, z * 0.046], COPPER);
+    paint([PLATE, 0.048, 0.04], [FX + PLATE / 2, 0.058, z * 0.046], EYE);
+    paint([PLATE, 0.028, 0.024], [FX + PLATE * 1.5, 0.056, z * 0.046], NOSE);
+    paint([PLATE, 0.011, 0.011], [FX + PLATE * 2.5, 0.066, z * 0.04], WHITE);
+    paint([PLATE, 0.03, 0.022], [FX + PLATE / 2, 0.012, z * 0.054], COPPER);
+    paint([0.065, 0.036, PLATE], [0.085, -0.022, z * (side(0.08) + PLATE / 2)], COPPER, [0, z * lean, 0]);
+    // Drop ears: soft dark flaps set high, flaring out, with a copper fringe.
+    frame = head.clone().multiply(at([0.035, 0.115, z * 0.08], [-z * 38, 0, -14]));
+    box([0.072, 0.088, 0.018], [0, -0.035, z * 0.01], HEAD, [0, 0, 0], 0.02);
+    paint([0.055, 0.02, PLATE], [0, -0.064, z * (0.01 - 0.009 - PLATE / 2)], COPPER);
     frame = head;
   }
   frame = new THREE.Matrix4();

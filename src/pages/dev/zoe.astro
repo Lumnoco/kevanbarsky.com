@@ -50,16 +50,22 @@
           dog.add(s);
         }
       }
-      dog.position.y = -0.45;
-      scene.add(dog);
+      // Spin a pivot holding the dog, so close-ups can turn around her head.
+      const pivot = new THREE.Group();
+      pivot.add(dog);
+      scene.add(pivot);
 
       // Turn the dog, not the camera, so the light stays put like in the pile.
-      const views: [string, number, number][] = [
+      // [name, yaw, pitch, camera distance, look-at height]; ?view=face for head close-ups.
+      const views: [string, number, number, number?, number?][] = [
         ['three-quarter', -35, 10], ['side (near)', 0, 4], ['front', -90, 6], ['side (far) / tail', 180, 4],
+      ];
+      const faces: [string, number, number, number?, number?][] = [
+        ['face 3/4', -40, 6, 1.0, 1], ['face side', 0, 4, 1.0, 1], ['face front', -65, 4, 1.0, 1], ['face up', -50, 25, 1.0, 1],
       ];
       const params = new URLSearchParams(location.search);
       const only = params.get('view');
-      const list = only ? views.filter(([n]) => n.startsWith(only)) : views;
+      const list = only === 'face' ? faces : only ? views.filter(([n]) => n.startsWith(only)) : views;
       const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 
       function draw() {
@@ -67,15 +73,16 @@
         renderer.setSize(W, H, false);
         const cols = list.length > 1 ? 2 : 1, rows = Math.ceil(list.length / cols);
         const w = W / cols, h = H / rows;
-        list.forEach(([, yaw, pitch], i) => {
+        list.forEach(([, yaw, pitch, dist = 3.1, face = 0], i) => {
           const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
           renderer.setViewport(x, y, w, h);
           renderer.setScissor(x, y, w, h);
           renderer.setClearColor(0x16161c);
           renderer.clear();
-          dog.rotation.set(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0);
+          dog.position.set(face ? -0.47 : 0, face ? -0.8 : -0.45, 0);
+          pivot.rotation.set(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0);
           cam.aspect = w / h;
-          cam.position.set(0, 0, 3.1);
+          cam.position.set(0, 0, dist);
           cam.lookAt(0, 0, 0);
           cam.updateProjectionMatrix();
           renderer.render(scene, cam);
