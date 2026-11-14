@@ -3,6 +3,7 @@
 // New_Job_Learning repo. Don't add claims that aren't in those files.
 import Base from '../layouts/Base.astro';
 import ChapterTag from '../components/ChapterTag.astro';
+import CopyEmail from '../components/CopyEmail.astro';
 import { contactLinks } from '../data/site';
 import { chapters, type ChapterKey } from '../data/chapters';
 
@@ -92,8 +93,9 @@ const education = [
         <p class="lede">Product Manager · 3D, imaging, and developer tools · Named inventor on 17 US patents</p>
         <p class="contact">
           Seattle, WA
-          {contactLinks.map((l) => <> · <a href={l.href} rel="me">{l.label}</a></>)}
+          {contactLinks.map((l) => <> · <a href={l.href} rel="me">{l.label}</a>{l.href.startsWith('mailto:') && <> <CopyEmail address={l.label} /></>}</>)}
         </p>
+        <p class="pdf"><a class="btn primary" href="/Kevan-Barsky-Resume.pdf" download="Kevan-Barsky-Resume.pdf">Download PDF</a></p>
       </header>
 
       <section class="card">
@@ -149,6 +151,7 @@ const education = [
   .head { margin-bottom: 28px; }
   .head .lede { max-width: none; margin-bottom: 0.4em; }
   .contact { color: var(--ink-3); }
+  .pdf { margin: 16px 0 0; }
   .summary { font-size: 1.08rem; }
   .skills { display: grid; grid-template-columns: 170px 1fr; gap: 8px 20px; margin: 18px 0 0; }
   .skills dt { font-weight: 600; }
@@ -172,6 +175,7 @@ const education = [
   .nums { white-space: nowrap; font-variant-numeric: tabular-nums; }
   #patents { scroll-margin-top: 96px; }
   @media print {
+    .pdf { display: none; }
     section { margin-bottom: 24px; }
     .table-wrap { background: none; }
   }

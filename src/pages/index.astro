@@ -24,8 +24,8 @@ const floraChapters = [
     <section class="chapter intro" data-chapter>
       <div class="wrap">
         <div class="copy">
-          <span class="eyebrow">Product management · Prototyping · Caffeinated bike shenanigans</span>
           <h1>Kevan Barsky</h1>
+          <span class="eyebrow">Product management · Prototyping · Caffeinated bike shenanigans</span>
           <p class="lede">I turn technology into products people use.</p>
           <div class="ctas">
             <a class="btn primary" href="/resume/">Resume</a>
@@ -44,29 +44,30 @@ const floraChapters = [
           ))}
         </div>
         <div class="wrap flora-grid">
-          <ol class="flora-list">
+          <div class="flora-list" role="tablist" aria-label="Chapters" aria-orientation="vertical">
             {floraChapters.map((c, i) => (
-              <li><button type="button" data-i={i} style={`--c-ink:${c.ink}`}>{c.word}</button></li>
+              <button type="button" role="tab" id={`tab-${i}`} aria-controls={`panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-i={i} style={`--c-ink:${c.ink}`}>{c.word}</button>
             ))}
-          </ol>
+          </div>
           <div class="flora-panels">
             {floraChapters.map((c, i) => (
-              <figure class="fp" data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
+              <figure class="fp" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
                 <div class={`diorama d-${c.diorama}`}>
-                  {c.diorama === 'kanban' && <canvas class="d-canvas" aria-label="A kanban board of index cards and sticky notes, with markers in a tray, at the centre of a desk among a terminal, test clipboard, docs, demo monitor, phone and VR headset. Tap to knock things loose; they tidy themselves back up." />}
+                  {c.diorama === 'kanban' && <canvas class="d-canvas" role="img" aria-label="A kanban board of index cards and sticky notes, with markers in a tray, at the centre of a desk among a terminal, test clipboard, docs, demo monitor, phone and VR headset. Tap to knock things loose; they tidy themselves back up." />}
                   {c.diorama === 'kanban' && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
                     </svg>
                   )}
-                  {c.diorama === 'film' && <canvas class="d-canvas" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a camera drone, a medium-format still camera, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
-                  {c.diorama === 'projects' && <canvas class="d-canvas" aria-label="Personal projects knolled on kraft pattern paper: a studio monitor speaker, a zip pouch, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears. Tap to knock things loose; they tidy themselves back up." />}
+                  {c.diorama === 'film' && <canvas class="d-canvas" role="img" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a camera drone, a medium-format still camera, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
+                  {c.diorama === 'projects' && <canvas class="d-canvas" role="img" aria-label="Personal projects knolled on kraft pattern paper: a studio monitor speaker, a zip pouch, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears. Tap to knock things loose; they tidy themselves back up." />}
                   {(c.diorama === 'projects' || c.diorama === 'film') && (
                     <svg viewBox="0 0 300 180" aria-hidden="true">
                       {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
                     </svg>
                   )}
                 </div>
+                <h2 class="sr-only">{c.word}</h2>
                 <figcaption>
                   <p>{c.caption}</p>
                   <a class="btn" href={c.cta.href}>{c.cta.label}</a>
@@ -182,7 +183,7 @@ const floraChapters = [
     background: linear-gradient(90deg, rgb(14 14 17 / 0.82) 0%, rgb(14 14 17 / 0.6) 30%, rgb(14 14 17 / 0) 62%);
   }
   .story[data-scene='pile'] .intro h1 {
-    order: -1; margin-bottom: 0.15em; font-weight: 800; letter-spacing: -0.035em;
+    margin-bottom: 0.15em; font-weight: 800; letter-spacing: -0.035em;
     text-shadow: 0 2px 18px rgb(0 0 0 / 0.75), 0 1px 3px rgb(0 0 0 / 0.6);
   }
   .story[data-scene='pile'] .intro .eyebrow { margin-bottom: 1.4rem; }
@@ -235,15 +236,16 @@ const floraChapters = [
        words still end level with the caption. */
     .flora-grid { align-items: stretch; height: min(100%, calc(52vw + 22rem)); padding-top: clamp(104px, 14vh, 140px); padding-bottom: clamp(36px, 7vh, 72px); }
     .flora-list { display: flex; flex-direction: column; justify-content: space-between; }
-    .flora-list li + li { margin-top: 0; }
+    .flora-list button[role='tab'] { align-self: flex-start; }
+    .flora-list button + button { margin-top: 0; }
     .flora-panels { min-height: 0; }
     .fp { display: flex; flex-direction: column; min-height: 0; }
     /* max-height: never taller than about its own width (tall screens like an upright iPad). */
     .fp .diorama { flex: 1 1 auto; aspect-ratio: auto; max-height: 52vw; min-height: 0; }
     .fp figcaption { flex: none; }
   }
-  .flora-list { list-style: none; margin: 0; padding: 0; }
-  .flora-list li + li { margin-top: clamp(16px, 8vh, 96px); }
+  .flora-list { margin: 0; padding: 0; }
+  .flora-list button + button { margin-top: clamp(16px, 8vh, 96px); }
   .flora-list button {
     all: unset; cursor: pointer; display: block;
     font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance;
@@ -253,6 +255,7 @@ const floraChapters = [
   .flora-list button.on { opacity: 1; color: var(--c-ink); }
   .flora-list button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
   .flora-panels { display: grid; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .fp { grid-area: 1 / 1; margin: 0; opacity: 0; transform: translateY(14px); transition: opacity 0.45s ease, transform 0.45s ease; pointer-events: none; visibility: hidden; }
   .fp.on { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
   .diorama {
@@ -286,7 +289,7 @@ const floraChapters = [
     /* Phones: the words sit in a short stack above the panel. */
     .flora-grid { grid-template-columns: 1fr; gap: 20px; padding: 72px 20px 0; }
     .flora-list button { font-size: 1.9rem; }
-    .flora-list li + li { margin-top: 12px; }
+    .flora-list button + button { margin-top: 12px; }
     /* Viewport runs edge to edge on phones. */
     .diorama { margin-inline: -20px; aspect-ratio: 5 / 3.6; max-height: none; border-radius: 0; border-inline: 0; }
     .diorama svg { width: 86%; }
@@ -296,7 +299,7 @@ const floraChapters = [
   }
   @media (max-width: 760px) and (max-height: 720px) {
     .flora-list button { font-size: 1.5rem; }
-    .flora-list li + li { margin-top: 6px; }
+    .flora-list button + button { margin-top: 6px; }
     .diorama { aspect-ratio: 5 / 3; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -319,7 +322,7 @@ const floraChapters = [
      reads over the drawings without hiding them. */
   :global(html[data-mode='min']) .story .intro .copy { display: flex; flex-direction: column; align-items: flex-start; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
   :global(html[data-mode='min']) .story .intro h1 {
-    order: -1; margin-bottom: 0.15em;
+    margin-bottom: 0.15em;
     color: var(--name); font-weight: 800; letter-spacing: -0.035em;
     text-shadow: 0 2px 10px color-mix(in srgb, var(--bg) 85%, transparent), 0 3px 6px rgb(0 0 0 / 0.18);
   }
@@ -450,7 +453,7 @@ const floraChapters = [
       active = i;
       onChapter.forEach((f) => f(i));
       [words, panels, bgs].forEach((list) => list.forEach((el, k) => el.classList.toggle('on', k === i)));
-      words.forEach((w, k) => w.setAttribute('aria-current', String(k === i)));
+      words.forEach((w, k) => { w.setAttribute('aria-selected', String(k === i)); w.tabIndex = k === i ? 0 : -1; });
     };
     // Progress through the tall track picks the chapter; each chapter gets an equal slice.
     const range = () => flora.offsetHeight - innerHeight;
@@ -461,10 +464,25 @@ const floraChapters = [
     addEventListener('scroll', update, { passive: true });
     addEventListener('resize', update);
     update();
-    words.forEach((w, i) => w.addEventListener('click', () => {
+    const go = (i: number) => {
       const top = flora.getBoundingClientRect().top + scrollY + ((i + 0.5) / n) * range();
       scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }));
+    };
+    words.forEach((w, i) => w.addEventListener('click', () => go(i)));
+    // Tab list keys: arrows move to the neighbouring chapter (wrapping), Home/End jump to the ends.
+    // Focus follows, and the page scrolls there, the same as a click.
+    flora.querySelector('.flora-list')!.addEventListener('keydown', (e) => {
+      const ke = e as KeyboardEvent;
+      const from = words.indexOf(document.activeElement as HTMLButtonElement);
+      if (from < 0) return;
+      const to = ke.key === 'ArrowDown' || ke.key === 'ArrowRight' ? (from + 1) % n
+        : ke.key === 'ArrowUp' || ke.key === 'ArrowLeft' ? (from + n - 1) % n
+        : ke.key === 'Home' ? 0 : ke.key === 'End' ? n - 1 : -1;
+      if (to < 0) return;
+      ke.preventDefault();
+      words[to].focus();
+      go(to);
+    });
     // Live 3D dioramas in place of the placeholder drawings. Each animates only while its chapter is the active one.
     const live = (sel: string, load: () => Promise<(c: HTMLCanvasElement, o: { reducedMotion: boolean }) => Promise<{ setActive(on: boolean): void }>>) => {
       const cv = flora.querySelector<HTMLCanvasElement>(sel);

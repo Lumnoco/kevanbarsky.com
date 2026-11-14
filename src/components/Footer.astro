@@ -1,5 +1,6 @@
 ---
 import { contactLinks, site } from '../data/site';
+import CopyEmail from './CopyEmail.astro';
 import { getNav } from '../data/posts';
 const nav = await getNav();
 ---
@@ -11,7 +12,7 @@ const nav = await getNav();
     </div>
     <ul>
       {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
-      {contactLinks.map((link) => <li><a href={link.href} rel="me">{link.label}</a></li>)}
+      {contactLinks.map((link) => <li><a href={link.href} rel="me">{link.label}</a>{link.href.startsWith('mailto:') && <> <CopyEmail address={link.label} /></>}</li>)}
     </ul>
   </div>
 </footer>

@@ -12,6 +12,8 @@ export const site = {
 // so either can be retired on its own if it attracts spam.
 export const contactLinks: { label: string; href: string }[] = [
   { label: 'contact@kevanbarsky.com', href: 'mailto:contact@kevanbarsky.com' },
+  // Label is the address itself so it still reads on the printed resume and PDF.
+  { label: 'linkedin.com/in/kevanbarsky', href: 'https://www.linkedin.com/in/kevanbarsky/' },
 ];
 
 export const nav = [

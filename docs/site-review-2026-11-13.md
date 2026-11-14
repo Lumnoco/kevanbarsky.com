@@ -84,9 +84,15 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     forward, and a LinkedIn link to check. Print styles already exist, so a "Download PDF"
     (generated at build time, or print-to-PDF) is cheap. Adding LinkedIn to `contactLinks` is
     your call.
+    **Done (KEV-429), PDF:** `/resume/` has a "Download PDF" button for
+    `public/Kevan-Barsky-Resume.pdf`, made from the page's print styles by headless Chrome
+    (`npm run build && npm run pdf`, then commit the PDF). Committed rather than built in CI, so
+    Cloudflare needs no browser; regenerate it whenever the resume changes. **LinkedIn: added** (footer, phone menu, resume and PDF).
 11. **P2 · Contact is only a `mailto:` link.** On a desktop with no mail app set up, clicking
     does nothing visible. Add a "copy address" fallback (click copies it and shows "Copied"), or
     show the address in the menu as the footer does.
+    **Done (KEV-429):** `CopyEmail.astro` adds a Copy button beside every mailto link (header icon,
+    phone menu, resume, footer): copies, shows "Copied", announced via `aria-live`.
 12. **P2 · The Projects page is a wall of text.** 11 long paragraphs with no images (on purpose,
     until image rights are confirmed). Ways to make it skimmable without images: one bold
     outcome line per card ("Used by BD in most first calls", "~40 Playwright tests"), small tag
@@ -100,19 +106,19 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
 
 ## Accessibility
 
-15. **P2 · Hidden chapter panels are unreachable without scrolling.** Inactive panels are
+15. **FIXED (KEV-428) · P2 · Hidden chapter panels are unreachable without scrolling.** Inactive panels are
     `visibility: hidden`, so screen readers and keyboard users only get the active chapter's
     text and CTA. Clicking a chapter word scrolls the page there, which works but is awkward.
     Leave all three captions in the accessibility tree (hide them visually only), or make the
     words a proper tab list (`role="tablist"`, arrow keys).
-16. **P2 · `aria-current="false"` on the chapter buttons.** Remove the attribute instead of
+16. **FIXED (KEV-428) · P2 · `aria-current="false"` on the chapter buttons.** Remove the attribute instead of
     setting it to "false". For tab-like buttons, `aria-pressed` or `aria-selected` fits better.
-17. **P2 · The diorama canvases have `aria-label` but no role.** A label on a plain `<canvas>` is
+17. **FIXED (KEV-428) · P2 · The diorama canvases have `aria-label` but no role.** A label on a plain `<canvas>` is
     often ignored. Add `role="img"`. The hero canvases are correctly `aria-hidden`.
-18. **P3 · Visual order and reading order differ in the hero.** The eyebrow comes first in the
+18. **FIXED (KEV-428) · P3 · Visual order and reading order differ in the hero.** The eyebrow comes first in the
     HTML but CSS `order: -1` shows the name first. Screen readers read the eyebrow before the
     `h1`. Put the HTML in the visual order and remove the `order` rule.
-19. **P3 · The home page has only an `h1`; the chapters have no headings.** The three chapter
+19. **FIXED (KEV-428) · P3 · The home page has only an `h1`; the chapters have no headings.** The three chapter
     names are buttons. Add a visually hidden `h2` for each chapter's caption so headings
     navigation works.
 

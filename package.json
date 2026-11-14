@@ -7,6 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "sync:bag-designer": "node scripts/sync-bag-designer.mjs",
+    "pdf": "node scripts/make-resume-pdf.mjs",
     "check": "astro check"
   },
   "dependencies": {
