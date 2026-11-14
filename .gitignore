@@ -9,3 +9,7 @@ dist/
 reference/
 blender/renders/
 blender/master/
+
+# Local tooling
+__pycache__/
+.claude/
