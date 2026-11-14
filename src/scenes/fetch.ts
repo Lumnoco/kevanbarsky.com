@@ -23,6 +23,8 @@ export interface FetchOptions {
   onPet?(x: number, y: number): void;
   /** She brought the résumé back after you threw it: level 1, 2, 3, then 4 (she's had enough). */
   onSpice?(level: number): void;
+  /** Her nose hits the screen in the finale. */
+  onBoop?(): void;
   /** She ran right up to the camera with the résumé: time to open it. */
   onFourthWall?(): void;
   /** The résumé on the ground was clicked. */
@@ -165,6 +167,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   // ---- Zoë
   const rig = createZoeRig(fill, ink);
   rig.root.scale.setScalar(DOG);
+  rig.root.rotation.order = 'YZX'; // turn, then pitch the nose up (the finale close-up)
   scene.add(rig.root);
   const dogBlob = blob(1.15 * DOG, 0.5 * DOG);
   const zo = {
@@ -191,6 +194,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     look: 0, // head turn set by an action (the nose flick)
     dipNow: 0, // head-down set by an action
     handing: false, // the résumé hand-over: its own head moves
+    finale: false, // the fourth résumé throw
+    pitch: 0, // nose up, for the close-up
+    booped: false,
   };
   const JUMP = 0.42;
   // An invisible box around her body: tap or stroke it to pet her.
@@ -447,6 +453,13 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     tween(item.mesh, item.slot.clone(), new THREE.Quaternion(), dur, () => (item.mode = 'tray'));
   }
 
+  /** The résumé hangs from her mouth facing you, heading up, like a sign. */
+  function hangSign() {
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3(0, 0, -1), v3(1, 0, 0), v3(0, -1, 0)));
+    tween(paper.group, v3(0.06, -0.3 / DOG, 0), q, 0.01);
+    paper.group.scale.setScalar(0.8 / DOG);
+  }
+
   /** A hard nose shove: the object tumbles off into the yard and stays where it lands. */
   function shove(item: Item) {
     if (item.mode === 'flying' || item.mode === 'carried') return;
@@ -617,13 +630,16 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           const resume = !!paperItem && zo.carrying === paperItem;
           // Third fetch: she has an idea, and runs off screen with it.
           const payoff = !still && fetches + 1 === PAYOFF && !paperItem;
-          if (payoff) {
+          // Fourth résumé throw: the finale. She runs off with it, then pops up in your face.
+          zo.finale = resume && spice >= 4;
+          if (payoff || (zo.finale && !still)) {
             const side = zo.pos.x >= 0 ? 1 : -1;
             zo.offTo.set(side * (yard.halfW + 4), 0, -2.5);
           }
           zo.laps = 2;
-          zo.state = payoff ? 'runOff' : resume && spice >= 4 ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
-          if (zo.state === 'charge') o.onSpice?.(spice);
+          zo.state = payoff || (zo.finale && !still) ? 'runOff' : zo.finale ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
+          if (zo.finale) o.onSpice?.(spice);
+          if (zo.finale && still) hangSign();
           zo.t = 0;
           zo.lap = 0;
         }
@@ -633,7 +649,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         // Out of the yard past the edge of the screen...
         const dist = steer(dt, zo.offTo, RUN, 0);
         const ndc = zo.pos.clone().project(camera);
-        if (Math.abs(ndc.x) > 1.25 || dist < 0.3) {
+        if ((Math.abs(ndc.x) > 1.25 || dist < 0.3) && zo.finale) {
+          zo.state = 'charge';
+          zo.t = 0;
+          hangSign();
+        } else if (Math.abs(ndc.x) > 1.25 || dist < 0.3) {
           // ...where she swaps it for the résumé. The object drops back into the tray.
           const it = zo.carrying!;
           zo.carrying = null;
@@ -761,10 +781,18 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         break;
       }
       case 'charge': {
-        // Enough. Straight at you, résumé first, until she fills the screen.
-        if (!still) steer(dt, v3(camera.position.x, 0, camera.position.z), RUN * 1.1, 0);
-        const close = mouthWorld().distanceTo(camera.position) < 1.3;
-        if (!zo.charged && (close || zo.t > (still ? 1.6 : 5))) {
+        // The finale: her head rises into the picture from the bottom, résumé in mouth, filling
+        // the screen; she lunges and boops the glass; then the résumé page opens.
+        const t = zo.t;
+        zo.speed = 0;
+        const rise = still ? 1 : 1 - Math.pow(1 - Math.min(1, t / 0.75), 3);
+        const lunge = still ? 0 : t < 1.3 ? 0 : t < 1.45 ? (t - 1.3) / 0.15 : t < 1.8 ? 1 - (t - 1.45) / 0.35 : 0;
+        closeUp(rise, lunge);
+        if (t > (still ? 0.5 : 1.45) && !zo.booped) {
+          zo.booped = true;
+          o.onBoop?.();
+        }
+        if (t > (still ? 1.8 : 2.4) && !zo.charged) {
           zo.charged = true;
           o.onFourthWall?.();
         }
@@ -779,6 +807,21 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         break;
       }
     }
+  }
+
+  /** Places her so her face fills the picture, looking straight into the camera. */
+  function closeUp(rise: number, lunge: number) {
+    const C = camera.position;
+    const aim = v3(0, -0.2, 0.5).unproject(camera).sub(C).normalize(); // just below the middle
+    // Her mouth this far away fits her head above and the résumé hanging below.
+    const D = 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const at = C.clone().addScaledVector(aim, D - lunge * (D - 0.4));
+    zo.heading = yawOf(-aim.x, -aim.z);
+    zo.pitch = Math.atan2(-aim.y, Math.hypot(aim.x, aim.z)); // nose up toward the camera
+    // Where her mouth sits relative to her paws in the current pose.
+    const off = mouthWorld().sub(rig.root.position);
+    const up = v3(0, 1, 0).applyQuaternion(camera.quaternion);
+    zo.pos.copy(at).sub(off).addScaledVector(up, -(1 - rise) * 1.3);
   }
 
   /** The point just above her head, in canvas CSS pixels. */
@@ -844,11 +887,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       zo.jump = Math.max(0, zo.jump - dt);
       rig.root.position.y = 0.22 * Math.sin(Math.PI * (1 - zo.jump / JUMP));
     }
-    rig.root.rotation.y = zo.heading;
+    rig.root.rotation.set(0, zo.heading, zo.state === 'charge' ? zo.pitch : 0);
     const dipping = !zo.caught && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.45));
+    // Waiting for a throw, her head follows you (or what you're holding); otherwise straight ahead.
     let look = zo.look;
-    if ((zo.state === 'home' || zo.state === 'waitOut') && drag) {
-      const d = drag.item.mesh.position;
+    if (zo.state === 'home' || zo.state === 'waitOut' || zo.state === 'pet') {
+      const d = drag ? drag.item.mesh.position : camera.position;
       look = wrap(yawOf(d.x - zo.pos.x, d.z - zo.pos.z) - zo.heading);
     }
     const wag =
@@ -867,6 +911,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       pet: zo.state === 'pet' ? 1 : 0,
       still,
     });
+    dogBlob.visible = zo.state !== 'charge';
     dogBlob.position.set(zo.pos.x, 0.004, zo.pos.z);
     dogBlob.rotation.z = zo.heading;
     if (o.onAnchor) {

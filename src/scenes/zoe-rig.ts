@@ -14,6 +14,8 @@ export const LEGS: Leg[] = ['frontL', 'frontR', 'hindL', 'hindR'];
 /** Heights of the two lower joints on each leg: front elbow and wrist, hind knee and hock. */
 const JOINT_Y = { front: [0.25, 0.09], hind: [0.27, 0.14] } as const;
 const LEG_BLEND = 0.035; // half-width of the bend zone at each leg joint
+/** zoe.ts turns her head 25° toward the viewer for the review page; this faces it forward. */
+const HEAD_STRAIGHT = (25 * Math.PI) / 180;
 const TAIL_BLEND = 0.09; // the same along the tail, as a fraction of its length
 
 export interface ZoeRig {
@@ -282,7 +284,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
 
     // Head: counter the bob, look around, up when carrying or bowing, down to pick up.
     const nod = s.still ? 0 : gait * ((1 - run) * -0.06 * Math.sin(phase * 2) - run * 0.08 * Math.sin(phase - 0.4)) + (1 - gait) * 0.025 * Math.sin(time * 1.7);
-    head.rotation.set(petS * (0.32 + 0.06 * Math.sin(time * 2.2)), THREE.MathUtils.clamp(s.look, -0.7, 0.7) + petS * 0.25,
+    head.rotation.set(petS * (0.32 + 0.06 * Math.sin(time * 2.2)), HEAD_STRAIGHT + THREE.MathUtils.clamp(s.look, -0.7, 0.7) + petS * 0.25,
       nod + (s.carry ? 0.22 : 0) + bowS * 0.45 - dipS * 0.75 + petS * 0.18);
 
     // Tail: a wave travelling from root to tip, the tip whipping widest. Happier = higher,

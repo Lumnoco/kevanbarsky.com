@@ -44,7 +44,13 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
   .bubble[hidden] { display: none; }
   .bubble { transition: opacity 0.25s; }
   .bubble.away { opacity: 0; pointer-events: none; }
+  .yard.finale .hud { opacity: 0; transition: opacity 0.3s; }
   .yard.leaving canvas { transition: opacity 0.35s; opacity: 0; }
+  /* The finale's boop: a word on the glass (and a bump, with motion). */
+  .yard :global(.boop) { position: absolute; left: 50%; top: 50%; z-index: 5; transform: translate(-50%, -50%) rotate(-8deg);
+    font-weight: 800; font-size: clamp(2.5rem, 9vw, 5rem); color: var(--ink); text-shadow: 0 3px 0 #1b1b24; pointer-events: none;
+    animation: boop-in 0.25s ease-out both; }
+  @keyframes boop-in { from { opacity: 0; } }
   /* Hearts while she's petted (added by the script, so :global). */
   .yard :global(.heart) { position: absolute; z-index: 4; margin: -12px 0 0 -9px; color: #f26b5b; font-size: 22px; pointer-events: none;
     text-shadow: 0 1px 0 #1b1b24; animation: heart-fade 1.4s ease-out forwards; }
@@ -60,6 +66,10 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
   .min-card h1 { margin: 12px 0 6px; }
   @media (prefers-reduced-motion: no-preference) {
     .yard :global(.heart) { animation-name: heart-float; }
+    .yard.booped canvas { animation: bump 0.35s ease-out; }
+    @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.04) translateY(-6px); } 60% { transform: scale(0.99) translateX(4px); } 100% { transform: none; } }
+    .yard :global(.boop) { animation: boop-pop 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+    @keyframes boop-pop { from { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(0.3); } }
     @keyframes heart-float { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; transform: translateY(-10px) scale(1.1); } 100% { opacity: 0; transform: translateY(-70px) scale(0.9); } }
     .bubble:not([hidden]) { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
     @keyframes pop { from { opacity: 0; scale: 0.6; } }
@@ -136,8 +146,18 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
       },
       onSpice(level) {
         say.textContent = SPICE[Math.min(level, SPICE.length) - 1];
+        if (level >= SPICE.length) yard.classList.add('finale');
+      },
+      onBoop() {
+        const boop = document.createElement('span');
+        boop.className = 'boop';
+        boop.textContent = 'boop!';
+        boop.setAttribute('aria-hidden', 'true');
+        yard.append(boop);
+        yard.classList.add('booped');
       },
       onFourthWall() {
+        if (import.meta.env.DEV && new URLSearchParams(location.search).has('stay')) return; // dev: look at the finale
         yard.classList.add('leaving');
         setTimeout(() => (location.href = '/resume/'), reducedMotion ? 0 : 350);
       },
