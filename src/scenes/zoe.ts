@@ -89,6 +89,14 @@ export function zoe(t: number): Kind {
     return piece([w, A.distanceTo(B), d], m, color, round);
   }
 
+  /** Like seg, but wide at a and narrowing toward b (w and d scaled by taper at b), to blend into the body. */
+  function flare(a: V, b: V, w: number, d: number, color: number, round: number, taper: [number, number]) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), B.clone().sub(A).normalize());
+    const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
+    return piece([A.distanceTo(B), w, d], m, color, round, true, taper);
+  }
+
   /**
    * A fur tuft: a soft rounded lump of fur growing from p, barely narrowing (pointed tufts read
    * as spines). a is its direction in the side view (degrees, 0 = toward the nose, -90 = down),
@@ -173,10 +181,10 @@ export function zoe(t: number): Kind {
   merle(plume, '-z', 2, 67, 0.08, 0.06);
 
   // Neck and a trim white ruff.
-  const neck = seg([0.22, 0.54, 0], [0.31, 0.68, 0], 0.2, 0.22, SILVER, 0.07);
-  merle(neck, '-z', 2, 83, 0.07, 0.07);
-  merle(neck, '+z', 2, 89, 0.07, 0.07);
-  seg([0.3, 0.45, 0], [0.36, 0.64, 0], 0.13, 0.25, WHITE, 0.06);
+  // Neck rises out of the shoulders: wide at its base inside the body, narrowing to the head,
+  // so the back line flows up into it. The ruff tapers into the chest the same way.
+  flare([0.12, 0.5, 0], [0.32, 0.7, 0], 0.3, 0.27, SILVER, 0.08, [0.62, 0.78]);
+  flare([0.24, 0.4, 0], [0.37, 0.64, 0], 0.2, 0.26, WHITE, 0.07, [0.65, 0.8]);
 
   // ------------------------------------------------------------ legs (full height, shorter)
   frame = new THREE.Matrix4();
