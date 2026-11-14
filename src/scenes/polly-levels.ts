@@ -6,7 +6,7 @@ import type { ToyKind } from './polly-sprites';
 
 export const W = 320, H = 180, GROUND = 150;
 export type Draw = CanvasRenderingContext2D;
-export type ObKind = 'bottle' | 'puddle' | 'basket' | 'tub' | 'towel' | 'clippers' | 'umbrella' | 'file';
+export type ObKind = 'bottle' | 'puddle' | 'basket' | 'tub' | 'towel' | 'clippers' | 'umbrella' | 'file' | 'brush' | 'comb' | 'drift' | 'wave';
 
 export interface ObSpec { kind: ObKind; x: number }
 export interface ToySpec { kind: ToyKind; x: number; y: number }
@@ -21,8 +21,12 @@ export interface Level {
   length: number;         // room strip width
   obstacles: ObSpec[];
   toys: ToySpec[];
-  /** How she gets away: through the dog door (then shakes dry in the yard) or under a blanket. */
-  exit: 'door' | 'blanket';
+  /** How she gets away: through the dog door (then shakes dry in the yard), under a blanket, or to Zoë (the finale). */
+  exit: 'door' | 'blanket' | 'zoe';
+  /** She wears her orange jacket (the beach). */
+  jacket?: boolean;
+  /** Sky drawn behind the far layer (the beach has no sky in its renders); `k` = 0..1 progress. */
+  sky?(g: Draw, s: number, t: number, k: number): void;
   /** Screen x where Polly leaves, once the scroll has stopped at length - W. */
   exitX: number;
   /** Parallax of the far layer (the yard through the windows, the sky over the city). */
@@ -130,6 +134,22 @@ export function buildObstacles(): Record<ObKind | 'heap', ObArt> {
     rect(g, 0, 0, 18, 5, '#d98fa0'); rect(g, 0, 4, 18, 1, '#b86c80');
     for (let x = (k ? 1 : 3); x < 18; x += 4) { rect(g, x, 1, 1, 1, '#f4d0d8'); rect(g, x + 2, 3, 1, 1, '#9a5466'); }
   });
+  const brush = (k: number) => outlined(16, 7, (g) => {
+    // a hairbrush swooping like a gull: wooden back, pale bristles, wings of bristle tufts
+    rect(g, 0, 2, 7, 2, '#8a5a36'); rect(g, 6, 1, 10, 4, '#a8743f'); rect(g, 7, 1, 8, 1, '#c99a5e');
+    for (let x = 7; x < 15; x += 2) rect(g, x, 5, 1, 2, '#e8dfcf');
+    if (k) { rect(g, 9, 0, 4, 1, '#e8dfcf'); } else { rect(g, 9, 6, 4, 1, '#e8dfcf'); }
+  });
+  const comb = outlined(16, 5, (g) => {
+    rect(g, 0, 0, 16, 2, '#5b7fa8');
+    for (let x = 0; x < 16; x += 2) rect(g, x, 2, 1, 3, '#5b7fa8');
+    rect(g, 1, 0, 14, 1, '#8fb0cf');
+  });
+  const drift = outlined(32, 10, (g) => {
+    rect(g, 0, 1, 32, 9, '#a89880'); rect(g, 0, 1, 32, 2, '#c4b49a'); rect(g, 0, 8, 32, 2, '#8a7a62');
+    for (let x = 3; x < 28; x += 7) rect(g, x, 4 + (x % 3), 5, 1, '#8a7a62');
+    rect(g, 28, 1, 4, 9, '#d4c4a8'); rect(g, 29, 4, 2, 3, '#a89880'); rect(g, 8, 0, 2, 1, '#a89880');
+  });
   const heap = outlined(18, 7, (g) => {
     rect(g, 2, 2, 14, 5, '#d2612a'); rect(g, 0, 4, 18, 3, '#d2612a'); rect(g, 5, 0, 7, 3, '#d2612a');
     rect(g, 0, 6, 18, 1, '#a8461c'); rect(g, 6, 1, 4, 1, '#f2b07a'); rect(g, 3, 4, 5, 1, '#a8461c');
@@ -144,6 +164,10 @@ export function buildObstacles(): Record<ObKind | 'heap', ObArt> {
     clippers: { w: 24, h: 14, frames: [clippers(true), clippers(false)] },
     umbrella: { w: 30, h: 30, frames: [umbrella(false), umbrella(true)] },
     file: { w: 20, h: 7, frames: [file(0), file(1)] },
+    brush: { w: 18, h: 9, frames: [brush(0), brush(1)] },
+    comb: { w: 18, h: 7, frames: [comb] },
+    drift: { w: 34, h: 12, frames: [drift] },
+    wave: { w: 46, h: 5, frames: [], ground: true },
   };
 }
 
@@ -344,4 +368,104 @@ export const LEVEL2: Level = {
 };
 const hashN = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-export const LEVELS: Level[] = [LEVEL1, LEVEL2];
+// ---------------- level 3: brushing (a Puget Sound beach), then the finale ----------------
+// Stretches (640 px each): the path down 0, driftwood 640, tide line 1280, open sand 1920,
+// more driftwood 2560, Zoë's stretch 3200. Foreground props pass at 300, 900, 1500, 2150, 2700, 3150.
+// Brushes hang in the air like gulls: the move there is not to jump. Combs roll toward her, so
+// each comb sits well after the brush before it.
+const mix = (a: string, b: string, k: number) => {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`;
+};
+export const LEVEL3: Level = {
+  n: 3, title: 'Brushing', place: 'a Puget Sound beach', strip: 'beach', length: 3840, jacket: true,
+  obstacles: ([
+    // the path down
+    ['drift', 380], ['comb', 520],
+    // driftwood logs
+    ['brush', 700], ['drift', 830], ['brush', 980], ['drift', 1110], ['comb', 1260],
+    // the tide line: waves wash up across the sand
+    ['wave', 1360], ['wave', 1460], ['brush', 1580], ['wave', 1690], ['comb', 1790],
+    // open sand
+    ['brush', 1900], ['drift', 2020], ['brush', 2130], ['wave', 2250], ['comb', 2360], ['brush', 2480],
+    // more driftwood
+    ['drift', 2620], ['brush', 2750], ['drift', 2880], ['wave', 2990], ['brush', 3110], ['comb', 3270],
+    // Zoë's stretch
+    ['wave', 3360], ['drift', 3450],
+  ] as [ObKind, number][]).map(([kind, x]) => ({ kind, x })),
+  toys: [
+    { kind: 'bone', x: 600, y: 110 },
+    { kind: 'cheese', x: 1290, y: 116 },
+    { kind: 'eagle', x: 1830, y: 104 },
+    { kind: 'dragon', x: 2560, y: 110 },
+    { kind: 'mug', x: 3260, y: 114 },
+  ],
+  exit: 'zoe', exitX: 150, farSpeed: 0.15,
+  escaped: 'Polly found Zoë on the sand, holding the résumé.',
+  sky(g, s, t, k) {
+    // overcast turning to a golden sunset as she goes
+    // three bands, each a step of the sky's ramp (dithered where two bands meet, the 16-bit way)
+    const top = mix('#8fa1ad', '#c97a5a', k), mid = mix('#a9b6bc', '#ec9f62', k), low = mix('#c2c8c4', '#f6cf8e', k);
+    for (let y = 0; y < 62; y++) {
+      const c = y < 22 ? top : y < 42 ? mid : low;
+      rect(g, 0, y, W, 1, c);
+      if (y === 21 || y === 41) for (let x = (y & 1); x < W; x += 2) rect(g, x, y, 1, 1, y === 21 ? mid : low);
+    }
+    // the sun sinking toward the Olympics
+    if (k > 0.25) {
+      g.globalAlpha = Math.min(1, (k - 0.25) * 3);
+      disc(g, 250 - s * 0.05 % 40, 20 + k * 30, 9, '#ffe2a6'); disc(g, 250 - s * 0.05 % 40, 20 + k * 30, 6, '#fff2cf');
+      g.globalAlpha = 1;
+    }
+    // a ferry crossing the Sound
+    const fx = ((t * 6 - s * 0.15) % 420 + 420) % 420 - 50;
+    rect(g, fx, 54, 26, 4, '#f3f1ea'); rect(g, fx + 4, 51, 16, 3, '#f3f1ea'); rect(g, fx, 57, 26, 1, '#2f7a4f'); rect(g, fx + 9, 48, 3, 3, '#2f7a4f');
+  },
+  touches(g, s, t) {
+    const k = Math.min(1, s / 3520);
+    // glints on the water, warmer toward sunset
+    g.globalAlpha = 0.7;
+    for (let i = 0; i < 30; i++) {
+      const x = ((hashN(i, 7) * 360 - s * 0.15 + Math.sin(t + i) * 3) % 360 + 360) % 360 - 20, y = 62 + hashN(i, 8) * 56;
+      if ((t * 2 + i) % 3 < 1.6) rect(g, x, y, 3 + (i % 3), 1, k > 0.5 ? '#ffd8a0' : '#c9dde2');
+    }
+    // the shore: foam sliding up and back on the wet sand
+    g.globalAlpha = 0.85;
+    const reach = Math.sin(t * 0.9) * 3;
+    for (let x = 0; x < W; x += 2) rect(g, x, 120 + reach + Math.round(Math.sin((x + s) * 0.08 + t * 2)), 2, 1, '#eef2f0');
+    g.globalAlpha = 1;
+    // sunset warmth over the whole scene
+    if (k > 0.3) { g.globalAlpha = (k - 0.3) * 0.22; rect(g, 0, 0, W, H, '#ff9a50'); g.globalAlpha = 1; }
+  },
+  exitDraw() { /* the finale draws itself */ },
+};
+
+export const LEVELS: Level[] = [LEVEL1, LEVEL2, LEVEL3];
+
+// ---------------- the finale: the résumé door ----------------
+const GLYPH: Record<string, string> = {
+  R: '110101110101101', E: '111100110100111', S: '011100010001110', U: '101101101101111', M: '101111111101101',
+};
+/** The free-standing door on the sand, labelled RÉSUMÉ. `open` 0..1. */
+export function resumeDoor(g: Draw, x: number, open: number) {
+  const top = GROUND - 44;
+  rect(g, x - 2, top - 2, 30, 46, '#3b3440');
+  rect(g, x, top, 26, 44, '#6d4a2c');
+  rect(g, x + 2, top + 2, 22, 42, '#1d1b22');                  // the dark doorway behind
+  const w = Math.round(22 * (1 - open * 0.8));
+  rect(g, x + 2, top + 2, w, 42, '#a8743f');
+  if (w > 8) { rect(g, x + 5, top + 6, w - 6, 14, '#b98550'); rect(g, x + 5, top + 24, w - 6, 16, '#b98550'); rect(g, x + w - 3, top + 23, 2, 2, '#e8c25a'); }
+  // the sign above: RÉSUMÉ in a tiny pixel font, with its accents
+  rect(g, x - 6, top - 13, 38, 10, '#f4f1ea'); rect(g, x - 6, top - 13, 38, 1, '#3b3440'); rect(g, x - 6, top - 4, 38, 1, '#3b3440');
+  [...'RESUME'].forEach((ch, i) => {
+    const gx = x - 4 + i * 6, d = GLYPH[ch];
+    for (let j = 0; j < 15; j++) if (d[j] === '1') rect(g, gx + (j % 3), top - 10 + Math.floor(j / 3), 1, 1, '#1c2227');
+    if (i === 1 || i === 5) rect(g, gx + 1, top - 12, 1, 1, '#1c2227');
+  });
+}
+/** The résumé sheet: a page with a coral heading and grey lines. */
+export function resumeSheet(g: Draw, x: number, y: number) {
+  rect(g, x - 1, y - 1, 14, 10, '#57535e'); rect(g, x, y, 12, 8, '#fbfaf6'); rect(g, x + 2, y + 1, 5, 1, '#f26b5b');
+  for (let i = 0; i < 3; i++) rect(g, x + 2, y + 3 + i * 2, i === 1 ? 6 : 8, 1, '#9aa3ab');
+}

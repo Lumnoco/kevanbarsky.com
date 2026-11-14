@@ -197,13 +197,32 @@ export interface Frames {
   run: HTMLCanvasElement[]; jrun: HTMLCanvasElement[];
   idle: HTMLCanvasElement; yawn: HTMLCanvasElement; jump: HTMLCanvasElement; jjump: HTMLCanvasElement;
   hit: HTMLCanvasElement; brace: HTMLCanvasElement; zoe: HTMLCanvasElement; zoeBrace: HTMLCanvasElement;
+  /** Zoë facing left (waiting with the résumé) and her run cycle (chasing Polly to the door). */
+  zoeLeft: HTMLCanvasElement; zrun: HTMLCanvasElement[];
   toys: Record<ToyKind, HTMLCanvasElement>;
+}
+
+/** Polly's head from the idle frame (outlined), for the flat footer face. Pure data: no DOM. */
+export function pollyFace(): { w: number; h: number; px: { x: number; y: number; c: string; ear: boolean }[] } {
+  const sp = dog(POLLY, 'idle');
+  // the head occupies x 18–33, y 4–19 of the 40×32 idle frame
+  const x0 = 18, y0 = 4, w = 16, h = 15, px: { x: number; y: number; c: string; ear: boolean }[] = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = sp.g[(y0 + y) * sp.w + x0 + x];
+    if (!k) continue;
+    const c = POLLY_PAL[k];
+    px.push({ x, y, c: typeof c === 'string' ? c : '#f0f', ear: y <= 4 && x >= 2 && x <= 8 });
+  }
+  return { w, h, px };
 }
 
 /** Build every frame once (a few ms). */
 export function buildFrames(): Frames {
-  const run: HTMLCanvasElement[] = [], jrun: HTMLCanvasElement[] = [];
-  for (let f = 0; f < 4; f++) { run.push(toCanvas(dog(POLLY, 'run', f), POLLY_PAL)); jrun.push(toCanvas(dog(POLLY_J, 'run', f), POLLY_PAL)); }
+  const run: HTMLCanvasElement[] = [], jrun: HTMLCanvasElement[] = [], zrun: HTMLCanvasElement[] = [];
+  for (let f = 0; f < 4; f++) {
+    run.push(toCanvas(dog(POLLY, 'run', f), POLLY_PAL)); jrun.push(toCanvas(dog(POLLY_J, 'run', f), POLLY_PAL));
+    zrun.push(toCanvas(dog(ZOE, 'run', f), ZOE_PAL));
+  }
   const toys = {} as Record<ToyKind, HTMLCanvasElement>;
   for (const k of Object.keys(TOYS) as ToyKind[]) toys[k] = toCanvas(strSprite(TOYS[k].rows), TOYS[k].pal);
   return {
@@ -212,6 +231,7 @@ export function buildFrames(): Frames {
     jump: toCanvas(dog(POLLY, 'jump'), POLLY_PAL), jjump: toCanvas(dog(POLLY_J, 'jump'), POLLY_PAL),
     hit: toCanvas(dog(POLLY, 'hit'), POLLY_PAL), brace: toCanvas(dog(POLLY_J, 'brace'), POLLY_PAL),
     zoe: toCanvas(dog(ZOE, 'idle'), ZOE_PAL), zoeBrace: toCanvas(dog(ZOE, 'brace'), ZOE_PAL, true),
+    zoeLeft: toCanvas(dog(ZOE, 'idle'), ZOE_PAL, true), zrun,
     toys,
   };
 }

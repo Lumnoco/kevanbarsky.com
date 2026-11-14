@@ -2,13 +2,18 @@
 import { contactLinks, site } from '../data/site';
 import CopyEmail from './CopyEmail.astro';
 import ZoeFace from './ZoeFace.astro';
+import PollyFace from './PollyFace.astro';
 import { getNav } from '../data/posts';
 const nav = await getNav();
-// KEV-430: Zoë peeks over the footer on every page except her own; she leads to /zoe/.
-const peek = !Astro.url.pathname.startsWith('/zoe');
+// KEV-430 / KEV-431: both dogs peek over the footer, side by side: Zoë leads to /zoe/, Polly to
+// /polly/. On each dog's own page only the other one peeks.
+const path = Astro.url.pathname;
+const zoe = !path.startsWith('/zoe');
+const polly = !path.startsWith('/polly');
 ---
 <footer class="site-footer">
-  {peek && <a class="zoe-peek" href="/zoe/" aria-label="Zoë wants to play fetch" title="Zoë wants to play fetch"><ZoeFace paws /></a>}
+  {zoe && <a class="zoe-peek" href="/zoe/" aria-label="Zoë wants to play fetch" title="Zoë wants to play fetch"><ZoeFace paws /></a>}
+  {polly && <a class:list={['polly-peek', { solo: !zoe }]} href="/polly/" aria-label="Polly is escaping bath time" title="Polly is escaping bath time"><PollyFace /></a>}
   <div class="wrap row">
     <div>
       <strong>{site.name}</strong>
@@ -32,6 +37,13 @@ const peek = !Astro.url.pathname.startsWith('/zoe');
   .zoe-peek { position: absolute; right: max(16px, 8%); bottom: calc(100% - 3px); width: 58px; padding-top: 10px; overflow: hidden; line-height: 0; }
   .zoe-peek :global(svg) { width: 100%; height: auto; transition: transform 0.2s ease-out; transform-origin: 50% 100%; }
   .zoe-peek:hover :global(svg), .zoe-peek:focus-visible :global(svg) { transform: translateY(-5px) rotate(-5deg); }
+  /* Polly beside her, a little smaller: a flat pixel head, the ear flicks on hover or focus. */
+  .polly-peek { position: absolute; right: calc(max(16px, 8%) + 64px); bottom: calc(100% - 3px); width: 46px; padding-top: 8px; overflow: hidden; line-height: 0; }
+  .polly-peek.solo { right: max(16px, 8%); }
+  .polly-peek :global(svg) { width: 100%; height: auto; image-rendering: pixelated; transition: transform 0.2s ease-out; transform-origin: 50% 100%; }
+  .polly-peek :global(.ear) { transform-box: fill-box; transform-origin: 30% 100%; transition: transform 0.15s ease-out; }
+  .polly-peek:hover :global(svg), .polly-peek:focus-visible :global(svg) { transform: translateY(-4px); }
+  .polly-peek:hover :global(.ear), .polly-peek:focus-visible :global(.ear), .polly-peek:active :global(.ear) { transform: rotate(-18deg); }
   @media (prefers-reduced-motion: no-preference) {
     /* Now and then she ducks down and pops back up. */
     .zoe-peek :global(svg) { animation: peek 9s ease-in-out 3s infinite; }

@@ -4,9 +4,9 @@
 // never ends the game, and never costs a toy: it only ends the power that's running.
 // The page (src/pages/polly.astro) owns the DOM: cards, buttons, input, the aria-live region.
 import { buildFrames, tint, type Frames, type ToyKind } from './polly-sprites';
-import { buildObstacles, touchUp, rect, disc, W, H, GROUND, LEVELS, type Level, type ObKind, type ObArt } from './polly-levels';
+import { buildObstacles, touchUp, rect, disc, resumeDoor, resumeSheet, W, H, GROUND, LEVELS, type Level, type ObKind, type ObArt } from './polly-levels';
 
-export type Phase = 'loading' | 'title' | 'card' | 'run' | 'exit' | 'escape' | 'cleared';
+export type Phase = 'loading' | 'title' | 'card' | 'run' | 'exit' | 'escape' | 'cleared' | 'finale' | 'done';
 export interface PollyOptions {
   canvas: HTMLCanvasElement;
   /** The phase changed: the page shows the matching card. */
@@ -15,6 +15,12 @@ export interface PollyOptions {
   onAnnounce?(text: string): void;
   /** Polly reached this level (the page remembers it for "Continue"). */
   onReached?(level: number): void;
+  /** Finale: where the "Dad's résumé" bubble should point (canvas CSS px), and whether to show it. */
+  onBubble?(x: number, y: number, show: boolean): void;
+  /** Finale: the last beat is over (the page opens the résumé). */
+  onFinale?(): void;
+  /** Still mode (reduced motion): no loop; the page asks for frames with snapshot(). */
+  still?: boolean;
   /** Where the level PNGs live (default /polly/). */
   assets?: string;
 }
@@ -37,6 +43,8 @@ export interface PollyGame {
   seek(levelX: number): void;
   autoplay(on: boolean): void;
   give(kind: ToyKind): void;
+  /** Paint one still frame: a level at a level x with Polly mid-jump, or the finale tug-of-war. */
+  snapshot(level: number | 'finale', x?: number): Promise<HTMLCanvasElement>;
   dispose(): void;
 }
 
@@ -104,7 +112,9 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     Object.assign(P, { x: PX, y: GROUND, vy: 0, ground: true, coyote: 0, buffer: 0, held: false, rise: 0, knock: 0, inv: 0, face: 0 });
     obs = lv.obstacles.map((o, i) => {
       const a = OB[o.kind];
-      return { kind: o.kind, x: o.x, y: GROUND, vx: 0, vy: 0, state: o.kind === 'towel' ? 'wait' : 'still', t: 0, art: a, i, spin: 0 } as Ob;
+      // brushes hang in the air like gulls (vy holds their base altitude)
+      const base = o.kind === 'brush' ? 114 + (i % 3) * 5 : 0;
+      return { kind: o.kind, x: o.x, y: o.kind === 'brush' ? base : GROUND, vx: 0, vy: base, state: o.kind === 'towel' ? 'wait' : 'still', t: 0, art: a, i, spin: 0 } as Ob;
     });
     toys = lv.toys.map((t) => ({ ...t, taken: false }));
     parts = []; power = null;
@@ -149,12 +159,17 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     // forgiving boxes: a few pixels inside the art on every side
     if (o.kind === 'towel') return { l: o.x + 3, r: o.x + 15, t: o.y - 6, b: o.y };
     if (o.kind === 'umbrella' && !o.t) return { l: o.x + 12, r: o.x + 18, t: o.y - 24, b: o.y }; // still furled
+    if (o.kind === 'brush') return { l: o.x + 2, r: o.x + 16, t: o.y - 7, b: o.y };
+    if (o.kind === 'wave') return { l: o.x + 3, r: o.x + 43, t: o.y - 3, b: o.y };
     if (o.art.ground) return { l: o.x + 3, r: o.x + o.art.w - 3, t: o.y - 3, b: o.y };
     return { l: o.x + 3, r: o.x + o.art.w - 3, t: o.y - o.art.h + 4, b: o.y };
   };
+  /** A wave washes over its strip of sand for a moment every few seconds. */
+  const waveOn = (o: Ob) => Math.sin(worldT * 1.6 + o.i * 1.3) > 0.1;
   const overlap = (a: { l: number; r: number; t: number; b: number }, b: { l: number; r: number; t: number; b: number }) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
   function hurt(o: Ob) {
+    if (o.kind === 'wave' && (power?.kind === 'cheese' || power?.kind === 'bone')) return; // zoomies and the shield splash straight through
     if (power?.kind === 'bone') {
       // the shield takes it: she chomps the obstacle
       o.state = 'gone'; power = null;
@@ -229,9 +244,12 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       if (o.state !== 'still' || o.spin) continue; // thrown towels only count once they land
       if (o.kind === 'umbrella' && !o.t && o.x - (scroll + P.x + 27) < 110) { o.t = 1; puff(o.x + 14, o.y - 22, 6, '#c9d2d6', 40, 0.3); }
       if (o.kind === 'file' && o.x - scroll < W + 20) o.x -= 40 * dt * slow;
+      if (o.kind === 'comb' && o.x - scroll < W + 20) { o.x -= 30 * dt * slow; o.y = GROUND - Math.abs(Math.sin(worldT * 5 + o.i)) * 5; }
+      if (o.kind === 'brush') o.y = o.vy + Math.sin(worldT * 2.2 + o.i) * 7;
+      if (o.kind === 'wave' && !waveOn(o)) continue;
       if (o.x - scroll > W + 10 || o.x + 40 - scroll < -20) continue;
       // fire breath burns what's just ahead of her
-      if (power?.kind === 'dragon') {
+      if (power?.kind === 'dragon' && o.kind !== 'wave') {
         const fx = scroll + P.x + 32; // the flame reaches about 34 px past her mouth
         if (o.x < fx + 34 && o.x + o.art.w > fx - 12) {
           o.state = 'gone';
@@ -270,6 +288,12 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
   function stepExit(dt: number) {
     // she trots to the exit and leaps: through the dog door, or under the blanket
     worldT += dt; P.run += dt;
+    if (level.exit === 'zoe') {
+      // she trots up to Zoë, who's holding the résumé
+      if (P.x < level.exitX) P.x = Math.min(level.exitX, P.x + 60 * dt);
+      else { setPhase('finale'); opt.onAnnounce?.(level.escaped); }
+      return;
+    }
     const door = level.exit === 'door';
     const at = level.exitX - (door ? 6 : 16);
     if (P.x < at && P.ground) { P.x += 70 * dt; }
@@ -305,13 +329,14 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     // a full jump, timed so the arc is centred over the obstacle
     const base = SPEED * (power?.kind === 'cheese' ? 1.6 : 1);
     for (const o of obs) {
-      if (o.state !== 'still' || o.spin) continue;
-      const speed = base + (o.kind === 'file' ? 40 * (power?.kind === 'mug' ? 0.35 : 1) : 0);
+      if (o.state !== 'still' || o.spin || o.kind === 'brush') continue; // never jump for a brush: stay under it
+      const roll = o.kind === 'file' ? 40 : o.kind === 'comb' ? 30 : 0;
+      const speed = base + roll * (power?.kind === 'mug' ? 0.35 : 1);
       const b = { ...obBox(o) }, gap = b.l - hb.r;
       if (b.r < hb.l) continue;
       // treat a close cluster (the shampoo rows) as one wide obstacle
       for (const n of obs) {
-        if (n === o || n.state !== 'still' || n.spin) continue;
+        if (n === o || n.state !== 'still' || n.spin || n.kind === 'brush') continue;
         const nb = obBox(n);
         if (nb.l > b.l && nb.l - b.r < 30) { b.r = Math.max(b.r, nb.r); b.t = Math.min(b.t, nb.t); }
       }
@@ -330,6 +355,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     else if (phase === 'run') stepRun(dt);
     else if (phase === 'exit') stepExit(dt);
     else if (phase === 'escape') stepEscape(dt);
+    else if (phase === 'finale' || phase === 'done') stepFinale(dt);
     else worldT += dt;
     if (phase === 'card' && phaseT > 2) beginRun();
     stepParts(dt);
@@ -373,8 +399,8 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     if (phase === 'title') img = snarl > 0 ? F.hit : (clock % 5) > 3.6 ? F.yawn : F.idle;
     else if (phase === 'card') img = F.idle;
     else if (P.face > 0) img = F.hit;
-    else if (air) img = F.jump;
-    else img = F.run[Math.floor(P.run * 10) % 4];
+    else if (air) img = level.jacket ? F.jjump : F.jump;
+    else img = (level.jacket ? F.jrun : F.run)[Math.floor(P.run * 10) % 4];
     if (P.inv > 0 && Math.floor(P.inv * 12) % 2) return; // blink while invulnerable
     const x = Math.round(P.x), y = Math.round(P.y) - 30;
     if (power?.kind === 'eagle') {
@@ -420,6 +446,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
 
   function drawWorld() {
     // outside (through the windows), the room strip, hand touches
+    level.sky?.(g, Math.round(scroll), worldT, Math.min(1, scroll / (level.length - W)));
     const ow = art.outside.width, oo = ((scroll * level.farSpeed) % ow + ow) % ow;
     for (let x = -oo; x < W; x += ow) g.drawImage(art.outside, Math.round(x), 0);
     g.drawImage(art.room, -Math.round(scroll), 0);
@@ -430,7 +457,8 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       if (o.state === 'gone' || o.state === 'wait') continue;
       const sx = Math.round(o.x - scroll);
       if (sx > W || sx < -40) continue;
-      const fi = o.kind === 'bottle' ? o.i % 2 : o.kind === 'umbrella' ? (o.t ? 1 : 0)
+      if (o.kind === 'wave') { drawWave(o, sx); continue; }
+      const fi = o.kind === 'bottle' ? o.i % 2 : o.kind === 'umbrella' ? (o.t ? 1 : 0) : o.kind === 'brush' ? Math.floor(worldT * 6 + o.i)
         : Math.floor(worldT * (o.kind === 'towel' ? 8 : o.kind === 'clippers' ? 4 : o.kind === 'file' ? 6 : 3));
       const fr = o.art.frames[fi % o.art.frames.length];
       g.drawImage(fr, sx, Math.round(o.y) - fr.height + 1);
@@ -444,11 +472,90 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     }
   }
 
+  function drawWave(o: Ob, sx: number) {
+    // a sheet of foam sliding up over the sand, then draining away
+    const v = Math.sin(worldT * 1.6 + o.i * 1.3);
+    const k = Math.max(0, (v + 0.3) / 1.3);
+    if (k <= 0) { rect(g, sx + 4, GROUND - 1, 38, 1, '#8a7a5e'); return; } // the wet line it leaves
+    const w = Math.round(46 * Math.min(1, k * 1.4));
+    g.globalAlpha = 0.9;
+    rect(g, sx + 46 - w, GROUND - 2, w, 3, '#bcd6dc'); rect(g, sx + 46 - w, GROUND - 3, w, 1, '#f4f8f8');
+    for (let x = sx + 46 - w; x < sx + 46; x += 3) rect(g, x, GROUND - 4 + ((x + Math.floor(worldT * 8)) % 2), 2, 1, '#ffffff');
+    g.globalAlpha = 1;
+  }
+
+  // ---------------- the finale: tug-of-war, then both dogs through the résumé door ----------------
+  const ZX = 196, DX = 262;          // Zoë and the door, in screen px once the scroll has stopped
+  let bubbleAt = -1, finaleSent = false;
+  function stepFinale(dt: number) {
+    worldT += dt; P.run += dt;
+    if (phase === 'finale' && phaseT > 6.6) {
+      setPhase('done'); bubbleAt = 0;
+      opt.onReached?.(LEVELS.length + 1); // finished: the title screen unlocks the level picker
+      opt.onAnnounce?.('Polly won the tug-of-war and took the résumé through the door. Dad’s résumé is next.');
+    }
+    if (phase === 'done') {
+      bubbleAt += dt;
+      if (bubbleAt > 2.6 && !finaleSent) { finaleSent = true; opt.onFinale?.(); }
+    }
+  }
+  function finaleFrame(t: number) {
+    // returns where everyone is at finale time t
+    const tug = t < 4 ? Math.round(Math.sin(t * 6) * 2) - (t > 3.4 ? Math.round((t - 3.4) * 6) : 0) : 0;
+    let px = P.x + tug, py = GROUND, pimg = F.brace, pIn = false;
+    let zx = ZX + tug, zimg = F.zoeBrace, zIn = false, zflip = false;
+    let paper: [number, number] | null = [Math.round((px + 31 + zx + 6) / 2) - 6, GROUND - 20];
+    if (t >= 4 && t < 4.3) { px = P.x - 8; zx = ZX - 4; zimg = F.zoeLeft; paper = [px + 28, GROUND - 20]; } // the yank
+    else if (t >= 4.3 && t < 5.0) {
+      // she hops right over Zoë with it
+      const k = (t - 4.3) / 0.7;
+      px = P.x - 8 + k * 96; py = GROUND - Math.sin(k * Math.PI) * 40; pimg = F.jjump; zimg = F.zoeLeft; zx = ZX - 4;
+      paper = [px + 28, py - 20];
+    } else if (t >= 5.0) {
+      px = Math.min(DX - 4, P.x + 88 + (t - 5.0) * 80); pimg = F.jrun[Math.floor(t * 10) % 4]; pIn = px >= DX - 4;
+      paper = pIn ? null : [px + 28, GROUND - 20];
+      const zk = Math.max(0, t - 4.7);
+      zx = Math.min(DX - 6, ZX - 4 + zk * 70); zimg = F.zrun[Math.floor(t * 10) % 4]; zflip = true; zIn = zx >= DX - 6;
+    }
+    const door = t < 4.8 ? 0 : t < 5.3 ? (t - 4.8) / 0.5 : t < 6.3 ? 1 : Math.max(0, 1 - (t - 6.3) / 0.3);
+    return { px, py, pimg, pIn, zx, zimg, zIn, zflip, paper, door };
+  }
+  function drawZoeWaiting(sx: number) {
+    // before the finale: Zoë lying in wait on the sand with the résumé
+    g.drawImage(F.zoeLeft, sx, GROUND - 30);
+    resumeSheet(g, sx - 6, GROUND - 20);
+  }
+  function drawFinale() {
+    const t = phase === 'done' ? 7 : phaseT, f = finaleFrame(t);
+    resumeDoor(g, DX, f.door);
+    if (!f.zIn) {
+      if (f.zflip) g.drawImage(f.zimg, Math.round(f.zx), GROUND - 30);
+      else g.drawImage(f.zimg, Math.round(f.zx), GROUND - 30);
+    }
+    if (!f.pIn) g.drawImage(f.pimg, Math.round(f.px), Math.round(f.py) - 30);
+    if (f.paper) resumeSheet(g, Math.round(f.paper[0]), Math.round(f.paper[1]));
+    if (phase === 'done' && opt.onBubble) {
+      const r = view.getBoundingClientRect();
+      opt.onBubble(((DX + 13) / W) * r.width, ((GROUND - 58) / H) * r.height, true);
+    }
+  }
+
   function draw() {
+    if (level.exit === 'zoe' && (phase === 'finale' || phase === 'done')) {
+      drawWorld(); drawFinale();
+      level.weather?.(g, Math.round(scroll), worldT);
+      g.drawImage(art.fore, -Math.round(scroll * 1.25), 0, art.fore.width, H);
+      return;
+    }
     const door = level.exit === 'door';
     if (door && (phase === 'escape' || phase === 'cleared')) return drawYard();
     drawWorld();
     const hidden = !door && (phase === 'escape' || phase === 'cleared');
+    if (level.exit === 'zoe') {
+      const zx = level.length - W + ZX - scroll, dx = level.length - W + DX - scroll;
+      if (dx < W + 40) resumeDoor(g, Math.round(dx), 0);
+      if (zx < W + 40) drawZoeWaiting(Math.round(zx));
+    }
     if (!hidden) drawPolly();
     if (phase === 'exit' && door) level.exitDraw(g, Math.round(scroll), P.ground ? 0 : Math.min(1, phaseT), worldT);
     if (hidden) {
@@ -522,12 +629,14 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     draw(); present();
   }
   const ro = new ResizeObserver(resize);
-  ro.observe(view);
   const onVis = () => { if (document.hidden && phase === 'run') api.pause(true); };
-  document.addEventListener('visibilitychange', onVis);
-  resize();
-  raf = requestAnimationFrame(frame);
-  setPhase('title');
+  if (!opt.still) {
+    ro.observe(view);
+    document.addEventListener('visibilitychange', onVis);
+    resize();
+    raf = requestAnimationFrame(frame);
+    setPhase('title');
+  }
 
   const api: PollyGame = {
     press, release,
@@ -544,6 +653,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
       art = await loadArt(lv);
       reset(lv);
       if (!keep) { for (const k of TOY_ORDER) count[k] = 0; hits = 0; }
+      bubbleAt = -1; finaleSent = false;
       setPhase('card');
       opt.onAnnounce?.(`Level ${lv.n}: ${lv.title}.`);
     },
@@ -560,6 +670,19 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     step(sec) { const n = Math.round(sec / DT); for (let i = 0; i < n; i++) update(DT); draw(); present(); },
     seek(x) { scroll = Math.max(0, Math.min(level.length - W, x)); },
     autoplay(on) { bot = on; },
+    async snapshot(which, x = 0) {
+      const lv = LEVELS[which === 'finale' ? LEVELS.length - 1 : which - 1];
+      art = await loadArt(lv);
+      reset(lv);
+      if (which === 'finale') { scroll = lv.length - W; P.x = lv.exitX; phase = 'finale'; phaseT = 2.1; }
+      else { scroll = x; phase = 'run'; P.y = GROUND - 34; P.ground = false; P.run = 0.25; }
+      worldT = 3; clock = 1;
+      draw();
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      c.getContext('2d')!.drawImage(buf, 0, 0);
+      return c;
+    },
     give(kind) { grab({ kind, x: scroll + P.x, y: P.y - 20, taken: false }); },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect();
