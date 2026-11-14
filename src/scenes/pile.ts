@@ -8,7 +8,7 @@ import type { HeroScene, SceneOptions } from './types';
 import { FILM_KINDS } from './film-parts';
 import { PROJECTS_KINDS } from './projects-parts';
 import { zoe } from './zoe';
-import { AXIS_ROT, PILE_KINDS, type ColliderDef, type Kind } from './pile-parts';
+import { AXIS_ROT, PILE_KINDS, type Kind } from './pile-parts';
 export * from './pile-parts';
 
 export const INK = 0x1b1b24;

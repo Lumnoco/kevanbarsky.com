@@ -100,6 +100,7 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     band art.
 13. **P3 · The hero eyebrow wraps to two lines at 1280 px**, leaving "SHENANIGANS" on its own
     line. Add `text-wrap: balance`, or shorten it.
+    **Done (951a7ff, confirmed KEV-432):** `white-space: nowrap` above 760 px; one line at 1280.
 14. **P3 · The intro gives no hint you can tap the pit.** It's the most fun thing on the page and
     nothing invites it. A small "tap the pile" hint that fades after the first interaction would
     help.
@@ -131,6 +132,9 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     hero, header and buttons hidden, eyebrow and tagline enlarged to read when shrunk) plus og:image, og:url, twitter card tags with absolute URLs.
 21. **P2 · No sitemap or robots.txt.** `@astrojs/sitemap` is one line of config. Optionally add
     JSON-LD `Person` markup (name, job title, `sameAs` links).
+    **Done (KEV-432):** `@astrojs/sitemap` 3.7.5 + `public/robots.txt`. The sitemap leaves out /zoe,
+    /polly, /dev and 404, and leaves out /blog until a post isn't a draft (same rule as the nav).
+    JSON-LD not added.
 
 ## Code health
 
@@ -143,11 +147,14 @@ Priority: **P1** fix before launch · **P2** should fix · **P3** polish.
     global.css so MIN and MAX stay in sync.
 24. **P3 · Print uses a blue accent** (`#2a4bff`) when the brand is sage/spruce. Use
     `--accent: #3f7c5c`.
+    **Done (KEV-432):** print accent is `#3f7c5c`. The résumé PDF renders the same, so it wasn't regenerated.
 25. **FIXED (KEV-427) · `chunkSizeWarningLimit: 900` no longer stops the warning** (the chunk is 4.3 MB).
     Fix #4, or set the limit to match reality so real regressions still show.
     **Done (KEV-427):** largest chunk is now three.js at 344 KB; limit set to 700 so the build is
     quiet but a real regression still warns.
 26. **P3 · Fix the two `astro check` hints** (unused `bar` and `ColliderDef`).
+    **Done (KEV-432):** both removed, and Zoë's deprecated `THREE.Clock` swapped for `THREE.Timer`.
+    One hint stays on purpose: CopyEmail's `execCommand` fallback is needed on plain-http pages (LAN phone test).
 
 ## What's working well
 
