@@ -1,0 +1,88 @@
+---
+// Dev-only review page for the Zoë model: four fixed views in the pile's toon style.
+// Remove (or keep out of the build) before Zoë ships.
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zoë review</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #16161c; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      .lab { position: fixed; color: #9aa; font: 12px system-ui; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script>
+      import * as THREE from 'three';
+      import { INK, toonRamp } from '../../scenes/pile';
+      import { zoe } from '../../scenes/zoe';
+
+      const canvas = document.getElementById('c') as HTMLCanvasElement;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.setScissorTest(true);
+
+      const scene = new THREE.Scene();
+      scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+      sun.position.set(-4, 7, 6);
+      scene.add(sun);
+
+      const fill = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp() });
+      fill.toneMapped = false;
+      const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+      ink.toneMapped = false;
+      const kind = zoe(0.012);
+      const dog = new THREE.Group();
+      for (const p of kind.parts) {
+        const m = new THREE.Mesh(p.geo, fill.clone());
+        (m.material as THREE.MeshToonMaterial).color.setHex(p.color as number);
+        m.applyMatrix4(p.matrix);
+        dog.add(m);
+        if (p.shell) {
+          const s = new THREE.Mesh(p.shell, ink);
+          s.applyMatrix4(p.matrix);
+          dog.add(s);
+        }
+      }
+      dog.position.y = -0.45;
+      scene.add(dog);
+
+      // Turn the dog, not the camera, so the light stays put like in the pile.
+      const views: [string, number, number][] = [
+        ['three-quarter', -35, 10], ['side (near)', 0, 4], ['front', -90, 6], ['side (far) / tail', 180, 4],
+      ];
+      const params = new URLSearchParams(location.search);
+      const only = params.get('view');
+      const list = only ? views.filter(([n]) => n.startsWith(only)) : views;
+      const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+
+      function draw() {
+        const W = innerWidth, H = innerHeight;
+        renderer.setSize(W, H, false);
+        const cols = list.length > 1 ? 2 : 1, rows = Math.ceil(list.length / cols);
+        const w = W / cols, h = H / rows;
+        list.forEach(([, yaw, pitch], i) => {
+          const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+          renderer.setViewport(x, y, w, h);
+          renderer.setScissor(x, y, w, h);
+          renderer.setClearColor(0x16161c);
+          renderer.clear();
+          dog.rotation.set(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0);
+          cam.aspect = w / h;
+          cam.position.set(0, 0, 3.1);
+          cam.lookAt(0, 0, 0);
+          cam.updateProjectionMatrix();
+          renderer.render(scene, cam);
+        });
+      }
+      addEventListener('resize', draw);
+      draw();
+    </script>
+  </body>
+</html>
