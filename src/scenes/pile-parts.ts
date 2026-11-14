@@ -11,6 +11,8 @@ export interface Part {
   shell: THREE.BufferGeometry | null;
   matrix: THREE.Matrix4;
   color: Color;
+  /** Draw with a merle coat (see zoe.ts merleCoat) instead of a flat colour. */
+  merle?: boolean;
 }
 export type ColliderDef =
   | { kind: 'box'; half: [number, number, number]; pos: [number, number, number] }

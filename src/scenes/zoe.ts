@@ -1,7 +1,7 @@
 // Zoë (easter egg, KEV-424): Kevan's blue merle Australian Shepherd, in the pile's toy style
 // (toon fill + ink shell per piece). Square like the other objects but soft: well-rounded boxes,
-// body, neck and tail as smooth sweeps. All markings (merle, copper, white) are painted flush
-// as decals that follow the surface; merle smudges are clusters of overlapping rounded spots.
+// body, neck, tail and hind legs as smooth sweeps. The merle coat on those is drawn by a shader
+// (merleCoat) from 3D noise; copper and white markings are flush decals that follow the surface.
 // Markings follow Kevan's photos: dark merle head with a white blaze running from between the
 // eyes over the crown, white muzzle, copper brows (a dark stripe across the right one) and
 // cheeks, brown eyes, dark drop ears, big white ruff and front legs, copper hind legs and
@@ -28,16 +28,6 @@ const EYE = 0x5a321c; // brown
 const DROP = 0.08; // how much shorter her legs are than a plain toy dog's
 
 const deg = (d: number) => (d * Math.PI) / 180;
-
-/** Small seeded RNG so the merle pattern is the same on every load. */
-function rng(seed: number) {
-  // Scramble small seeds and skip the first draws: a plain Lehmer generator seeded with 19 starts
-  // with several near-zero values, which skewed every pattern toward one side.
-  seed = (Math.imul(seed, 2654435761) >>> 0) % 2147483646 + 1;
-  const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 8; i++) next();
-  return next;
-}
 
 /** Narrows a box toward its +x end (height by ky, depth by kz), keeping smooth normals. */
 function wedge(g: THREE.BufferGeometry, [ky, kz]: [number, number]) {
@@ -140,7 +130,7 @@ export function zoe(t: number): Kind {
       return g;
     };
     const geo = make(0);
-    parts.push({ geo, shell: make(t), matrix: frame.clone(), color });
+    parts.push({ geo, shell: make(t), matrix: frame.clone(), color, merle: color === SILVER });
     return { geo, local: new THREE.Matrix4(), world: frame.clone(), size: [len, 0, 0] };
   }
 
@@ -184,43 +174,12 @@ export function zoe(t: number): Kind {
     for (const a of [0, 15, 30, 45, 60, 75]) decal(target, [p.x, p.y, p.z], [n.x, n.y, n.z], 1.8 * r, 1.8 * r, color, lift, a, r);
   }
 
-  /**
-   * Merle: irregular painted smudges on a piece, each a cluster of 2-3 overlapping spots. Spots
-   * are found by casting rays at the piece from around its axis a→b, avoiding the `avoid` side.
-   */
-  function patches(target: Piece, a: V, b: V, n: number, seed: number, size: number, span: [number, number] = [0.1, 0.9], avoid?: V) {
-    const rand = rng(seed);
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const away = avoid ? new THREE.Vector3(...avoid).normalize() : null;
-    for (let i = 0, tries = 0; i < n && tries < n * 20; tries++) {
-      const d = new THREE.Vector3(rand() * 2 - 1, rand() * 1.1 - 0.35, rand() * 2 - 1);
-      if (d.lengthSq() < 0.1 || (away && d.clone().normalize().dot(away) > 0.3)) continue;
-      d.normalize();
-      const c = A.clone().lerp(B, span[0] + rand() * (span[1] - span[0]));
-      if (!hitOn(target, c, d)) continue;
-      i++;
-      const black = rand() < 0.68, k = size * (0.5 + rand() * 0.9), blobs = 3 + Math.floor(rand() * 3);
-      for (let j = 0; j < blobs; j++) {
-        const dj = d.clone().add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(j ? k * 4 : 0));
-        const h = hitOn(target, c, dj);
-        if (!h) continue;
-        // Black sits over grey, both over the base coat.
-        spot(target, h.p, h.n, k * (0.5 + rand() * 0.5), black ? MERLE : SLATE, black ? 0.0026 : 0.0022);
-      }
-    }
-  }
-
   // ------------------------------------------------------------ body (lowered by DROP)
   // Compact and deep-chested: one smooth sweep from rump to chest with rounded ends.
   frame = at([0, -DROP, 0]);
   const cap = (u: number) => Math.pow(1 - Math.pow(Math.abs(2 * u - 1), 4), 0.25);
   const TA: V = [-0.25, 0.49, 0], TB: V = [0.29, 0.47, 0];
   const torso = loft(TA, TB, (u) => [(0.26 + 0.05 * u) * cap(u), (0.25 + 0.02 * u) * cap(u)], SILVER, 24);
-  // Merle the way it grows: big marbled areas over the back on both sides, a few medium
-  // smudges lower down, never on the white chest.
-  patches(torso, TA, TB, 3, 19, 0.075, [0.2, 0.62], [0.3, -0.6, -1]); // near side (+z)
-  patches(torso, TA, TB, 3, 29, 0.075, [0.2, 0.62], [0.3, -0.6, 1]); // far side
-  patches(torso, TA, TB, 6, 11, 0.04, [0.18, 0.64], [1, -0.3, 0]);
   decal(torso, [0.29, 0.43, 0], [1, 0, 0], 0.22, 0.36, WHITE, 0.0015, 0, 0.1); // pure white chest, grey comes forward on the sides
 
   const HX = [-0.13, -0.17];
@@ -228,19 +187,17 @@ export function zoe(t: number): Kind {
   // A smooth tail hanging low, tapering to a rounded tip.
   const TL: V = [-0.21, 0.52, 0], TT: V = [-0.39, 0.24, 0];
   const tail = loft(TL, TT, (u) => {
-    const w = (0.12 - 0.045 * u) * (u > 0.7 ? Math.pow(1 - Math.pow((u - 0.7) / 0.3, 3), 1 / 3) : 1);
+    const w = (0.12 - 0.045 * u) * (u > 0.7 ? Math.pow(Math.max(0, 1 - Math.pow((u - 0.7) / 0.3, 3)), 1 / 3) : 1);
     return [w, w * 0.78];
   }, SILVER, 18, 0.2);
-  patches(tail, TL, TT, 4, 61, 0.028, [0.3, 0.8]);
 
   // Neck rises out of the shoulders with a concave sweep: it narrows fast near the body, then
   // runs slim, so the back dips into it and the throat curves in above the chest.
-  const NECK_A: V = [0.13, 0.5, 0], NECK_B: V = [0.32, 0.69, 0];
-  const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.17 * Math.pow(1 - u, 2.2), 0.2 + 0.03 * Math.pow(1 - u, 2.2)], SILVER, 14, 0.45);
+  const NECK_A: V = [0.185, 0.525, 0], NECK_B: V = [0.32, 0.69, 0]; // base at the shoulder blades
+  const neck = loft(NECK_A, NECK_B, (u) => [0.17 + 0.07 * Math.pow(1 - u, 2.2), 0.2 + 0.03 * Math.pow(1 - u, 2.2)], SILVER, 14, 0.45);
   const ax = new THREE.Vector3(NECK_B[0] - NECK_A[0], NECK_B[1] - NECK_A[1], 0).normalize();
   const fwd: V = [ax.y, -ax.x, 0]; // the neck's front, facing forward and down
   const along = 90 - Math.atan2(ax.y, ax.x) * (180 / Math.PI); // the decal's roll to run along the neck
-  patches(neck, NECK_A, NECK_B, 3, 83, 0.035, [0.35, 0.8], fwd);
   // White throat painted on so it stays flush with the neck.
   decal(neck, [0.31, 0.52, 0], fwd, 0.2, 0.44, WHITE, 0.0015, along, 0.14);
 
@@ -259,7 +216,6 @@ export function zoe(t: number): Kind {
     const hz = z * 0.092;
     const leg = sweep([[hx + 0.03, 0.42, hz], [hx - 0.02, 0.27, hz], [hx - 0.07, 0.14, zz], [hx - 0.035, 0.035, zz]],
       (u) => [0.068 + 0.11 * Math.pow(1 - u, 2.2), 0.068 + 0.022 * (1 - u)], SILVER, 22, 0.25);
-    patches(leg, [hx + 0.03, 0.42, z * 0.02], [hx - 0.02, 0.27, z * 0.02], 1, z > 0 ? 41 : 43, 0.035, [0.1, 0.7], [0, 0, -z]);
     decal(leg, [hx - 0.05, 0.13, zz], [0, 0, z], 0.18, 0.16, COPPER, 0.0015, 0, 0.26);
     box([0.1, 0.06, 0.09], [hx - 0.015, 0.03, zz], WHITE, 0.028);
   }
@@ -299,4 +255,80 @@ export function zoe(t: number): Kind {
 
   colliders.push({ kind: 'box', half: [0.5, 0.41, 0.16], pos: [0, 0.41, 0] });
   return { name: 'zoe', parts, colliders, variants: {} };
+}
+
+// ---------------------------------------------------------------- merle coat
+
+// 3D simplex noise, Ashima Arts / Stefan Gustavson (MIT): github.com/stegu/webgl-noise
+const SNOISE = /* glsl */ `
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x * 34.0) + 10.0) * x); }
+vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.5 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 105.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}`;
+
+const glsl = (hex: number) => {
+  const c = new THREE.Color(hex); // linear, like the material's own colour
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+};
+
+/**
+ * Turns a toon material into Zoë's blue merle coat: ragged black patches with grey marbling,
+ * from 3D noise on the model-space position, so the pattern runs across body, neck and tail
+ * without UVs. Thresholds give the crisp edges of the toy style. Use on parts with `merle`.
+ */
+export function merleCoat<M extends THREE.Material>(mat: M): M {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCoat;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCoat;\n' + SNOISE)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 q = vCoat * vec3(1.0, 1.15, 1.0);
+        float big = snoise(q * 4.5) + 0.45 * snoise(q * 11.0 + 4.7) + 0.18 * snoise(q * 28.0 + 1.3);
+        float marble = snoise(q * 7.0 + 9.1) + 0.35 * snoise(q * 19.0 + 2.2);
+        if (big > 0.62) diffuseColor.rgb = ${glsl(MERLE)};
+        else if (big > 0.4 || marble > 0.75) diffuseColor.rgb = ${glsl(SLATE)};`);
+  };
+  mat.customProgramCacheKey = () => 'zoe-merle';
+  return mat;
 }

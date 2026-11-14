@@ -19,7 +19,7 @@
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { INK, toonRamp } from '../../scenes/pile';
-      import { zoe } from '../../scenes/zoe';
+      import { merleCoat, zoe } from '../../scenes/zoe';
 
       const canvas = document.getElementById('c') as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -41,7 +41,7 @@
       const kind = zoe(0.012);
       const dog = new THREE.Group();
       for (const p of kind.parts) {
-        const m = new THREE.Mesh(p.geo, fill.clone());
+        const m = new THREE.Mesh(p.geo, p.merle ? merleCoat(fill.clone()) : fill.clone());
         (m.material as THREE.MeshToonMaterial).color.setHex(p.color as number);
         m.applyMatrix4(p.matrix);
         dog.add(m);
