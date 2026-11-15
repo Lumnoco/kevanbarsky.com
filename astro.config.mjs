@@ -1,10 +1,21 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import wasm from 'vite-plugin-wasm';
+import sitemap from '@astrojs/sitemap';
+import { readdirSync, readFileSync } from 'node:fs';
 
-// Static output for GitHub Pages on the custom domain (served from the root, so no `base`).
+// Same rule as getNav() in src/data/posts.ts: Blog is hidden until a post isn't a draft.
+const blogDir = new URL('./src/content/blog/', import.meta.url);
+const hasPosts = readdirSync(blogDir)
+  .filter((f) => /\.mdx?$/.test(f))
+  .some((f) => !/^draft:\s*true\s*$/m.test(readFileSync(new URL(f, blogDir), 'utf8')));
+const hidden = new RegExp(`^/(zoe|polly|dev|404${hasPosts ? '' : '|blog'})(/|$)`);
+
+// Static output on the custom domain (served from the root, so no `base`).
 export default defineConfig({
   integrations: [
+    // Review #21: sitemap-index.xml for search engines. The dog pages stay out so they remain a surprise.
+    sitemap({ filter: (page) => !hidden.test(new URL(page).pathname) }),
     {
       // KEV-424: the Zoë model review page exists on the dev server only, never in the build.
       name: 'dev-review-pages',

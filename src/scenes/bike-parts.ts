@@ -312,15 +312,6 @@ function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material,
   return m;
 }
 
-/** A rounded box between two points, its long side along a → b. */
-function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, d: number, mat: THREE.Material, round = 0.003) {
-  const dir = b.clone().sub(a);
-  const m = mesh(new RoundedBoxGeometry(dir.length(), w, d, 2, round), mat);
-  m.position.copy(a).addScaledVector(dir, 0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize());
-  return m;
-}
-
 /**
  * A body lofted through side-view stations [x, bottom y, top y, half width], with rounded-box
  * sections and smooth curves between stations (lever hoods). The rear end is capped.
