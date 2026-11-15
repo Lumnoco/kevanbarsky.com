@@ -47,7 +47,8 @@ function wedge(g: THREE.BufferGeometry, [ky, kz]: [number, number]) {
   return m;
 }
 
-export function zoe(t: number): Kind {
+/** `asleep` (KEV-433, the Min couch still): closed lids instead of open eyes. */
+export function zoe(t: number, asleep = false): Kind {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
   let frame = new THREE.Matrix4();
@@ -251,9 +252,14 @@ export function zoe(t: number): Kind {
     // Copper brows over big brown eyes; her right brow (z+) has a dark stripe across its top.
     decal(skull, [FX, 0.102, z * 0.047], [1, 0, 0], 0.044, 0.022, COPPER, 0.0015, 0, 0.07);
     if (z > 0) decal(skull, [FX, 0.11, 0.05], [1, 0, 0], 0.05, 0.01, MERLE, 0.003, -8, 0.07);
-    decal(skull, [FX, 0.058, z * 0.046], [1, 0, 0], 0.042, 0.05, EYE, 0.0015, 0, 0.07);
-    decal(skull, [FX, 0.056, z * 0.046], [1, 0, 0], 0.025, 0.03, NOSE, 0.003, 0, 0.07);
-    decal(skull, [FX, 0.067, z * 0.04], [1, 0, 0], 0.011, 0.011, WHITE, 0.0045, 0, 0.07);
+    if (asleep) {
+      // Closed: a soft dark lid line, drooping toward the outer corner.
+      decal(skull, [FX, 0.056, z * 0.046], [1, 0, 0], 0.036, 0.007, NOSE, 0.003, z * 10, 0.07);
+    } else {
+      decal(skull, [FX, 0.058, z * 0.046], [1, 0, 0], 0.042, 0.05, EYE, 0.0015, 0, 0.07);
+      decal(skull, [FX, 0.056, z * 0.046], [1, 0, 0], 0.025, 0.03, NOSE, 0.003, 0, 0.07);
+      decal(skull, [FX, 0.067, z * 0.04], [1, 0, 0], 0.011, 0.011, WHITE, 0.0045, 0, 0.07);
+    }
     // Copper under the eyes and on the cheeks.
     decal(skull, [FX, 0.014, z * 0.05], [1, 0, 0], 0.028, 0.03, COPPER, 0.0015, 0, 0.07);
     const ck = hitOn(skull, new THREE.Vector3(0.08, -0.02, 0), new THREE.Vector3(0.2, -0.1, z));

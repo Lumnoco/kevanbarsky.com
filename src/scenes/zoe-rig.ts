@@ -61,8 +61,8 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: THREE.MeshBasicMaterial, outline = 0.012): ZoeRig {
-  const kind = zoe(outline);
+export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: THREE.MeshBasicMaterial, outline = 0.012, asleep = false): ZoeRig {
+  const kind = zoe(outline, asleep);
   const pivots = kind.bones as Record<string, V>;
 
   // Model-space copies of each piece (fill and shell), grouped by the joint they're on.
