@@ -15,7 +15,9 @@
   --accent-lo: #3f7458;
   --name: #8cc5a2; /* the name in the hero */
   --shadow-rgb: 0 0 0; /* tint for drop shadows */
-  --radius: 14px;
+  --radius: 14px; /* cards, the header bar */
+  /* KEV-435: buttons and other controls are rounded rectangles, not pills. */
+  --radius-ctl: 8px;
   --gutter: clamp(16px, 4vw, 48px);
   --max: 1180px;
   --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -105,7 +107,7 @@ p { margin: 0 0 1em; }
   align-items: center;
   gap: 0.5em;
   padding: 0.7em 1.2em;
-  border-radius: 999px;
+  border-radius: var(--radius-ctl);
   border: 1px solid var(--ink);
   background: transparent;
   color: var(--ink);

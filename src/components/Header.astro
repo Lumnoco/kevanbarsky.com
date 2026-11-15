@@ -76,7 +76,7 @@ const isActive = (href: string) => path.startsWith(href);
     justify-content: space-between;
     gap: 12px;
     padding: 8px 8px 8px 18px;
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--bg) 72%, transparent);
     backdrop-filter: blur(14px) saturate(1.4);
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
@@ -102,7 +102,7 @@ const isActive = (href: string) => path.startsWith(href);
     align-items: center;
     gap: 6px;
     padding: 7px 14px;
-    border-radius: 999px;
+    border-radius: var(--radius-ctl);
     font-size: 0.93rem;
     font-weight: 500;
     text-decoration: none;
@@ -115,11 +115,11 @@ const isActive = (href: string) => path.startsWith(href);
   .contact:hover { border-color: var(--accent); }
   .icon { flex: none; }
 
-  /* KEV-417 MIN/MAX pill: the active half is filled. */
+  /* KEV-417 MIN/MAX switch: the active half is filled. */
   .mode {
     display: inline-flex;
     padding: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-ctl);
     border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   }
   .mode button {
@@ -130,7 +130,7 @@ const isActive = (href: string) => path.startsWith(href);
     text-transform: uppercase;
     padding: 5px 10px;
     border: 0;
-    border-radius: 999px;
+    border-radius: calc(var(--radius-ctl) - 2px); /* sits 2px inside the switch's border */
     background: none;
     color: var(--ink-2);
     cursor: pointer;
