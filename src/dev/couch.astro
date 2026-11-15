@@ -85,9 +85,16 @@
       // ?comp: the finished still. Polly's living room (the 320×180 game layer around the gray
       // couch) and Polly herself share one pixel grid at 4×; Zoë is drawn smooth over it.
       const SCALE = 4, CROP = { x: 1360, y: 0, w: 320, h: 180 };
-      const K: Record<string, number> = { zx: 78, zy: 44, zw: 150, px: 178, py: 88, flipP: 1, flipZ: 0, zoeOver: 1 };
+      const K: Record<string, number> = { zx: 78, zy: 44, zw: 150, px: 150, py: 88, flipP: 1, flipZ: 0, zoeOver: 1, headCut: 172 };
       const img = (src: string) => new Promise<HTMLImageElement>((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
       let room: HTMLImageElement | null = null, outside: HTMLImageElement | null = null;
+      // A copy of the current WebGL frame.
+      function snapshot() {
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        c.getContext('2d')!.drawImage(canvas, 0, 0);
+        return c;
+      }
       async function comp() {
         room ??= await img('/polly/house-room.png');
         outside ??= await img('/polly/house-outside.png');
@@ -101,16 +108,56 @@
         x.drawImage(room, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * SCALE, CROP.h * SCALE);
         // Zoë: her render's width maps to zw game pixels, top-left at (zx, zy).
         const zh = (K.zw * H) / W;
-        const drawZoe = () => {
+        const drawZoe = (src: CanvasImageSource) => {
           x.imageSmoothingEnabled = true;
           x.imageSmoothingQuality = 'high';
-          x.drawImage(canvas, K.zx * SCALE, K.zy * SCALE, K.zw * SCALE, zh * SCALE);
+          x.drawImage(src, K.zx * SCALE, K.zy * SCALE, K.zw * SCALE, zh * SCALE);
           x.imageSmoothingEnabled = false;
         };
         const p = toCanvas(pollySleep(), POLLY_PAL, !!K.flipP);
         const drawPolly = () => x.drawImage(p, Math.round(K.px) * SCALE, Math.round(K.py) * SCALE, p.width * SCALE, p.height * SCALE);
-        // zoeOver: Zoë lies over Polly (her head resting on her) instead of Polly in front.
-        if (K.zoeOver) { drawPolly(); drawZoe(); } else { drawZoe(); drawPolly(); }
+        if (K.zoeOver) {
+          // Polly lies in front of Zoë's body but under her head: draw Zoë, then Polly, then
+          // Zoë's head alone. The head is whatever changes when it's shrunk away to nothing.
+          const full = snapshot();
+          rig.head.scale.setScalar(1e-4);
+          apply();
+          const bare = snapshot();
+          rig.head.scale.setScalar(1);
+          apply();
+          const a = full.getContext('2d')!.getImageData(0, 0, W, H), b = bare.getContext('2d')!.getImageData(0, 0, W, H);
+          const m = new ImageData(W, H);
+          for (let i = 0; i < a.data.length; i += 4) {
+            const d = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) + Math.abs(a.data[i + 3] - b.data[i + 3]);
+            m.data[i + 3] = d < 24 ? 0 : 255;
+          }
+          // Where her white ruff lies over her white paws the two renders match, leaving holes:
+          // close them (blur to grow, blur again to shrink back) so the head comes out solid.
+          const close = (src: HTMLCanvasElement, r: number, keep: number) => {
+            const c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            const cx = c.getContext('2d')!;
+            cx.filter = `blur(${r}px)`;
+            cx.drawImage(src, 0, 0);
+            const d = cx.getImageData(0, 0, W, H);
+            for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > keep ? 255 : 0;
+            cx.putImageData(d, 0, 0);
+            return c;
+          };
+          const raw = document.createElement('canvas');
+          raw.width = W; raw.height = H;
+          raw.getContext('2d')!.putImageData(m, 0, 0);
+          const mask = close(close(raw, 6, 40), 6, 215);
+          const head = document.createElement('canvas');
+          head.width = W; head.height = H;
+          const hx = head.getContext('2d')!;
+          hx.drawImage(full, 0, 0);
+          hx.globalCompositeOperation = 'destination-in';
+          hx.drawImage(mask, 0, 0);
+          // Only her chin and muzzle lie over Polly; her bib stays behind Polly's face.
+          hx.clearRect(0, 0, ((K.headCut - K.zx) * W) / K.zw, H);
+          drawZoe(full); drawPolly(); drawZoe(head);
+        } else { drawZoe(canvas); drawPolly(); }
         return K;
       }
       if (params.has('comp')) { document.body.classList.add('comp'); (document.getElementById('out') as HTMLCanvasElement).hidden = false; comp(); }
