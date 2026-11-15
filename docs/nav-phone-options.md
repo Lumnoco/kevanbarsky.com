@@ -10,7 +10,7 @@ On phones (640 px wide or less), the bar already hides Projects, Contact and the
 
 ![Mockups of options A, B and C](img/nav-phone/options-mockups.png)
 
-*Mockups made by injecting CSS into the built page, not the real build. All three already use the new rounded-rectangle shape.*
+*A and C are mockups (CSS injected into the built page); B is the real build. "Today" is main before this branch. All three use the new rounded-rectangle shape. Retaken 2026-11-15 in a private headless Chrome profile on its own port, so no other session's browser state leaks in.*
 
 | | Bar on phones | Moves into the menu | Trade-off |
 |---|---|---|---|
@@ -18,7 +18,7 @@ On phones (640 px wide or less), the bar already hides Projects, Contact and the
 | **B** (recommended) | name, MIN/MAX, menu | Resume (top row of the menu, filled green) | Resume is one tap further away, but the home page hero, /zoe, /polly and the couch card each have their own Resume button. |
 | **C** | name, Resume, menu | MIN/MAX (a "Look" row in the menu) | Keeps Resume one tap away, but hides MIN/MAX, which appears only in the header. |
 
-**Why B:** MIN/MAX is the only way to switch modes and exists only in the header, while Resume already has buttons on the pages people land on. B frees the most room, and that room goes to bigger tap targets (menu button 40 px square, MIN/MAX switch 38 px tall). Desktop is unchanged.
+**Why B:** MIN/MAX is the only way to switch modes and exists only in the header, while Resume already has buttons on the pages people land on. B frees the most room, and that room goes to bigger tap targets (menu button 40 px square, MIN/MAX switch 38 px tall). Desktop keeps its layout and gains a LinkedIn icon beside Contact and Copy (phones keep LinkedIn in the menu).
 
 ## B as built (on branch `claude/header-phone-kev-435`)
 
@@ -36,5 +36,5 @@ New token `--radius-ctl: 8px` in `src/styles/global.css`, next to `--radius: 14p
 
 ## Verified vs not
 
-- Verified (headless Chrome, emulated 375×812 and 390×844, 2× pixels): MAX, MIN light and MIN dark on phones and at 1280 px desktop. The keyboard path works with real key presses: Tab to the menu, Enter opens it, Tab goes Resume then Projects, Escape closes it and focus returns to the menu button. `npm run check`: 0 errors. `npm run build` completes.
+- Verified (headless Chrome, emulated 375×812 and 390×844, 2× pixels): MAX, MIN light and MIN dark on phones and at 1280 px desktop. The keyboard path works with real key presses. On phones: Tab to the menu, Enter opens it, Tab goes Resume, Projects, email, Copy, LinkedIn, and Escape closes it with focus back on the menu button. On desktop: Tab goes name, Projects, Contact, Copy, LinkedIn (`rel="me"`), Min, Max, Resume. `npm run check`: 0 errors. `npm run build` completes.
 - UNVERIFIED: how it feels on a real iPhone (Safari's toolbar, tap size in the hand).
