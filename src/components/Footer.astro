@@ -7,9 +7,11 @@ import { getNav } from '../data/posts';
 const nav = await getNav();
 // KEV-430 / KEV-431: both dogs peek over the footer, side by side: Zoë leads to /zoe/, Polly to
 // /polly/. On each dog's own page only the other one peeks.
+// On the 404 they're already in the middle of the page, looking for it.
 const path = Astro.url.pathname;
-const zoe = !path.startsWith('/zoe');
-const polly = !path.startsWith('/polly');
+const lost = path.startsWith('/404');
+const zoe = !lost && !path.startsWith('/zoe');
+const polly = !lost && !path.startsWith('/polly');
 ---
 <footer class="site-footer">
   {zoe && <a class="zoe-peek" href="/zoe/" aria-label="Zoë wants to play fetch" title="Zoë wants to play fetch"><ZoeFace paws /></a>}
