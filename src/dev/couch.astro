@@ -49,7 +49,7 @@
       const P: Record<string, number> = {
         roll: -0.25, yaw: 0, lift: -0.3,          // root: on her belly, rolled a little toward us
         sY: -0.35, cY: -0.25, sZ: 0, cZ: 0,       // spine curled round toward us
-        hYaw: 0.1, hNod: 0.15, hRoll: -0.35,      // head reaching out to rest on Polly's back
+        hYaw: 0.1, hNod: 0.08, hRoll: -0.35,      // head reaching out, dropped to rest on Polly's back
         fU: -1.5, fL: 2.7, fF: 0.3,               // front legs tucked under her chin
         hU: 1.5, hL: -1.9, hF: 1.7,               // hind legs tucked out of sight, a loaf (past ~-2 the knee crumples)
         t0: -1.3, t1: -0.2, t2: 0,                 // tail droop per segment
@@ -85,7 +85,7 @@
       // ?comp: the finished still. Polly's living room (the 320×180 game layer around the gray
       // couch) and Polly herself share one pixel grid at 4×; Zoë is drawn smooth over it.
       const SCALE = 4, CROP = { x: 1360, y: 0, w: 320, h: 180 };
-      const K: Record<string, number> = { zx: 78, zy: 44, zw: 150, px: 150, py: 85, flipP: 1, flipZ: 0, zoeOver: 1, headCut: 184 };
+      const K: Record<string, number> = { zx: 78, zy: 44, zw: 150, px: 150, py: 86, flipP: 1, flipZ: 0, zoeOver: 1, headCut: 184 };
       const img = (src: string) => new Promise<HTMLImageElement>((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
       let room: HTMLImageElement | null = null, outside: HTMLImageElement | null = null;
       // A copy of the current WebGL frame.
