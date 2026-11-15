@@ -3,10 +3,10 @@
 // white terrier mix, runs from bath time, nail trims and brushing in a pixel side scroller
 // (src/scenes/polly.ts, loaded only here and only in MAX), then plays tug-of-war with Zoë over
 // Kevan's résumé, which they drop, sparkling, for you. One button: tap, click, Space, ↑ or W to jump, hold to jump
-// higher. Reduced motion (or ?still) shows a still comic strip instead. MIN shows her face and the
-// link. Not in the nav, and asks search engines not to index it.
+// higher. Reduced motion (or ?still) shows a still comic strip instead. MIN shows the couch still
+// (CouchCard, KEV-433) and the link. Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
-import PollyFace from '../components/PollyFace.astro';
+import CouchCard from '../components/CouchCard.astro';
 ---
 <Base title="Polly" description="Polly's Escape: help Kevan's terrier dodge bath time in a tiny pixel side scroller.">
   <meta slot="head" name="robots" content="noindex" />
@@ -46,10 +46,7 @@ import PollyFace from '../components/PollyFace.astro';
       <a class="btn primary" href="/resume/">Dad’s résumé →</a>
     </div>
     <div class="min-card">
-      <PollyFace class="face" />
-      <h1>Polly</h1>
-      <p>Polly’s Escape is a little pixel game in Max mode. She brought you this anyway.</p>
-      <a class="btn primary" href="/resume/">Dad’s résumé →</a>
+      <CouchCard title="Polly" line="Polly’s Escape is a little pixel game in Max mode. Zoë’s fetch is next door." cta="Dad’s résumé →" other={{ href: '/zoe/', label: 'Zoë’s game' }} />
     </div>
   </section>
 </Base>
@@ -120,11 +117,9 @@ import PollyFace from '../components/PollyFace.astro';
   @media (pointer: coarse) { .polly[data-phase='run'] .pause-btn { display: block; } }
   @media (pointer: fine) { .polly[data-phase='run'] .pause-btn { display: none; } }
   .min-card { display: none; }
-  .min-card :global(.face) { width: 120px; height: auto; image-rendering: pixelated; }
   :global([data-mode='min']) .polly { min-height: 0; }
   :global([data-mode='min']) .stage, :global([data-mode='min']) .tapzone, :global([data-mode='min']) .keys, :global([data-mode='min']) .strip { display: none; }
-  :global([data-mode='min']) .min-card { display: block; max-width: 30rem; margin: 0 auto; padding: 64px 24px 80px; text-align: center; }
-  .min-card h1 { margin: 12px 0 6px; }
+  :global([data-mode='min']) .min-card { display: block; }
 </style>
 
 <script>

@@ -1,0 +1,184 @@
+---
+// Dev-only (KEV-433): stage for the sleeping-Zoë still. Renders the in-game rig (fetch.ts look)
+// with closed eyes in a fixed sleeping pose on a transparent background. window.pose({...})
+// retunes the pose live; window.zoeCam({...}) moves the camera; ?comp builds the finished still
+// and window.comp({...}) moves the dogs.
+//
+// Regenerate public/couch/ (dev server on :4340; the head layer needs ~30 s under SwiftShader):
+//   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --use-angle=swiftshader \
+//     --enable-unsafe-swiftshader --hide-scrollbars --window-size=1280,720 --virtual-time-budget=30000 \
+//     --screenshot=still.png "http://localhost:4340/dev/couch?comp"
+//   cwebp -q 88 still.png -o public/couch/zoe-polly-couch-1280.webp
+//   sips -c 404 720 --cropOffset 200 240 still.png --out tight.png   # phones: the couch, on the 4× grid
+//   cwebp -q 88 tight.png -o public/couch/zoe-polly-couch-tight-720.webp
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Couch still</title>
+    <style>html, body { margin: 0; background: transparent; } body.check { background: #c9b9a6; } canvas { display: block; } body.comp #c { display: none; }</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <canvas id="out" width="1280" height="720" hidden></canvas>
+    <script>
+      import * as THREE from 'three';
+      import { INK, toonRamp } from '../scenes/pile';
+      import { createZoeRig, LEGS } from '../scenes/zoe-rig';
+      import { POLLY_PAL, toCanvas } from '../scenes/polly-sprites';
+      import { pollySleep } from '../scenes/polly-sleep';
+
+      const params = new URLSearchParams(location.search);
+      if (params.has('check')) document.body.classList.add('check');
+      const W = Number(params.get('w') ?? 800), H = Number(params.get('h') ?? 500);
+      const canvas = document.getElementById('c') as HTMLCanvasElement;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, H);
+      renderer.setClearColor(0x000000, 0);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+
+      const scene = new THREE.Scene();
+      scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+      sun.position.set(-4, 7, 6);
+      scene.add(sun);
+      const fill = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonRamp(), vertexColors: true });
+      fill.toneMapped = false;
+      const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+      ink.toneMapped = false;
+      const rig = createZoeRig(fill, ink, 0.012, true);
+      scene.add(rig.root);
+      rig.animate(0.016, { speed: 0, wag: 0, bow: 0, carry: false, look: 0, lean: 0, still: true });
+      const tailRest = rig.tail[0].position.clone();
+
+      const cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 50);
+      const C = { x: 0, y: 2.0, z: 1.4, tx: 0, ty: 0, tz: 0 };
+      const P: Record<string, number> = {
+        roll: -0.25, yaw: 0, lift: -0.3,          // root: on her belly, rolled a little toward us
+        tX: 0.03, tY: 0.07,                             // move the tail's root (her tail is set low on the rump)
+        sY: -0.35, cY: -0.25, sZ: 0, cZ: 0,       // spine curled round toward us
+        hYaw: 0.1, hNod: 0.08, hRoll: -0.35,      // head reaching out, dropped to rest on Polly's back
+        fU: -1.5, fL: 2.7, fF: 0.3,               // front legs tucked under her chin
+        hU: 1.5, hL: -1.9, hF: 1.7,               // hind legs tucked out of sight, a loaf (past ~-2 the knee crumples)
+        t0: -0.15, t1: -0.5, t2: -0.3,             // tail droop per segment: level off her back, then down
+        w0: 0, w1: 1.0, w2: 1.3,                  // tail leaves along her spine, then curls round her hip (more than ~1.3 each tears it)
+      };
+      function apply() {
+        rig.root.rotation.set(P.roll, P.yaw, 0, 'YXZ');
+        rig.root.position.set(0, P.lift, 0);
+        rig.spine.rotation.set(0, P.sY, P.sZ);
+        rig.chest.rotation.set(0, P.cY, P.cZ);
+        rig.head.rotation.set(P.hRoll, P.hYaw, P.hNod);
+        for (const leg of LEGS) {
+          const [u, l, f] = rig.legs[leg];
+          const front = leg.startsWith('front');
+          const k = leg.endsWith('R') ? 1.08 : 0.94; // a little asymmetry reads as relaxed
+          u.rotation.set(0, 0, (front ? P.fU : P.hU) * k);
+          l.rotation.set(0, 0, (front ? P.fL : P.hL) * k);
+          f.rotation.set(0, 0, (front ? P.fF : P.hF) * k);
+        }
+        rig.tail[0].position.copy(tailRest).add(new THREE.Vector3(P.tX, P.tY, 0));
+        const tq = [P.t0, P.t1, P.t2], tw = [P.w0, P.w1, P.w2];
+        rig.tail.forEach((b, i) => b.rotation.set(0, tw[i], tq[i]));
+        // Aim at the middle of her posed body; C is the camera's offset from there.
+        rig.root.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        rig.root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { const m = o as THREE.SkinnedMesh; m.computeBoundingBox(); box.union(m.boundingBox!.clone().applyMatrix4(m.matrixWorld)); } });
+        const mid = box.getCenter(new THREE.Vector3()).add(new THREE.Vector3(C.tx, C.ty, C.tz));
+        cam.position.copy(mid).add(new THREE.Vector3(C.x, C.y, C.z));
+        cam.lookAt(mid);
+        (window as unknown as { box: unknown }).box = { min: box.min.toArray(), max: box.max.toArray() };
+        renderer.render(scene, cam);
+      }
+      apply();
+      // ?comp: the finished still. Polly's living room (the 320×180 game layer around the gray
+      // couch) and Polly herself share one pixel grid at 4×; Zoë is drawn smooth over it.
+      const SCALE = 4, CROP = { x: 1360, y: 0, w: 320, h: 180 };
+      const K: Record<string, number> = { zx: 76, zy: 44, zw: 150, px: 150, py: 86, flipP: 1, flipZ: 0, zoeOver: 1, headCut: 184 };
+      const img = (src: string) => new Promise<HTMLImageElement>((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+      let room: HTMLImageElement | null = null, outside: HTMLImageElement | null = null;
+      // A copy of the current WebGL frame.
+      function snapshot() {
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        c.getContext('2d')!.drawImage(canvas, 0, 0);
+        return c;
+      }
+      async function comp() {
+        room ??= await img('/polly/house-room.png');
+        outside ??= await img('/polly/house-outside.png');
+        rig.root.scale.x = K.flipZ ? -1 : 1;
+        apply();
+        const out = document.getElementById('out') as HTMLCanvasElement;
+        const x = out.getContext('2d')!;
+        x.imageSmoothingEnabled = false;
+        x.clearRect(0, 0, out.width, out.height);
+        x.drawImage(outside, 0, 0, CROP.w, CROP.h, 0, 0, CROP.w * SCALE, CROP.h * SCALE);
+        x.drawImage(room, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * SCALE, CROP.h * SCALE);
+        // Zoë: her render's width maps to zw game pixels, top-left at (zx, zy).
+        const zh = (K.zw * H) / W;
+        const drawZoe = (src: CanvasImageSource) => {
+          x.imageSmoothingEnabled = true;
+          x.imageSmoothingQuality = 'high';
+          x.drawImage(src, K.zx * SCALE, K.zy * SCALE, K.zw * SCALE, zh * SCALE);
+          x.imageSmoothingEnabled = false;
+        };
+        const p = toCanvas(pollySleep(), POLLY_PAL, !!K.flipP);
+        const drawPolly = () => x.drawImage(p, Math.round(K.px) * SCALE, Math.round(K.py) * SCALE, p.width * SCALE, p.height * SCALE);
+        if (K.zoeOver) {
+          // Polly lies in front of Zoë's body but under her head: draw Zoë, then Polly, then
+          // Zoë's head alone. The head is whatever changes when it's shrunk away to nothing.
+          const full = snapshot();
+          rig.head.scale.setScalar(1e-4);
+          apply();
+          const bare = snapshot();
+          rig.head.scale.setScalar(1);
+          apply();
+          const a = full.getContext('2d')!.getImageData(0, 0, W, H), b = bare.getContext('2d')!.getImageData(0, 0, W, H);
+          const m = new ImageData(W, H);
+          for (let i = 0; i < a.data.length; i += 4) {
+            const d = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) + Math.abs(a.data[i + 3] - b.data[i + 3]);
+            m.data[i + 3] = d < 24 ? 0 : 255;
+          }
+          // Where her white ruff lies over her white paws the two renders match, leaving holes:
+          // close them (blur to grow, blur again to shrink back) so the head comes out solid.
+          const close = (src: HTMLCanvasElement, r: number, keep: number) => {
+            const c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            const cx = c.getContext('2d')!;
+            cx.filter = `blur(${r}px)`;
+            cx.drawImage(src, 0, 0);
+            const d = cx.getImageData(0, 0, W, H);
+            for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > keep ? 255 : 0;
+            cx.putImageData(d, 0, 0);
+            return c;
+          };
+          const raw = document.createElement('canvas');
+          raw.width = W; raw.height = H;
+          raw.getContext('2d')!.putImageData(m, 0, 0);
+          const mask = close(close(raw, 6, 40), 6, 215);
+          const head = document.createElement('canvas');
+          head.width = W; head.height = H;
+          const hx = head.getContext('2d')!;
+          hx.drawImage(full, 0, 0);
+          hx.globalCompositeOperation = 'destination-in';
+          hx.drawImage(mask, 0, 0);
+          // Only her chin and muzzle lie over Polly; her bib stays behind Polly's face.
+          hx.clearRect(0, 0, ((K.headCut - K.zx) * W) / K.zw, H);
+          drawZoe(full); drawPolly(); drawZoe(head);
+        } else { drawZoe(canvas); drawPolly(); }
+        return K;
+      }
+      if (params.has('comp')) { document.body.classList.add('comp'); (document.getElementById('out') as HTMLCanvasElement).hidden = false; comp(); }
+      Object.assign(window, {
+        comp: (o: Record<string, number> = {}) => { Object.assign(K, o); return comp(); },
+        pose: (o: Record<string, number>) => { Object.assign(P, o); apply(); return P; },
+        zoeCam: (o: Partial<typeof C>) => { Object.assign(C, o); apply(); return C; },
+        ready: true,
+      });
+    </script>
+  </body>
+</html>

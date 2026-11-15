@@ -21,7 +21,11 @@ export default defineConfig({
       name: 'dev-review-pages',
       hooks: {
         'astro:config:setup': ({ command, injectRoute }) => {
-          if (command === 'dev') injectRoute({ pattern: '/dev/zoe', entrypoint: './src/dev/zoe.astro' });
+          if (command === 'dev') {
+            injectRoute({ pattern: '/dev/zoe', entrypoint: './src/dev/zoe.astro' });
+            // KEV-433: renders the Min couch still (sleeping Zoë on Polly's pixel couch).
+            injectRoute({ pattern: '/dev/couch', entrypoint: './src/dev/couch.astro' });
+          }
         },
       },
     },
