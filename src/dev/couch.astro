@@ -1,7 +1,16 @@
 ---
 // Dev-only (KEV-433): stage for the sleeping-Zoë still. Renders the in-game rig (fetch.ts look)
 // with closed eyes in a fixed sleeping pose on a transparent background. window.pose({...})
-// retunes the pose live; window.zoeCam({...}) moves the camera.
+// retunes the pose live; window.zoeCam({...}) moves the camera; ?comp builds the finished still
+// and window.comp({...}) moves the dogs.
+//
+// Regenerate public/couch/ (dev server on :4340; the head layer needs ~30 s under SwiftShader):
+//   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --use-angle=swiftshader \
+//     --enable-unsafe-swiftshader --hide-scrollbars --window-size=1280,720 --virtual-time-budget=30000 \
+//     --screenshot=still.png "http://localhost:4340/dev/couch?comp"
+//   cwebp -q 88 still.png -o public/couch/zoe-polly-couch-1280.webp
+//   sips -c 404 720 --cropOffset 200 240 still.png --out tight.png   # phones: the couch, on the 4× grid
+//   cwebp -q 88 tight.png -o public/couch/zoe-polly-couch-tight-720.webp
 ---
 <html lang="en">
   <head>

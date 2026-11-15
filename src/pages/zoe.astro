@@ -1,9 +1,9 @@
 ---
 // Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. MAX plays fetch
-// in 3D (src/scenes/fetch.ts, loaded only here and only in MAX); MIN shows her face and the
-// button. Not in the nav, and asks search engines not to index it.
+// in 3D (src/scenes/fetch.ts, loaded only here and only in MAX); MIN shows the couch still
+// (CouchCard, KEV-433) and the button. Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
-import ZoeFace from '../components/ZoeFace.astro';
+import CouchCard from '../components/CouchCard.astro';
 const READY = 'Drag something from the front and flick it into the yard. Tap Zoë for pets.';
 ---
 <Base title="Zoë" description="Play fetch with Zoë, Kevan's Australian Shepherd.">
@@ -20,10 +20,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
       <a class="btn primary" href="/resume/">Hire my dad</a>
     </aside>
     <div class="min-card">
-      <ZoeFace class="face" />
-      <h1>Zoë</h1>
-      <p>Zoë plays fetch in Max mode. She brought you this anyway.</p>
-      <a class="btn primary" href="/resume/">Hire my dad</a>
+      <CouchCard title="Zoë" line="Zoë plays fetch in Max mode. Polly’s game is next door." cta="Hire my dad" other={{ href: '/polly/', label: 'Polly’s game' }} />
     </div>
   </section>
 </Base>
@@ -56,9 +53,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   .min-card { display: none; }
   :global([data-mode='min']) .yard { height: auto; min-height: 0; }
   :global([data-mode='min']) canvas, :global([data-mode='min']) .hud, :global([data-mode='min']) .bubble { display: none; }
-  :global([data-mode='min']) .min-card { display: block; max-width: 30rem; margin: 0 auto; padding: 64px 24px 80px; text-align: center; }
-  .min-card .face { width: 140px; }
-  .min-card h1 { margin: 12px 0 6px; }
+  :global([data-mode='min']) .min-card { display: block; }
   @media (prefers-reduced-motion: no-preference) {
     .yard :global(.heart) { animation-name: heart-float; }
     .yard.booped canvas { animation: bump 0.35s ease-out; }

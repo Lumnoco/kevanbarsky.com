@@ -1,0 +1,48 @@
+---
+// KEV-433: the Min card shared by /zoe and /polly. One still of 3D Zoë asleep with her chin on
+// pixel Polly, on the couch from Polly's living room level. Rendered by the dev-only
+// /dev/couch?comp page (src/dev/couch.astro); no 3D or game code runs in Min.
+interface Props {
+  /** The page's own heading. */
+  title: string;
+  /** One line about this page's game. */
+  line: string;
+  /** Label for the résumé button (each dog says it her own way). */
+  cta: string;
+  /** The other dog's page. */
+  other: { href: string; label: string };
+}
+const { title, line, cta, other } = Astro.props;
+---
+<div class="couch-card">
+  <figure>
+    <picture>
+    <!-- Phones get a tighter crop around the couch so the dogs aren't tiny. -->
+    <source media="(max-width: 720px)" srcset="/couch/zoe-polly-couch-tight-720.webp" width="720" height="404" />
+    <img
+      src="/couch/zoe-polly-couch-1280.webp"
+      width="1280"
+      height="720"
+      alt="Zoë, a blue merle Australian Shepherd drawn in smooth 3D, asleep on a gray pixel-art couch with her chin resting on Polly, a small scruffy white terrier in pixel art, curled up against her chest."
+      loading="eager"
+      decoding="async"
+    />
+    </picture>
+    <figcaption>Zoë and Polly, off duty.</figcaption>
+  </figure>
+  <h1>{title}</h1>
+  <p>{line}</p>
+  <div class="actions">
+    <a class="btn primary" href="/resume/">{cta}</a>
+    <a class="btn" href={other.href}>{other.label}</a>
+  </div>
+</div>
+
+<style>
+  .couch-card { max-width: 680px; margin: 0 auto; padding: 96px 16px 80px; text-align: center; }
+  figure { margin: 0 0 20px; }
+  img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  figcaption { margin-top: 8px; font-size: 0.875rem; color: var(--ink-3); }
+  h1 { margin: 12px 0 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 16px; }
+</style>
