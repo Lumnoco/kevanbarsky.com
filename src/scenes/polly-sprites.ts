@@ -128,6 +128,17 @@ function outline(sp: Grid): Grid {
   return { w: W, h: H, g: out };
 }
 
+/** Zoë is about twice Polly's size: her frame drawn at 2× (80×64, paws on row 61), re-outlined at
+ *  1 px so the outline and her merle stay as fine as Polly's pixels. */
+function big(sp: Grid): Grid {
+  const W = sp.w * 2, H = sp.h * 2, g: (string | null)[] = new Array(W * H).fill(null);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = sp.g[(y >> 1) * sp.w + (x >> 1)];
+    g[y * W + x] = k === 'O' ? null : k;
+  }
+  return outline({ w: W, h: H, g });
+}
+
 /** A picture from rows of palette keys ('.' = empty), with a 1-px margin for the outline. */
 export function strSprite(rows: string[], ink = true): Grid {
   const H = rows.length + 2, W = Math.max(...rows.map((r) => r.length)) + 2;
@@ -180,9 +191,10 @@ export const TOYS: Record<ToyKind, { name: string; pal: Palette; rows: string[] 
   eagle: { name: 'Eagle', pal: { h: '#f7f5ef', b: '#6b4226', B: '#8a5a36', y: '#e8b33a', k: '#1d140e', O: '#3a2a20' }, rows: [
     '....hhhh......', '...hhhhhh.....', '...hhkhhhyy...', '...hhhhhhyyy..', '....hhhhhy....', '...bbbbbb.....',
     '..bBbbbbbB....', '.bBbbbbbbbB...', 'bBBbbbbbbbBB..', 'bB..bbbbb..Bb.', '....bbbbb.....', '....bbbbb.....', '.....y..y.....', '....yy..yy....'] },
-  mug: { name: 'Coffee mug', pal: { s: '#c9d2d6', m: '#f4f1ea', r: '#c9443a', c: '#5a3420', O: '#4b4a52' }, rows: [
-    '....s..s.....', '.....s..s....', '....s..s.....', '.............', '..mmmmmmmm...', '..mccccccm...', '..mmmmmmmmmm.',
-    '..rrrrrrrr..m', '..mmmmmmmm..m', '..mmmmmmmmmm.', '..mmmmmmmm...', '...mmmmmm....'] },
+  // a plush to-go coffee cup: domed lid, a little face, a cardboard sleeve
+  mug: { name: 'Coffee cup plush', pal: { l: '#f4f1ea', L: '#cfc8ba', c: '#ece6d8', e: '#24170f', p: '#e8a99b', m: '#6f403b', s: '#b07a45', S: '#8a5a36', O: '#4b4a52' }, rows: [
+    '....lllll....', '..lllllllll..', '.LLLLLLLLLLL.', '..ccccccccc..', '..ceccccecc..', '..pccmmccpc..',
+    '..sssssssss..', '..sSsSsSsSs..', '..sssssssss..', '...ccccccc...', '...ccccccc...', '....ccccc....'] },
   bone: { name: 'Nylabone', pal: { n: '#ede4d0', d: '#cfc3a8', O: '#6a6152' }, rows: [
     '.nn........nn.', 'nnnn......nnnn', 'nnnnnnnnnnnnnn', '.ndnnnnnnnndn.', 'nnnnnnnnnnnnnn', 'nnnn......nnnn', '.nn........nn.'] },
   cheese: { name: 'Dehydrated cheese', pal: { c: '#f2b84b', d: '#d48d22', O: '#7a4e14' }, rows: [
@@ -197,7 +209,7 @@ export interface Frames {
   run: HTMLCanvasElement[]; jrun: HTMLCanvasElement[];
   idle: HTMLCanvasElement; yawn: HTMLCanvasElement; jump: HTMLCanvasElement; jjump: HTMLCanvasElement;
   hit: HTMLCanvasElement; brace: HTMLCanvasElement; zoe: HTMLCanvasElement; zoeBrace: HTMLCanvasElement;
-  /** Zoë facing left (waiting with the résumé) and her run cycle (chasing Polly to the door). */
+  /** Zoë (all 80×64, twice Polly's size): facing left with the résumé, and her run cycle. */
   zoeLeft: HTMLCanvasElement; zrun: HTMLCanvasElement[];
   toys: Record<ToyKind, HTMLCanvasElement>;
 }
@@ -221,7 +233,7 @@ export function buildFrames(): Frames {
   const run: HTMLCanvasElement[] = [], jrun: HTMLCanvasElement[] = [], zrun: HTMLCanvasElement[] = [];
   for (let f = 0; f < 4; f++) {
     run.push(toCanvas(dog(POLLY, 'run', f), POLLY_PAL)); jrun.push(toCanvas(dog(POLLY_J, 'run', f), POLLY_PAL));
-    zrun.push(toCanvas(dog(ZOE, 'run', f), ZOE_PAL));
+    zrun.push(toCanvas(big(dog(ZOE, 'run', f)), ZOE_PAL));
   }
   const toys = {} as Record<ToyKind, HTMLCanvasElement>;
   for (const k of Object.keys(TOYS) as ToyKind[]) toys[k] = toCanvas(strSprite(TOYS[k].rows), TOYS[k].pal);
@@ -230,8 +242,8 @@ export function buildFrames(): Frames {
     idle: toCanvas(dog(POLLY, 'idle'), POLLY_PAL), yawn: toCanvas(dog(POLLY, 'yawn'), POLLY_PAL),
     jump: toCanvas(dog(POLLY, 'jump'), POLLY_PAL), jjump: toCanvas(dog(POLLY_J, 'jump'), POLLY_PAL),
     hit: toCanvas(dog(POLLY, 'hit'), POLLY_PAL), brace: toCanvas(dog(POLLY_J, 'brace'), POLLY_PAL),
-    zoe: toCanvas(dog(ZOE, 'idle'), ZOE_PAL), zoeBrace: toCanvas(dog(ZOE, 'brace'), ZOE_PAL, true),
-    zoeLeft: toCanvas(dog(ZOE, 'idle'), ZOE_PAL, true), zrun,
+    zoe: toCanvas(big(dog(ZOE, 'idle')), ZOE_PAL), zoeBrace: toCanvas(big(dog(ZOE, 'brace')), ZOE_PAL, true),
+    zoeLeft: toCanvas(big(dog(ZOE, 'idle')), ZOE_PAL, true), zrun,
     toys,
   };
 }

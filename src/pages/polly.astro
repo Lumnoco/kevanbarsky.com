@@ -1,8 +1,8 @@
 ---
 // Polly's Escape (KEV-431): a hidden page, reached from Polly peeking over the footer. Polly, the
 // white terrier mix, runs from bath time, nail trims and brushing in a pixel side scroller
-// (src/scenes/polly.ts, loaded only here and only in MAX), then wins a tug-of-war with Zoë for
-// Kevan's résumé and takes you to it. One button: tap, click, Space, ↑ or W to jump, hold to jump
+// (src/scenes/polly.ts, loaded only here and only in MAX), then plays tug-of-war with Zoë over
+// Kevan's résumé, which they drop, sparkling, for you. One button: tap, click, Space, ↑ or W to jump, hold to jump
 // higher. Reduced motion (or ?still) shows a still comic strip instead. MIN shows her face and the
 // link. Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
@@ -36,12 +36,12 @@ import PollyFace from '../components/PollyFace.astro';
     <p class="sr-only" id="live" aria-live="polite"></p>
     <div class="strip" id="strip" hidden>
       <h1>Polly’s Escape</h1>
-      <p class="lede">Polly gets out of her bath, her nail trim and her brushing, then wins Dad’s résumé from Zoë.</p>
+      <p class="lede">Polly gets out of her bath, her nail trim and her brushing, then finds Zoë with Dad’s résumé.</p>
       <ol class="panels">
         <li><figure><canvas data-still="1"></canvas><figcaption>1 · Bath time: out of the tub and through the house to the dog door.</figcaption></figure></li>
         <li><figure><canvas data-still="2"></canvas><figcaption>2 · Nail trim: down a rainy Seattle sidewalk, under the umbrellas.</figcaption></figure></li>
         <li><figure><canvas data-still="3"></canvas><figcaption>3 · Brushing: along the beach, under the brushes.</figcaption></figure></li>
-        <li><figure><canvas data-still="finale"></canvas><figcaption>Zoë has the résumé. Polly wins the tug-of-war.</figcaption></figure></li>
+        <li><figure><canvas data-still="finale"></canvas><figcaption>Zoë has the résumé. A tug-of-war, then they drop it and run off.</figcaption></figure></li>
       </ol>
       <a class="btn primary" href="/resume/">Dad’s résumé →</a>
     </div>

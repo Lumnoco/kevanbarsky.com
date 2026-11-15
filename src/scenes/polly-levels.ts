@@ -290,18 +290,35 @@ export const LEVEL1: Level = {
 // storefronts 2560, café patio 3200. Foreground props pass at 560, 1180, 1700, 2280, 2600, 3120, 3460.
 const BLANKET_X = 3720;
 export function blanket(g: Draw, x: number, k: number, t: number) {
-  // a plaid patio blanket in a heap; k > 0 means Polly is under it (a lump that wiggles)
-  const lump = Math.round(k * 9), wig = k > 0 ? Math.round(Math.sin(t * 14) * k) : 0;
-  const top = GROUND - 7 - lump;
-  rect(g, x - 1, top - 1, 36, GROUND - top + 1, '#3b3440');
-  for (let y = top; y < GROUND; y++) {
-    const inset = y < top + 3 ? 3 - (y - top) : 0;
-    for (let xx = x + inset + wig * (y < top + 4 ? 1 : 0); xx < x + 34 - inset; xx++) {
-      const c = ((xx - x) >> 2) % 2 ^ ((y - top) >> 2) % 2 ? '#b8473a' : '#e8d3a6';
-      rect(g, xx, y, 1, 1, (xx - x) % 4 === 0 || (y - top) % 4 === 0 ? '#7a2f2a' : c);
+  // a soft tartan patio blanket heaped on the sidewalk, fringe at both ends; k > 0 means Polly is
+  // under it: a dog-shaped lump that wiggles, with her plume of a tail poking out the back
+  const w = 50, wig = k > 0 ? Math.sin(t * 14) * k : 0;
+  const height = (i: number) => {
+    const u = i / (w - 1);
+    let h = 6 + Math.sin(u * Math.PI) * 6 + Math.max(0, Math.sin(u * 7)) * 1.5;   // a soft heap with a fold
+    if (k > 0) h += k * (7 * Math.exp(-((u - 0.45) ** 2) / 0.04) + 5 * Math.exp(-((u - 0.8) ** 2) / 0.008)); // her back, her head
+    return Math.round(h + (u > 0.25 && u < 0.92 ? wig : 0));
+  };
+  for (let i = 0; i < w; i++) {
+    const h = height(i), top = GROUND - h;
+    rect(g, x + i, top - 1, 1, 1, '#4a1f1c');                               // the outline along the top
+    for (let y = top; y < GROUND; y++) {
+      const fx = i + Math.round((GROUND - y) * 0.2), fy = y - top;           // the tartan follows the drape a little
+      const vs = fx % 7 < 2, hs = fy % 7 < 2;
+      let c = vs && hs ? '#f2e2bc' : vs || hs ? '#d9b98a' : '#b33f35';
+      if (fx % 7 === 4 && !hs) c = '#7a2a25';                               // a thin dark thread
+      if (y === top) c = vs ? '#fff0cc' : '#cc5a4c';                         // light along the top
+      if (y >= GROUND - 2) c = vs ? '#b0956c' : '#7d2c26';                   // shadow where it meets the ground
+      if (i > w * 0.6 && y > top + 2 && (i + y) % 5 === 0) c = '#8a3029';     // the folds' shaded side
+      rect(g, x + i, y, 1, 1, c);
     }
   }
-  if (k > 0.6) { rect(g, x + 33, GROUND - 6, 3, 2, '#f6f4ef'); rect(g, x + 35, GROUND - 8, 2, 2, '#f6f4ef'); } // her plume of a tail
+  rect(g, x - 1, GROUND - height(0), 1, height(0), '#4a1f1c'); rect(g, x + w, GROUND - height(w - 1), 1, height(w - 1), '#4a1f1c');
+  for (let j = 0; j < 4; j++) {                                              // fringe tassels at both ends
+    const y = GROUND - 1 - j * 2;
+    rect(g, x - 3, y, 2, 1, '#e8d3a6'); rect(g, x + w + 1, y, 2, 1, '#e8d3a6');
+  }
+  if (k > 0.6) { rect(g, x - 4, GROUND - 8, 3, 2, '#f6f4ef'); rect(g, x - 6, GROUND - 10, 3, 2, '#f6f4ef'); rect(g, x - 7, GROUND - 11, 2, 1, '#cdc8c0'); }
 }
 
 export const LEVEL2: Level = {
@@ -401,7 +418,7 @@ export const LEVEL3: Level = {
     { kind: 'dragon', x: 2560, y: 110 },
     { kind: 'mug', x: 3260, y: 114 },
   ],
-  exit: 'zoe', exitX: 150, farSpeed: 0.15,
+  exit: 'zoe', exitX: 104, farSpeed: 0.15,
   escaped: 'Polly found Zoë on the sand, holding the résumé.',
   sky(g, s, t, k) {
     // overcast turning to a golden sunset as she goes
@@ -417,6 +434,23 @@ export const LEVEL3: Level = {
       g.globalAlpha = Math.min(1, (k - 0.25) * 3);
       disc(g, 250 - s * 0.05 % 40, 20 + k * 30, 9, '#ffe2a6'); disc(g, 250 - s * 0.05 % 40, 20 + k * 30, 6, '#fff2cf');
       g.globalAlpha = 1;
+    }
+    // the Olympics: two hazy ridges of jagged peaks with snow on top, pinker toward sunset
+    const tri = (u: number) => 1 - Math.abs(((u % 2) + 2) % 2 - 1) * 2; // a sawtooth of peaks, -1..1
+    const ridge = (u: number, far: boolean) => far
+      ? 22 + 8 * tri(u / 41) + 4 * tri(u / 17 + 0.3) + 2 * tri(u / 7 + 0.6)
+      : 13 + 5 * tri(u / 29 + 0.5) + 3 * tri(u / 11 + 0.1) + 1.5 * tri(u / 5);
+    for (const far of [true, false]) {
+      const body = far ? mix('#9aa8b2', '#b48a8e', k) : mix('#7f8e98', '#8d6c74', k);
+      const snow = far ? mix('#e6eaec', '#f8d8c0', k) : mix('#d4dadd', '#e8c2b0', k);
+      const peak = far ? 27 : 18;
+      for (let x = 0; x < W; x++) {
+        const u = x + s * (far ? 0.04 : 0.07);
+        const h = Math.round(ridge(u, far)), top = 58 - h;
+        rect(g, x, top, 1, h, body);
+        if (h > peak) rect(g, x, top, 1, Math.min(h - peak + 1, 4), snow);
+        if (!far && h > 4 && ridge(u - 1, far) < h - 0.5) rect(g, x, top + 1, 1, 2, mix('#6a7882', '#74555e', k)); // the shaded side
+      }
     }
     // a ferry crossing the Sound
     const fx = ((t * 6 - s * 0.15) % 420 + 420) % 420 - 50;
@@ -443,27 +477,7 @@ export const LEVEL3: Level = {
 
 export const LEVELS: Level[] = [LEVEL1, LEVEL2, LEVEL3];
 
-// ---------------- the finale: the résumé door ----------------
-const GLYPH: Record<string, string> = {
-  R: '110101110101101', E: '111100110100111', S: '011100010001110', U: '101101101101111', M: '101111111101101',
-};
-/** The free-standing door on the sand, labelled RÉSUMÉ. `open` 0..1. */
-export function resumeDoor(g: Draw, x: number, open: number) {
-  const top = GROUND - 44;
-  rect(g, x - 2, top - 2, 30, 46, '#3b3440');
-  rect(g, x, top, 26, 44, '#6d4a2c');
-  rect(g, x + 2, top + 2, 22, 42, '#1d1b22');                  // the dark doorway behind
-  const w = Math.round(22 * (1 - open * 0.8));
-  rect(g, x + 2, top + 2, w, 42, '#a8743f');
-  if (w > 8) { rect(g, x + 5, top + 6, w - 6, 14, '#b98550'); rect(g, x + 5, top + 24, w - 6, 16, '#b98550'); rect(g, x + w - 3, top + 23, 2, 2, '#e8c25a'); }
-  // the sign above: RÉSUMÉ in a tiny pixel font, with its accents
-  rect(g, x - 6, top - 13, 38, 10, '#f4f1ea'); rect(g, x - 6, top - 13, 38, 1, '#3b3440'); rect(g, x - 6, top - 4, 38, 1, '#3b3440');
-  [...'RESUME'].forEach((ch, i) => {
-    const gx = x - 4 + i * 6, d = GLYPH[ch];
-    for (let j = 0; j < 15; j++) if (d[j] === '1') rect(g, gx + (j % 3), top - 10 + Math.floor(j / 3), 1, 1, '#1c2227');
-    if (i === 1 || i === 5) rect(g, gx + 1, top - 12, 1, 1, '#1c2227');
-  });
-}
+// ---------------- the finale ----------------
 /** The résumé sheet: a page with a coral heading and grey lines. */
 export function resumeSheet(g: Draw, x: number, y: number) {
   rect(g, x - 1, y - 1, 14, 10, '#57535e'); rect(g, x, y, 12, 8, '#fbfaf6'); rect(g, x + 2, y + 1, 5, 1, '#f26b5b');
