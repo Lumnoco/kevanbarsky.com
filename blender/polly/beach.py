@@ -43,8 +43,7 @@ def mountain(x, h, w):
     o = bpy.context.active_object; o.rotation_euler.z = math.pi / 4; o.scale.y = .03; kit._place(o, 'outside', m)
     bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=w * .3, radius2=0, depth=h * .3, location=(x, .85, 1.38 + h * .85 - .02))
     o = bpy.context.active_object; o.rotation_euler.z = math.pi / 4; o.scale.y = .03; kit._place(o, 'outside', mat('snow', '#dfe3e6', .9))
-for i in range(11):                                   # the Olympics: low and hazy on the horizon
-    tiled(mountain, i * OW / 11 + .4, .2 + (i * 3 % 4) * .07, .45 + (i % 3) * .15)
+# (the Olympics are drawn in code above the horizon, as a jagged ridge that turns pink at sunset)
 def island(x, w):
     o = sphere('outside', 'island', (x, .7, 1.38), w, mat('island', '#465b56', .95), sub=3, squash=.06)
     o.scale.y = .02                                   # flat in depth, a low dark line on the horizon

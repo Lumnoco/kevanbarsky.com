@@ -823,11 +823,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   }
 
   // ---- loop
-  const clock = new THREE.Clock();
+  // THREE.Timer replaces the deprecated Clock; connect() pauses it while the tab is hidden.
+  const timer = new THREE.Timer();
+  timer.connect(document);
   let raf = 0;
-  function frame() {
+  function frame(now?: number) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, clock.getDelta());
+    timer.update(now);
+    const dt = Math.min(0.05, timer.getDelta());
     if (!still) world.step();
     think(dt);
     report();
@@ -921,6 +924,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     debug: () => ({ paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches }),
     dispose() {
       cancelAnimationFrame(raf);
+      timer.dispose();
       ro.disconnect();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
