@@ -48,14 +48,17 @@
       const C = { x: 0, y: 2.0, z: 1.4, tx: 0, ty: 0, tz: 0 };
       const P: Record<string, number> = {
         roll: -0.25, yaw: 0, lift: -0.3,          // root: on her belly, rolled a little toward us
-        hYaw: -2.0, hNod: -0.55, hRoll: -0.5,     // head turned back over her shoulder, chin down
-        fU: -1.2, fL: 2.3, fF: 0.2,               // front legs tucked under her chest
+        sY: -0.55, cY: -0.65, sZ: 0, cZ: 0,       // spine curled round toward us
+        hYaw: -0.5, hNod: -0.15, hRoll: -0.45,    // chin down on her paws, face to us
+        fU: -1.5, fL: 2.7, fF: 0.3,               // front legs tucked under her chin
         hU: 1.1, hL: -2.3, hF: 1.2,               // hind legs folded under
         t0: -0.2, t1: 0.2, t2: 0.2, tw: 2.0,      // tail tucked round
       };
       function apply() {
         rig.root.rotation.set(P.roll, P.yaw, 0, 'YXZ');
         rig.root.position.set(0, P.lift, 0);
+        rig.spine.rotation.set(0, P.sY, P.sZ);
+        rig.chest.rotation.set(0, P.cY, P.cZ);
         rig.head.rotation.set(P.hRoll, P.hYaw, P.hNod);
         for (const leg of LEGS) {
           const [u, l, f] = rig.legs[leg];
@@ -81,7 +84,7 @@
       // ?comp: the finished still. Polly's living room (the 320×180 game layer around the gray
       // couch) and Polly herself share one pixel grid at 4×; Zoë is drawn smooth over it.
       const SCALE = 4, CROP = { x: 1360, y: 0, w: 320, h: 180 };
-      const K: Record<string, number> = { zx: 112, zy: 58, zw: 118, px: 122, py: 93, flipP: 0, flipZ: 1 };
+      const K: Record<string, number> = { zx: 88, zy: 44, zw: 150, px: 168, py: 85, flipP: 1, flipZ: 0 };
       const img = (src: string) => new Promise<HTMLImageElement>((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
       let room: HTMLImageElement | null = null, outside: HTMLImageElement | null = null;
       async function comp() {

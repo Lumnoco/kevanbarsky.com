@@ -16,12 +16,18 @@ const JOINT_Y = { front: [0.25, 0.09], hind: [0.27, 0.14] } as const;
 const LEG_BLEND = 0.035; // half-width of the bend zone at each leg joint
 /** zoe.ts turns her head 25° toward the viewer for the review page; this faces it forward. */
 const HEAD_STRAIGHT = (25 * Math.PI) / 180;
+// Spine joints (KEV-433), along her length (x): mid-back and behind the shoulders, and the
+// stretch of body each bend spreads over.
+const SPINE_X = -0.05, CHEST_X = 0.12, SPINE_BLEND = [-0.17, 0.07], CHEST_BLEND = [0.02, 0.2];
 const TAIL_BLEND = 0.09; // the same along the tail, as a fraction of its length
 
 export interface ZoeRig {
   /** Place and turn this in the world. Paws rest on y = 0; her nose points along +x. */
   root: THREE.Group;
   body: THREE.Bone;
+  /** Mid-back and chest joints (KEV-433): bend her spine, e.g. to curl up asleep. The game leaves them at rest. */
+  spine: THREE.Bone;
+  chest: THREE.Bone;
   head: THREE.Bone;
   /** Base, middle, tip. */
   tail: THREE.Bone[];
@@ -104,7 +110,9 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
     return b;
   };
   const body = bone('body', new THREE.Vector3());
-  const head = bone('head', new THREE.Vector3(...pivots.head), body);
+  const spine = bone('spine', new THREE.Vector3(SPINE_X, 0.45, 0), body);
+  const chest = bone('chest', new THREE.Vector3(CHEST_X, 0.47, 0), spine);
+  const head = bone('head', new THREE.Vector3(...pivots.head), chest);
 
   const legs = {} as ZoeRig['legs'];
   for (const leg of LEGS) {
@@ -115,7 +123,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
       const c = centroid(vs.filter((v) => Math.abs(v.y - y) < 0.015), new THREE.Vector3(top.x, y, top.z));
       return c.setY(y);
     };
-    const upper = bone(leg, top, body);
+    const upper = bone(leg, top, leg.startsWith('front') ? chest : body);
     const lower = bone(leg + '2', near(y1), upper);
     const foot = bone(leg + '3', near(y2), lower);
     legs[leg] = [upper, lower, foot];
@@ -145,7 +153,11 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
 
   // ---- skin weights, from each vertex's model-space position
   function weights(group: string | undefined, v: THREE.Vector3): [number, number][] {
-    if (!group) return [[I('body'), 1]];
+    if (!group) {
+      // The trunk bends along its length: rear on the body (hips), middle on the spine, front on the chest.
+      const ws = smooth(SPINE_BLEND[0], SPINE_BLEND[1], v.x), wc = smooth(CHEST_BLEND[0], CHEST_BLEND[1], v.x);
+      return [[I('body'), 1 - ws], [I('spine'), ws - wc], [I('chest'), wc]];
+    }
     if (group === 'head') return [[I('head'), 1]];
     if (group === 'tail') {
       const u = along(v);
@@ -307,7 +319,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
   }
 
   return {
-    root, body, head, tail, legs, mouth,
+    root, body, spine, chest, head, tail, legs, mouth,
     materials: [coatMat, flatMat, inkMat],
     animate,
     dispose() {
