@@ -85,7 +85,7 @@
       // ?comp: the finished still. Polly's living room (the 320×180 game layer around the gray
       // couch) and Polly herself share one pixel grid at 4×; Zoë is drawn smooth over it.
       const SCALE = 4, CROP = { x: 1360, y: 0, w: 320, h: 180 };
-      const K: Record<string, number> = { zx: 88, zy: 44, zw: 150, px: 180, py: 88, flipP: 0, flipZ: 0, zoeOver: 1 };
+      const K: Record<string, number> = { zx: 78, zy: 44, zw: 150, px: 178, py: 88, flipP: 1, flipZ: 0, zoeOver: 1 };
       const img = (src: string) => new Promise<HTMLImageElement>((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
       let room: HTMLImageElement | null = null, outside: HTMLImageElement | null = null;
       async function comp() {
