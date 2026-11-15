@@ -28,7 +28,7 @@ One button: tap the screen, Space or click = **jump** (hold = higher jump). Work
 1. **Finding her:** Polly's pixel face peeks from the footer next to Zoë's, with an ear flick on hover or tap. Clicking it opens `/polly`.
 2. **Start screen:** Polly idles with her yawn under "Tap or press Space to start." Tapping Polly herself gets her snarl-grin. If the browser remembers a level she reached, it offers "Continue."
 3. **Running:** she runs on her own. Jump with tap, Space, ↑ or W. Holding gives a higher jump, and releasing early cuts it short. About 80 ms of grace after leaving a ledge, and an early tap is buffered for about 100 ms. No duck: the level 3 brushes fly high, so the move there is not to jump.
-4. **Hit:** her "NO." face, a small knock-back, and she drops one toy, which bounces away and can be re-grabbed. About 1 s of blinking invulnerability. **Never a game over.** `navigator.vibrate` on hit, which only works on Android; feature-detect it.
+4. **Hit:** her "NO." face and a small knock-back. She **keeps every toy she has collected**, but the hit **ends the power that's running** (decided 2026-11-14 after the gate 1 phone test: dropping a toy let you re-grab it and restart its power). About 1 s of blinking invulnerability. **Never a game over.** `navigator.vibrate` on hit, which only works on Android; feature-detect it.
 5. **Toys = power-ups.** Each activates on pickup, lasts about 4 s with a timer ring around its icon in the toy row, and only one runs at a time (a new one replaces the old). Place each toy just before the section where it shines.
    - **Eagle:** temporary flight. Holding the button makes her rise, releasing lets her glide, and she flies over everything.
    - **Blue dragon:** fire breath. A pixel flame burns the next obstacles ahead of her into puffs of smoke.
@@ -38,7 +38,7 @@ One button: tap the screen, Space or click = **jump** (hold = higher jump). Work
    - Zoë is the finale, not a pickup.
 6. **Between levels:** the escape moment (shaking dry, the blanket, finding Zoë), then a title card such as "Level 2 · Nail trim" that continues on a tap or after 2 s.
 7. **Pause:** automatic when the tab or app is hidden. P or Esc on a keyboard, and a small pause button on phones.
-8. **Finale:** the tug-of-war **plays out on its own** (Polly wins after about 4 s, no input). The dogs dash to the door. The résumé opens **on a bubble click or automatically after the last beat**, as in Zoë's finale. Dev-only `?stay` blocks the auto-open. Afterwards: "Play again", plus a level picker unlocked by finishing.
+8. **Finale:** the tug-of-war **plays out on its own** (about 4 s, no input). They drop the résumé, it sparkles on the sand, and they run off. The résumé opens **on a bubble click or automatically after the last beat**, as in Zoë's finale. Dev-only `?stay` blocks the auto-open. Afterwards: "Play again", plus a level picker unlocked by finishing.
 9. **Phones held upright:** the 320×180 game sits at the top, and **the whole lower half is one big tap area** with a faint "tap to jump" hint. Holding the phone sideways fills the screen with the game.
 10. **Sound:** none for now.
 11. **Accessibility:** `?still` and reduced motion show a still comic strip of the three levels, then the link. Fully keyboard playable. Level changes are announced in an `aria-live` region.
@@ -54,7 +54,7 @@ Each stage is a place Polly flees to, so the levels read as one story. Toys floa
 | 2. Nail trim | **Seattle sidewalk:** front steps → wet sidewalk with parked cars → bus stop → coffee shop (coffee-mug pickup) → café patio. Space Needle and hills in the far layer | Clippers snapping at curb height, umbrellas popping open, a rolling nail file, puddles | Gray-green drizzle, rain streaks | She dives under a blanket on the café patio; the clippers give up |
 | 3. Brushing | **Puget Sound beach:** path down to the shore → driftwood logs → tide line with incoming waves → open sand. Islands and a ferry in the far layer. Polly wears her orange jacket | Brushes swooping like gulls (time the jump between them), a bouncing comb, driftwood, waves | Overcast to golden sunset by the end | She meets Zoë on the sand → finale |
 
-**Getting hit never ends the game.** Polly does an indignant "boing", loses one toy that bounces away, and keeps going. Nobody can get stuck short of the résumé.
+**Getting hit never ends the game.** Polly does an indignant "boing", loses whatever power was running (never a toy), and keeps going. Nobody can get stuck short of the résumé.
 
 ## Background art direction (decided 2026-11-14: highly detailed, 16-bit action-platformer era)
 Kevan liked the Mega Man X–era SNES backgrounds. We borrow the **era's techniques**, never that game's art, layouts or palettes.
@@ -79,8 +79,8 @@ How to make it (Kevan to choose):
 - **From the pilot to fix in the build:** the sun patch on the floor blows out easily (keep the lights low), and the 640 px strips need seamless wrap or longer level strips.
 - Each level's renders are generated at build time and committed as PNGs under `public/polly/`. The `.blend` files stay gitignored.
 
-## Finale: Polly takes you to the résumé
-At the end of the beach, Polly finds her favorite "toy": **Zoë**, as a small pixel Aussie, lying on the sand with the résumé she fetched in her own game. Polly steals it (a sister tug-of-war, Polly wins with her long legs braced), runs off the right edge, Zoë chases, and the camera follows both to a pixel "door" labelled **Résumé**. A speech bubble ("Dad’s résumé →", wording TBD) is the CTA. This ties the two eggs together. The résumé opens on a bubble click or automatically after the last beat (see Interactions).
+## Finale: the résumé, dropped on the sand
+At the end of the beach, Polly finds her favorite "toy": **Zoë**, a pixel Aussie about twice Polly's size, waiting on the sand with the résumé she fetched in her own game. The two play tug-of-war with it for about 4 s (it plays out on its own). Then they both let go: the page flutters down, **sparkles mysteriously on the sand**, and the dogs run off along the beach. A speech bubble ("Dad’s résumé →") points at it and is the CTA. The résumé opens on a bubble click or automatically after the last beat (decided 2026-11-14 at the gate 3 review; this replaced Polly winning and both dogs running through a "Résumé" door).
 
 ## How visitors find her (decided)
 **Both dogs peek from the footer on every page**, side by side: Zoë links to `/zoe`, Polly to `/polly`. On `/zoe` only Polly peeks; on `/polly` only Zoë. Polly's footer face is a flat pixel version of her sprite face, to match the game.

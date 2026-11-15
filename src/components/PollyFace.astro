@@ -1,0 +1,18 @@
+---
+// Polly's face as flat pixels (KEV-431): the footer peek and the MIN-mode /polly page. Built at
+// build time from the same sprite generator the game uses (src/scenes/polly-sprites.ts), so it
+// always matches her in-game head: side view, folded ear, beard, brown-pink nose. The ear pixels
+// are grouped so CSS can flick the ear on hover.
+import { pollyFace } from '../scenes/polly-sprites';
+interface Props {
+  class?: string;
+}
+const { class: cls } = Astro.props;
+const face = pollyFace();
+const ear = face.px.filter((p) => p.ear);
+const rest = face.px.filter((p) => !p.ear);
+---
+<svg class={cls} viewBox={`0 0 ${face.w} ${face.h}`} shape-rendering="crispEdges" aria-hidden="true">
+  {rest.map((p) => <rect x={p.x} y={p.y} width="1" height="1" fill={p.c} />)}
+  <g class="ear">{ear.map((p) => <rect x={p.x} y={p.y} width="1" height="1" fill={p.c} />)}</g>
+</svg>
