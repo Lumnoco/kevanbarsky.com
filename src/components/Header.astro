@@ -39,7 +39,7 @@ const isActive = (href: string) => path.startsWith(href);
           </div>
         </li>
         {resume && (
-          <li>
+          <li class="wide">
             <a href={resume.href} class="pill" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
           </li>
         )}
@@ -49,6 +49,7 @@ const isActive = (href: string) => path.startsWith(href);
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </summary>
             <ul class="panel">
+              {resume && <li><a href={resume.href} class="panel-primary" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a></li>}
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a></li>)}
               {email && <li class="panel-email"><a href={email.href}>{email.label}</a><CopyEmail address={email.label} /></li>}
               {linkedin && <li><a href={linkedin.href} rel="me">LinkedIn</a></li>}
@@ -160,22 +161,24 @@ const isActive = (href: string) => path.startsWith(href);
   .panel a { display: block; border-radius: 10px; padding: 10px 12px; }
   .panel-email { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; }
   .panel a[aria-current='page'] { background: var(--bg); }
+  .panel a.panel-primary { background: var(--accent); color: var(--accent-ink); }
+  .panel a.panel-primary:hover { background: var(--ink); color: var(--bg); }
 
-  /* Phones: name, email icon, Resume, and a menu for the rest. */
+  /* KEV-435 phones: just the name, MIN/MAX and the menu. Resume leads the menu (the home page
+     hero also has a Resume button), so the bar has room to breathe and bigger tap targets. */
   @media (max-width: 640px) {
-    .bar { padding-left: 14px; }
+    .bar { padding: 6px 6px 6px 16px; }
     .wide { display: none; }
     .wide-text { display: none; }
     .narrow { display: list-item; }
     .contact { padding: 7px 9px; border: 0; }
     /* KEV-417: room for the MIN/MAX pill. Email is still in the menu. */
     li:has(> .contact) { display: none; }
-    .mode button { padding: 4px 8px; font-size: 0.66rem; letter-spacing: 0.06em; }
-    nav a.pill { padding: 7px 12px; }
-    .bar { gap: 6px; }
-    ul { gap: 2px; }
+    .mode button { padding: 7px 10px; }
+    .bar { gap: 8px; }
+    nav > ul { gap: 6px; }
     .logo { gap: 8px; }
-    summary { padding: 7px 6px; }
+    summary { padding: 10px; }
     .mark { display: none; }
     nav li, summary svg { flex: none; }
   }
