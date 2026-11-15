@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { formatDate, getPosts } from '../../data/posts';
 const posts = await getPosts();
 ---
-<Base title="Blog" description="Writing by Kevan Barsky.">
+<Base title="Blog" description="Writing by Kevan Barsky." noindex={posts.length === 0}>
   <div class="page">
     <div class="wrap narrow">
       <span class="eyebrow">Blog</span>
