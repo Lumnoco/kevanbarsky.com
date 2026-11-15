@@ -32,6 +32,13 @@ const isActive = (href: string) => path.startsWith(href);
           </li>
           <li class="wide"><CopyEmail address={email.label} icon /></li>
         )}
+        {linkedin && (
+          <li class="wide">
+            <a class="icon-btn" href={linkedin.href} rel="me" aria-label="LinkedIn profile" title="LinkedIn">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V16M8 7.6v.1M11.5 16v-5.5M11.5 13c0-1.5 1-2.6 2.4-2.6s2.1.9 2.1 2.6V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </a>
+          </li>
+        )}
         <li>
           <div class="mode" role="group" aria-label="Site mode">
             <button type="button" data-mode="min">Min</button>
@@ -115,6 +122,9 @@ const isActive = (href: string) => path.startsWith(href);
   .contact { border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); padding: 6px 13px; }
   .contact:hover { border-color: var(--accent); }
   .icon { flex: none; }
+  /* KEV-435: desktop LinkedIn link, an icon-only control sized like the Copy button beside it. */
+  nav a.icon-btn { padding: 6px; color: var(--ink-2); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+  nav a.icon-btn:hover { border-color: var(--accent); color: var(--ink); }
 
   /* KEV-417 MIN/MAX switch: the active half is filled. */
   .mode {
