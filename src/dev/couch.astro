@@ -48,11 +48,12 @@
       const C = { x: 0, y: 2.0, z: 1.4, tx: 0, ty: 0, tz: 0 };
       const P: Record<string, number> = {
         roll: -0.25, yaw: 0, lift: -0.3,          // root: on her belly, rolled a little toward us
-        sY: -0.55, cY: -0.65, sZ: 0, cZ: 0,       // spine curled round toward us
-        hYaw: -0.5, hNod: -0.15, hRoll: -0.45,    // chin down on her paws, face to us
+        sY: -0.35, cY: -0.25, sZ: 0, cZ: 0,       // spine curled round toward us
+        hYaw: 0.1, hNod: 0.15, hRoll: -0.35,      // head reaching out to rest on Polly's back
         fU: -1.5, fL: 2.7, fF: 0.3,               // front legs tucked under her chin
         hU: 1.5, hL: -1.9, hF: 1.7,               // hind legs tucked out of sight, a loaf (past ~-2 the knee crumples)
-        t0: -0.9, t1: -0.3, t2: -0.2, tw: -0.7,   // tail curled over her rump (a big twist tears it)
+        t0: -1.3, t1: -0.2, t2: 0,                 // tail droop per segment
+        w0: 1.0, w1: 1.0, w2: 1.0,                // tail wrapped close round her hip (more than ~1.3 each tears it)
       };
       function apply() {
         rig.root.rotation.set(P.roll, P.yaw, 0, 'YXZ');
@@ -68,8 +69,8 @@
           l.rotation.set(0, 0, (front ? P.fL : P.hL) * k);
           f.rotation.set(0, 0, (front ? P.fF : P.hF) * k);
         }
-        const tq = [P.t0, P.t1, P.t2];
-        rig.tail.forEach((b, i) => b.rotation.set(0, P.tw * (i + 1) * 0.6, tq[i]));
+        const tq = [P.t0, P.t1, P.t2], tw = [P.w0, P.w1, P.w2];
+        rig.tail.forEach((b, i) => b.rotation.set(0, tw[i], tq[i]));
         // Aim at the middle of her posed body; C is the camera's offset from there.
         rig.root.updateMatrixWorld(true);
         const box = new THREE.Box3();
@@ -84,7 +85,7 @@
       // ?comp: the finished still. Polly's living room (the 320×180 game layer around the gray
       // couch) and Polly herself share one pixel grid at 4×; Zoë is drawn smooth over it.
       const SCALE = 4, CROP = { x: 1360, y: 0, w: 320, h: 180 };
-      const K: Record<string, number> = { zx: 88, zy: 44, zw: 150, px: 168, py: 85, flipP: 1, flipZ: 0 };
+      const K: Record<string, number> = { zx: 88, zy: 44, zw: 150, px: 180, py: 88, flipP: 0, flipZ: 0, zoeOver: 1 };
       const img = (src: string) => new Promise<HTMLImageElement>((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
       let room: HTMLImageElement | null = null, outside: HTMLImageElement | null = null;
       async function comp() {
@@ -100,12 +101,16 @@
         x.drawImage(room, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * SCALE, CROP.h * SCALE);
         // Zoë: her render's width maps to zw game pixels, top-left at (zx, zy).
         const zh = (K.zw * H) / W;
-        x.imageSmoothingEnabled = true;
-        x.imageSmoothingQuality = 'high';
-        x.drawImage(canvas, K.zx * SCALE, K.zy * SCALE, K.zw * SCALE, zh * SCALE);
-        x.imageSmoothingEnabled = false;
+        const drawZoe = () => {
+          x.imageSmoothingEnabled = true;
+          x.imageSmoothingQuality = 'high';
+          x.drawImage(canvas, K.zx * SCALE, K.zy * SCALE, K.zw * SCALE, zh * SCALE);
+          x.imageSmoothingEnabled = false;
+        };
         const p = toCanvas(pollySleep(), POLLY_PAL, !!K.flipP);
-        x.drawImage(p, Math.round(K.px) * SCALE, Math.round(K.py) * SCALE, p.width * SCALE, p.height * SCALE);
+        const drawPolly = () => x.drawImage(p, Math.round(K.px) * SCALE, Math.round(K.py) * SCALE, p.width * SCALE, p.height * SCALE);
+        // zoeOver: Zoë lies over Polly (her head resting on her) instead of Polly in front.
+        if (K.zoeOver) { drawPolly(); drawZoe(); } else { drawZoe(); drawPolly(); }
         return K;
       }
       if (params.has('comp')) { document.body.classList.add('comp'); (document.getElementById('out') as HTMLCanvasElement).hidden = false; comp(); }
