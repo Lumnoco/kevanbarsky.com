@@ -1,6 +1,6 @@
 # Desktop header and contact: options (KEV-438)
 
-Kevan: the desktop top bar is cluttered (Projects, Contact, Copy, LinkedIn, MIN/MAX, Resume) and inconsistent, and Contact + Copy repeats across the site. He wants one. **Decision needed: pick A, B or C for the header.** The contact pattern below goes with any of them.
+Kevan: the desktop top bar is cluttered (Projects, Contact, Copy, LinkedIn, MIN/MAX, Resume) and inconsistent, and Contact + Copy repeats across the site. He wants one. **Decision (2026-11-16): Kevan picked A**, with no helper text and LinkedIn as a matching outlined control. It's built; see "As built" at the end.
 
 ## Audit: where contact appears today
 
@@ -60,3 +60,11 @@ The "Click the address to copy it" line is gone. The copy icon inside the box sh
 ![Option A without helper text: open, after a click, and the phone menu](img/header-contact/option-a-no-hint.png)
 
 *Mockup, not built code.*
+
+## As built (KEV-438)
+
+`src/components/Contact.astro` replaces `CopyEmail.astro`. It's used in the header's Contact panel, the phone menu, the footer and the résumé. The printed résumé still reads "Seattle, WA · address · linkedin.com/in/kevanbarsky", so the committed PDF is unchanged.
+
+![Built header: desktop closed, Contact open, after a click, and the phone menu](img/header-contact/built-header.png)
+
+![Built footer and résumé contact line](img/header-contact/built-footer-resume.png)
