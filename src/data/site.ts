@@ -1,8 +1,8 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Product manager for 3D, imaging, and developer tools',
+  title: 'Kevan Barsky · Product, 3D, imaging, and developer tools',
   description:
-    'Product manager for 3D, imaging, and developer tools. Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.',
+    'Product manager and prototyper for 3D, imaging, and developer tools. Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.',
   // Which hero scene the home page loads. See src/scenes/index.ts and docs/hero-concepts.md.
   heroScene: 'pile' as const,
 };
@@ -19,7 +19,7 @@ export const contactLinks: { label: string; href: string }[] = [
 export const nav = [
   { label: 'Projects', href: '/projects/' },
   { label: 'Blog', href: '/blog/' },
-  { label: 'Resume', href: '/resume/', primary: true },
+  { label: 'Résumé', href: '/resume/', primary: true },
 ];
 
 // The miris.com/vs comparison is served from this Vercel app (miris.com/vs embeds it). Link here

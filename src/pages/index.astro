@@ -7,11 +7,11 @@ import { chapters } from '../data/chapters';
 // Dusk colour (names, colours and images from data/chapters.ts), a blurred close-up of one pile object behind it, a diorama and one CTA.
 const floraChapters = [
   { ...chapters.tech, diorama: 'kanban',
-    caption: 'I spent nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. I’m a named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: 'Miris work', href: `/projects/#${chapters.tech.id}` } },
+    caption: 'I spent nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. I’m a named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: chapters.tech.word, href: `/projects/#${chapters.tech.id}` } },
   { ...chapters.film, diorama: 'film',
-    caption: 'I started my career in film: TV production at KPBS, flying drones, filming car chases from helicopters, bringing a plasma light for cinema to launch at Hive, and running high-speed cameras on rocket engine test fires at Vector Launch.', cta: { label: 'Film work', href: `/projects/#${chapters.film.id}` } },
+    caption: 'I started my career in film: TV production at KPBS, flying drones, filming car chases from helicopters, managing the development and launch of a plasma light for cinema at Hive, and running high-speed cameras on rocket engine test fires at Vector Launch.', cta: { label: chapters.film.word, href: `/projects/#${chapters.film.id}` } },
   { ...chapters.personal, diorama: 'projects',
-    caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: 'Personal projects', href: `/projects/#${chapters.personal.id}` } },
+    caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: chapters.personal.word, href: `/projects/#${chapters.personal.id}` } },
 ];
 
 // KEV-434 F: tells search engines who the site is about. Job title and description are the
@@ -43,7 +43,7 @@ const person = {
           <p class="lede">I turn technology into products people use.</p>
           <p class="open">Open to product, solutions architect and prototyping roles, remote or in Seattle.</p>
           <div class="ctas">
-            <a class="btn primary" href="/resume/">Resume</a>
+            <a class="btn primary" href="/resume/">Résumé</a>
             <a class="btn" href="/projects/">Projects</a>
           </div>
         </div>
