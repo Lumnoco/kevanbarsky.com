@@ -603,7 +603,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     zo.t += dt;
     const it = thrown;
     zo.quiet = drag || petting !== null ? 0 : zo.quiet + dt;
-    if (zo.quiet > NAP && (zo.state === 'home' || zo.state === 'waitOut')) {
+    // Reduced motion: she stays standing, no nap.
+    if (!still && zo.quiet > NAP && (zo.state === 'home' || zo.state === 'waitOut')) {
       zo.napFrom = zo.state;
       zo.state = 'settle';
       zo.t = 0;
