@@ -3,8 +3,7 @@
 // New_Job_Learning repo. Don't add claims that aren't in those files.
 import Base from '../layouts/Base.astro';
 import ChapterTag from '../components/ChapterTag.astro';
-import CopyEmail from '../components/CopyEmail.astro';
-import { contactLinks } from '../data/site';
+import Contact from '../components/Contact.astro';
 import { chapters, type ChapterKey } from '../data/chapters';
 
 // KEV-418: each job carries the home-page chapter it belongs to, linking to that part of /projects/.
@@ -91,10 +90,7 @@ const education = [
         <span class="eyebrow">Resume</span>
         <h1>Kevan Barsky</h1>
         <p class="lede">Product Manager · 3D, imaging, and developer tools · Named inventor on 17 US patents</p>
-        <p class="contact">
-          Seattle, WA
-          {contactLinks.map((l) => <> · <a href={l.href} rel="me">{l.label}</a>{l.href.startsWith('mailto:') && <> <CopyEmail address={l.label} /></>}</>)}
-        </p>
+        <p class="where">Seattle, WA<span class="sep"> · </span><Contact /></p>
         <p class="open">Open to product, solutions architect and prototyping roles, remote or in Seattle.</p>
         <p class="pdf"><a class="btn primary" href="/Kevan-Barsky-Resume.pdf" download="Kevan-Barsky-Resume.pdf">Download PDF</a></p>
       </header>
@@ -151,7 +147,9 @@ const education = [
   .resume { max-width: 860px; }
   .head { margin-bottom: 28px; }
   .head .lede { max-width: none; margin-bottom: 0.4em; }
-  .contact { color: var(--ink-3); }
+  /* Screen: the place, then the two contact controls. Print: "Seattle, WA · address · URL". */
+  .where { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--ink-3); }
+  .sep { display: none; }
   .open { color: var(--ink-2); margin: 0.3em 0 0; }
   .pdf { margin: 16px 0 0; }
   .summary { font-size: 1.08rem; }
@@ -178,6 +176,8 @@ const education = [
   #patents { scroll-margin-top: 96px; }
   @media print {
     .pdf { display: none; }
+    .where { display: block; }
+    .sep { display: inline; }
     section { margin-bottom: 24px; }
     .table-wrap { background: none; }
   }
