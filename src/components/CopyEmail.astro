@@ -18,7 +18,7 @@ const { address, icon = false } = Astro.props;
   .copy-btn {
     display: inline-flex; align-items: center; gap: 6px;
     font: inherit; font-size: 0.85rem; font-weight: 500;
-    padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    padding: 4px 10px; border-radius: var(--radius-ctl); cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
     background: none; color: var(--ink-2);
   }
