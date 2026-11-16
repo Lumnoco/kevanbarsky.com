@@ -62,10 +62,27 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
 `npm run sync:bag-designer` copies `index.html`, `css/` and `js/` from `~/Developer/bag designer`
 (or `BAG_DESIGNER_SRC`). It never copies `examples/`, which holds personal measurements.
 
-## Deploying (not set up yet)
+## Deploying
 
-Needs Kevan's go-ahead: create the public repo, enable GitHub Pages
-(GitHub Actions source), add `public/CNAME`, then the DNS records at Squarespace.
+Hosted on Cloudflare as a Worker with static assets (project `kevanbarsky-com`, free plan).
+
+- **Every push to `main` deploys.** Cloudflare runs `npm run build` (build variable
+  `NODE_VERSION=24`, since Astro needs Node 22.23+), then `npx wrangler deploy` serves `dist/`.
+  [`wrangler.jsonc`](wrangler.jsonc) holds the config; `not_found_handling: "404-page"` makes
+  unknown URLs return `dist/404.html` with a real 404 status.
+- **Other branches** get their own preview URL (`*-kevanbarsky-com.feeddogs.workers.dev`).
+- **Domain:** the `kevanbarsky.com` zone is on Cloudflare, attached to the Worker as a custom
+  domain (Production only). `www` redirects to the apex through a Redirect Rule ("Redirect from
+  WWW to root", 301, keeps path and query) plus a proxied placeholder `A www 192.0.2.1`.
+  The zone's "Always Use HTTPS" is on; without it `http://www` returns a 522.
+- **Private review (until public launch):** Cloudflare Access covers every URL (Worker → Access,
+  scope "All traffic"). Policies: Cloudflare account members, plus "Friend and Family" (an
+  email list), who sign in with an emailed one-time code. Edit the list under Worker → Access →
+  Manage Access app. The Zero Trust app *list* page asks for a plan; the edit page doesn't.
+- **Public launch:** Worker → Access → Manage access → Remove Worker-specific Access. Then check
+  link previews (`og.jpg`), `robots.txt` and the sitemap from outside.
+- Deliberately off: HSTS, Bot Fight Mode (blocks link-preview bots), and the Web Analytics
+  script (the footer promises no tracking).
 
 ## License
 

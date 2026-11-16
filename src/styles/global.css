@@ -32,14 +32,15 @@
   --surface: #ffffff;
   --ink: #18181d;
   --ink-2: #45444f;
-  --ink-3: #6b6a75;
+  --ink-3: #5c5b66; /* 6.1:1 on paper */
   --line: #e2e0d9;
-  /* Lighter spruce, kept above WCAG AA: accent 4.9:1 with white text, name 3.7:1 (large text). */
-  --accent: #3f7c5c;
+  /* KEV-440: deep PNW fir so MIN has MAX's punch (MIN is minimal chaos, not minimal punch).
+     Name 8.7:1 on paper (MAX's name is 9.8:1), accent 7.4:1 on paper, white button text 8.1:1. */
+  --accent: #1f5a3d;
   --accent-ink: #ffffff;
   --accent-hi: #8cc5a2;
-  --accent-lo: #2f6b4f;
-  --name: #4f8a68;
+  --accent-lo: #143b29;
+  --name: #1d4f36;
   --shadow-rgb: 20 20 25;
   color-scheme: light;
 }

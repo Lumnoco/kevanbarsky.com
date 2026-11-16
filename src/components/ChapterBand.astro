@@ -52,7 +52,11 @@ const n = chapterOrder.indexOf(chapter) + 1;
   }
   .band h2 { text-shadow: 0 2px 18px rgb(0 0 0 / 0.75), 0 1px 3px rgb(0 0 0 / 0.6); }
   .band-eye, .band :global(p) { text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.7); }
-  :global(html[data-mode='min']) .band::after, :global(html.no-3d) .band::after, .band.no-3d::after { display: none; }
+  :global(html.no-3d) .band::after, .band.no-3d::after { display: none; }
+  /* KEV-440 MIN: a page-colour fade behind the copy so the drifting outlines stay off the type. */
+  :global(html[data-mode='min']) .band::after {
+    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 78%);
+  }
   :global(html[data-mode='min']) .band h2, :global(html[data-mode='min']) .band-eye, :global(html[data-mode='min']) .band :global(p) { text-shadow: none; }
   :global(html.no-3d) .band-stage, .band.no-3d .band-stage { display: none; }
   :global(html.no-3d) .band, .band.no-3d { min-height: 0; }
@@ -61,6 +65,7 @@ const n = chapterOrder.indexOf(chapter) + 1;
     .band { min-height: 380px; padding-bottom: 200px; }
     /* Phones: the copy sits on top and the pile below, so the fade drops from the top. */
     .band::after { background: linear-gradient(180deg, rgb(14 14 17 / 0.9) 0%, rgb(14 14 17 / 0.75) 40%, rgb(14 14 17 / 0) 78%); }
+    :global(html[data-mode='min']) .band::after { background: linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 78%); }
   }
   .band-copy { max-width: 62ch; pointer-events: none; }
   .band-copy :global(a) { pointer-events: auto; }
