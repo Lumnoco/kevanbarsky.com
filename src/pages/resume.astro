@@ -79,6 +79,13 @@ const patents = [
   ['Dynamic backfilling of gaps when zooming into a point cloud', '11,935,209 (2024), 12,125,164 (2024)'],
 ];
 
+// The three the PDF shows: recent, broad, and easy to grasp for product and solutions roles.
+const topPatents = [
+  '3D interface elements that re-render as your viewing angle changes (US 12,321,562, 2025)',
+  'Filling gaps on the fly when zooming into a point cloud (US 11,935,209 and 12,125,164, 2024)',
+  'Mapping in-focus photos onto 3D models (US 11,670,000 and 11,830,220, 2023)',
+];
+
 const education = [
   'B.S. Film Production, minor in Anthropology, San Diego State University (2013)',
   'Certificate in Software Product Management, University of Washington Professional & Continuing Education (2026)',
@@ -130,6 +137,12 @@ const education = [
         <h2>Patents</h2>
         <p class="note">17 granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky" target="_blank" rel="noopener">Full list on Justia ↗</a>.</p>
         <ul class="patents">{patents.map(([inv, nums]) => <li>{inv}: <span class="nums">US {nums}</span></li>)}</ul>
+        <!-- KEV-439: the PDF keeps one line and three picks; the full list stays on the web page. -->
+        <div class="print-only">
+          <p>Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces. Selected:</p>
+          <ul>{topPatents.map((t) => <li>{t}</li>)}</ul>
+          <p>Full list: kevanbarsky.com/resume/#patents</p>
+        </div>
       </section>
 
       <section>
@@ -160,6 +173,7 @@ const education = [
   .skill { display: grid; grid-template-columns: 160px 1fr; gap: 0 18px; margin: 0; }
   .skill span { color: var(--ink-2); }
   .pc { display: none; }
+  .print-only { display: none; }
   .job { padding: 12px 0; border-top: 1px solid var(--line); }
   .job-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; align-items: baseline; }
   .job h3 { margin: 0 0 4px; }
@@ -176,33 +190,36 @@ const education = [
     .skill { grid-template-columns: 1fr; }
   }
   @media print {
-    @page { size: Letter; margin: 0.5in 0.6in; }
+    @page { size: Letter; margin: 0.6in 0.7in; }
     /* A standard font, no web-font features or tracking: ATS text extraction stays whole. */
     :global(html), :global(body), :global(h1), :global(h2), :global(h3) {
       font-family: Helvetica, Arial, sans-serif !important; letter-spacing: normal !important; font-feature-settings: normal !important;
     }
-    :global(body) { font-size: 9.6pt; line-height: 1.32; }
+    :global(body) { font-size: 10pt; line-height: 1.42; }
     .resume { max-width: none; }
-    .head { margin-bottom: 8pt; }
+    .head { margin-bottom: 12pt; }
+    #patents .note, #patents .patents { display: none; }
+    .print-only { display: block; }
+    .print-only p { margin: 0 0 2pt; }
     .head .eyebrow, .pdf { display: none; }
     .head h1 { font-size: 20pt; margin: 0 0 2pt; }
     .head .lede { font-size: 10.5pt; color: var(--ink); margin: 0 0 2pt; }
     .where { display: block; margin: 0; }
     .sep { display: inline; }
     .intro-card { padding: 0; background: none; }
-    section { margin-bottom: 9pt; }
-    section > h2, h2.minor { font-size: 11pt; margin: 0 0 3pt; padding-bottom: 1pt; border-bottom: 1px solid var(--line); }
-    h2.minor { margin-top: 6pt; }
-    .summary { font-size: 9.6pt; margin: 0; }
+    section { margin-bottom: 14pt; }
+    section > h2, h2.minor { font-size: 11.5pt; margin: 0 0 5pt; padding-bottom: 2pt; border-bottom: 1px solid var(--line); }
+    h2.minor { margin-top: 10pt; }
+    .summary { font-size: 10pt; margin: 0 0 8pt; }
     .skills { display: block; }
-    .skill { display: block; margin: 0 0 1pt; }
+    .skill { display: block; margin: 0 0 3pt; }
     .pc { display: inline; }
-    .job { padding: 4pt 0; border: 0; break-inside: avoid; }
+    .job { padding: 6pt 0; border: 0; break-inside: avoid; } /* a role never splits across pages */
     .job-head { display: block; }
     .job h3 { font-size: 10pt; margin: 0; }
     .when { font-size: 9pt; margin: 0; }
     .job > p { margin: 1pt 0; }
-    li { margin: 1pt 0; }
+    li { margin: 2.5pt 0; }
     .note { margin-bottom: 2pt; }
   }
 </style>
