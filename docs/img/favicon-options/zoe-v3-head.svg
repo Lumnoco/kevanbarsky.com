@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Zoë looking off to the side: blue merle, white blaze and muzzle, copper brow and cheek, folded black ear, mouth open, tongue out. -->
+  <defs>
+    <path id="h" d="M10 30C7 18 14 7 27 7C35 7 40 11 42.500 17C44 20 47 21 51 21.500C56 22 59.500 25 59.500 29C59.500 33 57 35.500 53 36L40 38C38 44 33 48 26 48C16 48 11 40 10 30Z"/>
+    <clipPath id="c"><use href="#h"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round" stroke="#1b1b24">
+    <!-- open mouth, then lower jaw -->
+    <path d="M35 37.500L48.500 36.500L48.500 45L36 41.500Z" fill="#1b1b24" stroke="none"/>
+    <path d="M28 42.500L36 40.500L52.500 47.500C55 51.500 52 57 46.500 57C39.500 57 32 53.500 27 47.500Z" fill="#f4f3ef" stroke-width="4"/>
+    <!-- far ear peeking over the top of the head -->
+    <path d="M24 10C25 4.500 32 2.300 40.500 4.500C43.500 8.500 42.500 13.500 38 17Z" fill="#2b2c34" stroke-width="4"/>
+    <path d="M32 7.300C34.500 6.500 37 6.600 39 7.400" fill="none" stroke="#d49a5e" stroke-width="2"/>
+    <!-- head -->
+    <use href="#h" fill="#9aa8b8" stroke-width="4"/>
+    <g clip-path="url(#c)" stroke="none">
+      <ellipse cx="20" cy="34" rx="6" ry="7" fill="#2b2c34"/>
+      <ellipse cx="24" cy="22" rx="3" ry="2.300" fill="#6a7381"/>
+      <ellipse cx="32" cy="38.500" rx="7.500" ry="6.500" fill="#c8743a"/>
+      <path d="M28 3H46V20H62V40H38.500C40.500 34 41 28 39.500 23C38 16 34 9 28 3Z" fill="#f4f3ef"/>
+      <ellipse cx="30" cy="15.500" rx="3.200" ry="2.200" transform="rotate(-15 30 15.500)" fill="#c8743a"/>
+    </g>
+    <use href="#h" fill="none" stroke-width="4"/>
+    <path d="M40 38C38 37.500 36.500 36 36.300 34" fill="none" stroke-width="2.400"/>
+    <!-- tongue hanging over the side of the jaw -->
+    <path d="M39.500 42C39 48 39 55 41 58.500C43.500 61.500 48 59.500 48 55C48 51 47.800 47.500 47.300 44Z" fill="#e48f9a" stroke-width="2.600"/>
+    <path d="M43.500 48C43.300 51 43.500 54 44 56" fill="none" stroke="#b8616f" stroke-width="1.400"/>
+    <!-- teeth -->
+    <path d="M42.800 37.300L45 43L47.200 37Z" fill="#f4f3ef" stroke-width="1"/>
+    <path d="M48.300 36.900L49.500 39.800L50.900 36.700Z" fill="#f4f3ef" stroke-width="1"/>
+    <path d="M48.300 45.700L49.800 42L51.500 47Z" fill="#f4f3ef" stroke-width="1"/>
+    <!-- ear -->
+    <path d="M23 8.500C17 5 9 8 6.500 15.500C5 21 5.500 26.500 8 30C10 32.500 13.500 32 14.500 29C15.500 24.500 18.500 20 24 16.500Z" fill="#2b2c34" stroke-width="4"/>
+    <path d="M10.500 26C10.500 21.500 13 17 17.500 14" fill="none" stroke="#d49a5e" stroke-width="3"/>
+    <!-- eye, nose -->
+    <circle cx="31.500" cy="23" r="3.500" fill="#3a2112" stroke-width="1"/>
+    <circle cx="30.400" cy="21.800" r="1.150" fill="#fff" stroke="none"/>
+    <ellipse cx="56" cy="26.500" rx="5" ry="4.500" fill="#1b1c21" stroke="none"/>
+    <ellipse cx="55" cy="24.600" rx="1.800" ry=".9" fill="#f4f3ef" opacity=".35" stroke="none"/>
+  </g>
+</svg>
