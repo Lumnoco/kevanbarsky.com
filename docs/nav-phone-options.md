@@ -1,6 +1,6 @@
 # Phone header: layout options (KEV-435)
 
-Kevan said the header feels crowded on his iPhone. This is a decision for him: pick A, B or C.
+Kevan said the header feels crowded on his iPhone. **Decision (2026-11-15): Kevan picked B.** The other options are kept below for the record.
 
 ## What's there today
 
