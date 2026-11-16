@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Zoë leaping for the ball (the site's green dot). -->
+  <defs>
+    <radialGradient id="b" cx="0.35" cy="0.35" r="0.75"><stop offset="0" stop-color="#c6e5d1"/><stop offset="0.6" stop-color="#8cc5a2"/><stop offset="1" stop-color="#3f7458"/></radialGradient>
+    <path id="body" d="M11 21C11 12 17 7 24 8C30 9 34 7 39 8C46 9 49 16 48 23C47 31 40 35 34 34C29 33 25 30 20 31C14 32 11 28 11 21Z"/>
+    <clipPath id="bc"><use href="#body"/></clipPath>
+    <path id="head" d="M39 11C39 4 44 0 50 0C54 0 57 2 59 5L63 6.500C65.500 7.300 66.500 9.500 66.500 12C66.500 15.500 64.500 17.500 61.500 17.500L56 19C51 23 39 20 39 11Z"/>
+    <clipPath id="hc"><use href="#head"/></clipPath>
+  </defs>
+  <g transform="translate(3 35) rotate(-35) scale(.72)" stroke-linejoin="round" stroke-linecap="round" stroke="#1b1b24" stroke-width="4.800">
+    <path d="M15 12C11 4 3 0 -2 3C-1 10 4 20 13 23Z" fill="#6a7381"/>
+    <g fill="none">
+      <path d="M15 27L1 29M17 31L4 38" stroke-width="12.500"/>
+      <path d="M15 27L1 29M17 31L4 38" stroke="#c8743a" stroke-width="7.600"/>
+      <path d="M2.500 28.800L1 29M5.300 37.300L4 38" stroke="#f4f3ef" stroke-width="7.600"/>
+      <path d="M42 29L61 29M40 33L58 37" stroke-width="12.500"/>
+      <path d="M42 29L61 29M40 33L58 37" stroke="#f4f3ef" stroke-width="7.600"/>
+    </g>
+    <use href="#body" fill="#9aa8b8"/>
+    <g clip-path="url(#bc)" stroke="none">
+      <ellipse cx="14" cy="29" rx="7" ry="7" fill="#c8743a"/>
+      <ellipse cx="23" cy="10" rx="6.500" ry="4.500" fill="#2b2c34"/>
+      <ellipse cx="29" cy="22" rx="4" ry="3.200" fill="#2b2c34"/>
+      <ellipse cx="45" cy="27" rx="10" ry="12" fill="#f4f3ef"/>
+    </g>
+    <use href="#body" fill="none"/>
+    <g transform="translate(45 12) rotate(10) scale(1.250) translate(-45 -12)" stroke-width="3.840">
+      <use href="#head" fill="#9aa8b8"/>
+      <g clip-path="url(#hc)" stroke="none">
+        <path d="M57 -2H70V22H53C56 17 57.500 12 56 7Z" fill="#f4f3ef"/>
+        <ellipse cx="50" cy="17" rx="5" ry="3.800" fill="#c8743a"/>
+        <ellipse cx="40" cy="16" rx="4" ry="6" fill="#f4f3ef"/>
+      </g>
+      <use href="#head" fill="none"/>
+      <path d="M49 3C45.500 -2 39 -2 36 3C38.500 5 41 9.500 46 9.500Z" fill="#2b2c34"/>
+      <circle cx="53.500" cy="8.500" r="2.700" fill="#3a2112" stroke="none"/>
+      <circle cx="52.700" cy="7.700" r=".9" fill="#fff" stroke="none"/>
+      <circle cx="64.500" cy="10.500" r="3.300" fill="#1b1c21" stroke="none"/>
+    </g>
+  </g>
+  <circle cx="56.500" cy="8" r="5.500" fill="url(#b)" stroke="#1b1b24" stroke-width="3"/>
+</svg>
