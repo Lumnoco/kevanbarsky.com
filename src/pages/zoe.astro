@@ -46,6 +46,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
   /* Hearts while she's petted (added by the script, so :global). */
   .yard :global(.heart) { position: absolute; z-index: 4; margin: -12px 0 0 -9px; color: #f26b5b; font-size: 22px; pointer-events: none;
     text-shadow: 0 1px 0 #1b1b24; animation: heart-fade 1.4s ease-out forwards; }
+  .yard :global(.heart.z) { color: #b9bccb; font-style: italic; font-weight: 600; font-size: 18px; }
   @keyframes heart-fade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
   .bubble p { margin: 0 0 10px; font-weight: 600; }
   .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
@@ -131,6 +132,16 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
         heart.style.top = `${y}px`;
         yard.append(heart);
         setTimeout(() => heart.remove(), 1400);
+      },
+      onSnore(x, y) {
+        const z = document.createElement('span');
+        z.className = 'heart z';
+        z.textContent = 'z';
+        z.setAttribute('aria-hidden', 'true');
+        z.style.left = `${x + 18}px`;
+        z.style.top = `${y}px`;
+        yard.append(z);
+        setTimeout(() => z.remove(), 1400);
       },
       onSpice(level) {
         say.textContent = SPICE[Math.min(level, SPICE.length) - 1];

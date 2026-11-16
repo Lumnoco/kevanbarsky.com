@@ -44,3 +44,9 @@ A hidden page at `/zoe` (not in the nav or sitemap). You throw things, Zoë fetc
 - **Performance:** her 47 parts get merged into a few meshes per joint so phones keep up.
 - **Size:** the page loads its 3D code only when opened, so the rest of the site stays as fast as it is.
 - Your look decisions for Zoë stay as they are.
+
+## Round 2 (KEV-441, 2026-11-16)
+- **Run:** paws are planted (each stance sweeps back exactly as far as she travels; two-joint IK bends the leg). Three gaits by speed: trot (walking home, going out), canter (bringing things back), rotary gallop (chasing, zoomies) with the spine coiling. Measured paw slip on the ground: about 1.0× her speed before, 0.01–0.06× after.
+- **Grass:** 70 muted green tufts, fixed scatter, none on the tray strip.
+- **Nap:** after 60 s with no input she lies down where she is, facing you (Kevan's call), in the couch-still loaf pose with closed eyes, floating z's. Picking something up, a pat or a throw wakes her: front stretch, back legs, then play (a throw waits for the stretch). Reduced motion: no nap, she stays standing (Kevan's call). Dev: `?nap=5`.
+- **VR headset:** after the résumé is down, fetch the headset she shoved aside and she flicks it onto her face, does a zoomies lap and keeps playing in it for the rest of the visit. Fit chosen by Kevan in `/dev/zoe?view=rig&hs` (`HEADSET` in `zoe-rig.ts`).

@@ -15,7 +15,18 @@ export const LEGS: Leg[] = ['frontL', 'frontR', 'hindL', 'hindR'];
 const JOINT_Y = { front: [0.25, 0.09], hind: [0.27, 0.14] } as const;
 const LEG_BLEND = 0.035; // half-width of the bend zone at each leg joint
 /** zoe.ts turns her head 25° toward the viewer for the review page; this faces it forward. */
-const HEAD_STRAIGHT = (25 * Math.PI) / 180;
+export const HEAD_STRAIGHT = (25 * Math.PI) / 180;
+/**
+ * The VR headset on her face (KEV-441), in the head joint's frame: position (model units), length
+ * of the headset (model units), nose-up tilt and turn (radians). Tune in /dev/zoe?view=rig.
+ */
+export const HEADSET = { x: 0.075, y: 0.13, z: 0.025, size: 0.265, tilt: 0, turn: 0 }; // fitted by Kevan
+/** Puts a headset mesh (`len` long as built) on her head. The head geometry sits 25° off its joint's axes, and the visor faces +z. */
+export function placeHeadset(obj: THREE.Object3D, len: number, h = HEADSET) {
+  obj.position.set(h.x, h.y, h.z);
+  obj.rotation.set(0, Math.PI / 2 - HEAD_STRAIGHT + h.turn, h.tilt, 'YXZ');
+  obj.scale.setScalar(h.size / len);
+}
 // Spine joints (KEV-433), along her length (x): mid-back and behind the shoulders, and the
 // stretch of body each bend spreads over.
 const SPINE_X = -0.05, CHEST_X = 0.12, SPINE_BLEND = [-0.17, 0.07], CHEST_BLEND = [0.02, 0.2];
@@ -54,13 +65,42 @@ export interface Motion {
   look: number;
   /** Lean into a turn, radians. */
   lean: number;
+  /** Turning rate, radians per second: turning on the spot, she steps round. */
+  turn?: number;
   /** Being petted, 0..1: leans in, tilts her head, wiggles her rear. */
   pet?: number;
   /** Head down to pick up or drop, 0..1. */
   dip?: number;
+  /** Asleep, 0..1 (KEV-441): blends every joint to the curled nap pose from the Min couch still. */
+  sleep?: number;
+  /** Waking stretch, 0..1: rear up and back, hind legs pushed out straight behind. */
+  stretch?: number;
   /** Reduced motion: hold a calm standing pose. */
   still: boolean;
 }
+
+// Gaits (KEV-441): which part of the stride each foot lands at (fraction of a cycle), the share
+// of the stride it's on the ground (duty), and strides per second for a speed (model units/s).
+// Trot: diagonal pairs. Canter: three beats, the diagonal pair together. Gallop: rotary, hind
+// pair then front pair, with a gathered flight while the hinds swing under her.
+type GaitName = 'trot' | 'canter' | 'gallop';
+const GAITS: GaitName[] = ['trot', 'canter', 'gallop'];
+const GAIT: Record<GaitName, { offset: Record<Leg, number>; duty: number; freq: (v: number) => number }> = {
+  trot: { offset: { frontR: 0, hindL: 0, frontL: 0.5, hindR: 0.5 }, duty: 0.5, freq: (v) => 1.8 + 0.4 * v },
+  canter: { offset: { hindL: 0, hindR: 0.3, frontL: 0.3, frontR: 0.6 }, duty: 0.32, freq: () => 2.6 },
+  gallop: { offset: { hindL: 0, hindR: 0.1, frontR: 0.4, frontL: 0.5 }, duty: 0.27, freq: (v) => 2.8 + 0.2 * Math.max(0, v - 4) },
+};
+
+// The nap pose (KEV-441), adapted from the couch still (dev/couch.astro): on her belly, rolled a
+// little onto one hip, spine curled, legs tucked like a loaf, chin down on her front paws, tail
+// round her hip. Joint rotations as Euler x, y, z; body is the trunk's root.
+const NAP = {
+  roll: -0.25, lift: -0.3,
+  spine: [0, -0.35, 0], chest: [0, -0.25, 0],
+  head: [-0.2, -0.15, -0.3], // + HEAD_STRAIGHT on y
+  front: [-1.5, 2.7, 0.3], hind: [1.5, -1.9, 1.7],
+  tailAt: [0.03, 0.07, 0], tail: [[0, 0, -0.15], [0, 1.0, -0.5], [0, 1.3, -0.3]],
+};
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -240,13 +280,36 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
   // ---- procedural animation
   const rest = new Map(bones.map((b) => [b, b.position.clone()]));
   const hip = at.get(legs.hindL[0])!.clone().setZ(0); // the bow pivots about her hips
-  let phase = 0, wagPhase = 0, time = 0, bowS = 0, dipS = 0, petS = 0, wagS = 0.5, speedS = 0;
+  let cycle = 0, wagPhase = 0, time = 0, strS = 0, bowS = 0, dipS = 0, petS = 0, wagS = 0.5, speedS = 0, stepS = 0;
+  let gaitNow: GaitName = 'trot';
+  const mix: Record<GaitName, number> = { trot: 1, canter: 0, gallop: 0 };
   const q = new THREE.Quaternion(), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+  const tmp = new THREE.Vector3(), qn = new THREE.Quaternion(), eu = new THREE.Euler();
 
-  // Phase offset of each leg in the trot (diagonal pairs) and the gallop (a rotary gallop:
-  // front pair close together, hind pair close together, half a stride apart).
-  const TROT: Record<Leg, number> = { frontR: 0, hindL: 0, frontL: Math.PI, hindR: Math.PI };
-  const GALLOP: Record<Leg, number> = { frontL: 0, frontR: 0.55, hindR: Math.PI, hindL: Math.PI + 0.55 };
+  // Two-joint leg IK in her side plane (KEV-441). Each leg's rest shape, in model space: the
+  // shoulder/hip (A), elbow/knee (B) and wrist/hock (C), segment lengths, and which way it bends.
+  const legGeo = Object.fromEntries(LEGS.map((leg) => {
+    const [u, l, f] = legs[leg];
+    const A = at.get(u)!, B = at.get(l)!, C = at.get(f)!;
+    const au = Math.atan2(B.y - A.y, B.x - A.x), al = Math.atan2(C.y - B.y, C.x - B.x);
+    return [leg, {
+      a: Math.hypot(B.x - A.x, B.y - A.y), b: Math.hypot(C.x - B.x, C.y - B.y), au, al,
+      bend: leg.startsWith('front') ? -1 : 1, // elbows bend back, knees forward (her legs are straight at rest)
+      foot: new THREE.Vector2(C.x, C.y), // where the wrist/hock sits standing
+    }];
+  })) as Record<Leg, { a: number; b: number; au: number; al: number; bend: number; foot: THREE.Vector2 }>;
+  const ik = { u: 0, l: 0 };
+  /** Upper and lower rotations that put the wrist/hock at (tx, ty), relative to the shoulder in the parent's frame. */
+  function solve(leg: Leg, tx: number, ty: number) {
+    const g = legGeo[leg];
+    const d = Math.min(g.a + g.b - 1e-4, Math.max(Math.abs(g.a - g.b) + 1e-4, Math.hypot(tx, ty)));
+    const gam = Math.acos(Math.min(1, Math.max(-1, (g.a * g.a + d * d - g.b * g.b) / (2 * g.a * d))));
+    const tu = Math.atan2(ty, tx) + g.bend * gam;
+    const ex = g.a * Math.cos(tu), ey = g.a * Math.sin(tu);
+    const tl = Math.atan2(ty - ey, tx - ex);
+    ik.u = tu - g.au;
+    ik.l = tl - tu - (g.al - g.au);
+  }
 
   function animate(dt: number, s: Motion) {
     time += dt;
@@ -257,45 +320,82 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
     petS += ((s.still ? 0 : s.pet ?? 0) - petS) * (1 - Math.exp(-dt * 5));
     wagS += ((s.still ? 0.2 : s.wag) - wagS) * (1 - Math.exp(-dt * 3));
     speedS += ((s.still ? 0 : s.speed) - speedS) * k;
-    const gait = Math.min(1, speedS / 2.2); // 0 standing .. 1 full trot
-    const run = smooth(2.6, 3.8, speedS); // 0 trot .. 1 gallop
-    // Stride rate rises with speed, then levels off: a galloping dog lengthens its stride.
-    phase += dt * (3 + Math.min(speedS, 3) * 3.4 + Math.max(0, speedS - 3) * 0.8);
+    strS += ((s.still ? 0 : s.stretch ?? 0) - strS) * k;
+    // Turning on the spot: she steps round instead of spinning on her feet.
+    stepS += ((s.still ? 0 : Math.min(1, Math.abs(s.turn ?? 0) / 2.5)) - stepS) * k;
+    const v = speedS;
 
-    // Body: the trot bobs twice a stride; the gallop rocks once a stride, nose down as the
-    // front feet land, with a moment of flight. Lean into turns, bow about the hips.
-    const bob = gait * ((1 - run) * 0.018 * Math.abs(Math.sin(phase)) + run * 0.05 * Math.max(0, Math.sin(phase + 0.6)));
-    const pitch = gait * ((1 - run) * 0.035 * Math.sin(phase * 2) + run * 0.09 * Math.sin(phase - 0.4)) - 0.3 * bowS;
-    // Petted: the whole rear wiggles side to side and she leans into your hand.
+    // Pick a gait by speed (with a little hysteresis) and cross-fade to it over ~0.3 s.
+    const want: GaitName = v > (gaitNow === 'gallop' ? 3.6 : 3.8) ? 'gallop' : v > (gaitNow === 'trot' ? 2.6 : 2.4) ? 'canter' : 'trot';
+    gaitNow = want;
+    let tot = 0;
+    for (const g of GAITS) tot += (mix[g] += ((g === want ? 1 : 0) - mix[g]) * (1 - Math.exp(-dt * 10)));
+    for (const g of GAITS) mix[g] /= tot;
+    const blend = (f: (g: GaitName) => number) => GAITS.reduce((sum, g) => sum + mix[g] * f(g), 0);
+    const freq = blend((g) => GAIT[g].freq(v));
+    const duty = blend((g) => GAIT[g].duty) + 0.12 * (1 - Math.min(1, v / 1.2)); // slow walk: more time on the ground
+    // Advance the stride by distance covered: each stance sweeps the foot back exactly as far as
+    // her body travels in that time, so a planted paw stays put.
+    cycle = (cycle + dt * Math.max(freq, 1.6 * stepS)) % 1;
+    const reach = ((s.still ? 0 : s.speed) * duty) / Math.max(freq, 0.01); // stance length, model units: the actual speed, not the eased one, so a slowing paw doesn't skid
+    const moving = Math.max(smooth(0.03, 0.5, v), stepS); // 0 standing .. 1 walking
+    const lift = (0.045 + 0.02 * mix.canter + 0.04 * mix.gallop) * moving;
+    const run = mix.canter * 0.6 + mix.gallop;
+    const at2pi = (c: number) => Math.cos(2 * Math.PI * c);
+
+    // Body. Trot: a small bob twice a stride. Canter: a rocking horse. Gallop: nose down as the
+    // fronts land, up as the hinds land, rising through the gathered flight. The spine coils and
+    // uncoils through the canter and gallop. Lean into turns; bow about the hips.
+    const bob = moving * (mix.trot * 0.012 * (1 - Math.abs(at2pi(cycle * 2))) + mix.canter * 0.03 * Math.max(0, at2pi(cycle - 0.05))
+      + mix.gallop * 0.05 * Math.pow(Math.max(0, at2pi(cycle - 0.88)), 2));
+    const pitch = 0.12 * strS + moving * (mix.trot * 0.02 * at2pi(cycle * 2) + mix.canter * 0.08 * at2pi(cycle - 0.15) + mix.gallop * 0.08 * at2pi(cycle - 0.12)) - 0.3 * bowS;
+    const flex = moving * (mix.canter * 0.1 * at2pi(cycle - 0.9) + mix.gallop * 0.24 * at2pi(cycle - 0.95)); // + = arched
     body.rotation.set((s.still ? 0 : s.lean) + petS * 0.06, petS * 0.12 * Math.sin(time * 9), pitch + petS * 0.05);
     const turned = hip.clone().applyEuler(body.rotation);
-    body.position.copy(hip).sub(turned).setY(hip.y - turned.y + bob - 0.035 * bowS);
+    body.position.copy(hip).sub(turned).setX(hip.x - turned.x + 0.05 * strS).setY(hip.y - turned.y + bob - 0.035 * bowS - moving * (0.04 * mix.trot + 0.06 * mix.canter + 0.065 * mix.gallop)); // lower on the move: her legs are straight standing, so they need room to reach
+    spine.rotation.set(0, 0, -0.55 * flex);
+    chest.rotation.set(0, 0, -0.45 * flex);
 
-    // Legs. Each joint folds while its foot swings forward. Trot ranges follow published trot
-    // kinematics of healthy dogs (swing-phase flexion): elbow about 55°, carpus the most (the
-    // front paw flips up behind the wrist), hip about 30°, stifle and hock about 40°. Elbow and
-    // hock fold the foot forward; carpus and stifle fold it back. The gallop reaches further.
+    // Legs. Standing (and bowing) they hold a pose; moving, each wrist/hock follows a path in her
+    // own frame (back along the ground in stance, up and forward in swing) and IK bends the leg to
+    // it, so a paw on the ground stays where it landed.
+    root.updateMatrixWorld(true);
+    const ik0 = smooth(0, 0.35, moving);
     for (const leg of LEGS) {
       const [u, l, f] = legs[leg];
       const front = leg.startsWith('front');
-      const ph = phase + TROT[leg] * (1 - run) + GALLOP[leg] * run;
-      const reach = 1 + 0.6 * run;
-      const swing = gait * reach * Math.sin(ph);
-      const lift = gait * (1 + 0.2 * run) * Math.pow(Math.max(0, Math.cos(ph)), 0.8); // 0 in stance, 1 mid-swing
-      const give = gait * 0.08 * Math.max(0, -Math.cos(ph)); // a little flex taking the weight
-      if (front) {
-        u.rotation.z = 0.4 * swing + bowS * 1.05;
-        l.rotation.z = 0.95 * lift + give + bowS * 0.25;
-        f.rotation.z = -1.5 * lift - give + bowS * 0.2;
+      const g = legGeo[leg];
+      const c = (cycle - blend((x) => GAIT[x].offset[leg]) + 2) % 1;
+      let x: number, y: number, tilt: number;
+      if (c < duty) {
+        const p = c / duty;
+        x = reach * (0.5 - p);
+        y = 0;
+        tilt = front ? -0.5 * smooth(0.7, 1, p) * moving : 0; // the wrist rolls over as it pushes off
       } else {
-        u.rotation.z = 0.3 * swing + bowS * 0.3; // stay upright while the body tips forward
-        l.rotation.z = -0.75 * lift - give;
-        f.rotation.z = 0.7 * lift + give;
+        const p = (c - duty) / (1 - duty);
+        x = reach * (smooth(0, 1, p) - 0.5) * 1.08;
+        y = lift * Math.sin(Math.PI * p);
+        const fold = Math.sin(Math.PI * Math.min(1, p * 1.15)) * moving;
+        tilt = front ? -1.4 * fold * (0.6 + 0.4 * run) : 0.5 * fold;
       }
+      // The target in her root frame, then into the shoulder/hip's parent frame.
+      const parentPitch = body.rotation.z + (front ? spine.rotation.z + chest.rotation.z : 0);
+      u.getWorldPosition(tmp);
+      root.worldToLocal(tmp);
+      const tx = g.foot.x + x + (front ? 0.02 : -0.01) * run - tmp.x, ty = g.foot.y + y - tmp.y;
+      const cs = Math.cos(-parentPitch), sn = Math.sin(-parentPitch);
+      solve(leg, tx * cs - ty * sn, tx * sn + ty * cs);
+      const fz = tilt - parentPitch - ik.u - ik.l; // paw keeps its own angle to the ground
+      // Standing pose (bow) when still.
+      const su = front ? bowS * 1.05 : bowS * 0.3 - 0.75 * strS, sl = front ? bowS * 0.25 : 0.35 * strS, sf = front ? bowS * 0.2 : 0.45 * strS;
+      u.rotation.z = su + (ik.u - su) * ik0;
+      l.rotation.z = sl + (ik.l - sl) * ik0;
+      f.rotation.z = sf + (fz - sf) * ik0;
     }
 
     // Head: counter the bob, look around, up when carrying or bowing, down to pick up.
-    const nod = s.still ? 0 : gait * ((1 - run) * -0.06 * Math.sin(phase * 2) - run * 0.08 * Math.sin(phase - 0.4)) + (1 - gait) * 0.025 * Math.sin(time * 1.7);
+    const nod = s.still ? 0 : -0.7 * (pitch + 0.3 * bowS) + 0.6 * flex * run + (1 - moving) * 0.025 * Math.sin(time * 1.7);
     head.rotation.set(petS * (0.32 + 0.06 * Math.sin(time * 2.2)), HEAD_STRAIGHT + THREE.MathUtils.clamp(s.look, -0.7, 0.7) + petS * 0.25,
       nod + (s.carry ? 0.22 : 0) + bowS * 0.45 - dipS * 0.75 + petS * 0.18);
 
@@ -303,19 +403,38 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
     // faster and wider, with the tip curling up: the sass.
     // Galloping, the tail streams out behind and the wag calms.
     const w = wagS;
-    const freq = 9 + 9 * w;
+    const wagFreq = 9 + 9 * w;
     // Advance the wag by its current speed; time * freq would jump whenever the speed changes.
-    wagPhase += dt * freq;
+    wagPhase += dt * wagFreq;
     const amp = s.still ? 0 : (0.18 + 0.32 * w) * (1 - 0.6 * run);
-    const lift = [-(0.15 + 0.75 * w) * (1 - run) - 0.55 * run, -0.3 * w * (1 - run), -0.45 * w * (1 - run) + 0.1 * run];
+    const tl = [-(0.15 + 0.75 * w) * (1 - run) - 0.55 * run + 0.12 * flex, -0.3 * w * (1 - run), -0.45 * w * (1 - run) + 0.1 * run];
     const spread = [0.55, 0.9, 1.25];
     tail.forEach((b, i) => {
       q.setFromAxisAngle(wagAxis[i], amp * spread[i] * Math.sin(wagPhase - i * 0.95));
-      qz.setFromAxisAngle(Z, lift[i]);
+      qz.setFromAxisAngle(Z, tl[i]);
       b.quaternion.copy(qz).multiply(q);
     });
     // Keep bones that only rotate at their bind positions.
     for (const b of bones) if (b !== body) b.position.copy(rest.get(b)!);
+
+    // Asleep: every joint eases to the nap pose, and she breathes.
+    const sl = s.sleep ?? 0;
+    if (sl > 0) {
+      const e = sl * sl * (3 - 2 * sl), breath = Math.sin(time * 1.5);
+      const to = (b: THREE.Bone, x: number, y: number, z: number) => b.quaternion.slerp(qn.setFromEuler(eu.set(x, y, z)), e);
+      to(body, NAP.roll + 0.015 * breath, 0, 0);
+      body.position.lerp(tmp.set(0, NAP.lift + 0.004 * breath, 0), e);
+      to(spine, NAP.spine[0], NAP.spine[1], NAP.spine[2] + 0.02 * breath);
+      to(chest, NAP.chest[0], NAP.chest[1], NAP.chest[2]);
+      to(head, NAP.head[0], NAP.head[1] + HEAD_STRAIGHT, NAP.head[2]);
+      for (const leg of LEGS) {
+        const p = leg.startsWith('front') ? NAP.front : NAP.hind;
+        const k2 = leg.endsWith('R') ? 1.08 : 0.94; // a little asymmetry reads as relaxed
+        legs[leg].forEach((b, i) => to(b, 0, 0, p[i] * k2));
+      }
+      tail.forEach((b, i) => to(b, NAP.tail[i][0], NAP.tail[i][1], NAP.tail[i][2]));
+      tail[0].position.addScaledVector(tmp.set(NAP.tailAt[0], NAP.tailAt[1], NAP.tailAt[2]), e);
+    }
   }
 
   return {
