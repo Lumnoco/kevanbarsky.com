@@ -95,6 +95,7 @@ const education = [
           Seattle, WA
           {contactLinks.map((l) => <> · <a href={l.href} rel="me">{l.label}</a>{l.href.startsWith('mailto:') && <> <CopyEmail address={l.label} /></>}</>)}
         </p>
+        <p class="open">Open to product, solutions architect and prototyping roles, remote or in Seattle.</p>
         <p class="pdf"><a class="btn primary" href="/Kevan-Barsky-Resume.pdf" download="Kevan-Barsky-Resume.pdf">Download PDF</a></p>
       </header>
 
@@ -151,6 +152,7 @@ const education = [
   .head { margin-bottom: 28px; }
   .head .lede { max-width: none; margin-bottom: 0.4em; }
   .contact { color: var(--ink-3); }
+  .open { color: var(--ink-2); margin: 0.3em 0 0; }
   .pdf { margin: 16px 0 0; }
   .summary { font-size: 1.08rem; }
   .skills { display: grid; grid-template-columns: 170px 1fr; gap: 8px 20px; margin: 18px 0 0; }
