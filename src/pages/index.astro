@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { site } from '../data/site';
+import { site, contactLinks } from '../data/site';
 import { chapters } from '../data/chapters';
 
 // KEV-416 landing page: the hero pile, then three pinned chapters (Flora-style). Each has a
@@ -13,8 +13,22 @@ const floraChapters = [
   { ...chapters.personal, diorama: 'projects',
     caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: 'Personal projects', href: `/projects/#${chapters.personal.id}` } },
 ];
+
+// KEV-434 F: tells search engines who the site is about. Job title and description are the
+// résumé's, from site.ts; sameAs is every non-email contact link (LinkedIn).
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: site.name,
+  url: Astro.site?.href,
+  jobTitle: 'Product Manager',
+  description: site.description,
+  address: { '@type': 'PostalAddress', addressLocality: 'Seattle', addressRegion: 'WA', addressCountry: 'US' },
+  sameAs: contactLinks.filter((l) => l.href.startsWith('http')).map((l) => l.href),
+};
 ---
 <Base>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(person)} />
   <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
     <div class="stage-wrap" aria-hidden="true">
       <canvas class="stage"></canvas>

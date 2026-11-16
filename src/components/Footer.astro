@@ -20,6 +20,7 @@ const polly = !lost && !path.startsWith('/polly');
     <div>
       <strong>{site.name}</strong>
       <span class="muted">Seattle, WA</span>
+      <span class="muted privacy">No tracking, no cookies.</span>
     </div>
     <ul>
       {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
@@ -32,6 +33,7 @@ const polly = !lost && !path.startsWith('/polly');
   .site-footer { border-top: 1px solid var(--line); padding: 28px 0 36px; font-size: 0.93rem; position: relative; z-index: 2; background: var(--bg); }
   .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; align-items: center; }
   .muted { color: var(--ink-3); margin-left: 10px; }
+  .privacy { display: block; margin: 4px 0 0; font-size: 0.85rem; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; }
   a { text-decoration: none; }
   /* Zoë's head and paws resting on the footer's top border. The link clips at the border, so
