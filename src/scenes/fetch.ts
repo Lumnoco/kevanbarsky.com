@@ -134,6 +134,42 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 96), groundMat);
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
+  // Tufts of grass (KEV-441): one instanced clump of five blades, scattered with a fixed seed,
+  // kept off the tray strip. Decoration only, no colliders.
+  const grassMat = new THREE.MeshToonMaterial({ color: 0x48614a, gradientMap: ramp });
+  grassMat.toneMapped = false;
+  (() => {
+    const blades: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.4;
+      const h = 0.07 + 0.035 * ((i * 7) % 3);
+      const g = new THREE.ConeGeometry(0.012, h, 3).translate(0, h / 2, 0);
+      g.rotateZ((i % 2 ? 1 : -1) * 0.35).rotateY(a).translate(Math.cos(a) * 0.012, 0, Math.sin(a) * 0.012);
+      blades.push(g.index ? g.toNonIndexed() : g);
+    }
+    const pos: number[] = [];
+    for (const b of blades) pos.push(...(b.attributes.position.array as Float32Array));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    for (const b of blades) b.dispose();
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const N = 70, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = v3();
+    const mesh = new THREE.InstancedMesh(geo, grassMat, N);
+    for (let i = 0; i < N; i++) {
+      let x = 0, z = 0;
+      do {
+        x = (rnd() - 0.5) * 13;
+        z = 2.6 - rnd() * 11;
+      } while (z > 1.9); // not on the tray strip
+      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rnd() * Math.PI * 2);
+      s.setScalar(1.1 + rnd() * 0.6);
+      mesh.setMatrixAt(i, m.compose(v3(x, 0, z), q, s));
+    }
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+  })();
   const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, fog: false });
   const blobGeo = new THREE.CircleGeometry(0.5, 32);
   const blob = (sx: number, sz: number) => {
@@ -936,7 +972,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (m instanceof THREE.Mesh && m.geometry !== blobGeo) m.geometry.dispose();
       });
       blobGeo.dispose();
-      for (const m of [fill, ink, groundMat, blobMat]) m.dispose();
+      for (const m of [fill, ink, groundMat, blobMat, grassMat]) m.dispose();
       ramp.dispose();
       renderer.dispose();
     },
