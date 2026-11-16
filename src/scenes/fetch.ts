@@ -611,6 +611,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       case 'settle': {
         // Circle down onto her belly; her eyes close once she's down.
         zo.speed *= Math.exp(-dt * 8);
+        // She always lies down facing you.
+        const want = yawOf(camera.position.x - zo.pos.x, camera.position.z - zo.pos.z);
+        zo.heading = still ? want : wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 5)));
         zo.sleep = still ? 1 : Math.min(1, zo.t / SETTLE);
         if (zo.t > (still ? 0 : SETTLE * 0.8)) shut(true);
         if (zo.sleep >= 1) {
