@@ -207,7 +207,11 @@ const person = {
   .story[data-scene='pile'] .intro .eyebrow,
   .story[data-scene='pile'] .intro .open,
   .story[data-scene='pile'] .intro .lede { text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.7); }
-  :global(html[data-mode='min']) .story .intro::before { display: none; }
+  /* KEV-440 MIN: the same fade as MAX but in the page colour, so the outline drawings thin out
+     behind the copy instead of running under the letters. */
+  :global(html[data-mode='min']) .story .intro::before {
+    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 34%, transparent 64%);
+  }
   /* Peek: the intro ends short of the screen bottom and the first section slides over the
      bottom of the pile, like the objects fell into a bucket. The pile's floor stays at the
      screen edge, hidden behind this section. */
@@ -225,6 +229,7 @@ const person = {
     .story[data-scene='pile'] { --peek: 64px; }
     /* Phones: the text sits at the bottom, so the fade rises from there. */
     .story[data-scene='pile'] .intro::before { background: linear-gradient(0deg, rgb(14 14 17 / 0.88) 0%, rgb(14 14 17 / 0.6) 38%, rgb(14 14 17 / 0) 70%); }
+    :global(html[data-mode='min']) .story .intro::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 72%); }
   }
 
   /* KEV-416 mockup (?chapters=flora): one pinned section replaces the stacked chapters. A tall
