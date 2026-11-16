@@ -52,3 +52,11 @@ Kevan: the desktop top bar is cluttered (Projects, Contact, Copy, LinkedIn, MIN/
 `src/components/CopyEmail.astro` (it becomes the single control, with the `mailto` href and click-to-copy), `Header.astro` (the chosen option), `Footer.astro` (add `id="contact"` for B and C, the single control, "LinkedIn" as the label), `resume.astro` (the single control; keep the URL in print).
 
 Not built: this is a proposal. Nothing changes until Kevan picks.
+
+## Update 2026-11-16: Kevan leans to A, without the helper text
+
+The "Click the address to copy it" line is gone. The copy icon inside the box shows what a click does, and the icon turns into a green check after a click. Screen readers get "Copy email address" as the button's label, which desktop also shows as a hover tooltip. The Contact button shows a small chevron and stays highlighted while the panel is open.
+
+![Option A without helper text: open, after a click, and the phone menu](img/header-contact/option-a-no-hint.png)
+
+*Mockup, not built code.*
