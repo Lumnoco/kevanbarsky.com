@@ -1,0 +1,11 @@
+// Cloudflare hosting config. The site is static: Cloudflare serves the built `dist` folder as-is,
+// with no server code. Name must match the project name in the Cloudflare dashboard.
+{
+  "name": "kevanbarsky-com",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown URLs get dist/404.html with a real 404 status (not the home page).
+    "not_found_handling": "404-page"
+  }
+}

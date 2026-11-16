@@ -1,11 +1,10 @@
 ---
 import { contactLinks, site } from '../data/site';
-import CopyEmail from './CopyEmail.astro';
+import Contact from './Contact.astro';
 import { getNav } from '../data/posts';
 const nav = await getNav();
 const path = Astro.url.pathname;
-const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
-const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
+const hasContact = contactLinks.length > 0;
 const links = nav.filter((item) => !item.primary);
 const resume = nav.find((item) => item.primary);
 const isActive = (href: string) => path.startsWith(href);
@@ -23,14 +22,13 @@ const isActive = (href: string) => path.startsWith(href);
             <a href={item.href} class:list={{ active: isActive(item.href) }} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a>
           </li>
         ))}
-        {email && (
-          <li>
-            <a class="contact" href={email.href} aria-label={`Contact: ${email.label}`}>
-              <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7.5 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-              <span class="wide-text">Contact</span>
-            </a>
+        {hasContact && (
+          <li class="wide">
+            <details class="contact-menu">
+              <summary>Contact <svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <div class="pop"><Contact stacked /></div>
+            </details>
           </li>
-          <li class="wide"><CopyEmail address={email.label} icon /></li>
         )}
         <li>
           <div class="mode" role="group" aria-label="Site mode">
@@ -39,7 +37,7 @@ const isActive = (href: string) => path.startsWith(href);
           </div>
         </li>
         {resume && (
-          <li>
+          <li class="wide">
             <a href={resume.href} class="pill" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
           </li>
         )}
@@ -49,9 +47,9 @@ const isActive = (href: string) => path.startsWith(href);
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </summary>
             <ul class="panel">
+              {resume && <li><a href={resume.href} class="panel-primary" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a></li>}
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>{item.label}</a></li>)}
-              {email && <li class="panel-email"><a href={email.href}>{email.label}</a><CopyEmail address={email.label} /></li>}
-              {linkedin && <li><a href={linkedin.href} rel="me">LinkedIn</a></li>}
+              {hasContact && <li class="panel-contact"><Contact stacked /></li>}
             </ul>
           </details>
         </li>
@@ -76,7 +74,7 @@ const isActive = (href: string) => path.startsWith(href);
     justify-content: space-between;
     gap: 12px;
     padding: 8px 8px 8px 18px;
-    border-radius: 999px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--bg) 72%, transparent);
     backdrop-filter: blur(14px) saturate(1.4);
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
@@ -102,7 +100,7 @@ const isActive = (href: string) => path.startsWith(href);
     align-items: center;
     gap: 6px;
     padding: 7px 14px;
-    border-radius: 999px;
+    border-radius: var(--radius-ctl);
     font-size: 0.93rem;
     font-weight: 500;
     text-decoration: none;
@@ -111,15 +109,12 @@ const isActive = (href: string) => path.startsWith(href);
   nav a.active { background: color-mix(in srgb, var(--ink) 8%, transparent); }
   nav a.pill { background: var(--accent); color: var(--accent-ink); }
   nav a.pill:hover { background: var(--ink); color: var(--bg); }
-  .contact { border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); padding: 6px 13px; }
-  .contact:hover { border-color: var(--accent); }
-  .icon { flex: none; }
 
-  /* KEV-417 MIN/MAX pill: the active half is filled. */
+  /* KEV-417 MIN/MAX switch: the active half is filled. */
   .mode {
     display: inline-flex;
     padding: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-ctl);
     border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   }
   .mode button {
@@ -130,7 +125,7 @@ const isActive = (href: string) => path.startsWith(href);
     text-transform: uppercase;
     padding: 5px 10px;
     border: 0;
-    border-radius: 999px;
+    border-radius: calc(var(--radius-ctl) - 2px); /* sits 2px inside the switch's border */
     background: none;
     color: var(--ink-2);
     cursor: pointer;
@@ -158,24 +153,43 @@ const isActive = (href: string) => path.startsWith(href);
     border: 1px solid var(--line);
   }
   .panel a { display: block; border-radius: 10px; padding: 10px 12px; }
-  .panel-email { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; }
-  .panel a[aria-current='page'] { background: var(--bg); }
+  .panel-contact { padding: 6px 0 2px; font-size: 0.93rem; }
 
-  /* Phones: name, email icon, Resume, and a menu for the rest. */
+  /* KEV-438 desktop Contact: a small panel with the email (click to copy) and LinkedIn, the same
+     controls as the phone menu, footer and résumé. */
+  .contact-menu { position: relative; }
+  .contact-menu summary { padding: 7px 10px 7px 14px; gap: 4px; }
+  .contact-menu[open] summary { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .chev { opacity: 0.7; transition: transform 0.15s; }
+  .contact-menu[open] .chev { transform: rotate(180deg); }
+  .pop {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 10px);
+    transform: translateX(-50%);
+    min-width: 270px;
+    padding: 10px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 18px 50px -20px rgb(var(--shadow-rgb) / 0.4);
+    border: 1px solid var(--line);
+    font-size: 0.93rem;
+  }
+  .panel a[aria-current='page'] { background: var(--bg); }
+  .panel a.panel-primary { background: var(--accent); color: var(--accent-ink); }
+  .panel a.panel-primary:hover { background: var(--ink); color: var(--bg); }
+
+  /* KEV-435 phones: just the name, MIN/MAX and the menu. Resume leads the menu (the home page
+     hero also has a Resume button), so the bar has room to breathe and bigger tap targets. */
   @media (max-width: 640px) {
-    .bar { padding-left: 14px; }
+    .bar { padding: 6px 6px 6px 16px; }
     .wide { display: none; }
-    .wide-text { display: none; }
     .narrow { display: list-item; }
-    .contact { padding: 7px 9px; border: 0; }
-    /* KEV-417: room for the MIN/MAX pill. Email is still in the menu. */
-    li:has(> .contact) { display: none; }
-    .mode button { padding: 4px 8px; font-size: 0.66rem; letter-spacing: 0.06em; }
-    nav a.pill { padding: 7px 12px; }
-    .bar { gap: 6px; }
-    ul { gap: 2px; }
+    .mode button { padding: 7px 10px; }
+    .bar { gap: 8px; }
+    nav > ul { gap: 6px; }
     .logo { gap: 8px; }
-    summary { padding: 7px 6px; }
+    summary { padding: 10px; }
     .mark { display: none; }
     nav li, summary svg { flex: none; }
   }
@@ -197,17 +211,21 @@ const isActive = (href: string) => path.startsWith(href);
     window.dispatchEvent(new CustomEvent('modechange', { detail: { mode } }));
   }));
 
-  // Close the phone menu on outside click or Escape.
-  const menu = document.querySelector<HTMLDetailsElement>('.site-header .menu');
-  if (menu) {
-    document.addEventListener('click', (e) => {
-      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+  // The phone menu and the desktop Contact panel: close on outside click or Escape (focus goes
+  // back to the button that opened it), and opening one closes the other.
+  const menus = [...document.querySelectorAll<HTMLDetailsElement>('.site-header details')];
+  document.addEventListener('click', (e) => {
+    menus.forEach((m) => { if (m.open && !m.contains(e.target as Node)) m.open = false; });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    menus.forEach((m) => {
+      if (!m.open) return;
+      m.open = false;
+      m.querySelector('summary')?.focus();
     });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && menu.open) {
-        menu.open = false;
-        menu.querySelector('summary')?.focus();
-      }
-    });
-  }
+  });
+  menus.forEach((m) => m.addEventListener('toggle', () => {
+    if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; });
+  }));
 </script>
