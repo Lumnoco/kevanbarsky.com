@@ -863,6 +863,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const timer = new THREE.Timer();
   timer.connect(document);
   let raf = 0;
+  let lastHeading = zo.heading;
   function frame(now?: number) {
     raf = requestAnimationFrame(frame);
     timer.update(now);
@@ -931,8 +932,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       : zo.state === 'waitOut' ? (drag ? 0.7 : 0.25) // slow, hopeful wag
       : zo.state === 'home' ? (spice >= 2 ? 0.12 : drag ? 1 : 0.6) // after a couple of résumé throws, she's not amused
       : 0.8;
+    const turnRate = dt > 0 ? wrap(zo.heading - lastHeading) / dt : 0;
+    lastHeading = zo.heading;
     rig.animate(dt, {
       speed: zo.speed / DOG,
+      turn: zo.state === 'charge' ? 0 : turnRate,
       wag,
       bow: zo.bow,
       carry: !!zo.carrying || paper.group.parent === rig.mouth,
@@ -957,7 +961,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   return {
     throwOne,
-    debug: () => ({ paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches }),
+    debug: () => ({ paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed,
+      feet: Object.values(rig.legs).map((l) => l[2].getWorldPosition(v3()).toArray()) }),
     dispose() {
       cancelAnimationFrame(raf);
       timer.dispose();
