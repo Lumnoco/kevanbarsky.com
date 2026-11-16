@@ -15,7 +15,18 @@ export const LEGS: Leg[] = ['frontL', 'frontR', 'hindL', 'hindR'];
 const JOINT_Y = { front: [0.25, 0.09], hind: [0.27, 0.14] } as const;
 const LEG_BLEND = 0.035; // half-width of the bend zone at each leg joint
 /** zoe.ts turns her head 25° toward the viewer for the review page; this faces it forward. */
-const HEAD_STRAIGHT = (25 * Math.PI) / 180;
+export const HEAD_STRAIGHT = (25 * Math.PI) / 180;
+/**
+ * The VR headset on her face (KEV-441), in the head joint's frame: position (model units), length
+ * of the headset (model units), nose-up tilt and turn (radians). Tune in /dev/zoe?view=rig.
+ */
+export const HEADSET = { x: 0.075, y: 0.13, z: 0.025, size: 0.265, tilt: 0, turn: 0 }; // fitted by Kevan
+/** Puts a headset mesh (`len` long as built) on her head. The head geometry sits 25° off its joint's axes, and the visor faces +z. */
+export function placeHeadset(obj: THREE.Object3D, len: number, h = HEADSET) {
+  obj.position.set(h.x, h.y, h.z);
+  obj.rotation.set(0, Math.PI / 2 - HEAD_STRAIGHT + h.turn, h.tilt, 'YXZ');
+  obj.scale.setScalar(h.size / len);
+}
 // Spine joints (KEV-433), along her length (x): mid-back and behind the shoulders, and the
 // stretch of body each bend spreads over.
 const SPINE_X = -0.05, CHEST_X = 0.12, SPINE_BLEND = [-0.17, 0.07], CHEST_BLEND = [0.02, 0.2];

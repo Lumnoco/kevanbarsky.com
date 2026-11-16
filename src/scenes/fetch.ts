@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
 import { builder, bunny, dslr, gpu, piBoard, vrHeadset, type Kind } from './pile-parts';
 import { INK, toonRamp } from './pile';
-import { createZoeRig } from './zoe-rig';
+import { createZoeRig, placeHeadset } from './zoe-rig';
 
 export interface FetchOptions {
   canvas: HTMLCanvasElement;
@@ -67,7 +67,7 @@ function resumeKind(t: number): Kind {
 }
 
 /** One kind as two meshes (flat vertex colours, ink shell), centred, scaled to `size` long. */
-function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.Material, ink: THREE.Material) {
+export function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.Material, ink: THREE.Material) {
   // Build once to measure, then again with an outline that comes out the same width on all.
   const measure = make(0.01);
   const box = new THREE.Box3();
@@ -234,7 +234,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     heading: 0,
     speed: 0,
     turn: 0,
-    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge' | 'runOff' | 'offstage' | 'admire' | 'settle' | 'sleep' | 'stretch',
+    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge' | 'runOff' | 'offstage' | 'admire' | 'settle' | 'sleep' | 'stretch' | 'wear',
     t: 0, // time in the current state
     carrying: null as Item | null,
     bow: 0,
@@ -299,7 +299,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     slot: V3;
     rb: RAPIER.RigidBody | null;
     blob: THREE.Mesh;
-    mode: 'tray' | 'drag' | 'flying' | 'carried' | 'settling' | 'shoved';
+    mode: 'tray' | 'drag' | 'flying' | 'carried' | 'settling' | 'shoved' | 'worn';
     spin: number;
     /** Lies where it landed (shoved off the tray): don't turn it upright to show off. */
     noSpin?: boolean;
@@ -585,6 +585,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     zo.pos.z -= Math.sin(zo.heading) * zo.speed * dt;
     return dist;
   }
+  // The VR headset's spot on her face (placeHeadset), and where it flew from.
+  const worn = new THREE.Object3D();
+  placeHeadset(worn, lay.size);
+  const wearFrom = { p: v3(), q: new THREE.Quaternion(), s: 1 };
   function carry(thing: THREE.Object3D) {
     rig.mouth.attach(thing);
     // Held across the jaws: long side sideways.
@@ -766,7 +770,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
             zo.offTo.set(side * (yard.halfW + 4), 0, -2.5);
           }
           zo.laps = 2;
-          zo.state = payoff || (zo.finale && !still) ? 'runOff' : zo.finale ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
+          // The VR headset, once the résumé is down: she puts it on (KEV-441).
+          const wear = zo.carrying === items[2] && !!paperItem;
+          zo.state = wear ? 'wear' : payoff || (zo.finale && !still) ? 'runOff' : zo.finale ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
           if (zo.finale) o.onSpice?.(spice);
           if (zo.finale && still) hangSign();
           zo.t = 0;
@@ -926,6 +932,38 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         }
         break;
       }
+      case 'wear': {
+        // Toss it up off her nose and duck into it, then on with the game.
+        zo.speed *= Math.exp(-dt * 8);
+        const h = items[2];
+        const t = still ? 1 : zo.t;
+        if (h.mode === 'carried' && t > 0.3) {
+          rig.head.attach(h.mesh); // keeps it where it is; then it flies onto her face
+          h.mode = 'worn';
+          wearFrom.p.copy(h.mesh.position);
+          wearFrom.q.copy(h.mesh.quaternion);
+          wearFrom.s = h.mesh.scale.x;
+          for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === h.mesh) tweens.splice(i, 1);
+        }
+        if (h.mode === 'worn') {
+          const k = smooth(Math.min(1, (t - 0.3) / 0.45));
+          h.mesh.position.lerpVectors(wearFrom.p, worn.position, k).y += Math.sin(Math.PI * k) * 0.25;
+          h.mesh.quaternion.copy(wearFrom.q).slerp(worn.quaternion, k);
+          h.mesh.scale.setScalar(wearFrom.s + (worn.scale.x - wearFrom.s) * k);
+        }
+        zo.dipNow = t > 0.15 && t < 0.3 ? 0.5 : 0; // nose down to flick it up
+        if (t > 1.1) {
+          zo.carrying = null;
+          zo.dipNow = 0;
+          fetches++;
+          thrown = null;
+          zo.state = still ? 'home' : 'zoomies';
+          zo.laps = 1;
+          zo.lap = 0;
+          zo.t = 0;
+        }
+        break;
+      }
       case 'goHome': {
         const dist = steer(dt, lay.home, TROT, 0.05);
         if (dist < 0.1) {
@@ -995,7 +1033,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         it.mesh.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(it.spin) * 0.5);
       }
       const wp = it.mesh.getWorldPosition(v3());
-      it.blob.visible = it.mesh.visible && it.mode !== 'carried';
+      it.blob.visible = it.mesh.visible && it.mode !== 'carried' && it.mode !== 'worn';
       it.blob.position.set(wp.x, 0.004, wp.z);
       const s = Math.max(0.3, 1 - wp.y * 0.25);
       it.blob.scale.set(lay.size * 1.2 * s, lay.size * s, 1);

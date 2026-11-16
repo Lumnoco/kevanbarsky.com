@@ -31,7 +31,9 @@
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { INK, toonRamp } from '../scenes/pile';
       import { MERLE_DEFAULTS, merleCoat, merleUniforms, zoe, type MerleSettings } from '../scenes/zoe';
-      import { createZoeRig } from '../scenes/zoe-rig';
+      import { createZoeRig, HEADSET, placeHeadset } from '../scenes/zoe-rig';
+      import { objectMesh } from '../scenes/fetch';
+      import { vrHeadset } from '../scenes/pile-parts';
 
       const canvas = document.getElementById('c') as HTMLCanvasElement;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -126,14 +128,37 @@
         (window as unknown as { rig: unknown }).rig = rig;
         const panel = document.getElementById('merle')!;
         panel.style.display = 'block';
-        const ctl = { speed: 2.2, wag: 0.6, bow: false, carry: false, slow: false };
+        const ctl = { speed: new URLSearchParams(location.search).has('hs') ? 0 : 2.2, wag: 0.6, bow: false, carry: false, slow: false };
         panel.innerHTML = '<b>Rig</b>' +
           '<label>Speed <span id="v-speed"></span><input id="s-speed" type="range" min="0" max="5" step="0.1"></label>' +
           '<label>Excitement (tail) <span id="v-wag"></span><input id="s-wag" type="range" min="0" max="1" step="0.05"></label>' +
           '<label><input id="bow" type="checkbox"> Play bow</label>' +
           '<label><input id="carry" type="checkbox"> Carrying (head up)</label>' +
           '<label><input id="slow" type="checkbox"> Slow motion (¼)</label>' +
-          '<button id="side" class="alt">Side</button><button id="tq" class="alt">3/4</button><button id="back" class="alt">Tail</button>';
+          '<button id="side" class="alt">Side</button><button id="tq" class="alt">3/4</button><button id="back" class="alt">Tail</button><button id="front" class="alt">Front</button>' +
+          // KEV-441: fit the VR headset she wears; copy the line below into HEADSET in zoe-rig.ts.
+          '<b style="display:block;margin-top:12px">VR headset</b><label><input id="hs-on" type="checkbox" checked> Wearing it</label>' +
+          ['x', 'y', 'z', 'size', 'tilt', 'turn'].map((k) => `<label>${k} <span id="v-hs-${k}"></span><input id="s-hs-${k}" type="range"></label>`).join('') +
+          '<code id="hs-out" style="display:block;user-select:all;font-size:11px;margin-top:6px"></code>';
+        // The headset, as the game builds it (0.42 long), on her head.
+        const hs = objectMesh(vrHeadset, 0.42, fill, ink).group;
+        rig.head.add(hs);
+        const H = { ...HEADSET };
+        const RANGE: Record<string, [number, number]> = { x: [-0.1, 0.25], y: [-0.05, 0.2], z: [-0.1, 0.15], size: [0.1, 0.5], tilt: [-0.8, 0.8], turn: [-0.8, 0.8] };
+        const showHs = () => {
+          placeHeadset(hs, 0.42, H);
+          document.getElementById('hs-out')!.textContent = `{ x: ${H.x}, y: ${H.y}, z: ${H.z}, size: ${H.size}, tilt: ${H.tilt}, turn: ${H.turn} }`;
+        };
+        for (const k of Object.keys(RANGE) as (keyof typeof H)[]) {
+          const el = document.getElementById(`s-hs-${k}`) as HTMLInputElement;
+          [el.min, el.max] = RANGE[k].map(String);
+          el.step = '0.005';
+          el.value = String(H[k]);
+          document.getElementById(`v-hs-${k}`)!.textContent = el.value;
+          el.addEventListener('input', () => { H[k] = +el.value; document.getElementById(`v-hs-${k}`)!.textContent = el.value; showHs(); });
+        }
+        (document.getElementById('hs-on') as HTMLInputElement).addEventListener('change', (e) => (hs.visible = (e.target as HTMLInputElement).checked));
+        showHs();
         for (const k of ['speed', 'wag'] as const) {
           const el = document.getElementById(`s-${k}`) as HTMLInputElement;
           el.value = String(ctl[k]);
@@ -154,6 +179,7 @@
         document.getElementById('side')!.onclick = view(0);
         document.getElementById('tq')!.onclick = view(-35);
         document.getElementById('back')!.onclick = view(150);
+        document.getElementById('front')!.onclick = () => { view(-90)(); cam.position.set(0, 0.45, 2.2); controls.target.set(0, 0.25, 0); };
         let last = performance.now();
         const tick = () => {
           const now = performance.now();
