@@ -1,7 +1,9 @@
 # Favicon options (KEV-434 D), work in progress
 
-Nothing here is live. The site still uses `public/favicon.svg` (green dot) and `public/apple-touch-icon.png`.
-To ship one: copy its SVG to `public/favicon.svg` and its `-180.png` to `public/apple-touch-icon.png`.
+**Live since 2026-11-16 (PR #11):** `zoe-tab-b.svg` is `public/favicon.svg` (browser tab) and
+`zoe-v3-leap-180.png` is `public/apple-touch-icon.png` (iPhone home screen). Everything else here is history.
+To ship a different one: copy its SVG to `public/favicon.svg` and its `-180.png` to `public/apple-touch-icon.png`,
+then change the `?v=` tag on both icon links in `src/layouts/Base.astro` so browsers drop their cached icon.
 
 ## Where it stands (2026-11-15)
 Kevan picked Zoë. Latest and best: **take three** (`../favicon-zoe-take3.png`), drawn with a Fable advisor.
