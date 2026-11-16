@@ -19,14 +19,20 @@ def piece(kind, geo, w, fill, extra):
         cx, cy = geo
         return f'<circle cx="{cx}" cy="{cy}" r="{w + extra / 2}" fill="{fill}"/>'
     return f'<polygon points="{geo}" fill="{fill}" stroke="{fill}" stroke-width="{1 + extra}" stroke-linejoin="round"/>'
+TILT = -25  # head turned counter-clockwise, nose up toward the ball (Kevan, 2026-11-16)
 def svg(tones):
     s = ''
-    for layer in layers:  # outline of the whole layer, then its fill
-        s += ''.join(piece(k, g, w, OUT, O) for k, g, w, _ in layer)
-        s += ''.join(piece(k, g, w, tones[t], 0) for k, g, w, t in layer)
-    s += '<circle cx="21.8" cy="8" r="1.1" fill="#1b1b24"/><circle cx="28.3" cy="6.9" r="1.45" fill="#1b1b24"/>'
-    s += '<circle cx="27.6" cy="2.9" r="2.8" fill="url(#b)" stroke="#1b1b24" stroke-width="1.3"/>'
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 32 32">{BALL}{s}</svg>'
+    def draw(layer):
+        return (''.join(piece(k, g, w, OUT, O) for k, g, w, _ in layer)
+                + ''.join(piece(k, g, w, tones[t], 0) for k, g, w, t in layer))
+    for layer in layers[:-2]:  # outline of the whole layer, then its fill
+        s += draw(layer)
+    head = draw(layers[-2]) + draw(layers[-1])
+    head += '<circle cx="21.8" cy="8" r="1.1" fill="#1b1b24"/><circle cx="28.3" cy="6.9" r="1.45" fill="#1b1b24"/>'
+    s += f'<g transform="rotate({TILT} 20.5 9.2)">{head}</g>'
+    # ball balanced on the tip of her nose (nose ends near 26.6,3.8 after the turn)
+    s += '<circle cx="29.2" cy="1.4" r="2.8" fill="url(#b)" stroke="#1b1b24" stroke-width="1.3"/>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -2.5 33 33">{BALL}{s}</svg>'
 blue, white, black, copper, slate = '#9aa8b8', '#f4f3ef', '#2b2c34', '#c8743a', '#6a7381'
 one = {'tail': blue, 'hind': blue, 'front': blue, 'body': blue, 'head': blue, 'snout': blue, 'ear': black}
 two = {'tail': slate, 'hind': copper, 'front': white, 'body': blue, 'head': blue, 'snout': white, 'ear': black}
