@@ -43,7 +43,7 @@ Kevan: the desktop top bar is cluttered (Projects, Contact, Copy, LinkedIn, MIN/
 - **The address is one control:** `contact@kevanbarsky.com ⧉` in a single 8 px bordered box. Clicking it copies the address; the icon turns into a green check and screen readers hear "Email address copied". There's no separate Copy button anywhere.
 - **No-JS and mail-app fallback:** the control is a real `mailto:` link, so without JavaScript (or with a long-press, or a right-click and "Copy email address") it still works. With JavaScript, a click copies instead of opening the mail app, because many visitors have no mail app set up. The status message can add "or open your mail app" as a link for people who want that.
 - **Plain-http pages:** keep `CopyEmail`'s `execCommand('copy')` fallback. `navigator.clipboard` needs a secure page, and the LAN preview at http://192.168.4.42:4407 isn't one. If both fail, the message shows the address so it can be selected by hand (same as today).
-- **LinkedIn is always the word "LinkedIn"** (with ↗ where it opens a new site), never an icon or the raw URL. Exception: the printed résumé keeps the URL, since a printed word can't be clicked.
+- **LinkedIn is always the word "LinkedIn"** in the same outlined box as the email, with an ↗ arrow, never an icon alone or the raw URL. Exception: the printed résumé keeps the URL, since a printed word can't be clicked.
 - **Where it appears:** the footer (every page) and the résumé's top line. The phone menu uses it under option A. The header uses it only inside A's popover.
 - **Print:** the control prints as plain text (no box, no icon).
 
@@ -55,7 +55,7 @@ Not built: this is a proposal. Nothing changes until Kevan picks.
 
 ## Update 2026-11-16: Kevan leans to A, without the helper text
 
-The "Click the address to copy it" line is gone. The copy icon inside the box shows what a click does, and the icon turns into a green check after a click. Screen readers get "Copy email address" as the button's label, which desktop also shows as a hover tooltip. The Contact button shows a small chevron and stays highlighted while the panel is open.
+The "Click the address to copy it" line is gone. The copy icon inside the box shows what a click does, and the icon turns into a green check after a click. Screen readers get "Copy email address" as the button's label, which desktop also shows as a hover tooltip. The Contact button shows a small chevron and stays highlighted while the panel is open. LinkedIn is now an outlined box like the email, with an ↗ arrow where the email has its copy icon, and both boxes are the same width, so the two rows match (Kevan, 2026-11-16).
 
 ![Option A without helper text: open, after a click, and the phone menu](img/header-contact/option-a-no-hint.png)
 
