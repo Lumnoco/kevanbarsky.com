@@ -39,9 +39,10 @@ const person = {
       <div class="wrap">
         <div class="copy">
           <h1>Kevan Barsky</h1>
-          <span class="eyebrow">Product management · Prototyping · Caffeinated bike shenanigans</span>
-          <p class="lede">I turn technology into products people use.</p>
-          <p class="open">Open to product, solutions architect and prototyping roles: remote, hybrid, or in Seattle.</p>
+          <span class="eyebrow">Product · Prototyping · Solutions, for 3D and emerging tech</span>
+          <p class="lede">I make new technology make sense by building the prototype, the demo, or the docs that show it working.</p>
+          <p class="patents">Named inventor on 17 granted US patents in 3D capture, imaging, and interfaces.</p>
+          <p class="open">Open to technical product, prototyping, and solutions roles in emerging tech: remote, hybrid, or in Seattle.</p>
           <div class="ctas">
             <a class="btn primary" href="/resume/">Résumé</a>
             <a class="btn" href="/projects/">Projects</a>
@@ -137,6 +138,8 @@ const person = {
   .chapter p { color: var(--ink-2); }
   .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
   /* KEV-434 B: availability, quieter than the lede. */
+  /* KEV-442: the patents, as proof right under the lede. */
+  .intro .patents { font-size: 0.95rem; margin: 0.5rem 0 0; text-wrap: balance; }
   .intro .open { font-size: 0.95rem; margin: 0.7rem 0 0; text-wrap: balance; }
   .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
   .scroll-hint {
@@ -206,6 +209,7 @@ const person = {
   .story[data-scene='pile'] .intro .eyebrow { margin-bottom: 1.4rem; }
   .story[data-scene='pile'] .intro .eyebrow,
   .story[data-scene='pile'] .intro .open,
+  .story[data-scene='pile'] .intro .patents,
   .story[data-scene='pile'] .intro .lede { text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.7); }
   /* KEV-440 MIN: the same fade as MAX but in the page colour, so the outline drawings thin out
      behind the copy instead of running under the letters. */
@@ -222,7 +226,8 @@ const person = {
   /* Light text over the dark fade. */
   .story[data-scene='pile'] .intro h1 { color: var(--name); }
   .story[data-scene='pile'] .intro .eyebrow,
-  .story[data-scene='pile'] .intro .open { color: #d4d3de; }
+  .story[data-scene='pile'] .intro .open,
+  .story[data-scene='pile'] .intro .patents { color: #d4d3de; }
   .story[data-scene='pile'] .intro .lede { color: #eeedf3; }
   .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #8a8998; background: rgb(14 14 17 / 0.55); }
   @media (max-width: 760px) {

@@ -9,13 +9,20 @@ import ChapterBand from '../../components/ChapterBand.astro';
 import { chapters, chapterOrder } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
 
-type Entry = { id?: string; title: string; where: string; body: string; link?: { label: string; href: string } };
+// KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
+type Entry = { id?: string; title: string; where: string; body: string; story?: [string, string][]; link?: { label: string; href: string } };
 
 const miris: Entry[] = [
   {
     title: 'miris.com/vs: showing the difference',
-    where: 'Miris · demo for sales and BD',
-    body: 'When prospects asked how Miris differed from pixel streaming or glTF delivery, sales had nothing to show them. After hearing the team describe the problem at lunch, I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, then worked with our UI/UX designer to match the style guidelines. BD used it early in conversations, before, during, or after calls, to show how Miris compares with glTF.',
+    where: 'Miris · case study · demo for sales and BD',
+    body: '',
+    story: [
+      ['The problem', 'When prospects asked how Miris differed from glTF or pixel streaming, BD’s answer was “it’s different.” There was nothing to show them.'],
+      ['What I did', 'I heard sales describe this at lunch with the CPO and took it on. I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, so the difference shows on screen instead of on a slide. Once the rough version worked, I polished it with our UI/UX designer to match the brand. I also built a second comparison, Miris’s CDN model against pixel streaming, to show how GPU availability and cost limit scaling; it was about to deploy when I left.'],
+      ['How it was used', 'BD used it on most early calls, often to open the conversation, and it’s still the comparison on miris.com.'],
+      ['What I learned', 'The demo used a very detailed turbofan cutaway, and prospects who sold furniture couldn’t make the leap to what it meant for their own customers. A demo has to look like the buyer’s world, so my next step was going to be market-specific versions: a furniture seller sees furniture.'],
+    ],
     link: { label: 'See the comparison ↗', href: mirisVsDemo },
   },
   {
@@ -97,10 +104,12 @@ const personal: Entry[] = [
       </ChapterBand>
       <div class="grid">
         {miris.map((p) => (
-          <article class="card">
+          <article class:list={['card', { case: p.story }]}>
             <span class="eyebrow">{p.where}</span>
             <h3>{p.title}</h3>
-            <p>{p.body}</p>
+            {p.story ? (
+              <div class="story">{p.story.map(([h, t]) => <div><h4>{h}</h4><p>{t}</p></div>)}</div>
+            ) : <p>{p.body}</p>}
             {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
@@ -167,6 +176,10 @@ const personal: Entry[] = [
   .grid.three { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
   .grid p { color: var(--ink-2); }
   .card { scroll-margin-top: 100px; }
+  .case { grid-column: 1 / -1; }
+  .story { max-width: 68ch; margin-bottom: 12px; }
+  .story h4 { margin: 0.6em 0 0.2em; font-size: 0.95rem; }
+  .story p { margin: 0; }
   .go { color: var(--accent); font-weight: 500; }
 
   .feature {
