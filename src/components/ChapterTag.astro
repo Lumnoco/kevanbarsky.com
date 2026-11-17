@@ -1,10 +1,10 @@
 ---
 // KEV-418: a small chip naming the home-page chapter a resume entry belongs to. MAX shows the
 // chapter's Dusk colours; MIN is a plain outline. Hidden when printing.
-interface Props { c: { id: string; word: string; bg: string; eye: string; ink: string } }
+interface Props { c: { id: string; word: string; sub: string; bg: string; eye: string; ink: string } }
 const { c } = Astro.props;
 ---
-<a class="ctag" href={`/projects/#${c.id}`} style={`--c-bg:${c.bg};--c-eye:${c.eye};--c-ink:${c.ink}`}>{c.word} →</a>
+<a class="ctag" href={`/projects/#${c.id}`} style={`--c-bg:${c.bg};--c-eye:${c.eye};--c-ink:${c.ink}`}>Projects · {c.word} →</a>
 
 <style>
   .ctag {

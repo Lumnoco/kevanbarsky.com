@@ -91,8 +91,8 @@ const personal: Entry[] = [
     <div class="wrap">
       <span class="eyebrow">Projects</span>
       <h1>Things I’ve built</h1>
-      <p class="lede">The same three chapters as the home page: product work at Miris, the film years before it, and tools I build on my own time.</p>
-      <nav class="jump" aria-label="Chapters">
+      <p class="lede">Three kinds of work: what I built as a PM at Miris, what I filmed before that, and what I tinker with on my own time.</p>
+      <nav class="jump" aria-label="Project groups">
         {chapterOrder.map((k) => {
           const c = chapters[k];
           return <a href={`#${c.id}`} style={`--c-bg:${c.bg};--c-ink:${c.ink};--c-eye:${c.eye}`}>{c.word}</a>;
@@ -100,7 +100,7 @@ const personal: Entry[] = [
       </nav>
 
       <ChapterBand chapter="tech">
-        <p>I spent nearly 4 years as a PM on a 3D streaming platform for developers, after starting as the first member of its imaging team. The patents are on the <a href="/resume/#patents">résumé</a>.</p>
+        <p>I spent nearly 4 years as a PM on a 3D streaming platform for developers, after starting as the first member of its imaging team. The biggest lesson was unlearning being the expert: I had to rebuild my understanding of users’ problems from the ground up instead of starting from what I knew about imaging. A few more that stuck: docs are much harder to backfill than to build in early, a demo has to look like the buyer’s world, and interviewing the stakeholder before building saves building it twice. The patents are on the <a href="/resume/#patents">résumé</a>.</p>
       </ChapterBand>
       <div class="grid">
         {miris.map((p) => (
@@ -116,7 +116,7 @@ const personal: Entry[] = [
       </div>
 
       <ChapterBand chapter="film">
-        <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests.</p>
+        <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests. Film taught me most of what I use in product. Rocket engine tests meant serving engineers and marketing from the same shot. Live news from a helicopter meant putting systems around loose requirements and still delivering on air. Launching a plasma light taught me to set up QA early. And on set: trust but verify, and test the whole chain before the shoot, not after.</p>
       </ChapterBand>
       <div class="grid">
         {film.map((p) => (
@@ -129,7 +129,7 @@ const personal: Entry[] = [
       </div>
 
       <ChapterBand chapter="personal">
-        <p>Tools I build on my own time, for the things I actually use.</p>
+        <p>I use technology to make my life better and to teach myself new skills. I build for things I actually use: I start with what bugs me about the stock experience, map what the hardware can really do, then decide what’s worth building.</p>
       </ChapterBand>
       <a class="feature" href="/projects/bag-designer/">
         <div class="thumb" aria-hidden="true">

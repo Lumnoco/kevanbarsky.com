@@ -4,22 +4,21 @@
 // always gets the plain version, text only. KEV-422: behind the copy, MAX fills the banner with
 // the chapter's objects like the home page's ball pit; MIN drifts the same objects as outlines.
 // Text only without 3D.
-import { chapters, chapterOrder, type ChapterKey } from '../data/chapters';
+import { chapters, type ChapterKey } from '../data/chapters';
 
 interface Props {
   chapter: ChapterKey;
   /** Anchor id for the section; defaults to the chapter's id. */
   id?: string;
-  /** Show "Chapter n of 3" above the heading. */
+  /** Show what the group covers (e.g. "Product management at Miris") above the heading. */
   numbered?: boolean;
 }
 const { chapter, id, numbered = true } = Astro.props;
 const c = chapters[chapter];
-const n = chapterOrder.indexOf(chapter) + 1;
 ---
 <header class="band" id={id ?? c.id} data-chapter={chapter} style={`--c-bg:${c.bg};--c-eye:${c.eye};--c-ink:${c.ink}`}>
   <div class="band-copy">
-    {numbered && <span class="eyebrow band-eye">Chapter {n} of {chapterOrder.length}</span>}
+    {numbered && <span class="eyebrow band-eye">{c.sub}</span>}
     <h2>{c.word}</h2>
     <slot />
   </div>
@@ -67,7 +66,9 @@ const n = chapterOrder.indexOf(chapter) + 1;
     .band::after { background: linear-gradient(180deg, rgb(14 14 17 / 0.9) 0%, rgb(14 14 17 / 0.75) 40%, rgb(14 14 17 / 0) 78%); }
     :global(html[data-mode='min']) .band::after { background: linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 78%); }
   }
-  .band-copy { max-width: 62ch; pointer-events: none; }
+  /* KEV-442: desktop keeps the copy in the dark half of the fade, so longer intros stay off the pile. */
+  .band-copy { max-width: min(62ch, 52%); pointer-events: none; }
+  @media (max-width: 760px) { .band-copy { max-width: 62ch; } }
   .band-copy :global(a) { pointer-events: auto; }
   .band-eye { color: var(--c-eye); margin-bottom: 0.6rem; }
   .band h2 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.5rem); color: var(--c-ink); }
