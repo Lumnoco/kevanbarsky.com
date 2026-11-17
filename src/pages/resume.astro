@@ -16,15 +16,16 @@ const jobs = [
     org: 'Miris, Inc. (formerly Illuscio)',
     where: 'Remote',
     when: 'Jan 2023 – Oct 2026',
-    intro: '3D streaming infrastructure for developers. One of three PMs supporting ~40 engineers and designers, writing PRDs and specs and working across the docs, web portal, and CLI.',
+    intro: '3D streaming infrastructure for developers. One of three PMs supporting ~40 engineers and designers. Owned developer documentation and the engineering-to-marketing content pipeline; also wrote PRDs and specs across the web portal and CLI.',
     bullets: [
-      'Owned developer documentation for the beta launch: wrote the initial docs for docs.miris.com, built the first interactive code playground, and kept the docs current as features shipped.',
-      'Built ~10 AI-assisted demos for sales and marketing; conceived and designed miris.com/vs, a Miris stream side by side with Draco-compressed and uncompressed glTF, used early in BD conversations to show how Miris compares with glTF.',
-      'Built an agentic content pipeline (Claude, Claude Code, Linear) that turns engineer interviews into CTO-approved briefs and publish-ready drafts; shipped 8 blog posts, each with a companion email, and cut turnaround by 3–5 days.',
+      'Owned the pipeline that got accurate external content out of engineering, which marketing couldn’t interrupt and the CTO approved line by line: designed the workflow, ran a release board groomed with the CTO, built an agentic writing tool (Claude, Claude Code), and agreed an SLA with marketing. Shipped 8 CTO-approved blog posts, each with a companion email.',
+      'Owned developer docs for the public beta, starting with no docs and no engineering time: stood up a separate docs site pre-beta users could test, drafted it from the monorepo with Claude, built the interactive code playground, and verified it by having people and AI build apps from the docs alone. Launched with the beta.',
+      'Heard sales struggling to explain how Miris differed from glTF, so conceived, designed, and built miris.com/vs, a Miris stream beside Draco-compressed and uncompressed glTF; BD used it on most early calls. One of ~10 AI-assisted demos I built for sales and marketing.',
       'With no QA in place, automated ~40 end-to-end flows for the web portal in Playwright using Claude Code and handed the suite to DevOps for CI/CD; it caught unannounced product changes and the docs they affected.',
-      'Built a capture tool with Claude Code on the Miris web SDK that forces the highest-fidelity level of detail and produces stills, alpha-channel captures, and video rendered from a captured camera track; first used for video behind the CTO’s SIGGRAPH 2026 talk, then by our in-house graphic designer for blogs, emails, web pages, and slide decks.',
-      'Set up daily news digests for the other PMs and a daily changelog of what landed in dev, using Claude routines and Notion.',
-      'Ran competitive research and shaped go-to-market strategy with the Staff PM and CPO; worked with solutions architects on customer demos.',
+      'Built a capture tool with Claude Code on the Miris web SDK (highest level of detail, alpha-channel stills, video from a captured camera track); first used behind the CTO’s SIGGRAPH 2026 talk, then by our graphic designer for blogs, emails, web pages, and decks.',
+      // KEV-442: web only, so the PDF stays at two pages.
+      { text: 'Set up daily news digests for the other PMs and a daily changelog of what landed in dev, using Claude routines and Notion.', webOnly: true },
+      'Helped run competitive research that informed the CPO’s go-to-market strategy; reviewed how prospects’ users would interact with the solutions architects’ prototypes.',
     ],
   },
   {
@@ -98,9 +99,9 @@ const education = [
       <header class="head">
         <span class="eyebrow">Résumé</span>
         <h1>Kevan Barsky</h1>
-        <p class="lede">Product manager · 3D, imaging, and developer tools · Named inventor on 17 granted US patents</p>
+        <p class="lede">Product · Prototyping · Solutions, for 3D and emerging tech · Named inventor on 17 granted US patents</p>
         <p class="where">Seattle, WA<span class="sep"> · </span><Contact /></p>
-        <p class="open">Open to product, solutions architect and prototyping roles: remote, hybrid, or in Seattle.</p>
+        <p class="open">Open to technical product, prototyping, and solutions roles in emerging tech: remote, hybrid, or in Seattle.</p>
         <p class="pdf"><a class="btn primary" href="/Kevan-Barsky-Resume.pdf" download="Kevan-Barsky-Resume.pdf">Download PDF</a></p>
       </header>
 
@@ -123,7 +124,7 @@ const education = [
             </div>
             <ChapterTag c={tag(j.chapter)} />
             {j.intro && <p>{j.intro}</p>}
-            <ul>{j.bullets.map((b) => <li>{b}</li>)}</ul>
+            <ul>{j.bullets.map((b) => typeof b === 'string' ? <li>{b}</li> : <li class="web-only">{b.text}</li>)}</ul>
           </article>
         ))}
         <article class="job">
@@ -200,6 +201,7 @@ const education = [
     .head { margin-bottom: 12pt; }
     #patents .note, #patents .patents { display: none; }
     .print-only { display: block; }
+    .web-only { display: none; }
     .print-only p { margin: 0 0 2pt; }
     .head .eyebrow, .pdf { display: none; }
     .head h1 { font-size: 20pt; margin: 0 0 2pt; }
@@ -214,7 +216,11 @@ const education = [
     .skills { display: block; }
     .skill { display: block; margin: 0 0 3pt; }
     .pc { display: inline; }
-    .job { padding: 6pt 0; border: 0; break-inside: avoid; } /* a role never splits across pages */
+    /* A role may split across pages, but only between bullets, and never right after its heading
+       (KEV-442: the Miris role is too tall to move whole, which left page 1 nearly empty). */
+    .job { padding: 6pt 0; border: 0; }
+    .job-head, .job li { break-inside: avoid; }
+    .job-head { break-after: avoid; }
     .job-head { display: block; }
     .job h3 { font-size: 10pt; margin: 0; }
     .when { font-size: 9pt; margin: 0; }

@@ -9,13 +9,20 @@ import ChapterBand from '../../components/ChapterBand.astro';
 import { chapters, chapterOrder } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
 
-type Entry = { id?: string; title: string; where: string; body: string; link?: { label: string; href: string } };
+// KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
+type Entry = { id?: string; title: string; where: string; body: string; story?: [string, string][]; link?: { label: string; href: string } };
 
 const miris: Entry[] = [
   {
     title: 'miris.com/vs: showing the difference',
-    where: 'Miris · demo for sales and BD',
-    body: 'When prospects asked how Miris differed from pixel streaming or glTF delivery, sales had nothing to show them. After hearing the team describe the problem at lunch, I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, then worked with our UI/UX designer to match the style guidelines. BD used it early in conversations, before, during, or after calls, to show how Miris compares with glTF.',
+    where: 'Miris · case study · demo for sales and BD',
+    body: '',
+    story: [
+      ['The problem', 'When prospects asked how Miris differed from glTF or pixel streaming, BD’s answer was “it’s different.” There was nothing to show them.'],
+      ['What I did', 'I heard sales describe this at lunch with the CPO and took it on. I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, so the difference shows on screen instead of on a slide. Once the rough version worked, I polished it with our UI/UX designer to match the brand. I also built a second comparison, Miris’s CDN model against pixel streaming, to show how GPU availability and cost limit scaling; it was about to deploy when I left.'],
+      ['How it was used', 'BD used it on most early calls, often to open the conversation, and it’s still the comparison on miris.com.'],
+      ['What I learned', 'The demo used a very detailed turbofan cutaway, and prospects who sold furniture couldn’t make the leap to what it meant for their own customers. A demo has to look like the buyer’s world, so my next step was going to be market-specific versions: a furniture seller sees furniture.'],
+    ],
     link: { label: 'See the comparison ↗', href: mirisVsDemo },
   },
   {
@@ -84,8 +91,8 @@ const personal: Entry[] = [
     <div class="wrap">
       <span class="eyebrow">Projects</span>
       <h1>Things I’ve built</h1>
-      <p class="lede">The same three chapters as the home page: product work at Miris, the film years before it, and tools I build on my own time.</p>
-      <nav class="jump" aria-label="Chapters">
+      <p class="lede">Three kinds of work: what I built as a PM at Miris, what I filmed before that, and what I tinker with on my own time.</p>
+      <nav class="jump" aria-label="Project groups">
         {chapterOrder.map((k) => {
           const c = chapters[k];
           return <a href={`#${c.id}`} style={`--c-bg:${c.bg};--c-ink:${c.ink};--c-eye:${c.eye}`}>{c.word}</a>;
@@ -93,21 +100,23 @@ const personal: Entry[] = [
       </nav>
 
       <ChapterBand chapter="tech">
-        <p>I spent nearly 4 years as a PM on a 3D streaming platform for developers, after starting as the first member of its imaging team. The patents are on the <a href="/resume/#patents">résumé</a>.</p>
+        <p>I spent nearly 4 years as a PM on a 3D streaming platform for developers, after starting as the first member of its imaging team. The biggest lesson was unlearning being the expert: I had to rebuild my understanding of users’ problems from the ground up instead of starting from what I knew about imaging. A few more that stuck: docs are much harder to backfill than to build in early, a demo has to look like the buyer’s world, and interviewing the stakeholder before building saves building it twice. The patents are on the <a href="/resume/#patents">résumé</a>.</p>
       </ChapterBand>
       <div class="grid">
         {miris.map((p) => (
-          <article class="card">
+          <article class:list={['card', { case: p.story }]}>
             <span class="eyebrow">{p.where}</span>
             <h3>{p.title}</h3>
-            <p>{p.body}</p>
+            {p.story ? (
+              <div class="story">{p.story.map(([h, t]) => <div><h4>{h}</h4><p>{t}</p></div>)}</div>
+            ) : <p>{p.body}</p>}
             {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
       </div>
 
       <ChapterBand chapter="film">
-        <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests.</p>
+        <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests. Film taught me most of what I use in product. Rocket engine tests meant serving engineers and marketing from the same shot. Live news from a helicopter meant putting systems around loose requirements and still delivering on air. Launching a plasma light taught me to set up QA early. And on set: trust but verify, and test the whole chain before the shoot, not after.</p>
       </ChapterBand>
       <div class="grid">
         {film.map((p) => (
@@ -120,7 +129,7 @@ const personal: Entry[] = [
       </div>
 
       <ChapterBand chapter="personal">
-        <p>Tools I build on my own time, for the things I actually use.</p>
+        <p>I use technology to make my life better and to teach myself new skills. I build for things I actually use: I start with what bugs me about the stock experience, map what the hardware can really do, then decide what’s worth building.</p>
       </ChapterBand>
       <a class="feature" href="/projects/bag-designer/">
         <div class="thumb" aria-hidden="true">
@@ -167,6 +176,10 @@ const personal: Entry[] = [
   .grid.three { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
   .grid p { color: var(--ink-2); }
   .card { scroll-margin-top: 100px; }
+  .case { grid-column: 1 / -1; }
+  .story { max-width: 68ch; margin-bottom: 12px; }
+  .story h4 { margin: 0.6em 0 0.2em; font-size: 0.95rem; }
+  .story p { margin: 0; }
   .go { color: var(--accent); font-weight: 500; }
 
   .feature {

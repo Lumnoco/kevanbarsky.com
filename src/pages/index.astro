@@ -7,11 +7,11 @@ import { chapters } from '../data/chapters';
 // Dusk colour (names, colours and images from data/chapters.ts), a blurred close-up of one pile object behind it, a diorama and one CTA.
 const floraChapters = [
   { ...chapters.tech, diorama: 'kanban',
-    caption: 'I spent nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. I’m a named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: chapters.tech.word, href: `/projects/#${chapters.tech.id}` } },
+    caption: 'I spent nearly 4 years as a PM on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team. I’m a named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces.', cta: { label: chapters.tech.cta, href: `/projects/#${chapters.tech.id}` } },
   { ...chapters.film, diorama: 'film',
-    caption: 'I started my career in film: TV production at KPBS, flying drones, filming car chases from helicopters, managing the development and launch of a plasma light for cinema at Hive, and running high-speed cameras on rocket engine test fires at Vector Launch.', cta: { label: chapters.film.word, href: `/projects/#${chapters.film.id}` } },
+    caption: 'I started my career in film: TV production at KPBS, flying drones, filming car chases from helicopters, managing the development and launch of a plasma light for cinema at Hive, and running high-speed cameras on rocket engine test fires at Vector Launch.', cta: { label: chapters.film.cta, href: `/projects/#${chapters.film.id}` } },
   { ...chapters.personal, diorama: 'projects',
-    caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: chapters.personal.word, href: `/projects/#${chapters.personal.id}` } },
+    caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: chapters.personal.cta, href: `/projects/#${chapters.personal.id}` } },
 ];
 
 // KEV-434 F: tells search engines who the site is about. Job title and description are the
@@ -39,9 +39,10 @@ const person = {
       <div class="wrap">
         <div class="copy">
           <h1>Kevan Barsky</h1>
-          <span class="eyebrow">Product management · Prototyping · Caffeinated bike shenanigans</span>
-          <p class="lede">I turn technology into products people use.</p>
-          <p class="open">Open to product, solutions architect and prototyping roles: remote, hybrid, or in Seattle.</p>
+          <span class="eyebrow">Product · Prototyping · Solutions, for 3D and emerging tech</span>
+          <p class="lede">I make new technology make sense by building the prototype, the demo, or the docs that show it working.</p>
+          <p class="patents">Named inventor on 17 granted US patents in 3D capture, imaging, and interfaces.</p>
+          <p class="open">Open to technical product, prototyping, and solutions roles in emerging tech: remote, hybrid, or in Seattle.</p>
           <div class="ctas">
             <a class="btn primary" href="/resume/">Résumé</a>
             <a class="btn" href="/projects/">Projects</a>
@@ -59,7 +60,7 @@ const person = {
           ))}
         </div>
         <div class="wrap flora-grid">
-          <div class="flora-list" role="tablist" aria-label="Chapters" aria-orientation="vertical">
+          <div class="flora-list" role="tablist" aria-label="Projects" aria-orientation="vertical">
             {floraChapters.map((c, i) => (
               <button type="button" role="tab" id={`tab-${i}`} aria-controls={`panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-i={i} style={`--c-ink:${c.ink}`}>{c.word}</button>
             ))}
@@ -137,6 +138,8 @@ const person = {
   .chapter p { color: var(--ink-2); }
   .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
   /* KEV-434 B: availability, quieter than the lede. */
+  /* KEV-442: the patents, as proof right under the lede. */
+  .intro .patents { font-size: 0.95rem; margin: 0.5rem 0 0; text-wrap: balance; }
   .intro .open { font-size: 0.95rem; margin: 0.7rem 0 0; text-wrap: balance; }
   .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
   .scroll-hint {
@@ -206,6 +209,7 @@ const person = {
   .story[data-scene='pile'] .intro .eyebrow { margin-bottom: 1.4rem; }
   .story[data-scene='pile'] .intro .eyebrow,
   .story[data-scene='pile'] .intro .open,
+  .story[data-scene='pile'] .intro .patents,
   .story[data-scene='pile'] .intro .lede { text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.7); }
   /* KEV-440 MIN: the same fade as MAX but in the page colour, so the outline drawings thin out
      behind the copy instead of running under the letters. */
@@ -222,7 +226,8 @@ const person = {
   /* Light text over the dark fade. */
   .story[data-scene='pile'] .intro h1 { color: var(--name); }
   .story[data-scene='pile'] .intro .eyebrow,
-  .story[data-scene='pile'] .intro .open { color: #d4d3de; }
+  .story[data-scene='pile'] .intro .open,
+  .story[data-scene='pile'] .intro .patents { color: #d4d3de; }
   .story[data-scene='pile'] .intro .lede { color: #eeedf3; }
   .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #8a8998; background: rgb(14 14 17 / 0.55); }
   @media (max-width: 760px) {
