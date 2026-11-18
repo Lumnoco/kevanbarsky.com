@@ -2,7 +2,7 @@ export const site = {
   name: 'Kevan Barsky',
   title: 'Kevan Barsky · Product, prototyping, and solutions for emerging tech',
   description:
-    'Product manager and prototyper for emerging tech. I make new technology usable through prototyping, demoing, and documentation. Named inventor on 17 granted US patents.',
+    'Product manager and prototyper for emerging tech. I make new technology usable through prototyping, demos, and documentation. Named inventor on 17 granted US patents.',
   // Which hero scene the home page loads. See src/scenes/index.ts and docs/hero-concepts.md.
   heroScene: 'pile' as const,
 };

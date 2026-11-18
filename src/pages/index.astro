@@ -39,8 +39,8 @@ const person = {
       <div class="wrap">
         <div class="copy">
           <h1>Kevan Barsky</h1>
-          <span class="eyebrow">Product · Prototyping · Solutions, for emerging tech</span>
-          <p class="lede">I make new technology usable through prototyping, demoing, and documentation.</p>
+          <span class="eyebrow"><span>Product · Prototyping · Solutions</span> <span>for emerging tech</span></span>
+          <p class="lede">I make new technology usable through prototyping, demos, and documentation.</p>
           <p class="open">Open to technical product, prototyping, and solutions roles in emerging tech: remote, hybrid, or in Seattle.</p>
           <div class="ctas">
             <a class="btn primary" href="/resume/">Résumé</a>
@@ -134,6 +134,9 @@ const person = {
   .copy { max-width: 440px; }
   .intro .copy { max-width: 560px; }
   /* Desktop: keep the three-part eyebrow on one line (it's ~575px, a touch wider than the column). */
+  /* KEV-434: the role on one line, "for emerging tech" always on its own line under it. */
+  .intro .eyebrow > span { display: block; }
+  @media (max-width: 359px) { .intro .eyebrow { letter-spacing: 0.07em; } } /* fits the 320px SE */
   @media (min-width: 761px) { .intro .eyebrow { white-space: nowrap; } }
   .chapter p { color: var(--ink-2); }
   .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
