@@ -26,14 +26,37 @@ const miris: Entry[] = [
     link: { label: 'See the comparison ↗', href: mirisVsDemo },
   },
   {
+    title: 'The content pipeline from engineering to marketing',
+    where: 'Miris · case study · process for marketing and engineering',
+    body: '',
+    story: [
+      ['The problem', 'Marketing had been told not to interrupt engineering, and the CTO was critical of imprecise content from non-engineers. Nobody was getting accurate stories, blogs, and emails out of the engineers.'],
+      ['What I did', 'I was assigned to own it. I designed the workflow as a state machine and built an agentic writing tool, kept in GitHub so anyone could use it, that drew on what the product actually did, phrasing marketing and the CTO had approved, and who to ask about unknown topics. With my manager, I sorted upcoming releases onto a Linear board and groomed it twice a month with the CTO. For each story, a Claude tool set up a Slack channel, a Drive folder, and an entry on marketing’s editorial calendar. I interviewed the engineer, drafted with the writing tool, made the visuals, and took it through review and CTO approval to marketing.'],
+      ['How it was used', 'It produced CTO-approved content that marketing could publish as blog posts, PR, and email, on an SLA marketing could plan around.'],
+      ['What I learned', 'Automation only goes so far. Automated due-date reminders turned into noise people ignored, so friendly, manual follow-up on what people had agreed to is what kept it moving.'],
+    ],
+  },
+  {
     title: 'Marketing imagery from 3D streams',
-    where: 'Miris · internal tool for marketing',
-    body: 'Marketing couldn’t get full-fidelity imagery out of our 3D streams: there was no way they knew of to force the highest level of detail, capture with an alpha channel for the background, or make key-framed video. When I needed footage of streamed assets on a tight deadline to play behind the CTO’s SIGGRAPH 2026 talk, I built a capture tool with Claude Code on the Miris web SDK that makes stills, alpha-channel captures, and video rendered from a captured camera track. Our in-house graphic designer then used it for blogs, emails, web pages, and slide decks.',
+    where: 'Miris · case study · internal tool for marketing',
+    body: '',
+    story: [
+      ['The problem', 'Miris streams 3D assets at varying levels of detail, and marketing had no way to force the highest-detail version for imagery. They also couldn’t capture with a transparent background or make key-framed video.'],
+      ['What I did', 'I needed a lot of footage on a tight deadline to play behind the CTO’s talk at SIGGRAPH 2026, so I built a capture tool with Claude Code on the Miris web SDK. It forces the highest level of detail, generates an alpha mask, and renders video from a recorded camera track. When our graphic designer asked how to capture imagery, I spent an afternoon polishing it and writing simple docs. He pushed it hard, so I fixed a framing bug at certain resolutions and automated the alpha channel.'],
+      ['How it was used', 'Sections of the video played behind the CTO’s SIGGRAPH talk, and the designer used the tool for imagery in blogs, emails, web pages, and slide decks. Before it, marketing had no way to get this imagery at all.'],
+      ['What I learned', 'Interview the stakeholder before building. My first videos were 360° orbits, and only afterward did I learn they’d read as pre-rendered to a SIGGRAPH audience. Asking the CTO up front would have saved a morning of work.'],
+    ],
   },
   {
     title: 'Automated testing when there was no QA',
-    where: 'Miris · web portal',
-    body: 'Nothing checked that basic customer functionality stayed stable as engineers shipped changes. With a senior PM I wrote test steps for the core flows, then used Claude Code to automate about 40 of them in Playwright and handed the suite to DevOps for CI/CD. It caught engineering changes nobody had announced, which also flagged docs that needed updating.',
+    where: 'Miris · case study · web portal',
+    body: '',
+    story: [
+      ['The problem', 'Miris had no QA. Nothing checked that basic customer features in the web portal still worked as engineers shipped changes.'],
+      ['What I did', 'With a senior PM, I wrote test steps for the core customer flows. Then I used Claude Code to automate about 40 of them in Playwright, talked with the DevOps manager, and handed the suite to a DevOps engineer to run in CI/CD. The CLI was next.'],
+      ['How it was used', 'It was just starting to run in CI/CD when I left. It caught engineering changes nobody had announced, because they broke the tests, and that also flagged docs that needed updating. The team had started talking about requiring new tests for customer-facing changes.'],
+      ['What I learned', 'Bring DevOps in from the start. Getting their requirements up front would have made the suite easier for engineering to pick up.'],
+    ],
   },
 ];
 
@@ -100,7 +123,7 @@ const personal: Entry[] = [
       </nav>
 
       <ChapterBand chapter="tech">
-        <p>I spent nearly 4 years as a PM on a 3D streaming platform for developers, after starting as the first member of its imaging team. The biggest lesson was unlearning being the expert: I had to rebuild my understanding of users’ problems from the ground up instead of starting from what I knew about imaging. A few more that stuck: docs are much harder to backfill than to build in early, a demo has to look like the buyer’s world, and interviewing the stakeholder before building saves building it twice. The patents are on the <a href="/resume/#patents">résumé</a>.</p>
+        <p>I joined Miris as the first member of its imaging team, and that’s where my 17 granted <a href="/resume/#patents">patents</a> come from, in 3D capture, imaging, and 3D interfaces. Running demos for potential customers pulled me toward product, and I spent nearly 4 years as a PM on the 3D streaming platform for developers that Miris became. The job kept turning up gaps nobody owned: sales had nothing to show, engineering and marketing weren’t talking, marketing couldn’t get imagery, and nobody was testing. Each time I built a first version, usually with Claude Code, put it in front of the people who needed it, and then handed it to the team that should own it or ran it myself.</p>
       </ChapterBand>
       <div class="grid">
         {miris.map((p) => (
