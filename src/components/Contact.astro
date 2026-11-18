@@ -42,7 +42,11 @@ const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
     border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
     color: var(--ink); font-weight: 500; text-decoration: none; white-space: nowrap;
   }
-  .stacked .ctl { width: 100%; }
+  /* Stacked (phone menu, desktop Contact panel): each control fills the row. A block-level flex
+     row instead of width: 100%, and never narrower than its own content, because Safari sized
+     the shrink-to-fit panel from the % width and pushed the copy icon past the border (KEV-434). */
+  .stacked .item { display: flex; }
+  .stacked .ctl { flex: 1 1 auto; min-width: max-content; }
   .ctl svg { flex: none; color: var(--ink-3); }
   .ctl:hover { border-color: var(--accent); color: var(--ink); }
   .ctl:hover svg { color: var(--accent); }
