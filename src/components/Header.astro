@@ -66,6 +66,19 @@ const isActive = (href: string) => path.startsWith(href);
     padding: 14px var(--gutter);
     pointer-events: none;
   }
+  /* KEV-434: once the page scrolls, a fade in the page colour sits behind the bar so text and
+     pictures don't show through around it. Hidden at the top so the home hero stays full-bleed. */
+  .site-header::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -24px;
+    z-index: -1;
+    background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, color-mix(in srgb, var(--bg) 0%, transparent) 100%);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .site-header[data-scrolled]::before { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .site-header::before { transition: none; } }
   .bar {
     max-width: var(--max);
     margin: 0 auto;
@@ -210,6 +223,12 @@ const isActive = (href: string) => path.startsWith(href);
     syncMode();
     window.dispatchEvent(new CustomEvent('modechange', { detail: { mode } }));
   }));
+
+  // KEV-434: show the fade behind the bar once the page has scrolled.
+  const header = document.querySelector<HTMLElement>('.site-header');
+  const syncScrolled = () => header?.toggleAttribute('data-scrolled', window.scrollY > 8);
+  syncScrolled();
+  window.addEventListener('scroll', syncScrolled, { passive: true });
 
   // The phone menu and the desktop Contact panel: close on outside click or Escape (focus goes
   // back to the button that opened it), and opening one closes the other.
