@@ -5,6 +5,8 @@ export const site = {
     'Product manager and prototyper for emerging tech. I make new technology usable through prototyping, demos, and documentation. Named inventor on 17 granted US patents.',
   // Which hero scene the home page loads. See src/scenes/index.ts and docs/hero-concepts.md.
   heroScene: 'pile' as const,
+  // GoatCounter site code (KEV-530): counts go to https://<code>.goatcounter.com. See Analytics.astro.
+  goatcounter: 'kevanbarsky',
 };
 
 // Contact links shown in the footer and on the resume. Never add a phone number or street address.

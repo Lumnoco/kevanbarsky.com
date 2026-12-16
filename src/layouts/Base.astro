@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import Analytics from '../components/Analytics.astro';
 import { site } from '../data/site';
 
 interface Props {
@@ -71,5 +72,6 @@ const ogAlt = 'Kevan Barsky, over a pile of toy-like cameras, bikes and espresso
       <slot />
     </main>
     <Footer />
+    <Analytics />
   </body>
 </html>

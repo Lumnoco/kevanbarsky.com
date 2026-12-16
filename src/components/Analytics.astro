@@ -1,0 +1,41 @@
+---
+// KEV-530: GoatCounter (open source, no cookies, so no consent banner). Counts page views, plus
+// clicks that tell us what visitors act on: the résumé PDF, the email copy button, outbound links
+// (LinkedIn, demos, the talk video) and MIN/MAX switches. Cloudflare Web Analytics is turned on in
+// the Cloudflare dashboard, not here (it covers referrers, countries and page speed).
+// Production builds only. count.js also skips localhost and LAN addresses on its own.
+// To stop counting your own visits, open https://kevanbarsky.com/#toggle-goatcounter once per browser.
+import { site } from '../data/site';
+const endpoint = `https://${site.goatcounter}.goatcounter.com/count`;
+---
+{import.meta.env.PROD && (
+  <>
+    <script is:inline async data-goatcounter={endpoint} src="https://gc.zgo.at/count.js"></script>
+    <script is:inline>
+      (function () {
+        var send = function (path, title) {
+          var gc = window.goatcounter;
+          if (gc && gc.count) gc.count({ path: path, title: title || path, event: true });
+        };
+        // Capture phase, so the click is counted even when another handler (the email copy
+        // button) stops the default action.
+        document.addEventListener('click', function (e) {
+          var a = e.target.closest && e.target.closest('a[href]');
+          if (!a) return;
+          var url;
+          try { url = new URL(a.href, location.href); } catch (err) { return; }
+          // The event's title is the page it was clicked on, e.g. LinkedIn from /resume/.
+          var from = location.pathname;
+          if (a.hasAttribute('data-copy')) send('email-copy', from);
+          else if (url.protocol === 'mailto:') send('email-link', from);
+          else if (/\.pdf$/i.test(url.pathname)) send('resume-pdf', from);
+          else if (/^https?:$/.test(url.protocol) && url.origin !== location.origin)
+            send('out/' + url.hostname.replace(/^www\./, '') + url.pathname.replace(/\/$/, ''), from);
+        }, true);
+        window.addEventListener('modechange', function (e) {
+          send('mode/' + (e.detail && e.detail.mode), location.pathname);
+        });
+      })();
+    </script>
+  </>
+)}

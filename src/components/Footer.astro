@@ -20,7 +20,8 @@ const polly = !lost && !path.startsWith('/polly');
     <div>
       <strong>{site.name}</strong>
       <span class="muted">Seattle, WA</span>
-      <span class="muted privacy">No tracking, no cookies.</span>
+      <!-- KEV-530: say plainly what we count and with what. Keep in step with Analytics.astro. -->
+      <span class="muted privacy">No cookies. Anonymous visit stats by <a href="https://www.goatcounter.com/" rel="noopener">GoatCounter</a> and Cloudflare.</span>
     </div>
     <ul>
       {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
