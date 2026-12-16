@@ -83,7 +83,10 @@ Hosted on Cloudflare as a Worker with static assets (project `kevanbarsky-com`, 
   `resume-pdf`, `email-copy`, `email-link`, `out/<host><path>`, `mode/min|max`, each titled
   with the page it was clicked on). The footer names both; keep it true if this changes. To stop
   counting your own visits, open `https://kevanbarsky.com/#toggle-goatcounter` once per browser.
-- Deliberately off: HSTS and Bot Fight Mode (blocks link-preview bots).
+- **Response headers (KEV-531):** [`public/_headers`](public/_headers) sets HSTS (1 day for now;
+  raise to 1 year once proven), nosniff, same-site-only framing, referrer and permissions
+  policies, and year-long caching for the hashed `_astro/` files. No full CSP yet.
+- Deliberately off: Bot Fight Mode (blocks link-preview bots).
 
 ## License
 
