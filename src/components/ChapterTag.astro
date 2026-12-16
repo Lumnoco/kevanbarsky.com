@@ -1,10 +1,10 @@
 ---
-// KEV-418: a small chip naming the home-page chapter a resume entry belongs to. MAX shows the
-// chapter's Dusk colours; MIN is a plain outline. Hidden when printing.
+// KEV-418: a small chip naming the home-page chapter a resume entry belongs to. A plain outline
+// in both modes (KEV-534). Hidden when printing.
 interface Props { c: { id: string; word: string; sub: string; bg: string; eye: string; ink: string } }
 const { c } = Astro.props;
 ---
-<a class="ctag" href={`/projects/#${c.id}`} style={`--c-bg:${c.bg};--c-eye:${c.eye};--c-ink:${c.ink}`}>Projects · {c.word} →</a>
+<a class="ctag" href={`/projects/#${c.id}`}>Projects · {c.word} →</a>
 
 <style>
   .ctag {
@@ -16,12 +16,11 @@ const { c } = Astro.props;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-decoration: none;
-    background: var(--c-bg);
-    color: var(--c-ink);
-    border: 1px solid color-mix(in srgb, var(--c-eye) 45%, transparent);
+    /* KEV-534: plain outline in both modes. */
+    background: none;
+    color: var(--ink-3);
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   }
-  .ctag:hover { color: var(--c-ink); border-color: var(--c-eye); }
-  :global(html[data-mode='min']) .ctag { background: none; color: var(--ink-3); border-color: var(--line); }
-  :global(html[data-mode='min']) .ctag:hover { color: var(--accent); border-color: var(--accent); }
+  .ctag:hover { color: var(--accent); border-color: var(--accent); }
   @media print { .ctag { display: none; } }
 </style>

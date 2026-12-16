@@ -15,6 +15,7 @@ export interface WireOptions {
 }
 
 const STRENGTH = 0.38; // line colour: this far from the background toward the ink, so it stays faint
+const LIGHT_STRENGTH = 0.62; // light mode: this far from the paper toward the fir accent
 const LINE_PX = 1.1; // silhouette thickness on screen
 const MIN_PART_PX = 2.5; // parts smaller than this (bounding radius on screen) are left out
 const ROW = new THREE.Vector2(Math.SQRT1_2, Math.SQRT1_2); // along a row: up and to the right
@@ -90,10 +91,13 @@ export function startWire(canvas: HTMLCanvasElement, { reducedMotion, config = W
     const css = getComputedStyle(document.documentElement);
     const bg = new THREE.Color(css.getPropertyValue('--bg').trim() || '#f6f5f1');
     const ink = new THREE.Color(css.getPropertyValue('--ink').trim() || '#18181d');
+    const accent = new THREE.Color(css.getPropertyValue('--accent').trim() || '#1f5a3d');
     paper.color.copy(bg);
-    // Light lines on a dark page read much stronger, so dark mode gets fainter ones.
+    // Light lines on a dark page read much stronger, so dark mode gets fainter ones. KEV-534: on
+    // paper, grey lines all but vanished, so light mode draws them in the fir accent instead.
     const dark = bg.getHSL({ h: 0, s: 0, l: 0 }).l < 0.5;
-    outline.color.copy(bg).lerp(ink, dark ? STRENGTH * 0.55 : STRENGTH);
+    if (dark) outline.color.copy(bg).lerp(ink, STRENGTH * 0.55);
+    else outline.color.copy(bg).lerp(accent, LIGHT_STRENGTH);
     line.color.copy(outline.color);
     requestRender();
   };
