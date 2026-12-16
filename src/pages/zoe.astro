@@ -49,6 +49,8 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo√
   .yard :global(.heart.z) { color: #b9bccb; font-style: italic; font-weight: 600; font-size: 18px; }
   @keyframes heart-fade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
   .bubble p { margin: 0 0 10px; font-weight: 600; }
+  /* The bubble is filled with --ink, so the site-wide hover (fill with --ink) would vanish into it: invert it here. */
+  .bubble .btn.primary:hover { background: var(--bg); border-color: var(--bg); color: var(--ink); }
   .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
     border: 9px solid transparent; border-top-color: var(--ink); }
   .min-card { display: none; }
