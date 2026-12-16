@@ -136,11 +136,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   };
   const cz = (DESK.z0 + DESK.z1) / 2, hz = (DESK.z1 - DESK.z0) / 2;
   solid(DESK.halfW + 1, 0.5, hz + 1, new THREE.Vector3(0, -0.5, cz));
-  const H = 4;
-  solid(0.2, H, hz + 0.4, new THREE.Vector3(-DESK.halfW - 0.2, H, cz));
-  solid(0.2, H, hz + 0.4, new THREE.Vector3(DESK.halfW + 0.2, H, cz));
-  solid(DESK.halfW + 0.4, H, 0.2, new THREE.Vector3(0, H, DESK.z0 - 0.2));
-  solid(DESK.halfW + 0.4, H, 0.2, new THREE.Vector3(0, H, DESK.z1 + 0.2));
+  // The walls go up after the pieces are placed (below), so they can hug what the camera shows.
 
   const xAxis = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
   const zAxis = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
@@ -178,6 +174,24 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     solid,
     add,
   });
+
+  // KEV-535: invisible walls at the edge of what the camera frames (widened only where a piece's
+  // home sits closer to it), so knocked pieces bounce off the card's edge instead of vanishing
+  // past it. Pieces knocked higher than the frame meet a soft ceiling (in the step loop).
+  const fx = def.frame.map((c) => c.x), fz = def.frame.map((c) => c.z);
+  let x0 = Math.min(...fx), x1 = Math.max(...fx), z0 = Math.min(...fz), z1 = Math.max(...fz);
+  for (const o of objs) {
+    x0 = Math.min(x0, o.home.x - 0.3); x1 = Math.max(x1, o.home.x + 0.3);
+    z0 = Math.min(z0, o.home.z - 0.3); z1 = Math.max(z1, o.home.z + 0.3);
+  }
+  const ceiling = Math.max(...def.frame.map((c) => c.y)) + 0.5;
+  {
+    const H = 4, wcx = (x0 + x1) / 2, wcz = (z0 + z1) / 2, whx = (x1 - x0) / 2, whz = (z1 - z0) / 2;
+    solid(0.2, H, whz + 0.4, new THREE.Vector3(x0 - 0.2, H, wcz));
+    solid(0.2, H, whz + 0.4, new THREE.Vector3(x1 + 0.2, H, wcz));
+    solid(whx + 0.4, H, 0.2, new THREE.Vector3(wcx, H, z0 - 0.2));
+    solid(whx + 0.4, H, 0.2, new THREE.Vector3(wcx, H, z1 + 0.2));
+  }
 
   // ---- camera: a three-quarter view from the front, fitted to the panel
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
@@ -249,7 +263,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
       o.mode = 'wait';
       o.body.setEnabled(true); // a replay can start while pieces are still waiting (disabled)
       o.body.setBodyType(DYN, false);
-      o.body.setTranslation({ x: rand(-DESK.halfW + 0.6, DESK.halfW - 0.6), y: rand(4.5, 7), z: rand(DESK.z0 + 0.6, DESK.z1 - 0.8) }, false);
+      o.body.setTranslation({ x: rand(x0 + 0.6, x1 - 0.6), y: rand(4.5, 7), z: rand(z0 + 0.6, z1 - 0.6) }, false); // inside the walls
       o.body.setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3))), false);
       o.body.setLinvel({ x: rand(-2.5, 2.5), y: -rand(1, 4), z: rand(-1.5, 1.5) }, false);
       o.body.setAngvel({ x: rand(-12, 12), y: rand(-12, 12), z: rand(-12, 12) }, false);
@@ -324,6 +338,12 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     for (const o of objs) {
       if (o.mode !== 'free') continue;
       const t = o.body.translation();
+      // Soft ceiling: a piece still rising above the frame turns back down. Pieces falling in at
+      // the start come from above and are moving down, so they pass through.
+      if (t.y > ceiling) {
+        const v = o.body.linvel();
+        if (v.y > 0) o.body.setLinvel({ x: v.x, y: -v.y * 0.4, z: v.z }, true);
+      }
       if (t.y < -3) {
         o.body.setTranslation({ x: rand(-DESK.halfW * 0.55, DESK.halfW * 0.55), y: 5, z: cz + rand(-1, 1) }, true);
         o.body.setLinvel({ x: 0, y: -2, z: 0 }, true);
