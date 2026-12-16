@@ -12,14 +12,16 @@ const path = Astro.url.pathname;
 const lost = path.startsWith('/404');
 const zoe = !lost && !path.startsWith('/zoe');
 const polly = !lost && !path.startsWith('/polly');
+// Build-time year: the site rebuilds on every deploy, so this stays current.
+const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
   {zoe && <a class="zoe-peek" href="/zoe/" aria-label="Zoë wants to play fetch" title="Zoë wants to play fetch"><ZoeFace paws /></a>}
   {polly && <a class:list={['polly-peek', { solo: !zoe }]} href="/polly/" aria-label="Polly is escaping bath time" title="Polly is escaping bath time"><PollyFace /></a>}
   <div class="wrap row">
     <div>
-      <strong>{site.name}</strong>
-      <span class="muted">Seattle, WA</span>
+      <strong>© {year} {site.name}</strong>
+      <span class="muted">Made in Seattle, WA. May contain dog hair.</span>
       <!-- KEV-530: say plainly what we count and with what. Keep in step with Analytics.astro. -->
       <span class="muted privacy">No cookies. Anonymous visit stats by <a href="https://www.goatcounter.com/" rel="noopener">GoatCounter</a> and Cloudflare.</span>
     </div>
