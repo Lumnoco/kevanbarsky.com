@@ -3,7 +3,7 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import Analytics from '../components/Analytics.astro';
-import { site } from '../data/site';
+import { site, contactLinks } from '../data/site';
 
 interface Props {
   title?: string;
@@ -18,6 +18,28 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 // KEV-426: link-preview image (1200×630 still of the MAX hero). Absolute, as unfurlers require.
 const ogImage = new URL('/og.jpg', Astro.site);
 const ogAlt = 'Kevan Barsky, over a pile of toy-like cameras, bikes and espresso gear';
+// KEV-532: who this site is about, as schema.org data that search engines and AI tools read.
+// Facts only from site.ts; no street address or phone (see contactLinks note there).
+const home = new URL('/', Astro.site).href;
+const structured = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${home}#site`, url: home, name: site.name, description: site.description, publisher: { '@id': `${home}#me` } },
+    {
+      '@type': 'Person',
+      '@id': `${home}#me`,
+      name: site.name,
+      url: home,
+      image: ogImage.href,
+      jobTitle: 'Product manager',
+      description: site.description,
+      email: contactLinks.find((l) => l.href.startsWith('mailto:'))?.href,
+      address: { '@type': 'PostalAddress', addressLocality: 'Seattle', addressRegion: 'WA', addressCountry: 'US' },
+      sameAs: contactLinks.filter((l) => l.href.startsWith('http')).map((l) => l.href),
+      knowsAbout: ['Product management', 'Prototyping', '3D streaming', 'Developer documentation', 'Film and TV production'],
+    },
+  ],
+};
 ---
 <!doctype html>
 <html lang="en">
@@ -63,6 +85,7 @@ const ogAlt = 'Kevan Barsky, over a pile of toy-like cameras, bikes and espresso
         if (dark.addEventListener) dark.addEventListener('change', paint);
       })();
     </script>
+    <script type="application/ld+json" set:html={JSON.stringify(structured)} />
     <slot name="head" />
   </head>
   <body>
