@@ -123,7 +123,8 @@ const isActive = (href: string) => path.startsWith(href);
   nav a.pill { background: var(--accent); color: var(--accent-ink); }
   nav a.pill:hover { background: var(--ink); color: var(--bg); }
 
-  /* KEV-417 MIN/MAX switch: the active half is filled. */
+  /* KEV-417 MIN/MAX switch. KEV-534: the active half is a quiet raised tab, not a solid fill,
+     so the Résumé button stays the only solid control in the header. */
   .mode {
     display: inline-flex;
     padding: 2px;
@@ -132,9 +133,9 @@ const isActive = (href: string) => path.startsWith(href);
   }
   .mode button {
     font: inherit;
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     padding: 5px 10px;
     border: 0;
@@ -143,7 +144,11 @@ const isActive = (href: string) => path.startsWith(href);
     color: var(--ink-2);
     cursor: pointer;
   }
-  .mode button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+  .mode button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--ink) 12%, var(--surface));
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent);
+  }
   .mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .narrow { display: none; }
 

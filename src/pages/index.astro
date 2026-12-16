@@ -280,7 +280,8 @@ const person = {
     color: #eee; opacity: 0.4; transition: opacity 0.4s ease, color 0.4s ease;
   }
   .flora-list button:hover { opacity: 0.7; }
-  .flora-list button.on { opacity: 1; color: var(--c-ink); }
+  /* KEV-534: the active word takes the name's colour in both modes. */
+  .flora-list button.on { opacity: 1; color: var(--name); }
   .flora-list button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
   .flora-panels { display: grid; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -364,13 +365,13 @@ const person = {
   /* Chapters: the same pinned scroll as MAX (words on the left, the active chapter's diorama on
      the right), minus the colour fades and blurred photos. The section slides up over the
      bottom of the drawings as its own sheet, like MAX's peek. */
-  :global(html[data-mode='min']) .story .flora {
+  /* KEV-534: MAX slides up the same rounded sheet (clip keeps the colour fades inside it). */
+  .story .flora {
     background: var(--bg); border-top: 1px solid var(--line); border-radius: 28px 28px 0 0;
-    box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.25);
+    box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.25); overflow: clip;
   }
   :global(html[data-mode='min']) .flora-bg { display: none; }
-  :global(html[data-mode='min']) .flora-list button { color: var(--ink); }
-  :global(html[data-mode='min']) .flora-list button.on { color: var(--name); }
+  :global(html[data-mode='min']) .flora-list button:not(.on) { color: var(--ink); }
   :global(html[data-mode='min']) .diorama { background: var(--surface); border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* Each chapter sets its own pale --c-ink inline, so MIN colours go on the text directly. */
   :global(html[data-mode='min']) .fp figcaption p { color: var(--ink-2); }

@@ -120,7 +120,7 @@ const personal: Entry[] = [
       <nav class="jump" aria-label="Project groups">
         {chapterOrder.map((k) => {
           const c = chapters[k];
-          return <a href={`#${c.id}`} style={`--c-bg:${c.bg};--c-ink:${c.ink};--c-eye:${c.eye}`}>{c.word}</a>;
+          return <a href={`#${c.id}`}>{c.word}</a>;
         })}
       </nav>
 
@@ -189,13 +189,12 @@ const personal: Entry[] = [
     font-size: 0.9rem;
     font-weight: 500;
     text-decoration: none;
-    background: var(--c-bg);
-    color: var(--c-ink);
-    border: 1px solid color-mix(in srgb, var(--c-eye) 40%, transparent);
+    /* KEV-534: plain outline in both modes; chapter colours live in the banners and dioramas. */
+    background: none;
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   }
-  .jump a:hover { border-color: var(--c-eye); color: var(--c-ink); }
-  :global(html[data-mode='min']) .jump a { background: none; color: var(--ink); border-color: var(--line); }
-  :global(html[data-mode='min']) .jump a:hover { border-color: var(--accent); color: var(--accent); }
+  .jump a:hover { border-color: var(--accent); color: var(--accent); }
 
   .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .grid.three { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }

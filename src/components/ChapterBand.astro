@@ -1,6 +1,6 @@
 ---
 // KEV-418: a section header in a home-page chapter's colours. MAX: the chapter's Dusk colour.
-// MIN: a plain heading with a small chapter dot, so the page reads as a clean document. Print
+// MIN: a plain heading, so the page reads as a clean document. Print
 // always gets the plain version, text only. KEV-422: behind the copy, MAX fills the banner with
 // the chapter's objects like the home page's ball pit; MIN drifts the same objects as outlines.
 // Text only without 3D.
@@ -74,7 +74,7 @@ const c = chapters[chapter];
   .band h2 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.5rem); color: var(--c-ink); }
   .band :global(p) { margin: 0.7em 0 0; color: var(--c-ink); }
 
-  /* MIN and print: a plain heading with a chapter-coloured dot. */
+  /* MIN and print: a plain heading (KEV-534: no chapter dot). */
   :global(html[data-mode='min']) .band {
     background: none;
     color: var(--ink);
@@ -85,19 +85,6 @@ const c = chapters[chapter];
   :global(html[data-mode='min']) .band-eye { color: var(--ink-3); }
   :global(html[data-mode='min']) .band h2 { color: var(--ink); }
   :global(html[data-mode='min']) .band :global(p) { color: var(--ink-2); }
-  .band h2::before {
-    content: '';
-    display: none;
-    width: 0.42em;
-    height: 0.42em;
-    margin-right: 0.4em;
-    border-radius: 50%;
-    vertical-align: 0.18em;
-    background: var(--c-bg);
-    box-shadow: inset 0 0 0 1.5px var(--c-eye);
-  }
-  :global(html[data-mode='min']) .band h2::before { display: inline-block; }
-
   @media print {
     .band { background: none !important; color: #0d0f14; padding: 14px 0 0; border-top: 1px solid #d5d9e0; border-radius: 0; }
     .band { min-height: 0; }
