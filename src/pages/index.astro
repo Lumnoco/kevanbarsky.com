@@ -4,7 +4,8 @@ import { site, contactLinks } from '../data/site';
 import { chapters } from '../data/chapters';
 
 // KEV-416 landing page: the hero pile, then three pinned chapters (Flora-style). Each has a
-// Dusk colour (names, colours and images from data/chapters.ts), a blurred close-up of one pile object behind it, a diorama and one CTA.
+// Dusk colour (names and colours from data/chapters.ts), a diorama and one CTA. KEV-536: the blurred
+// close-up photos behind each chapter are gone; they read as smudges next to the dioramas.
 const floraChapters = [
   { ...chapters.tech, diorama: 'kanban',
     caption: 'I started at Miris as the first member of its imaging team. Later, I got a promotion to the newly formed product org as the first product manager. There I found gaps nobody owned and created internal tooling, documentation, and demos, all while acquiring 17 patents.', cta: { label: chapters.tech.cta, href: `/projects/#${chapters.tech.id}` } },
@@ -56,7 +57,7 @@ const person = {
       <div class="flora-pin">
         <div class="flora-bg" aria-hidden="true">
           {floraChapters.map((c, i) => (
-            <div class="fbg" data-i={i} style={`--c-bg:${c.bg}`}><img src={`/chapters/${c.img}.webp`} alt="" loading="lazy" /></div>
+            <div class="fbg" data-i={i} style={`--c-bg:${c.bg}`}></div>
           ))}
         </div>
         <div class="wrap flora-grid">
@@ -242,15 +243,7 @@ const person = {
   .flora-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; align-items: center; }
   .flora-bg { position: absolute; inset: 0; }
   .fbg { position: absolute; inset: 0; background: var(--c-bg); opacity: 0; transition: opacity 0.7s ease; }
-  .fbg img {
-    position: absolute; right: -12vw; top: 50%; width: 85vw; max-width: 1200px; height: auto;
-    transform: translateY(-50%) scale(1.08) rotate(-6deg);
-    filter: blur(26px) brightness(0.55) saturate(0.9);
-    opacity: 0.75;
-    transition: transform 1.4s ease;
-  }
   .fbg.on { opacity: 1; }
-  .fbg.on img { transform: translateY(-50%) scale(1) rotate(-3deg); }
   .flora-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(80% 90% at 25% 50%, rgb(0 0 0 / 0.35), transparent 70%); }
   /* Full-bleed grid (not the centred .wrap): the words hug the left edge, the viewport takes the rest. */
   .flora-grid { position: relative; width: 100%; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding: 64px clamp(20px, 3vw, 48px) 0; }
@@ -324,7 +317,6 @@ const person = {
     .diorama svg { width: 86%; }
     .fp figcaption { margin-top: 14px; }
     .fp figcaption p { font-size: 0.95rem; flex-basis: 100%; }
-    .fbg img { width: 150vw; right: -55vw; top: 62%; }
   }
   @media (max-width: 760px) and (max-height: 720px) {
     .flora-list button { font-size: 1.5rem; }
@@ -332,7 +324,7 @@ const person = {
     .diorama { aspect-ratio: 5 / 3; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fbg, .fbg img, .fp, .flora-list button { transition: none; }
+    .fbg, .fp, .flora-list button { transition: none; }
     .diorama :global(.glow) { animation: none; }
   }
 
