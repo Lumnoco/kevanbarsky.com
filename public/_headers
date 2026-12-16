@@ -1,0 +1,25 @@
+# KEV-531: response headers for Cloudflare static assets (this file is read by Cloudflare, not served).
+# Docs: https://developers.cloudflare.com/workers/static-assets/headers/
+#
+# Every page:
+# - HSTS: browsers use https only. Starts at 1 day (Kevan's call, 2026-12-16) so it is easy to back
+#   out; raise to 31536000 (1 year) once it has run cleanly. Apex only (no includeSubDomains), so
+#   mail and other subdomains aren't affected.
+# - nosniff: files are only treated as the type the server says.
+# - Framing: only this site may put its pages in an iframe (the Bag Designer page embeds /apps/).
+# - Referrer: other sites see only "kevanbarsky.com", never the full page path.
+# - Permissions: no page can ask for the camera, mic or location.
+# No full Content-Security-Policy yet: the site has no logins, forms or user content to protect,
+# and a strict one would need hashes for the inline scripts plus wasm and GoatCounter allowances.
+/*
+  Strict-Transport-Security: max-age=86400
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Astro's build files have a content hash in their names, so a changed file gets a new name and
+# can be cached for a year. Everything else keeps Cloudflare's default (re-check every visit).
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
