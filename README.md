@@ -75,14 +75,15 @@ Hosted on Cloudflare as a Worker with static assets (project `kevanbarsky-com`, 
   domain (Production only). `www` redirects to the apex through a Redirect Rule ("Redirect from
   WWW to root", 301, keeps path and query) plus a proxied placeholder `A www 192.0.2.1`.
   The zone's "Always Use HTTPS" is on; without it `http://www` returns a 522.
-- **Private review (until public launch):** Cloudflare Access covers every URL (Worker → Access,
-  scope "All traffic"). Policies: Cloudflare account members, plus "Friend and Family" (an
-  email list), who sign in with an emailed one-time code. Edit the list under Worker → Access →
-  Manage Access app. The Zero Trust app *list* page asks for a plan; the edit page doesn't.
-- **Public launch:** Worker → Access → Manage access → Remove Worker-specific Access. Then check
-  link previews (`og.jpg`), `robots.txt` and the sitemap from outside.
-- Deliberately off: HSTS, Bot Fight Mode (blocks link-preview bots), and the Web Analytics
-  script (the footer promises no tracking).
+- **Public (KEV-530, 2026-12):** Cloudflare Access is off. `/dev/` pages are built only by the
+  dev server, so nothing private is deployed. To make a preview private again: Worker → Access.
+- **Analytics (KEV-530), both cookieless:** Cloudflare Web Analytics (dashboard → Analytics &
+  Logs → Web Analytics; page views, referrers, countries, page speed) and GoatCounter
+  (`src/components/Analytics.astro`, site code in `site.ts`; page views plus click events:
+  `resume-pdf`, `email-copy`, `email-link`, `out/<host><path>`, `mode/min|max`, each titled
+  with the page it was clicked on). The footer names both; keep it true if this changes. To stop
+  counting your own visits, open `https://kevanbarsky.com/#toggle-goatcounter` once per browser.
+- Deliberately off: HSTS and Bot Fight Mode (blocks link-preview bots).
 
 ## License
 
