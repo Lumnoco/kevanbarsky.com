@@ -57,4 +57,8 @@ toggle style, and they make the modes feel like one brand. 5–8 are separate sm
 - 5: chapter colours dropped from the small chips (Projects jump links, résumé tags) and the MIN
   heading dot, in KEV-534. The chapter colours stay in the dioramas, the MAX home fades and the
   MAX Projects banners.
-- 6–8: open; see the chat answers.
+- 6: done in KEV-535 (paper halo kept, dark drop shadow removed).
+- 7: done in KEV-535: the invisible walls now sit at the edge of what the camera shows, plus a
+  soft ceiling, so knocked pieces stay inside the card.
+- 8: no change. The live site already hides Blog (nav, footer, sitemap) until a post is published
+  (KEV-426); the review saw it only because the dev server shows drafts. /blog/ is noindex.
