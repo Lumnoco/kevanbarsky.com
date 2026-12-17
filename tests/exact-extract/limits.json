@@ -1,0 +1,29 @@
+{
+  "_source": "Subset of tests/vectors/curve-encoding.json (schema v2) in the Exact Extract app repo, as of 7e640df. Only the limits the demo checks; update by hand if the app limits change.",
+  "ranges": {
+    "bar": [
+      0,
+      20
+    ],
+    "time_s": [
+      0,
+      65
+    ],
+    "awaitTime_s": [
+      0,
+      65
+    ],
+    "weight_g": [
+      0,
+      2000
+    ],
+    "pressureFlowPriority": [
+      0,
+      3
+    ],
+    "shot_seconds_max": 450
+  },
+  "slots": {
+    "max_stages": 18
+  }
+}
