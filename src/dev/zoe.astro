@@ -21,6 +21,23 @@
       #merle button { margin: 10px 6px 0 0; padding: 5px 9px; border: 0; border-radius: 6px; background: #3d7be0; color: #fff; font: inherit; cursor: pointer; }
       #merle button.alt { background: #45474f; }
       #merle pre { margin: 10px 0 0; padding: 6px; background: #16161c; border-radius: 6px; white-space: pre-wrap; user-select: all; font-size: 11px; }
+      .rig-review { display: grid; grid-template-columns: 276px minmax(0, 1fr); overflow: hidden; }
+      .rig-review #merle { position: static; grid-area: 1 / 1; width: auto; overflow: auto; padding: 18px;
+        border-radius: 0; border-right: 1px solid #363844; accent-color: #9fb4ff; }
+      .rig-review #merle b { display: block; color: #9fb4ff; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; }
+      .rig-review #merle b:not(:first-child) { border-top: 1px solid #363844; margin-top: 16px; padding-top: 14px; }
+      .rig-review #merle button { margin: 6px 4px 0 0; padding: 7px 8px; }
+      .rig-review #merle button:hover { filter: brightness(1.25); }
+      .rig-review #merle button[aria-pressed=true] { background: #41599e; }
+      .rig-review #merle input { vertical-align: middle; margin-left: 0; }
+      .rig-stage { position: relative; min-height: 0; }
+      .rig-stage canvas { width: 100%; height: 100%; position: absolute; }
+      .rig-stage span { position: absolute; top: 0; padding: 16px; color: #bccbff; font: 600 13px system-ui; pointer-events: none; }
+      .rig-stage span + span { left: 50%; bottom: 0; border-left: 1px solid #383b47; color: #bbbcca; }
+      @media (max-width: 760px) and (orientation: portrait) {
+        .rig-review { grid-template-columns: 100%; grid-template-rows: 56% 44%; }
+        .rig-review #merle { grid-area: 2 / 1; border-top: 1px solid #363844; }
+      }
     </style>
   </head>
   <body>
@@ -121,32 +138,59 @@
       if (only === 'rig') {
         // ?view=rig: the merged, skinned Zoë from zoe-rig.ts, animated in place. Drag to orbit.
         scene.remove(pivot);
-        const rig = createZoeRig(fill, ink);
-        rig.root.position.set(0, -0.4, 0);
-        rig.root.rotation.y = THREE.MathUtils.degToRad(-35);
-        scene.add(rig.root);
+        const rig = createZoeRig(fill, ink, 0.012, false, 'v2');
+        const legacy = createZoeRig(fill, ink);
+        const rigs = [rig, legacy];
+        const track = new THREE.Group();
+        const grid = new THREE.GridHelper(10, 50, 0x404452, 0x404452);
+        grid.position.y = -0.401;
+        track.add(grid, rig.root, legacy.root);
+        scene.add(track);
+        for (const r of rigs) r.root.position.y = -0.4;
+
+        document.body.classList.add('rig-review');
+        const stage = document.createElement('div');
+        stage.className = 'rig-stage';
+        canvas.replaceWith(stage);
+        stage.innerHTML = '<span>V2 · Current</span><span hidden>V1 · Original</span>';
+        stage.prepend(canvas);
         (window as unknown as { rig: unknown }).rig = rig;
         const panel = document.getElementById('merle')!;
         panel.style.display = 'block';
-        const ctl = { speed: new URLSearchParams(location.search).has('hs') ? 0 : 2.2, wag: 0.6, bow: false, carry: false, slow: false };
-        panel.innerHTML = '<b>Rig</b>' +
-          '<label>Speed <span id="v-speed"></span><input id="s-speed" type="range" min="0" max="5" step="0.1"></label>' +
+        const ctl = { speed: params.has('run') ? 4.5 : params.has('hs') ? 0 : 2.2, wag: 0.6, bow: false, carry: false, slow: false };
+        const presets = { Idle: 0, Walk: 0.7, Trot: 2.2, Canter: 3.1, Gallop: 4.5 };
+        panel.innerHTML = '<b>Zoë · Rig review</b>' +
+          '<label><input id="compare" type="checkbox"> Compare with V1</label>' +
+          '<button id="pause">Pause</button><button id="step" class="alt">Step +1/60 s</button>' +
+          '<label><input id="slow" type="checkbox"> Slow motion (¼×)</label>' +
+          '<b>Motion</b><label>Speed (units/s) <span id="v-speed"></span><input id="s-speed" type="range" min="0" max="5" step="0.1"></label>' +
+          Object.entries(presets).map(([name, speed]) => `<button class="alt" data-speed="${speed}">${name}</button>`).join('') +
+          '<label><input id="loop" type="checkbox"> Loop acceleration / braking</label>' +
           '<label>Excitement (tail) <span id="v-wag"></span><input id="s-wag" type="range" min="0" max="1" step="0.05"></label>' +
           '<label><input id="bow" type="checkbox"> Play bow</label>' +
           '<label><input id="carry" type="checkbox"> Carrying (head up)</label>' +
-          '<label><input id="slow" type="checkbox"> Slow motion (¼)</label>' +
+          '<b>Camera · Drag to orbit</b>' +
           '<button id="side" class="alt">Side</button><button id="tq" class="alt">3/4</button><button id="back" class="alt">Tail</button><button id="front" class="alt">Front</button>' +
           // KEV-441: fit the VR headset she wears; copy the line below into HEADSET in zoe-rig.ts.
-          '<b style="display:block;margin-top:12px">VR headset</b><label><input id="hs-on" type="checkbox" checked> Wearing it</label>' +
+          '<b>VR headset</b><label><input id="hs-on" type="checkbox"> Wearing it</label><div id="fit">' +
           ['x', 'y', 'z', 'size', 'tilt', 'turn'].map((k) => `<label>${k} <span id="v-hs-${k}"></span><input id="s-hs-${k}" type="range"></label>`).join('') +
-          '<code id="hs-out" style="display:block;user-select:all;font-size:11px;margin-top:6px"></code>';
+          '<code id="hs-out" style="display:block;user-select:all;font-size:11px;margin-top:6px"></code></div>';
         // The headset, as the game builds it (0.42 long), on her head.
-        const hs = objectMesh(vrHeadset, 0.42, fill, ink).group;
-        rig.head.add(hs);
+        const headsets = rigs.map(r => {
+          const hs = objectMesh(vrHeadset, 0.42, fill, ink).group;
+          r.head.add(hs);
+          return hs;
+        });
+        const hsOn = panel.querySelector<HTMLInputElement>('#hs-on')!;
+        hsOn.checked = params.has('hs');
         const H = { ...HEADSET };
         const RANGE: Record<string, [number, number]> = { x: [-0.1, 0.25], y: [-0.05, 0.2], z: [-0.1, 0.15], size: [0.1, 0.5], tilt: [-0.8, 0.8], turn: [-0.8, 0.8] };
         const showHs = () => {
-          placeHeadset(hs, 0.42, H);
+          document.getElementById('fit')!.hidden = !hsOn.checked;
+          for (const hs of headsets) {
+            hs.visible = hsOn.checked;
+            placeHeadset(hs, 0.42, H);
+          }
           document.getElementById('hs-out')!.textContent = `{ x: ${H.x}, y: ${H.y}, z: ${H.z}, size: ${H.size}, tilt: ${H.tilt}, turn: ${H.turn} }`;
         };
         for (const k of Object.keys(RANGE) as (keyof typeof H)[]) {
@@ -157,7 +201,7 @@
           document.getElementById(`v-hs-${k}`)!.textContent = el.value;
           el.addEventListener('input', () => { H[k] = +el.value; document.getElementById(`v-hs-${k}`)!.textContent = el.value; showHs(); });
         }
-        (document.getElementById('hs-on') as HTMLInputElement).addEventListener('change', (e) => (hs.visible = (e.target as HTMLInputElement).checked));
+        hsOn.onchange = showHs;
         showHs();
         for (const k of ['speed', 'wag'] as const) {
           const el = document.getElementById(`s-${k}`) as HTMLInputElement;
@@ -169,13 +213,47 @@
           const el = document.getElementById(k) as HTMLInputElement;
           el.addEventListener('change', () => { ctl[k] = el.checked; });
         }
-        renderer.setScissorTest(false);
-        cam.position.set(0, 0.35, 3);
+        const compare = panel.querySelector<HTMLInputElement>('#compare')!;
+        const v1Label = stage.querySelector<HTMLElement>('span:last-child')!;
+        compare.checked = params.has('compare');
+        const loop = panel.querySelector<HTMLInputElement>('#loop')!;
+        const speedInput = panel.querySelector<HTMLInputElement>('#s-speed')!;
+        const speedValue = document.getElementById('v-speed')!;
+        const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-speed]');
+        let loopTime = 0;
+        const manualSpeed = () => {
+          loop.checked = false;
+          panel.querySelector<HTMLInputElement>('#bow')!.checked = ctl.bow = false;
+          for (const button of buttons) button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === ctl.speed));
+        };
+        speedInput.addEventListener('input', manualSpeed);
+        for (const button of buttons) button.onclick = () => {
+          speedInput.value = button.dataset.speed!;
+          speedInput.dispatchEvent(new Event('input'));
+        };
+        manualSpeed();
+        loop.onchange = () => {
+          loopTime = 0;
+          if (loop.checked) {
+            panel.querySelector<HTMLInputElement>('#bow')!.checked = ctl.bow = false;
+            for (const button of buttons) button.setAttribute('aria-pressed', 'false');
+          } else manualSpeed();
+        };
+        let paused = false, steps = 0;
+        const pause = document.getElementById('pause')!;
+        const setPaused = (value: boolean) => {
+          paused = value;
+          pause.textContent = paused ? 'Play' : 'Pause';
+        };
+        pause.onclick = () => setPaused(!paused);
+        document.getElementById('step')!.onclick = () => { setPaused(true); steps++; };
+
+        cam.position.set(0, 0.3, 3);
         const controls = new OrbitControls(cam, canvas);
         controls.enableDamping = true;
         controls.minDistance = 0.6;
         controls.maxDistance = 6;
-        const view = (yaw: number) => () => { rig.root.rotation.y = THREE.MathUtils.degToRad(yaw); cam.position.set(0, 0.3, 3); controls.target.set(0, 0, 0); };
+        const view = (yaw: number) => () => { track.rotation.y = THREE.MathUtils.degToRad(yaw); cam.position.set(0, 0.3, 3); controls.target.set(0, 0, 0); };
         document.getElementById('side')!.onclick = view(0);
         document.getElementById('tq')!.onclick = view(-35);
         document.getElementById('back')!.onclick = view(150);
@@ -183,18 +261,41 @@
         let last = performance.now();
         const tick = () => {
           const now = performance.now();
-          const dt = Math.min(0.05, (now - last) / 1000) * (ctl.slow ? 0.25 : 1);
+          const dt = steps ? 1 / 60 : paused ? 0 : Math.min(0.05, (now - last) / 1000) * (ctl.slow ? 0.25 : 1);
+          if (steps) steps--;
           last = now;
-          const W = innerWidth, H = innerHeight;
-          if (canvas.width !== Math.floor(W * renderer.getPixelRatio())) renderer.setSize(W, H, false);
-          cam.aspect = W / H;
+          if (dt) {
+            // Accelerate for two seconds, cruise, brake in one second, then rest.
+            if (loop.checked && !ctl.bow) loopTime = (loopTime + dt) % 5;
+            const ramp = THREE.MathUtils.clamp(Math.min(loopTime / 2, 4 - loopTime), 0, 1);
+            const speed = ctl.bow ? 0 : loop.checked ? presets.Gallop * ramp : ctl.speed;
+            speedValue.textContent = speed.toFixed(2);
+            const motion = { speed, wag: ctl.bow ? 1 : ctl.wag, bow: ctl.bow ? 1 : 0, carry: ctl.carry, look: 0, lean: 0, still: false };
+            // Keep V1 advancing even when hidden so comparison never starts mid-stride from rest.
+            rig.animate(dt, { ...motion, treadmill: true });
+            legacy.animate(dt, motion);
+            grid.position.x = (grid.position.x - speed * dt) % 0.2;
+          }
+
+          const W = stage.clientWidth, H = stage.clientHeight;
+          const ratio = renderer.getPixelRatio();
+          if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio)) renderer.setSize(W, H, false);
+          const panes = compare.checked ? 2 : 1;
+          v1Label.hidden = !compare.checked;
+          cam.aspect = W / panes / H;
+          // Preserve horizontal framing in narrow panes without changing the orbit zoom.
+          cam.zoom = Math.min(1, cam.aspect / 1.2);
           cam.updateProjectionMatrix();
-          renderer.setViewport(0, 0, W, H);
           controls.update();
-          rig.animate(dt, { speed: ctl.bow ? 0 : ctl.speed, wag: ctl.bow ? 1 : ctl.wag, bow: ctl.bow ? 1 : 0, carry: ctl.carry, look: 0, lean: 0, still: false });
           renderer.setClearColor(0x16161c);
-          renderer.clear();
-          renderer.render(scene, cam);
+          for (let i = 0; i < panes; i++) {
+            rig.root.visible = i === 0;
+            legacy.root.visible = i === 1;
+            const x = Math.floor(i * W / panes), width = Math.floor((i + 1) * W / panes) - x;
+            renderer.setViewport(x, 0, width, H);
+            renderer.setScissor(x, 0, width, H);
+            renderer.render(scene, cam);
+          }
           requestAnimationFrame(tick);
         };
         tick();
