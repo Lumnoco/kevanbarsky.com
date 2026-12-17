@@ -1,51 +1,39 @@
 @import '@fontsource-variable/inter';
 
 :root {
-  /* Dark everywhere (KEV-416): neutral near-black, Dusk palette on the homepage. */
-  --bg: #0e0e11;
-  --surface: #1a1a20;
-  --ink: #f4f3ef;
-  --ink-2: #c4c3cf;
-  --ink-3: #8a8998;
-  --line: #2c2c35;
-  /* One accent in both modes (KEV-417): sage, the light form of MIN's PNW fir green. */
-  --accent: #8cc5a2;
-  --accent-ink: #0f2219;
-  --accent-hi: #c6e5d1; /* highlight and shade of the accent (logo dot) */
-  --accent-lo: #3f7458;
-  --name: #8cc5a2; /* the name in the hero */
-  --shadow-rgb: 0 0 0; /* tint for drop shadows */
-  --radius: 14px; /* cards, the header bar */
-  /* KEV-435: buttons and other controls are rounded rectangles, not pills. */
-  --radius-ctl: 8px;
-  --gutter: clamp(16px, 4vw, 48px);
-  --max: 1180px;
-  --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: dark;
-}
-
-/* KEV-417 MIN mode: calm paper look that follows the device's light/dark setting, with PNW fir
-   green as the one accent (name, buttons, links, focus, logo dot). MAX keeps the dusk tokens
-   above. Base.astro sets data-mode on <html> before paint. */
-:root[data-mode='min'] {
+  /* KEV-546: one look (MIN/MAX removed). Calm paper that follows the device's light/dark
+     setting, with one accent family: deep fir green in light, sage in dark. */
   --bg: #f6f5f1;
   --surface: #ffffff;
   --ink: #18181d;
   --ink-2: #45444f;
   --ink-3: #5c5b66; /* 6.1:1 on paper */
   --line: #e2e0d9;
-  /* KEV-440: deep PNW fir so MIN has MAX's punch (MIN is minimal chaos, not minimal punch).
-     Name 8.7:1 on paper (MAX's name is 9.8:1), accent 7.4:1 on paper, white button text 8.1:1. */
+  /* Name 8.7:1 on paper, accent 7.4:1 on paper, white button text 8.1:1. */
   --accent: #1f5a3d;
   --accent-ink: #ffffff;
   --accent-hi: #8cc5a2;
   --accent-lo: #143b29;
-  --name: #1d4f36;
-  --shadow-rgb: 20 20 25;
-  color-scheme: light;
+  --accent-hover: #143b29; /* filled buttons on hover */
+  --name: #1d4f36; /* the name in the hero */
+  /* Shades of the accent, darkest to palest, for the Build / Film / Tinker cards (KEV-546). */
+  --shade-1: #1f5a3d;
+  --shade-1-ink: #ffffff;
+  --shade-2: #5e9a7a;
+  --shade-2-ink: #ffffff;
+  --shade-3: #d6e9dd;
+  --shade-3-ink: #1d4f36;
+  --shadow-rgb: 20 20 25; /* tint for drop shadows */
+  --radius: 14px; /* cards, the header bar */
+  /* KEV-435: buttons and other controls are rounded rectangles, not pills. */
+  --radius-ctl: 8px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --max: 1180px;
+  --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-mode='min'] {
+  :root {
     /* Neutral near-black; the accent turns to a lighter sage to read on it. */
     --bg: #141417;
     --surface: #1c1c21;
@@ -57,17 +45,21 @@
     --accent-ink: #0f2219;
     --accent-hi: #c6e5d1;
     --accent-lo: #3f7458;
+    --accent-hover: #a9d6ba;
     --name: #8cc5a2;
+    --shade-1: #8cc5a2;
+    --shade-1-ink: #0f2219;
+    --shade-2: #3f7458;
+    --shade-2-ink: #e6f3eb;
+    --shade-3: #1f2e26;
+    --shade-3-ink: #c6e5d1;
     --shadow-rgb: 0 0 0;
-    color-scheme: dark;
   }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
 
 body {
   margin: 0;
@@ -103,24 +95,26 @@ p { margin: 0 0 1em; }
 }
 .lede { font-size: clamp(1.1rem, 1.8vw, 1.35rem); color: var(--ink-2); max-width: 38ch; }
 
+/* KEV-546: every button is the accent. Secondary: accent outline and text, filling in on hover
+   to look like the primary. Primary: filled, a shade deeper on hover. */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
   padding: 0.7em 1.2em;
   border-radius: var(--radius-ctl);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--accent);
   background: transparent;
-  color: var(--ink);
+  color: var(--accent);
   font: inherit;
   font-size: 0.95rem;
   font-weight: 500;
   text-decoration: none;
   transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
-.btn:hover { background: var(--ink); color: var(--bg); }
+.btn:hover { background: var(--accent); color: var(--accent-ink); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
 
 .page { padding: clamp(110px, 16vh, 160px) 0 80px; }
 .card {
@@ -155,8 +149,8 @@ p { margin: 0 0 1em; }
   }
 }
 
-/* MIN: selected text in the accent green. */
-:root[data-mode='min'] ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* Selected text in the accent green. */
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 
 /* KEV-418: printing drops the floating header and footer, and the page's top padding. */
 @media print {

@@ -30,7 +30,7 @@ export interface FrameState {
 
 /**
  * A hero scene. Scenes are swappable: add a file next to kit.ts that default-exports a
- * factory, register it in index.ts, and set `heroScene` in src/data/site.ts.
+ * factory. (KEV-546: the scene registry and runtime were removed; pile.ts still uses these types.)
  */
 export interface HeroScene {
   scene: Scene;

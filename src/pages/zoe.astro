@@ -1,9 +1,7 @@
 ---
-// Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. MAX plays fetch
-// in 3D (src/scenes/fetch.ts, loaded only here and only in MAX); MIN shows the couch still
-// (CouchCard, KEV-433) and the button. Not in the nav, and asks search engines not to index it.
+// Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. Fetch in 3D
+// (src/scenes/fetch.ts, loaded only here). Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
-import CouchCard from '../components/CouchCard.astro';
 const READY = 'Drag something from the front and flick it into the yard. Tap Zoë for pets.';
 ---
 <Base title="Zoë" description="Play fetch with Zoë, Kevan’s Australian Shepherd.">
@@ -19,9 +17,6 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
       <p id="say">I brought you something! It’s my dad’s résumé.</p>
       <a class="btn primary" href="/resume/">Hire my dad</a>
     </aside>
-    <div class="min-card">
-      <CouchCard title="Zoë" line="Zoë plays fetch in Max mode. Polly’s game is next door." cta="Hire my dad" other={{ href: '/polly/', label: 'Polly’s game' }} />
-    </div>
   </section>
 </Base>
 
@@ -53,10 +48,6 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   .bubble .btn.primary:hover { background: var(--bg); border-color: var(--bg); color: var(--ink); }
   .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
     border: 9px solid transparent; border-top-color: var(--ink); }
-  .min-card { display: none; }
-  :global([data-mode='min']) .yard { height: auto; min-height: 0; }
-  :global([data-mode='min']) canvas, :global([data-mode='min']) .hud, :global([data-mode='min']) .bubble { display: none; }
-  :global([data-mode='min']) .min-card { display: block; }
   @media (prefers-reduced-motion: no-preference) {
     .yard :global(.heart) { animation-name: heart-float; }
     .yard.booped canvas { animation: bump 0.35s ease-out; }
@@ -92,7 +83,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   let paid = false;
 
   async function start() {
-    if (game || starting || root.dataset.mode === 'min') return;
+    if (game || starting) return;
     starting = true;
     const { startFetch } = await import('../scenes/fetch');
     game = await startFetch({
@@ -160,13 +151,11 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
     });
     starting = false;
     if (import.meta.env.DEV) (window as unknown as { zoeGame: FetchGame }).zoeGame = game;
-    if (root.dataset.mode === 'min') stop();
   }
   function stop() {
     game?.dispose();
     game = null;
   }
   btn.addEventListener('click', () => game?.throwOne());
-  addEventListener('modechange', (e) => ((e as CustomEvent<{ mode: string }>).detail.mode === 'min' ? stop() : start()));
   start();
 </script>

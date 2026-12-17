@@ -1,5 +1,7 @@
 # MIN / MAX mode plan
 
+**Superseded 2026-12-17 (KEV-546):** MIN/MAX was removed. MIN is now the only look; this plan is history.
+
 Status: design agreed 2026-11-13, not built.
 
 ## What the visitor sees

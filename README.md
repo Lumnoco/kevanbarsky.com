@@ -22,14 +22,14 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 
 | Path | What |
 | --- | --- |
-| `src/pages/` | Home (`index.astro`), resume, projects, blog, 404 |
-| `src/scenes/` | 3D hero: `runtime.ts` (renderer, scroll, fallbacks) and one file per scene (`bike.ts` is live, `kit.ts` is the v1 hero) |
-| `src/data/site.ts` | Site name, nav, contact links, which hero scene to load |
+| `src/pages/` | Home (`index.astro`, the hero only), resume, projects (hub plus `[group].astro` for Build, Film and Tinker), blog, 404 |
+| `src/scenes/` | 3D: `wire.ts` (the home hero's outline drawings), the Projects dioramas (`hub.ts`, `film.ts`, `projects.ts` on `diorama.ts`), the /zoe and /polly games |
+| `src/data/site.ts` | Site name, nav, contact links |
 | `src/content/blog/` | Blog posts in Markdown (see below) |
 | `public/apps/bag-designer/` | Static copy of the Bag Designer app, embedded on its project page |
 | `public/apps/exact-extract/` | The Exact Extract web demo (its home is this repo), embedded on its project page |
 | `tests/exact-extract/` | Node tests for that demo |
-| `docs/hero-concepts.md` | The hero scene ideas and how to swap scenes |
+| `docs/hero-concepts.md` | Old hero scene ideas (history; the ball pit and bike scenes were removed in KEV-546) |
 | `THIRD_PARTY.md` | Licenses for libraries, fonts and assets |
 
 ## Content rules
@@ -91,7 +91,7 @@ Hosted on Cloudflare as a Worker with static assets (project `kevanbarsky-com`, 
 - **Analytics (KEV-530), both cookieless:** Cloudflare Web Analytics (dashboard → Analytics &
   Logs → Web Analytics; page views, referrers, countries, page speed) and GoatCounter
   (`src/components/Analytics.astro`, site code in `site.ts`; page views plus click events:
-  `resume-pdf`, `email-copy`, `email-link`, `out/<host><path>`, `mode/min|max`, each titled
+  `resume-pdf`, `email-copy`, `email-link`, `out/<host><path>`, each titled
   with the page it was clicked on). The footer names both; keep it true if this changes. To stop
   counting your own visits, open `https://kevanbarsky.com/#toggle-goatcounter` once per browser.
 - **Response headers (KEV-531):** [`public/_headers`](public/_headers) sets HSTS (1 day for now;

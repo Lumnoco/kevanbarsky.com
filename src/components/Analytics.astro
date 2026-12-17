@@ -1,7 +1,7 @@
 ---
 // KEV-530: GoatCounter (open source, no cookies, so no consent banner). Counts page views, plus
 // clicks that tell us what visitors act on: the résumé PDF, the email copy button, outbound links
-// (LinkedIn, demos, the talk video) and MIN/MAX switches. Cloudflare Web Analytics is turned on in
+// (LinkedIn, demos, the talk video). Cloudflare Web Analytics is turned on in
 // the Cloudflare dashboard, not here (it covers referrers, countries and page speed).
 // Production builds only. count.js also skips localhost and LAN addresses on its own.
 // To stop counting your own visits, open https://kevanbarsky.com/#toggle-goatcounter once per browser.
@@ -32,9 +32,6 @@ const endpoint = `https://${site.goatcounter}.goatcounter.com/count`;
           else if (/^https?:$/.test(url.protocol) && url.origin !== location.origin)
             send('out/' + url.hostname.replace(/^www\./, '') + url.pathname.replace(/\/$/, ''), from);
         }, true);
-        window.addEventListener('modechange', function (e) {
-          send('mode/' + (e.detail && e.detail.mode), location.pathname);
-        });
       })();
     </script>
   </>

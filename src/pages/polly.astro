@@ -1,12 +1,11 @@
 ---
 // Polly's Escape (KEV-431): a hidden page, reached from Polly peeking over the footer. Polly, the
 // white terrier mix, runs from bath time, nail trims and brushing in a pixel side scroller
-// (src/scenes/polly.ts, loaded only here and only in MAX), then plays tug-of-war with Zoë over
+// (src/scenes/polly.ts, loaded only here), then plays tug-of-war with Zoë over
 // Kevan's résumé, which they drop, sparkling, for you. One button: tap, click, Space, ↑ or W to jump, hold to jump
-// higher. Reduced motion (or ?still) shows a still comic strip instead. MIN shows the couch still
-// (CouchCard, KEV-433) and the link. Not in the nav, and asks search engines not to index it.
+// higher. Reduced motion (or ?still) shows a still comic strip instead. KEV-546: always plays (the MIN
+// couch-still fallback went with MIN/MAX). Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
-import CouchCard from '../components/CouchCard.astro';
 ---
 <Base title="Polly" description="Polly's Escape: help Kevan's terrier dodge bath time in a tiny pixel side scroller.">
   <meta slot="head" name="robots" content="noindex" />
@@ -44,9 +43,6 @@ import CouchCard from '../components/CouchCard.astro';
         <li><figure><canvas data-still="finale"></canvas><figcaption>Zoë has the résumé. A tug-of-war, then they drop it and run off.</figcaption></figure></li>
       </ol>
       <a class="btn primary" href="/resume/">Dad’s résumé →</a>
-    </div>
-    <div class="min-card">
-      <CouchCard title="Polly" line="Polly’s Escape is a little pixel game in Max mode. Zoë’s fetch is next door." cta="Dad’s résumé →" other={{ href: '/zoe/', label: 'Zoë’s game' }} />
     </div>
   </section>
 </Base>
@@ -116,10 +112,6 @@ import CouchCard from '../components/CouchCard.astro';
   }
   @media (pointer: coarse) { .polly[data-phase='run'] .pause-btn { display: block; } }
   @media (pointer: fine) { .polly[data-phase='run'] .pause-btn { display: none; } }
-  .min-card { display: none; }
-  :global([data-mode='min']) .polly { min-height: 0; }
-  :global([data-mode='min']) .stage, :global([data-mode='min']) .tapzone, :global([data-mode='min']) .keys, :global([data-mode='min']) .strip { display: none; }
-  :global([data-mode='min']) .min-card { display: block; }
 </style>
 
 <script>
@@ -153,7 +145,7 @@ import CouchCard from '../components/CouchCard.astro';
   }
 
   async function boot() {
-    if (game || starting || root.dataset.mode === 'min') return;
+    if (game || starting) return;
     starting = true;
     const [{ startPolly }, { LEVELS }] = await Promise.all([import('../scenes/polly'), import('../scenes/polly-levels')]);
     levels = LEVELS.length;
@@ -220,7 +212,6 @@ import CouchCard from '../components/CouchCard.astro';
         document.body.append(pre);
       }
     }
-    if (root.dataset.mode === 'min') stop();
   }
   function stop() {
     game?.dispose();
@@ -257,7 +248,7 @@ import CouchCard from '../components/CouchCard.astro';
   addEventListener('blur', up);
   const JUMP = new Set([' ', 'Spacebar', 'ArrowUp', 'w', 'W']);
   addEventListener('keydown', (e) => {
-    if (!game || root.dataset.mode === 'min') return;
+    if (!game) return;
     if ((e.target as HTMLElement).closest('button, a, input')) return;
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       if (game.phase === 'run' || game.paused) setPaused(!game.paused);
@@ -282,6 +273,5 @@ import CouchCard from '../components/CouchCard.astro';
   });
   document.getElementById('pause')!.addEventListener('click', () => setPaused(true));
 
-  addEventListener('modechange', (e) => ((e as CustomEvent<{ mode: string }>).detail.mode === 'min' ? stop() : boot()));
   boot();
 </script>
