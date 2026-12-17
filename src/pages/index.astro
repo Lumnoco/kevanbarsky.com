@@ -65,15 +65,20 @@ import Base from '../layouts/Base.astro';
     .hero::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 72%); }
   }
 
+  /* ?card: the hero alone, for the link-preview image. No buttons: in a picture they can't be clicked. */
+  :global(html.card-shot) :global(.site-header), :global(html.card-shot) :global(.site-footer), :global(html.card-shot) .ctas { display: none; }
+
   /* No WebGL (or 3D switched off): just the text. */
   :global(html.no-3d) .stage-wrap { display: none; }
 </style>
 
 <script>
   // Load the outline drawings only after the page and its text have finished loading.
-  // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode.
+  // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode,
+  // ?card the hero alone for the link-preview image (scripts/make-share-card.mjs).
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
+  if (params.has('card')) root.classList.add('card-shot');
 
   function canRun3D() {
     if (params.get('3d') === 'off') return false;

@@ -15,9 +15,10 @@ interface Props {
 const { title, description = site.description, noindex = false } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-// KEV-426: link-preview image (1200×630 still of the old ball-pit hero). Absolute, as unfurlers require.
+// KEV-426: link-preview image, 1200×630. KEV-546: a still of the home hero, made by `npm run card`.
+// Absolute, as unfurlers require.
 const ogImage = new URL('/og.jpg', Astro.site);
-const ogAlt = 'Kevan Barsky, over a pile of toy-like cameras, bikes and espresso gear';
+const ogAlt = 'Kevan Barsky: Product, prototyping, solutions. Turning emerging tech into usable products. Outline drawings of cameras, bikes and espresso gear behind the name.';
 // KEV-532: who this site is about, as schema.org data that search engines and AI tools read.
 // Facts only from site.ts; no street address or phone (see contactLinks note there).
 const home = new URL('/', Astro.site).href;
