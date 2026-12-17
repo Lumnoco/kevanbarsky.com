@@ -67,6 +67,12 @@ import Base from '../layouts/Base.astro';
 
   /* ?card: the hero alone, for the link-preview image. No buttons: in a picture they can't be clicked. */
   :global(html.card-shot) :global(.site-header), :global(html.card-shot) :global(.site-footer), :global(html.card-shot) .ctas { display: none; }
+  /* Business-card scale: big name and lines, the drawings pushed further back behind them. */
+  :global(html.card-shot) .copy { max-width: none; }
+  :global(html.card-shot) h1 { font-size: 118px; margin-bottom: 0.12em; }
+  :global(html.card-shot) .eyebrow { font-size: 25px; letter-spacing: 0.14em; margin-bottom: 30px; }
+  :global(html.card-shot) .lede { font-size: 38px; max-width: none; margin: 0; }
+  :global(html.card-shot) .hero::before { background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 50%, color-mix(in srgb, var(--bg) 40%, transparent) 80%, transparent 100%); }
 
   /* No WebGL (or 3D switched off): just the text. */
   :global(html.no-3d) .stage-wrap { display: none; }
