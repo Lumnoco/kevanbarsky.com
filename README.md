@@ -27,6 +27,8 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 | `src/data/site.ts` | Site name, nav, contact links, which hero scene to load |
 | `src/content/blog/` | Blog posts in Markdown (see below) |
 | `public/apps/bag-designer/` | Static copy of the Bag Designer app, embedded on its project page |
+| `public/apps/exact-extract/` | The Exact Extract web demo (its home is this repo), embedded on its project page |
+| `tests/exact-extract/` | Node tests for that demo |
 | `docs/hero-concepts.md` | The hero scene ideas and how to swap scenes |
 | `THIRD_PARTY.md` | Licenses for libraries, fonts and assets |
 
@@ -61,6 +63,15 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
 
 `npm run sync:bag-designer` copies `index.html`, `css/` and `js/` from `~/Developer/bag designer`
 (or `BAG_DESIGNER_SRC`). It never copies `examples/`, which holds personal measurements.
+
+## Exact Extract demo
+
+The browser demo of the Exact Extract iPad app lives in `public/apps/exact-extract/` and is
+edited here (it used to be copied from the app repo). Plain HTML, CSS and classic scripts
+sharing a `window.EE` namespace: no build, no libraries, no network. Its shot model is made
+up, not measured. Run its tests with `npm run test:exact-extract` (Node 20+).
+`tests/exact-extract/limits.json` copies the profile limits from the app repo's
+`tests/vectors/curve-encoding.json`; update it by hand if those change.
 
 ## Deploying
 
