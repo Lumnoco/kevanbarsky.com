@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Exact Extract: demo</title>
+  <meta name="description" content="Exact Extract is an iPad app for an espresso machine. This demo runs it against a pretend machine: pick a profile, pull a shot, adjust the grinder, pull again. Runs entirely in your browser.">
+  <link rel="stylesheet" href="css/app.css">
+  <!-- Classic scripts on a small global namespace (window.EE) so the page works from file://. -->
+  <!-- Inside the website's frame the page around it introduces the app, so the
+       demo's own intro sentence would repeat it. KEV-543. -->
+  <script>try { if (window.self !== window.top) document.documentElement.classList.add('embedded'); } catch (e) { document.documentElement.classList.add('embedded'); }</script>
+  <script src="js/curve.js" defer></script>
+  <script src="js/sim.js" defer></script>
+  <script src="js/presets.js" defer></script>
+  <script src="js/store.js" defer></script>
+  <script src="js/chart.js" defer></script>
+  <script src="js/editor.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <div class="page">
+    <header class="intro">
+      <p class="lead">Exact Extract is an iPad app I built for my espresso machine. This is it running against a pretend one.</p>
+      <ol class="steps" id="steps" aria-label="Try it in three steps">
+        <li data-step="pull"><i class="tick" aria-hidden="true"></i><span>Pull a shot</span></li>
+        <li data-step="adjust"><i class="tick" aria-hidden="true"></i><span>Adjust the grinder</span></li>
+        <li data-step="again"><i class="tick" aria-hidden="true"></i><span>Pull again</span></li>
+      </ol>
+    </header>
+
+    <div class="app" id="app">
+      <!-- Main screen: the dial-in loop -->
+      <section id="vMain" class="screen layout" aria-label="Brew screen">
+        <aside class="card side" aria-label="Profiles">
+          <h1 class="brand">Exact Extract</h1>
+          <p class="cap" id="profilesCap">Profiles</p>
+          <div id="profileList" class="plist" role="radiogroup" aria-labelledby="profilesCap"></div>
+          <button type="button" class="btn wide" id="manageBtn">Manage profiles</button>
+          <div class="sidefoot">
+            <button type="button" class="link" id="historyBtn"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3 3.5v3h3M10 6v4.2l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>History</button>
+          </div>
+        </aside>
+
+        <div class="card strip" id="strip">
+          <span class="stat"><i class="dot on"></i>Machine</span>
+          <span class="stat"><i class="dot on"></i>Scale</span>
+          <span class="sep" aria-hidden="true"></span>
+          <span class="stat temp">Brew <b id="brewT">93.2</b>&deg;</span>
+          <span class="stat temp">Steam <b>123</b>&deg;</span>
+          <span class="grow"></span>
+          <span class="speed" role="radiogroup" aria-label="Demo playback speed">
+            <button type="button" role="radio" aria-checked="false" data-speed="1" aria-label="Real time speed">1&times;</button>
+            <button type="button" role="radio" aria-checked="true" data-speed="2" aria-label="Twice real time speed">2&times;</button>
+            <button type="button" role="radio" aria-checked="false" data-speed="4" aria-label="Four times real time speed">4&times;</button>
+          </span>
+          <button type="button" class="btn" id="tareBtn" aria-label="Tare the scale">Tare</button>
+          <button type="button" class="btn nodemo" disabled title="Not in this demo" aria-label="Clean (not in this demo)">Clean</button>
+          <button type="button" class="btn nodemo" disabled title="Not in this demo" aria-label="Hot water (not in this demo)">Hot water</button>
+          <button type="button" class="btn" id="freeBtn" aria-label="Free run: drive the pump by hand">Free run</button>
+          <span class="chip" tabindex="0" role="note" id="simChip" title="Simulated: a pretend machine. The puck model is made up, not measured." aria-label="Simulated. This is a pretend machine; the puck model is made up, not measured.">SIMULATED</span>
+        </div>
+
+        <div class="titlerow" id="titleRow"></div>
+
+        <div class="card chartcard">
+          <div class="chartbox" id="chartBox"><svg id="liveChart" class="chart" role="img" aria-label="Shot chart" focusable="false"></svg></div>
+          <div class="ribbon" id="ribbon" aria-label="Stages"></div>
+          <p class="legend" id="legend"></p>
+        </div>
+
+        <div class="card recipe" id="recipe"></div>
+
+        <div class="card startcard" id="startCard">
+          <button type="button" class="start" id="startBtn" aria-label="Start the shot. Press and hold for about half a second.">
+            <span class="fill" aria-hidden="true"></span>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg>
+            <span class="lbl" id="startLbl">Start</span><span class="hold" id="holdTag">HOLD</span>
+          </button>
+          <p class="holdhint" id="holdHint">Press and hold to start. Space or Enter works too.</p>
+          <button type="button" class="stop" id="stopBtn" aria-label="Stop the shot">STOP</button>
+          <div class="pair"><button type="button" class="btn" id="resumeBtn" disabled aria-label="Resume (not used in this demo)">Resume</button><button type="button" class="btn" id="resetBtn" aria-label="Reset: clear this run">Reset</button></div>
+        </div>
+      </section>
+
+      <section id="vProfiles" class="screen" hidden aria-label="Manage profiles"></section>
+      <section id="vEditor" class="screen" hidden aria-label="Edit profile"></section>
+      <section id="vHistory" class="screen" hidden aria-label="History"></section>
+      <section id="vDetail" class="screen" hidden aria-label="Shot detail"></section>
+      <section id="vFree" class="screen" hidden aria-label="Free run"></section>
+      <p class="sr" id="live" role="status" aria-live="polite"></p>
+    </div>
+
+  </div>
+</body>
+</html>

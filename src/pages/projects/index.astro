@@ -98,12 +98,6 @@ const personal: Entry[] = [
     body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
   },
   {
-    id: 'exact-extract',
-    title: 'Exact Extract',
-    where: 'iPhone and iPad · Bluetooth',
-    body: 'A custom iOS app for my pressure-profiling espresso machine: machine control only, with no account or registration and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. It already connects, uploads a pressure curve, and starts and stops shots.',
-  },
-  {
     id: 'home-pi',
     title: 'AirPlay for an old Sonos',
     where: 'Raspberry Pi · AirPlay to Sonos',
@@ -167,6 +161,17 @@ const personal: Entry[] = [
           <span class="go">Open it →</span>
         </div>
       </a>
+      <a class="feature" href="/projects/exact-extract/">
+        <div class="thumb" aria-hidden="true">
+          <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <span class="eyebrow">Live project · try the demo</span>
+          <h3>Exact Extract</h3>
+          <p>A custom iPad and iPhone app for my pressure-profiling espresso machine: machine control only, with no account and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
+          <span class="go">Try it →</span>
+        </div>
+      </a>
       <div class="grid three">
         {personal.map((p) => (
           <article class="card" id={p.id}>
@@ -217,6 +222,7 @@ const personal: Entry[] = [
     text-decoration: none;
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
+  .feature + .feature { margin-top: 16px; }
   .feature:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.35); }
   .feature .eyebrow { margin-bottom: 0.5rem; }
   .thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--bg); color: var(--accent); }
