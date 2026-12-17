@@ -3,13 +3,13 @@
 // the footer and the résumé. Two matching outlined controls:
 // - the email address: a click copies it (the icon turns into a check). It's still a mailto:
 //   link, so it works without JavaScript, and if copying fails it opens the mail app instead.
-// - LinkedIn: the word "LinkedIn" with an arrow. The printed résumé shows the URL instead.
+// - each web link (LinkedIn, GitHub): its name with an arrow. The printed résumé shows the URL instead.
 // Replaces CopyEmail (KEV-429), which put a separate Copy button beside every address.
 import { contactLinks } from '../data/site';
 interface Props { stacked?: boolean }
 const { stacked = false } = Astro.props;
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
-const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
+const webLinks = contactLinks.filter((l) => l.href.startsWith('http'));
 ---
 <span class:list={['contact', { stacked }]}>
   {email && (
@@ -22,14 +22,14 @@ const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
       <span class="sr" role="status"></span>
     </span>
   )}
-  {linkedin && (
+  {webLinks.map((l) => (
     <span class="item">
-      <a class="ctl" href={linkedin.href} rel="me">
-        <span class="screen">LinkedIn</span><span class="print">{linkedin.label}</span>
+      <a class="ctl" href={l.href} rel="me">
+        <span class="screen">{l.name ?? l.label}</span><span class="print">{l.label}</span>
         <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6.5 17.5 17.5 6.5M8.5 6.5h9v9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
     </span>
-  )}
+  ))}
 </span>
 
 <style>
@@ -57,7 +57,7 @@ const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
   .ctl[data-copied] .i-copy { display: none; }
   .print { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* Printing (the résumé PDF): plain text, "address · linkedin.com/in/…", as before. */
+  /* Printing (the résumé PDF): plain text, "address · linkedin.com/in/… · github.com/…", as before. */
   @media print {
     .contact { display: inline; }
     .item { display: inline; }
