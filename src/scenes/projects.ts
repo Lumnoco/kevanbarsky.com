@@ -39,7 +39,7 @@ function sheet(t: number): Kind {
 
 const PROJECTS: DioramaDef = {
   name: 'projects',
-  desk: { halfW: 3.1, z0: -2.6, z1: 2.9, color: 0x3a3a36 },
+  desk: { halfW: 3.1, z0: -2.6, z1: 2.9 },
   look: new THREE.Vector3(0, 0.2, 0.15),
   frame: [-2.7, 2.7].flatMap((x) => [0, 1.0].flatMap((y) => [-2.0, 2.25].map((z) => new THREE.Vector3(x, y, z)))),
   build({ bakeStatic, solid, add }) {

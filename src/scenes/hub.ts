@@ -22,16 +22,16 @@ const TRAY_TOP = 0.04;
 /** The kanban board (board units): lanes with coloured header strips, and the marker tray. */
 function board(t: number): Kind {
   const b = builder(t);
-  b.box(4.3, 0.12, 3.5, 0, -0.06, -0.02, 0x22406a);
+  b.box(4.3, 0.12, 3.5, 0, -0.06, -0.02, 0x1d4436);
   [CORAL, MUSTARD, TEAL].forEach((col, i) => {
-    b.box(1.2, 0.008, 2.5, LANE_X[i], 0.004, -0.36, 0x2d5384, false);
+    b.box(1.2, 0.008, 2.5, LANE_X[i], 0.004, -0.36, 0x2a5a48, false);
     b.box(1.1, 0.03, 0.2, LANE_X[i], 0.015, HEADER_Z, col);
   });
-  b.box(3.5, 0.04, 0.5, 0, TRAY_TOP / 2, TRAY_Z, 0x5c6f8c);
-  b.box(3.5, 0.12, 0.05, 0, 0.06, TRAY_Z - 0.25, 0x6f84a3);
-  b.box(3.5, 0.12, 0.05, 0, 0.06, TRAY_Z + 0.25, 0x6f84a3);
-  b.box(0.05, 0.12, 0.5, -1.75, 0.06, TRAY_Z, 0x6f84a3);
-  b.box(0.05, 0.12, 0.5, 1.75, 0.06, TRAY_Z, 0x6f84a3);
+  b.box(3.5, 0.04, 0.5, 0, TRAY_TOP / 2, TRAY_Z, 0x6b7f76);
+  b.box(3.5, 0.12, 0.05, 0, 0.06, TRAY_Z - 0.25, 0x7d9188);
+  b.box(3.5, 0.12, 0.05, 0, 0.06, TRAY_Z + 0.25, 0x7d9188);
+  b.box(0.05, 0.12, 0.5, -1.75, 0.06, TRAY_Z, 0x7d9188);
+  b.box(0.05, 0.12, 0.5, 1.75, 0.06, TRAY_Z, 0x7d9188);
   return { name: 'board', ...b, variants: {} };
 }
 
@@ -50,7 +50,7 @@ interface Layout {
 // KEV-420: a big board with the tools in a row above it and a row below, to fill the
 // near-square panel. (The original put a small board between two columns of tools.)
 const LAYOUT: Layout = {
-  bs: 1.0, ts: 1.35, desk: { halfW: 3.0, z0: -3.7, z1: 3.7, color: 0x123456 }, fx: 2.55, fz0: -3.15, fz1: 3.3,
+  bs: 1.0, ts: 1.35, desk: { halfW: 3.0, z0: -3.7, z1: 3.7 }, fx: 2.55, fz0: -3.15, fz1: 3.3,
   tools: { terminal: [-1.85, -2.75, 0.15], vr: [0.05, -2.75, 0], monitor: [1.9, -2.75, -0.15], clipboard: [-1.85, 2.85, 0.1], docs: [0.05, 2.8, 0], phone: [1.9, 2.8, -0.15] },
 };
 

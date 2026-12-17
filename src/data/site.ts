@@ -1,10 +1,8 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Product, prototyping, and solutions for emerging tech',
+  title: 'Kevan Barsky · Turning emerging tech into usable products',
   description:
-    'Product manager and prototyper for emerging tech. I make new technology usable through prototyping, demos, and documentation. Named inventor on 17 granted US patents.',
-  // Which hero scene the home page loads. See src/scenes/index.ts and docs/hero-concepts.md.
-  heroScene: 'pile' as const,
+    'Product, prototyping, and solutions for emerging tech: turning new technology into usable products through prototypes, demos, and documentation. Named inventor on 17 granted US patents.',
   // GoatCounter site code (KEV-530): counts go to https://<code>.goatcounter.com. See Analytics.astro.
   goatcounter: 'kevanbarsky',
 };
@@ -21,9 +19,11 @@ export const contactLinks: { label: string; href: string; name?: string }[] = [
   { label: 'github.com/Lumnoco', href: 'https://github.com/Lumnoco', name: 'GitHub' },
 ];
 
-export const nav = [
+export const nav: { label: string; href: string; primary?: boolean; external?: boolean }[] = [
   { label: 'Projects', href: '/projects/' },
   { label: 'Blog', href: '/blog/' },
+  // KEV-546: GitHub in the top nav (the same org as in contactLinks).
+  { label: 'GitHub', href: 'https://github.com/Lumnoco', external: true },
   { label: 'Résumé', href: '/resume/', primary: true },
 ];
 

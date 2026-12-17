@@ -1,10 +1,9 @@
 ---
-// KEV-434: the dogs looked for the page and came back empty-pawed. Flat SVG faces only (the same
-// ones the footer uses), so no 3D runs here. Links come from the nav, so Blog stays hidden until
+// KEV-434: the dogs looked for the page and came back empty-pawed. KEV-546: the couch still
+// (Zoë asleep on Polly, rendered by the dev-only /dev/couch?comp page) moved here from the old MIN
+// cards on /zoe and /polly. A still image, so no 3D runs here. Links come from the nav, so Blog stays hidden until
 // there's a post. The footer's peeking dogs step aside on this page (Footer.astro).
 import Base from '../layouts/Base.astro';
-import ZoeFace from '../components/ZoeFace.astro';
-import PollyFace from '../components/PollyFace.astro';
 import { getNav } from '../data/posts';
 const nav = await getNav();
 const links = [{ label: 'Home', href: '/', primary: false }, ...nav.map((n) => ({ ...n, primary: !!n.primary }))];
@@ -12,10 +11,12 @@ const links = [{ label: 'Home', href: '/', primary: false }, ...nav.map((n) => (
 <Base title="Not found" noindex>
   <div class="page lost">
     <div class="wrap">
-      <div class="dogs" aria-hidden="true">
-        <span class="polly"><PollyFace /></span>
-        <span class="zoe"><ZoeFace paws /></span>
-      </div>
+      <picture class="couch">
+        <!-- Phones get a tighter crop around the couch so the dogs aren't tiny. -->
+        <source media="(max-width: 720px)" srcset="/couch/zoe-polly-couch-tight-720.webp" width="720" height="404" />
+        <img src="/couch/zoe-polly-couch-1280.webp" width="1280" height="720" loading="eager" decoding="async"
+          alt="Zoë, a blue merle Australian Shepherd drawn in smooth 3D, asleep on a gray pixel-art couch with her chin resting on Polly, a small scruffy white terrier in pixel art, curled up against her chest." />
+      </picture>
       <span class="eyebrow">404</span>
       <h1>Zoë couldn’t find that page</h1>
       <p class="lede">She checked the yard twice and Polly checked under the couch. Try one of these instead:</p>
@@ -30,15 +31,6 @@ const links = [{ label: 'Home', href: '/', primary: false }, ...nav.map((n) => (
   /* Fill the screen so the footer sits at the bottom on a phone, not mid-screen. */
   .lost { min-height: calc(100svh - 200px); display: flex; align-items: center; }
   .lost .wrap { width: 100%; }
-  .dogs { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 20px; line-height: 0; }
-  .dogs .zoe { width: 104px; }
-  .dogs .polly { width: 78px; }
-  .dogs :global(svg) { width: 100%; height: auto; }
-  .dogs .polly :global(svg) { image-rendering: pixelated; }
+  .couch img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 8px; margin-bottom: 24px; }
   .ways { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
-  @media (prefers-reduced-motion: no-preference) {
-    /* Zoë tilts her head now and then, puzzled. */
-    .dogs .zoe :global(svg) { transform-origin: 50% 90%; animation: tilt 6s ease-in-out 1s infinite; }
-    @keyframes tilt { 0%, 70%, 100% { transform: none; } 76%, 86% { transform: rotate(-9deg); } }
-  }
 </style>

@@ -44,7 +44,7 @@ interface Obj {
 }
 
 export interface PileOptions extends SceneOptions {
-  /** Objects to drop; defaults to the hero mix. The /projects banners pass their chapter's set (KEV-422). */
+  /** Objects to drop; defaults to the hero mix. */
   kinds?: readonly ((t: number) => Kind)[];
   /** How full the box gets before filling stops, as a fraction of the view's height. */
   fillTo?: number;

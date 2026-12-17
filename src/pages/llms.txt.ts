@@ -14,7 +14,10 @@ Kevan is based in Seattle and open to technical product, prototyping, and soluti
 ## Main pages
 
 - [Résumé](${u('/resume/')}): experience, skills, 17 granted US patents, education
-- [Projects](${u('/projects/')}): product work at Miris, film and TV production, personal projects
+- [Projects](${u('/projects/')}): three groups of work
+  - [Build](${u('/projects/build/')}): product management at Miris (case studies)
+  - [Film](${u('/projects/film/')}): film, TV, and aerial work
+  - [Tinker](${u('/projects/tinker/')}): personal projects
 - [Patents](${u('/resume/#patents')}): 17 granted US patents in 3D capture, imaging, and 3D interfaces, each linked to Google Patents
 - [Résumé PDF](${u('/Kevan-Barsky-Resume.pdf')}): the same résumé as a printable document
 

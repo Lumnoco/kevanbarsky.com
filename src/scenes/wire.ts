@@ -10,7 +10,7 @@ import { WIRE_DEFAULTS, type WireConfig } from './wire-config';
 export interface WireOptions {
   reducedMotion: boolean;
   config?: WireConfig;
-  /** Objects to draw; defaults to the hero pile. The /projects banners pass their chapter's set (KEV-422). */
+  /** Objects to draw; defaults to the hero pile. */
   kinds?: readonly Make[];
 }
 

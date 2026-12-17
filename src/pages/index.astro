@@ -1,381 +1,90 @@
 ---
 import Base from '../layouts/Base.astro';
-import { site } from '../data/site';
-import { chapters } from '../data/chapters';
-
-// KEV-416 landing page: the hero pile, then three pinned chapters (Flora-style). Each has a
-// Dusk colour (names and colours from data/chapters.ts), a diorama and one CTA. KEV-536: the blurred
-// close-up photos behind each chapter are gone; they read as smudges next to the dioramas.
-const floraChapters = [
-  { ...chapters.tech, diorama: 'kanban',
-    caption: 'I started at Miris as the first member of its imaging team. Later, I got a promotion to the newly formed product org as the first product manager. There I found gaps nobody owned and created internal tooling, documentation, and demos, all while acquiring 17 patents.', cta: { label: chapters.tech.cta, href: `/projects/#${chapters.tech.id}` } },
-  { ...chapters.film, diorama: 'film',
-    caption: 'I started my career in film: TV production at KPBS, flying drones, filming car chases from helicopters, managing the development and launch of a plasma light for cinema at Hive, and running high-speed cameras on rocket engine test fires at Vector Launch.', cta: { label: chapters.film.cta, href: `/projects/#${chapters.film.id}` } },
-  { ...chapters.personal, diorama: 'projects',
-    caption: 'I use technology to make my life better and to teach myself new skills. Lately: a fabric pattern designer, a better interface for my Garmin bike computer, an iPad app that pulls pressure-profiled shots on my espresso machine, and a small app that lets an old Sonos speaker play AirPlay.', cta: { label: chapters.personal.cta, href: `/projects/#${chapters.personal.id}` } },
-];
+// KEV-546: the home page is the hero alone. The Build / Film / Tinker sections that used to
+// follow it repeated the Projects page, so they live there now (src/pages/projects/).
 ---
 <Base>
-  <div class="story" id="story" data-scene={site.heroScene} data-chapters="flora">
+  <section class="hero" id="hero">
     <div class="stage-wrap" aria-hidden="true">
-      <canvas class="stage"></canvas>
       <canvas class="wire"></canvas>
     </div>
-
-    <section class="chapter intro" data-chapter>
-      <div class="wrap">
-        <div class="copy">
-          <h1>Kevan Barsky</h1>
-          <span class="eyebrow"><span>Product · Prototyping · Solutions</span> <span>for emerging tech</span></span>
-          <p class="lede">I make new technology usable through prototyping, demos, and documentation.</p>
-          <div class="ctas">
-            <a class="btn primary" href="/resume/">Résumé</a>
-            <a class="btn" href="/projects/">Projects</a>
-            <a class="btn" href="/resume/#patents">17 US patents</a>
-          </div>
-        </div>
-        {site.heroScene !== 'pile' && <p class="scroll-hint" aria-hidden="true">Scroll · drag the bike</p>}
-      </div>
-    </section>
-
-    <section class="flora" id="flora" style={`--steps:${floraChapters.length}`}>
-      <div class="flora-pin">
-        <div class="flora-bg" aria-hidden="true">
-          {floraChapters.map((c, i) => (
-            <div class="fbg" data-i={i} style={`--c-bg:${c.bg}`}></div>
-          ))}
-        </div>
-        <div class="wrap flora-grid">
-          <div class="flora-list" role="tablist" aria-label="Projects" aria-orientation="vertical">
-            {floraChapters.map((c, i) => (
-              <button type="button" role="tab" id={`tab-${i}`} aria-controls={`panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-i={i} style={`--c-ink:${c.ink}`}>{c.word}</button>
-            ))}
-          </div>
-          <div class="flora-panels">
-            {floraChapters.map((c, i) => (
-              <figure class="fp" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} data-i={i} style={`--c-eye:${c.eye};--c-ink:${c.ink}`}>
-                <div class={`diorama d-${c.diorama}`}>
-                  {c.diorama === 'kanban' && <canvas class="d-canvas" role="img" aria-label="A kanban board of index cards and sticky notes, with markers in a tray, at the centre of a desk among a terminal, test clipboard, docs, demo monitor, phone and VR headset. Tap to knock things loose; they tidy themselves back up." />}
-                  {c.diorama === 'kanban' && (
-                    <svg viewBox="0 0 300 180" aria-hidden="true">
-                      {[0, 1, 2].map((col) => (<g transform={`translate(${18 + col * 92} 18)`}><rect width="80" height="144" rx="6" class="s-col" />{Array.from({ length: 3 - col }, (_, k) => <rect x="8" y={12 + k * 40} width="64" height="30" rx="3" class={`s-card k${(col + k) % 3}`} />)}</g>))}
-                    </svg>
-                  )}
-                  {c.diorama === 'film' && <canvas class="d-canvas" role="img" aria-label="Camera and lighting gear knolled on a cutting mat: a plasma light, a camera drone, a medium-format still camera, a cinema camera, a clapperboard and a telephoto lens. Tap to knock things loose; they tidy themselves back up." />}
-                  {c.diorama === 'projects' && <canvas class="d-canvas" role="img" aria-label="Personal projects knolled on kraft pattern paper: a studio monitor speaker, a zip pouch, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears. Tap to knock things loose; they tidy themselves back up." />}
-                  {(c.diorama === 'projects' || c.diorama === 'film') && (
-                    <svg viewBox="0 0 300 180" aria-hidden="true">
-                      {[[24, 24, 70, 46], [110, 24, 40, 46], [166, 24, 110, 22], [166, 56, 50, 14], [24, 88, 40, 68], [80, 88, 96, 30], [80, 128, 60, 28], [192, 84, 84, 72]].map(([x, y, w, h], k) => <rect x={x} y={y} width={w} height={h} rx="4" class={`s-card k${k % 3}`} />)}
-                    </svg>
-                  )}
-                </div>
-                <h2 class="sr-only">{c.word}</h2>
-                <figcaption>
-                  <p>{c.caption}</p>
-                  <a class="btn" href={c.cta.href}>{c.cta.label}</a>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+    <div class="wrap">
+      <div class="copy">
+        <h1>Kevan Barsky</h1>
+        <span class="eyebrow">Product · Prototyping · Solutions</span>
+        <p class="lede">Turning emerging tech into usable products.</p>
+        <div class="ctas">
+          <a class="btn primary" href="/resume/">Résumé</a>
+          <a class="btn" href="/projects/">Projects</a>
         </div>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
 </Base>
 
 <style>
-  .story { position: relative; }
-  .stage-wrap {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    margin-bottom: -100vh;
-    pointer-events: none;
-    background:
-      radial-gradient(60% 55% at 68% 48%, #ffffff 0%, transparent 70%),
-      radial-gradient(40% 40% at 85% 85%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
-  }
-  .stage {
-    width: 100%;
-    height: 100%;
-    display: block;
-    opacity: 0;
-    transition: opacity 1.2s ease;
-  }
-  .stage:global(.ready) { opacity: 1; }
-
-  .chapter {
+  /* The hero fills the first screen: outline drawings of the objects drift behind the name. */
+  .hero {
     position: relative;
     min-height: 100vh;
     min-height: 100svh;
     display: flex;
     align-items: center;
-    padding: 110px 0 60px;
+    overflow: hidden;
   }
-  .chapter .wrap { position: relative; }
-  /* Drag anywhere outside the text to spin the bike; sideways swipes on phones. */
-  :global(html:not(.no-3d)) .chapter { cursor: grab; touch-action: pan-y; }
-  .copy { cursor: auto; }
-  .story:global(.spinning) .chapter { cursor: grabbing; user-select: none; -webkit-user-select: none; }
-  .copy { max-width: 440px; }
-  .intro .copy { max-width: 560px; }
-  /* Desktop: keep the three-part eyebrow on one line (it's ~575px, a touch wider than the column). */
-  /* KEV-434: the role on one line, "for emerging tech" always on its own line under it. */
-  .intro .eyebrow > span { display: block; }
-  @media (max-width: 359px) { .intro .eyebrow { letter-spacing: 0.07em; } } /* fits the 320px SE */
-  @media (min-width: 761px) { .intro .eyebrow { white-space: nowrap; } }
-  .chapter p { color: var(--ink-2); }
-  .meta { font-size: 0.9rem; color: var(--ink-3) !important; }
-  .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
-  .scroll-hint {
-    margin-top: 12vh;
-    font-size: 0.75rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-  }
-  .scroll-hint::after {
-    content: '';
-    display: block;
-    width: 1px;
-    height: 40px;
-    margin-top: 10px;
-    background: linear-gradient(var(--ink-3), transparent);
-  }
-
-
-  /* Phones: text sits in a frosted card under the object. */
-  @media (max-width: 760px) {
-    /* Taller chapters leave a gap between text cards, so the bike shows on its own first. */
-    .chapter { align-items: flex-end; padding-bottom: 7vh; min-height: 150svh; }
-    .chapter.intro { min-height: 100svh; }
-    .copy {
-      background: color-mix(in srgb, var(--bg) 80%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-radius: var(--radius);
-      padding: 20px;
-    }
-    .intro .copy { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
-    .scroll-hint { display: none; }
-    }
-
-  /* The pile (KEV-416): a glass box of objects behind the intro only; later chapters are plain text for now. */
-  .story[data-scene='pile'] .stage-wrap {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 100vh;
-    height: 100svh;
-    margin-bottom: 0;
-    background: none;
-  }
-  /* Dusk / cinematic palette (KEV-416): near-black warm sky behind the pile. Its own layer so
-     MIN can fade it out (KEV-417). */
-  .story[data-scene='pile'] .stage-wrap::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, #0e0e11 0%, #1c1a2b 100%);
-  }
-  :global(html:not(.no-3d)) .story[data-scene='pile'] .chapter { cursor: auto; }
-  :global(html:not(.no-3d)) .story[data-scene='pile'] .intro { cursor: pointer; touch-action: pan-y; }
-  /* Name block (KEV-417), the same in both modes: no box, the name first in bold sage, the role
-     under it. Over the busy pit, a soft dark fade behind the text column and a dark shadow on
-     the letters keep it readable while the pit stays visible. */
-  .story[data-scene='pile'] .intro .copy { display: flex; flex-direction: column; align-items: flex-start; cursor: auto; }
-  .story[data-scene='pile'] .intro::before {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgb(14 14 17 / 0.82) 0%, rgb(14 14 17 / 0.6) 30%, rgb(14 14 17 / 0) 62%);
-  }
-  .story[data-scene='pile'] .intro h1 {
-    margin-bottom: 0.15em; font-weight: 800; letter-spacing: -0.035em;
-    text-shadow: 0 2px 18px rgb(0 0 0 / 0.75), 0 1px 3px rgb(0 0 0 / 0.6);
-  }
-  .story[data-scene='pile'] .intro .eyebrow { margin-bottom: 1.4rem; }
-  .story[data-scene='pile'] .intro .eyebrow,
-  .story[data-scene='pile'] .intro .lede { text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 14px rgb(0 0 0 / 0.7); }
-  /* KEV-440 MIN: the same fade as MAX but in the page colour, so the outline drawings thin out
-     behind the copy instead of running under the letters. */
-  :global(html[data-mode='min']) .story .intro::before {
+  .stage-wrap { position: absolute; inset: 0; pointer-events: none; }
+  .wire { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s ease; }
+  .wire:global(.ready) { opacity: 1; }
+  /* KEV-440: a fade in the page colour, so the drawings thin out behind the copy instead of
+     running under the letters. */
+  .hero::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
     background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 34%, transparent 64%);
   }
-  /* Peek: the intro ends short of the screen bottom and the first section slides over the
-     bottom of the pile, like the objects fell into a bucket. The pile's floor stays at the
-     screen edge, hidden behind this section. */
-  .story[data-scene='pile'] { --peek: 76px; }
-  .story[data-scene='pile'] .chapter.intro { min-height: calc(100vh - var(--peek)); min-height: calc(100svh - var(--peek)); }
-  .story[data-gallery] .intro .copy { visibility: hidden; } /* ?gallery review view: objects only */
-  .story[data-gallery] .intro { touch-action: none; } /* drags turn the objects instead of scrolling */
-  /* Light text over the dark fade. */
-  .story[data-scene='pile'] .intro h1 { color: var(--name); }
-  .story[data-scene='pile'] .intro .eyebrow,
-  .story[data-scene='pile'] .intro .lede { color: #eeedf3; }
-  .story[data-scene='pile'] .intro .btn:not(.primary) { color: #f4f3ef; border-color: #8a8998; background: rgb(14 14 17 / 0.55); }
-  @media (max-width: 760px) {
-    .story[data-scene='pile'] { --peek: 64px; }
-    /* Phones: the text sits at the bottom, so the fade rises from there. */
-    .story[data-scene='pile'] .intro::before { background: linear-gradient(0deg, rgb(14 14 17 / 0.88) 0%, rgb(14 14 17 / 0.6) 38%, rgb(14 14 17 / 0) 70%); }
-    :global(html[data-mode='min']) .story .intro::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 72%); }
-  }
+  .hero .wrap { position: relative; z-index: 2; }
 
-  /* KEV-416 mockup (?chapters=flora): one pinned section replaces the stacked chapters. A tall
-     track scrolls past a sticky full-screen frame; the active chapter follows scroll position. */
-  .story[data-chapters='flora'] .flora { display: block; position: relative; z-index: 1; height: calc(var(--steps) * 85svh + 100svh); }
-  .flora-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: flex; align-items: center; }
-  .flora-bg { position: absolute; inset: 0; }
-  .fbg { position: absolute; inset: 0; background: var(--c-bg); opacity: 0; transition: opacity 0.7s ease; }
-  .fbg.on { opacity: 1; }
-  .flora-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(80% 90% at 25% 50%, rgb(0 0 0 / 0.35), transparent 70%); }
-  /* Full-bleed grid (not the centred .wrap): the words hug the left edge, the viewport takes the rest. */
-  .flora-grid { position: relative; width: 100%; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(32px, 4vw, 72px); align-items: center; padding: 64px clamp(20px, 3vw, 48px) 0; }
-  /* Desktop: the chapters fill the pinned screen from just under the header to a margin above
-     the bottom. The diorama grows to fill the height (about 5:4 on a laptop) with its caption
-     under it, and the three words spread over the same height (flora.ai style), so both columns
-     start and end together. */
-  @media (min-width: 761px) {
-    .flora-pin { align-items: stretch; }
-    /* height: the full screen, or less on tall screens where the diorama hits its cap, so the
-       words still end level with the caption. */
-    .flora-grid { align-items: stretch; height: min(100%, calc(52vw + 22rem)); padding-top: clamp(104px, 14vh, 140px); padding-bottom: clamp(36px, 7vh, 72px); }
-    .flora-list { display: flex; flex-direction: column; justify-content: space-between; }
-    .flora-list button[role='tab'] { align-self: flex-start; }
-    .flora-list button + button { margin-top: 0; }
-    .flora-panels { min-height: 0; }
-    .fp { display: flex; flex-direction: column; min-height: 0; }
-    /* max-height: never taller than about its own width (tall screens like an upright iPad). */
-    .fp .diorama { flex: 1 1 auto; aspect-ratio: auto; max-height: 52vw; min-height: 0; }
-    .fp figcaption { flex: none; }
-  }
-  .flora-list { margin: 0; padding: 0; }
-  .flora-list button + button { margin-top: clamp(16px, 8vh, 96px); }
-  .flora-list button {
-    all: unset; cursor: pointer; display: block;
-    font-size: clamp(2.4rem, 5vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance;
-    color: #eee; opacity: 0.4; transition: opacity 0.4s ease, color 0.4s ease;
-  }
-  .flora-list button:hover { opacity: 0.7; }
-  /* KEV-534: the active word takes the name's colour in both modes. */
-  .flora-list button.on { opacity: 1; color: var(--name); }
-  .flora-list button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
-  .flora-panels { display: grid; }
-  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .fp { grid-area: 1 / 1; margin: 0; opacity: 0; transform: translateY(14px); transition: opacity 0.45s ease, transform 0.45s ease; pointer-events: none; visibility: hidden; }
-  .fp.on { opacity: 1; transform: none; pointer-events: auto; visibility: visible; }
-  .diorama {
-    position: relative; aspect-ratio: 16 / 10; max-height: 70svh; border-radius: 22px; overflow: hidden;
-    background: rgb(0 0 0 / 0.28); border: 1px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    display: grid; place-items: center;
-  }
-  .diorama svg { width: 78%; height: auto; }
-  .d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s ease; cursor: pointer; touch-action: pan-y; }
-  .d-canvas.ready { opacity: 1; }
-  .diorama.live svg { display: none; }
-  /* A diorama with a live 3D version never flashes its placeholder sketch while loading; the
-     sketch shows only if the 3D can't run. */
-  .diorama:has(.d-canvas):not(.failed) svg { display: none; }
-  .diorama :global(.s-col) { fill: rgb(255 255 255 / 0.06); stroke: rgb(255 255 255 / 0.18); }
-  .diorama :global(.s-card) { stroke: #000; stroke-width: 2.5; }
-  .diorama :global(.k0) { fill: #ffe066; }
-  .diorama :global(.k1) { fill: var(--c-eye); }
-  .diorama :global(.k2) { fill: #f4f3ef; }
-  .diorama :global(.s-node) { fill: #1c1b22; stroke: #000; stroke-width: 2.5; }
-  .diorama :global(.s-hub) { fill: var(--c-eye); stroke: #000; stroke-width: 2.5; }
-  .diorama :global(.s-wire) { fill: none; stroke: var(--c-eye); stroke-width: 3; opacity: 0.8; }
-  .diorama :global(.glow) { filter: drop-shadow(0 0 6px var(--c-eye)); stroke-dasharray: 6 8; animation: wire 1.2s linear infinite; }
-  .diorama :global(.s-line) { fill: none; stroke: var(--c-eye); stroke-width: 3; stroke-linecap: round; }
-  @keyframes wire { to { stroke-dashoffset: -28; } }
-  .fp figcaption { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-  .fp figcaption p { margin: 0; flex: 1 1 260px; color: color-mix(in srgb, var(--c-ink) 85%, transparent); font-size: 1.05rem; }
-  .fp .btn { color: var(--c-ink); border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); }
-  @media (max-width: 760px) {
-    /* Phones: the words sit in a short stack above the panel. */
-    .flora-grid { grid-template-columns: 1fr; gap: 20px; padding: 72px 20px 0; }
-    .flora-list button { font-size: 1.9rem; }
-    .flora-list button + button { margin-top: 12px; }
-    /* Viewport runs edge to edge on phones. */
-    .diorama { margin-inline: -20px; aspect-ratio: 5 / 3.6; max-height: none; border-radius: 0; border-inline: 0; }
-    .diorama svg { width: 86%; }
-    .fp figcaption { margin-top: 14px; }
-    .fp figcaption p { font-size: 0.95rem; flex-basis: 100%; }
-  }
-  @media (max-width: 760px) and (max-height: 720px) {
-    .flora-list button { font-size: 1.5rem; }
-    .flora-list button + button { margin-top: 6px; }
-    .diorama { aspect-ratio: 5 / 3; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fbg, .fp, .flora-list button { transition: none; }
-    .diorama :global(.glow) { animation: none; }
-  }
-
-  /* KEV-417 MIN mode. Hero: outline drawings instead of the ball pit. Chapters: the same pinned
-     scroll as MAX in calm colours. */
-  /* Hero layers: dusk, ball pit, outline rows. MAX → MIN fades softly (the transition lives on
-     the MIN state); MIN → MAX snaps instantly (no transition on the MAX state). */
-  .stage-wrap canvas { position: absolute; inset: 0; }
-  .wire { width: 100%; height: 100%; display: block; opacity: 0; }
-  :global(html[data-mode='min']) .stage-wrap::before,
-  :global(html[data-mode='min']) .stage { opacity: 0; transition: opacity 0.6s ease; }
-  :global(html[data-mode='min']) .wire:global(.ready) { opacity: 1; transition: opacity 0.6s ease; }
-  :global(html[data-mode='min']) .story .intro { cursor: auto; }
-  /* Name block: no box. The name stands on its own in bold PNW green with a slight drop shadow,
-     the role sits under it, and the smaller text gets a soft halo in the page colour so it
-     reads over the drawings without hiding them. */
-  :global(html[data-mode='min']) .story .intro .copy { display: flex; flex-direction: column; align-items: flex-start; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
-  :global(html[data-mode='min']) .story .intro h1 {
+  /* Name block: no box. The name stands on its own in bold green, the role under it, and the
+     smaller text gets a soft halo in the page colour so it reads over the drawings. */
+  .copy { display: flex; flex-direction: column; align-items: flex-start; max-width: 640px; }
+  h1 {
     margin-bottom: 0.15em;
     color: var(--name); font-weight: 800; letter-spacing: -0.035em;
-    /* KEV-535: paper halo only; the dark drop shadow smudged on paper (and vanished on dark). */
+    /* KEV-535: paper halo only. */
     text-shadow: 0 2px 10px color-mix(in srgb, var(--bg) 85%, transparent);
   }
-  :global(html[data-mode='min']) .story .intro .eyebrow,
-  :global(html[data-mode='min']) .story .intro .lede { text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg), 0 0 2px var(--bg); }
-  :global(html[data-mode='min']) .story .intro .eyebrow { color: var(--ink-2); margin-bottom: 1.4rem; }
-  :global(html[data-mode='min']) .story .intro .lede { color: var(--ink); }
-  :global(html[data-mode='min']) .story .intro .btn:not(.primary) { color: var(--ink); border-color: var(--ink); background: var(--bg); }
-  /* Chapters: the same pinned scroll as MAX (words on the left, the active chapter's diorama on
-     the right), minus the colour fades and blurred photos. The section slides up over the
-     bottom of the drawings as its own sheet, like MAX's peek. */
-  /* KEV-534: MAX slides up the same rounded sheet (clip keeps the colour fades inside it). */
-  .story .flora {
-    background: var(--bg); border-top: 1px solid var(--line); border-radius: 28px 28px 0 0;
-    box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.25); overflow: clip;
-  }
-  :global(html[data-mode='min']) .flora-bg { display: none; }
-  :global(html[data-mode='min']) .flora-list button:not(.on) { color: var(--ink); }
-  :global(html[data-mode='min']) .diorama { background: var(--surface); border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  /* Each chapter sets its own pale --c-ink inline, so MIN colours go on the text directly. */
-  :global(html[data-mode='min']) .fp figcaption p { color: var(--ink-2); }
-  :global(html[data-mode='min']) .fp .btn { color: var(--ink); border-color: var(--ink); }
-  :global(html[data-mode='min']) .fp .btn:hover { color: var(--bg); }
+  .eyebrow, .lede { text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg), 0 0 2px var(--bg); }
+  .eyebrow { color: var(--ink-2); margin-bottom: 1.4rem; }
+  .lede { color: var(--ink); }
+  .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 0.6rem; }
+  .ctas .btn:not(.primary) { background: var(--bg); }
+  .ctas .btn:not(.primary):hover { background: var(--accent); }
+
   @media (max-width: 760px) {
-    :global(html[data-mode='min']) .story .flora { border-radius: 20px 20px 0 0; }
+    /* Phones: the text sits at the bottom, so the fade rises from there. */
+    .hero { align-items: flex-end; padding-bottom: 8vh; }
+    .hero::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 72%); }
   }
 
-  /* No WebGL (or 3D switched off): a plain, readable page. */
+  /* ?card: the hero alone, for the link-preview image. No buttons: in a picture they can't be clicked. */
+  :global(html.card-shot) :global(.site-header), :global(html.card-shot) :global(.site-footer), :global(html.card-shot) .ctas { display: none; }
+  /* Business-card scale: big name and lines, the drawings pushed further back behind them. */
+  :global(html.card-shot) .copy { max-width: none; }
+  :global(html.card-shot) h1 { font-size: 118px; margin-bottom: 0.12em; }
+  :global(html.card-shot) .eyebrow { font-size: 25px; letter-spacing: 0.14em; margin-bottom: 30px; }
+  :global(html.card-shot) .lede { font-size: 38px; max-width: none; margin: 0; }
+  :global(html.card-shot) .hero::before { background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 50%, color-mix(in srgb, var(--bg) 40%, transparent) 80%, transparent 100%); }
+
+  /* No WebGL (or 3D switched off): just the text. */
   :global(html.no-3d) .stage-wrap { display: none; }
-  :global(html.no-3d) .chapter { min-height: 0; padding: 48px 0; }
-  :global(html.no-3d) .intro { padding-top: 140px; }
-  :global(html.no-3d) .copy { background: none; backdrop-filter: none; padding: 0; }
 </style>
 
 <script>
-  // Load the 3D scene only after the page and its text have finished loading.
-  const story = document.getElementById('story') as HTMLElement;
-  const root = document.documentElement;
-  const isMin = () => root.dataset.mode === 'min';
-  // Each start gets a fresh canvas: a WebGL context can't be cleanly reused after dispose.
-  const freshCanvas = (sel: string) => {
-    const old = story.querySelector(sel) as HTMLCanvasElement;
-    const c = old.cloneNode() as HTMLCanvasElement;
-    c.classList.remove('ready');
-    old.replaceWith(c);
-    return c;
-  };
-
-  // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode.
+  // Load the outline drawings only after the page and its text have finished loading.
+  // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode,
+  // ?card the hero alone for the link-preview image (scripts/make-share-card.mjs).
   const params = new URLSearchParams(location.search);
+  const root = document.documentElement;
+  if (params.has('card')) root.classList.add('card-shot');
 
   function canRun3D() {
     if (params.get('3d') === 'off') return false;
@@ -388,132 +97,19 @@ const floraChapters = [
     }
   }
 
-  // KEV-417: MAX runs the ball pit, MIN the outline rows; only one is alive at a time (apart
-  // from the 0.6 s fade into MIN). `gen` cancels a start that finishes after the mode changed.
-  let stopPile: (() => void) | null = null;
-  let stopWire: (() => void) | null = null;
-  let gen = 0;
-  let fadeTimer = 0;
-
-  async function startPile(my: number) {
+  async function boot() {
+    if (!canRun3D()) { root.classList.add('no-3d'); return; }
     try {
-      const { startHero } = await import('../scenes/runtime');
-      if (my !== gen) return;
-      // Dev/test switches: ?scene=bike compares scenes, ?sky=golden tries the pink→orange gradient.
-      const scene = params.get('scene') || story.dataset.scene || 'bike';
-      story.dataset.scene = scene;
-      if (params.has('gallery')) story.dataset.gallery = '1';
-      const stop = await startHero({ canvas: freshCanvas('canvas.stage'), story, sceneName: scene, reduceMotion: params.get('motion') === 'reduce' });
-      if (my !== gen) stop();
-      else stopPile = stop;
-    } catch (err) {
-      console.warn('3D hero unavailable, showing text only.', err);
-      root.classList.add('no-3d');
-    }
-  }
-
-  async function startWire(my: number) {
-    try {
-      const m = await import('../scenes/wire');
-      if (my !== gen) return;
+      const { startWire } = await import('../scenes/wire');
       const reducedMotion = params.get('motion') === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      stopWire = m.startWire(freshCanvas('canvas.wire'), { reducedMotion });
+      startWire(document.querySelector<HTMLCanvasElement>('#hero canvas.wire')!, { reducedMotion });
     } catch (err) {
       console.warn('Wireframe hero unavailable.', err);
     }
   }
 
-  function showMode() {
-    if (!canRun3D()) {
-      root.classList.add('no-3d');
-      return;
-    }
-    const my = ++gen;
-    clearTimeout(fadeTimer);
-    if (isMin()) {
-      // MAX → MIN: outlines fade in over the pit, then the pit stops.
-      startWire(my);
-      fadeTimer = window.setTimeout(() => { stopPile?.(); stopPile = null; }, 650);
-    } else {
-      // MIN → MAX: instant. Outlines go, and the pit restarts empty and fills.
-      stopWire?.(); stopWire = null;
-      stopPile?.(); stopPile = null;
-      startPile(my);
-    }
-  }
-
-  // Pinned chapters: scroll position through the tall track picks the active chapter.
-  {
-    const flora = document.getElementById('flora') as HTMLElement;
-    const words = [...flora.querySelectorAll<HTMLButtonElement>('.flora-list button')];
-    const panels = [...flora.querySelectorAll<HTMLElement>('.fp')];
-    const bgs = [...flora.querySelectorAll<HTMLElement>('.fbg')];
-    const n = words.length;
-    let active = -1;
-    const onChapter: ((i: number) => void)[] = [];
-    const set = (i: number) => {
-      if (i === active) return;
-      active = i;
-      onChapter.forEach((f) => f(i));
-      [words, panels, bgs].forEach((list) => list.forEach((el, k) => el.classList.toggle('on', k === i)));
-      words.forEach((w, k) => { w.setAttribute('aria-selected', String(k === i)); w.tabIndex = k === i ? 0 : -1; });
-    };
-    // Progress through the tall track picks the chapter; each chapter gets an equal slice.
-    const range = () => flora.offsetHeight - innerHeight;
-    const update = () => {
-      const p = Math.min(0.9999, Math.max(0, -flora.getBoundingClientRect().top / range()));
-      set(Math.floor(p * n));
-    };
-    addEventListener('scroll', update, { passive: true });
-    addEventListener('resize', update);
-    update();
-    const go = (i: number) => {
-      const top = flora.getBoundingClientRect().top + scrollY + ((i + 0.5) / n) * range();
-      scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    };
-    words.forEach((w, i) => w.addEventListener('click', () => go(i)));
-    // Tab list keys: arrows move to the neighbouring chapter (wrapping), Home/End jump to the ends.
-    // Focus follows, and the page scrolls there, the same as a click.
-    flora.querySelector('.flora-list')!.addEventListener('keydown', (e) => {
-      const ke = e as KeyboardEvent;
-      const from = words.indexOf(document.activeElement as HTMLButtonElement);
-      if (from < 0) return;
-      const to = ke.key === 'ArrowDown' || ke.key === 'ArrowRight' ? (from + 1) % n
-        : ke.key === 'ArrowUp' || ke.key === 'ArrowLeft' ? (from + n - 1) % n
-        : ke.key === 'Home' ? 0 : ke.key === 'End' ? n - 1 : -1;
-      if (to < 0) return;
-      ke.preventDefault();
-      words[to].focus();
-      go(to);
-    });
-    // Live 3D dioramas in place of the placeholder drawings. Each animates only while its chapter is the active one.
-    const live = (sel: string, load: () => Promise<(c: HTMLCanvasElement, o: { reducedMotion: boolean }) => Promise<{ setActive(on: boolean): void }>>) => {
-      const cv = flora.querySelector<HTMLCanvasElement>(sel);
-      if (!cv) return;
-      if (!canRun3D()) { cv.parentElement!.classList.add('failed'); return; }
-      load().then(async (start) => {
-        const d = await start(cv, { reducedMotion: params.get('motion') === 'reduce' });
-        cv.parentElement!.classList.add('live');
-        const mine = panels.findIndex((p) => p.contains(cv));
-        const f = (i: number) => d.setActive(i === mine);
-        onChapter.push(f);
-        f(active);
-      }).catch((err) => {
-        cv.parentElement!.classList.add('failed');
-        console.warn(`Diorama ${sel} unavailable.`, err);
-      });
-    };
-    live('.d-kanban .d-canvas', () => import('../scenes/hub').then((m) => m.startHub)); // the PM as the hub
-    live('.d-film .d-canvas', () => import('../scenes/film').then((m) => m.startFilm)); // knolled camera gear
-    live('.d-projects .d-canvas', () => import('../scenes/projects').then((m) => m.startProjects)); // knolled side projects
-  }
-
   const idle = (cb: () => void) =>
     'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200);
-  const boot = () => {
-    showMode();
-    addEventListener('modechange', showMode);
-  };
   if (document.readyState === 'complete') idle(boot);
   else addEventListener('load', () => idle(boot), { once: true });
 </script>

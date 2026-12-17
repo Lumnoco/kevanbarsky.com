@@ -1,6 +1,5 @@
 ---
 import { site } from '../data/site';
-import Contact from './Contact.astro';
 import ZoeFace from './ZoeFace.astro';
 import PollyFace from './PollyFace.astro';
 import { getNav } from '../data/posts';
@@ -27,7 +26,6 @@ const year = new Date().getFullYear();
     </div>
     <ul>
       {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
-      <li><Contact /></li>
     </ul>
   </div>
 </footer>
