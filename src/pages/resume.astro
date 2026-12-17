@@ -7,7 +7,6 @@ import Contact from '../components/Contact.astro';
 import { chapters, type ChapterKey } from '../data/chapters';
 import { contactLinks } from '../data/site';
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
-const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
 
 // KEV-418: each job carries the home-page chapter it belongs to, linking to that part of /projects/.
 const tag = (k: ChapterKey) => chapters[k];
@@ -167,7 +166,6 @@ const education = [
         <p>Have a role in mind, or something that needs prototyping? I’d like to hear about it.</p>
         <div class="reach-ctas">
           {email && <a class="btn primary" href={email.href}>Email me</a>}
-          {linkedin && <a class="btn" href={linkedin.href} rel="me">LinkedIn ↗</a>}
         </div>
       </section>
     </div>
