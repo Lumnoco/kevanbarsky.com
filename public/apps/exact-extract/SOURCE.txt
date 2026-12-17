@@ -1,0 +1,2 @@
+Copied from the Exact Extract repo web/ at 89ba013 (origin/main) by scripts/sync-exact-extract.mjs.
+Only index.html, css/ and js/ are included.
