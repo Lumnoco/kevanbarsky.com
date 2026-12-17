@@ -6,10 +6,11 @@
 // - each web link (LinkedIn, GitHub): its name with an arrow. The printed résumé shows the URL instead.
 // Replaces CopyEmail (KEV-429), which put a separate Copy button beside every address.
 import { contactLinks } from '../data/site';
-interface Props { stacked?: boolean }
-const { stacked = false } = Astro.props;
+interface Props { stacked?: boolean; github?: boolean }
+// github={false}: the header already has a GitHub link in the nav, so its Contact panel leaves it out.
+const { stacked = false, github = true } = Astro.props;
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
-const webLinks = contactLinks.filter((l) => l.href.startsWith('http'));
+const webLinks = contactLinks.filter((l) => l.href.startsWith('http') && (github || !l.href.includes('github.com')));
 ---
 <span class:list={['contact', { stacked }]}>
   {email && (
