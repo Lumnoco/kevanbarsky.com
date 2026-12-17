@@ -80,6 +80,13 @@ const patents = [
   ['Dynamic backfilling of gaps when zooming into a point cloud', '11,935,209 (2024), 12,125,164 (2024)'],
 ];
 
+// KEV-544: each number links to its Google Patents page ("11,579,748 (2023)" → /patent/US11579748),
+// so search engines and AI tools can check the patents against the name on this page.
+const patentLinks = (nums: string) =>
+  [...nums.matchAll(/(\d{2},\d{3},\d{3}) \((\d{4})\)/g)].map(([text, num]) => ({
+    text, href: `https://patents.google.com/patent/US${num.replaceAll(',', '')}`,
+  }));
+
 // The three the PDF shows: recent, broad, and easy to grasp for product and solutions roles.
 const topPatents = [
   '3D interface elements that re-render as your viewing angle changes (US 12,321,562, 2025)',
@@ -137,7 +144,7 @@ const education = [
       <section id="patents">
         <h2>Patents</h2>
         <p class="note">17 granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky" target="_blank" rel="noopener">Full list on Justia ↗</a>.</p>
-        <ul class="patents">{patents.map(([inv, nums]) => <li>{inv}: <span class="nums">US {nums}</span></li>)}</ul>
+        <ul class="patents">{patents.map(([inv, nums]) => <li>{inv}: <span class="nums">US {patentLinks(nums).map((p, i) => <>{i > 0 && ', '}<a href={p.href} target="_blank" rel="noopener">{p.text}</a></>)}</span></li>)}</ul>
         <!-- KEV-439: the PDF keeps one line and three picks; the full list stays on the web page. -->
         <div class="print-only">
           <p>Named inventor on 17 granted US patents in 3D capture, imaging, and 3D interfaces. Selected:</p>

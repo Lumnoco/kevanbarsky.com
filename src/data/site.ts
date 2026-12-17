@@ -12,10 +12,13 @@ export const site = {
 // Contact links shown in the footer and on the resume. Never add a phone number or street address.
 // contact@ is the site's address (forwarded by Squarespace); kevan@ is kept for the resume document,
 // so either can be retired on its own if it attracts spam.
-export const contactLinks: { label: string; href: string }[] = [
+// `name` is the short word shown on screen for web links; the printed résumé shows `label`.
+export const contactLinks: { label: string; href: string; name?: string }[] = [
   { label: 'contact@kevanbarsky.com', href: 'mailto:contact@kevanbarsky.com' },
   // Label is the address itself so it still reads on the printed resume and PDF.
-  { label: 'linkedin.com/in/kevanbarsky', href: 'https://www.linkedin.com/in/kevanbarsky/' },
+  { label: 'linkedin.com/in/kevanbarsky', href: 'https://www.linkedin.com/in/kevanbarsky/', name: 'LinkedIn' },
+  // KEV-544: Kevan's GitHub org. Only public repos show there; most are private by default.
+  { label: 'github.com/Lumnoco', href: 'https://github.com/Lumnoco', name: 'GitHub' },
 ];
 
 export const nav = [

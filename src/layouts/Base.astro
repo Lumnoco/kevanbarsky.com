@@ -35,7 +35,8 @@ const structured = {
       description: site.description,
       email: contactLinks.find((l) => l.href.startsWith('mailto:'))?.href,
       address: { '@type': 'PostalAddress', addressLocality: 'Seattle', addressRegion: 'WA', addressCountry: 'US' },
-      sameAs: contactLinks.filter((l) => l.href.startsWith('http')).map((l) => l.href),
+      // KEV-544: the web contact links, plus Justia's list of Kevan's patents (it names him as inventor).
+      sameAs: [...contactLinks.filter((l) => l.href.startsWith('http')).map((l) => l.href), 'https://patents.justia.com/inventor/kevan-spencer-barsky'],
       knowsAbout: ['Product management', 'Prototyping', '3D streaming', 'Developer documentation', 'Film and TV production'],
     },
   ],
