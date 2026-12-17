@@ -45,7 +45,7 @@ const FILM: DioramaDef = {
     // Three columns shared by both rows, every piece squared to the mat (no yaw).
     const COL = [-1.75, 0, 1.75];
     add(plasmaLight, 2.0, COL[0], BACK, { body: 0xf26b5b }, y);
-    add(drone, 1.8, COL[1], BACK, { body: 0xcfd2d8, prop: 0x2b2c34 }, y);
+    add(drone, 2.1, COL[1], BACK, { body: 0xcfd2d8, prop: 0x2b2c34 }, y);
     add(dslr, 2.3, COL[2], BACK, { body: 0x2e3038, accent: 0xf26b5b }, y); // Mamiya 645-style still camera
     add(cinemaCamera, 1.25, COL[0], FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
     add(slate, 2.0, COL[1], FRONT, {}, y);

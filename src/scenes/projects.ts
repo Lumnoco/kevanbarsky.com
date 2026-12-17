@@ -8,7 +8,7 @@ import { bag, bikeComputerFlat, scissors, speaker } from './projects-parts';
 import { T_WORLD, startDiorama, type Diorama, type DioramaDef } from './diorama';
 
 const SHEET = { w: 5.6, d: 4.7, top: 0.02, z: 0.1 }; // same footprint as Film's cutting mat
-const BACK = -0.95, FRONT = 1.65; // row lines (world z)
+const BACK = -0.78, FRONT = 1.38; // rows pulled inward to use the sheet's centre (world z)
 
 /** Kraft pattern paper: a pattern piece drawn in dashed seam lines inside a solid cut line, with notches. */
 function sheet(t: number): Kind {
@@ -49,8 +49,8 @@ const PROJECTS: DioramaDef = {
     // Same layout as Film: two rows of three on shared columns, every piece squared to the
     // sheet (no yaw). The portafilter's origin is its basket, so it shifts left to centre the handle; the shears' long blades shift them left too. Back: the taller pieces. Front: the flat ones, pointing right like a knolled kit.
     const COL = [-1.75, 0, 1.75];
-    add(speaker, 2.0, COL[0], BACK, { body: 0x2b2c34 }, y);
-    add(bag, 2.1, COL[1], BACK, {}, y);
+    add(speaker, 2.1, COL[0], BACK, { body: 0x2b2c34 }, y);
+    add(bag, 2.2, COL[1], BACK, {}, y);
     add(bikeComputerFlat, 2.4, COL[2], BACK, { body: 0x2b2c34 }, y);
     add(portafilter, 2.0, COL[0] - 0.35, FRONT, { handle: 0x9a6234 }, y);
     add(piBoard, 2.4, COL[1], FRONT, {}, y);

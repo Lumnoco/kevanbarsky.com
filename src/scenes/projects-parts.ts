@@ -105,6 +105,8 @@ export function speaker(t: number): Kind {
   b.cyl(0.04, 0.012, 0, H - 0.17, F + 0.022, 0x3a3d44, 'z', false);
   b.cyl(0.18, 0.03, 0, 0.25, F + 0.015, DARK, 'z'); // woofer surround
   b.cyl(0.13, 0.012, 0, 0.25, F + 0.034, 'cone', 'z', false);
+  b.cyl(0.052, 0.014, 0, 0.25, F + 0.047, DARK, 'z', false); // dust cap gives the woofer a clear centre
+  b.cyl(0.014, 0.008, 0, 0.25, F + 0.058, STEEL_DARK, 'z', false, 12);
   b.cbox(W, H, D, 0, H / 2, 0);
   return { name: 'speaker', ...b, variants: { body: [BLACK, 0xefe6d8], cone: [0xf4f3ef, 0xf2b33d] } };
 }
