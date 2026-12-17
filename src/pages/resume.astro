@@ -5,6 +5,9 @@ import Base from '../layouts/Base.astro';
 import ChapterTag from '../components/ChapterTag.astro';
 import Contact from '../components/Contact.astro';
 import { chapters, type ChapterKey } from '../data/chapters';
+import { contactLinks } from '../data/site';
+const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
+const linkedin = contactLinks.find((l) => l.href.includes('linkedin.com'));
 
 // KEV-418: each job carries the home-page chapter it belongs to, linking to that part of /projects/.
 const tag = (k: ChapterKey) => chapters[k];
@@ -157,6 +160,16 @@ const education = [
         <h2>Education</h2>
         <ul>{education.map((e) => <li>{e}</li>)}</ul>
       </section>
+
+      <!-- KEV-546: a contact call to action to finish the page. Screen only; the PDF has the contact line at the top. -->
+      <section class="reach card">
+        <h2>Let’s talk</h2>
+        <p>Have a role in mind, or something that needs prototyping? I’d like to hear about it.</p>
+        <div class="reach-ctas">
+          {email && <a class="btn primary" href={email.href}>Email me</a>}
+          {linkedin && <a class="btn" href={linkedin.href} rel="me">LinkedIn ↗</a>}
+        </div>
+      </section>
     </div>
   </div>
 </Base>
@@ -197,7 +210,12 @@ const education = [
   @media (max-width: 640px) {
     .skill { grid-template-columns: 1fr; }
   }
+  .reach { margin-top: 40px; }
+  .reach h2 { margin-bottom: 0.3em; }
+  .reach p { color: var(--ink-2); }
+  .reach-ctas { display: flex; flex-wrap: wrap; gap: 10px; }
   @media print {
+    .reach { display: none; }
     @page { size: Letter; margin: 0.6in 0.7in; }
     /* A standard font, no web-font features or tracking: ATS text extraction stays whole. */
     :global(html), :global(body), :global(h1), :global(h2), :global(h3) {
