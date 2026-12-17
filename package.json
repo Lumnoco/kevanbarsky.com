@@ -7,7 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "sync:bag-designer": "node scripts/sync-bag-designer.mjs",
-    "sync:exact-extract": "node scripts/sync-exact-extract.mjs",
+    "test:exact-extract": "node --test 'tests/exact-extract/*.test.mjs'",
     "pdf": "node scripts/make-resume-pdf.mjs",
     "check": "astro check"
   },
