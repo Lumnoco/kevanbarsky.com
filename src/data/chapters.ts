@@ -1,13 +1,11 @@
-// KEV-418: the three home-page chapters, shared so Projects and Resume use the same names,
-// colours as the landing page. `id` is the anchor on /projects/ that each chapter's
-// button links to. Colours are the Dusk palette from the landing page.
-// index.astro's `floraChapters` spreads these and adds the diorama, caption and CTA.
-// KEV-442: no longer "chapters" to visitors. They're the three groups of projects; KEV-434 made
-// them present tense: Build, Film, Tinker. `sub` says plainly what each covers; `cta` is the home page button.
+// KEV-418 / KEV-442 / KEV-434: the three groups of projects, Build, Film and Tinker. `id` is the
+// page under /projects/ (KEV-546: /projects/build/ and so on). `sub` says plainly what each
+// covers. `shade` picks the card colour on /projects/: one of three shades of the accent
+// (--shade-1..3 in global.css), darkest first; KEV-546 dropped the old per-group colours.
 export const chapters = {
-  tech: { id: 'build', word: 'Build', sub: 'Product management at Miris', cta: 'See what I build', bg: '#0c2a4a', eye: '#85b7eb', ink: '#e6f1fb' },
-  film: { id: 'film', word: 'Film', sub: 'Film, TV, and aerial', cta: 'See what I film', bg: '#04342c', eye: '#5dcaa5', ink: '#e1f5ee' },
-  personal: { id: 'tinker', word: 'Tinker', sub: 'Personal projects', cta: 'See what I tinker with', bg: '#2c2c2a', eye: '#d3d1c7', ink: '#f1efe8' },
+  tech: { id: 'build', word: 'Build', sub: 'Product management at Miris', shade: 1 },
+  film: { id: 'film', word: 'Film', sub: 'Film, TV, and aerial', shade: 2 },
+  personal: { id: 'tinker', word: 'Tinker', sub: 'Personal projects', shade: 3 },
 } as const;
 
 export type ChapterKey = keyof typeof chapters;
