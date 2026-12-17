@@ -48,7 +48,7 @@ function wedge(g: THREE.BufferGeometry, [ky, kz]: [number, number]) {
 }
 
 /** `asleep` (KEV-433, the Min couch still): closed lids instead of open eyes. */
-export function zoe(t: number, asleep = false): Kind {
+export function zoe(t: number, asleep = false, articulated = false): Kind {
   const parts: Part[] = [];
   const colliders: ColliderDef[] = [];
   let frame = new THREE.Matrix4();
@@ -267,10 +267,15 @@ export function zoe(t: number, asleep = false): Kind {
     // Drop ears: soft dark flaps set high, flaring out, gold underneath.
     // Thick at the base where it grows out of the skull, thinning and narrowing to the tip.
     frame = head.clone().multiply(at([0.035, 0.11, z * 0.075], [-z * 38, 0, -14]));
+    if (articulated) {
+      bone = z < 0 ? 'earL' : 'earR';
+      bones[bone] = new THREE.Vector3().setFromMatrixPosition(frame).toArray();
+    }
     const ear = piece([0.11, 0.075, 0.032], at([0, -0.04, z * 0.006], [0, 0, -90]), HEAD, 0.014, true, [0.8, 0.45]);
     // Gold (copper) on the whole underside: a thin projection box that catches only the inner face.
     decal(ear, [0, -0.04, z * -0.006], [0, 0, -z], 0.09, 0.13, COPPER, 0.0015, 0, 0.012);
     frame = head;
+    bone = 'head';
   }
   frame = new THREE.Matrix4();
   bone = undefined;

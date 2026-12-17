@@ -205,7 +205,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   ];
 
   // ---- Zoë
-  const rig = createZoeRig(fill, ink);
+  // Keep V1 as the default until the V2 comparison is approved. Use ?rig=v2
+  // to exercise the replacement in the actual fetch game without affecting visitors.
+  const rigVersion = new URLSearchParams(location.search).get('rig') === 'v2' ? 'v2' : 'v1';
+  const rig = createZoeRig(fill, ink, 0.012, false, rigVersion);
   rig.root.scale.setScalar(DOG);
   rig.root.rotation.order = 'YZX'; // turn, then pitch the nose up (the finale close-up)
   scene.add(rig.root);
@@ -217,7 +220,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   let eyesShut = false;
   const skins = (r: typeof rig) => r.root.children.filter((c) => (c as THREE.SkinnedMesh).isSkinnedMesh);
   function makeSleepRig() {
-    const r = createZoeRig(fill, ink, 0.012, true);
+    const r = createZoeRig(fill, ink, 0.012, true, rigVersion);
     r.root.scale.setScalar(DOG);
     r.root.rotation.order = 'YZX';
     r.root.visible = false;
