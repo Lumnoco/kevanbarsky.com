@@ -8,6 +8,7 @@
 import Base from '../../layouts/Base.astro';
 import { chapters, chapterOrder, type ChapterKey } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
+import ContactCta from '../../components/ContactCta.astro';
 
 export function getStaticPaths() {
   return chapterOrder.map((key) => ({ params: { group: chapters[key].id }, props: { key } }));
@@ -21,11 +22,15 @@ const descriptions: Record<ChapterKey, string> = {
 };
 
 // KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
-type Entry = { id?: string; title: string; where: string; body: string; story?: [string, string][]; link?: { label: string; href: string } };
+// KEV-547: three kinds of reader. Scanners get the numbered headline and `tldr`; partial readers
+// the four labelled parts; complete readers read every part. `lesson` is Film's one-line takeaway,
+// taken from the page intro.
+type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; lesson?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string } };
 
 const miris: Entry[] = [
   {
     title: 'miris.com/vs: showing the difference',
+    tldr: 'A side-by-side demo so BD could show the difference instead of describing it. Used on most early calls.',
     where: 'Miris · case study · demo for sales and BD',
     body: '',
     story: [
@@ -38,6 +43,7 @@ const miris: Entry[] = [
   },
   {
     title: 'The content pipeline from engineering to marketing',
+    tldr: 'A repeatable way to get CTO-approved content out of engineering, on an SLA marketing could plan around.',
     where: 'Miris · case study · process for marketing and engineering',
     body: '',
     story: [
@@ -49,6 +55,7 @@ const miris: Entry[] = [
   },
   {
     title: 'Marketing imagery from 3D streams',
+    tldr: 'A capture tool that gave marketing imagery it had no way to get before, first used behind the CTO’s SIGGRAPH talk.',
     where: 'Miris · case study · internal tool for marketing',
     body: '',
     story: [
@@ -57,11 +64,12 @@ const miris: Entry[] = [
       ['How it was used', 'Sections of the video played behind the CTO’s SIGGRAPH talk, and the designer used the tool for imagery in blogs, emails, web pages, and slide decks. Before it, marketing had no way to get this imagery at all.'],
       ['What I learned', 'Interview the stakeholder before building. My first videos were 360° orbits, and only afterward did I learn they’d read as pre-rendered to a SIGGRAPH audience. Asking the CTO up front would have saved a morning of work.'],
     ],
-    // Public talk video on Miris's YouTube (checked 2026-12-16, master résumé).
+    // Public talk video on Miris's YouTube (checked 2026-12-16, master resume).
     link: { label: 'Watch the SIGGRAPH talk ↗', href: 'https://www.youtube.com/watch?v=eCGK6VG3gZY' },
   },
   {
     title: 'Automated testing when there was no QA',
+    tldr: 'About 40 core web-portal flows automated in Playwright and handed to DevOps; it caught changes nobody announced.',
     where: 'Miris · case study · web portal',
     body: '',
     story: [
@@ -76,27 +84,36 @@ const miris: Entry[] = [
 const film: Entry[] = [
   {
     title: 'Filming rocket engine tests',
-    where: 'Vector Launch · 2018–2019',
+    where: 'Vector Launch',
+    year: '2018–2019',
+    lesson: 'Serve engineers and marketing from the same shot.',
     body: 'I shot high-speed footage of engine test runs so engineers could study startup and shutdown, nozzle flow separation, shock diamonds, and failures, and filmed the same runs for marketing. I was also Chief Drone Pilot for test and launch imaging, and built an IP-based live broadcast system that played out to several CDNs at once.',
   },
   {
     title: 'Live news from helicopters',
-    where: 'Helinet Aviation Services · 2017',
+    where: 'Helinet Aviation Services',
+    year: '2017',
+    lesson: 'Put systems around loose requirements and still deliver on air.',
     body: 'Five months over Los Angeles shooting live news on Shotover and Cineflex camera systems. I composed the shots, ran the microwave downlinks, and kept the cameras, gimbals, and microwave gear working in the air and on the ground with Helinet’s crew and ABC7’s broadcast engineers.',
   },
   {
     title: 'A plasma light for cinema',
-    where: 'Hive Lighting · 2015–2016',
+    where: 'Hive Lighting',
+    year: '2015–2016',
+    lesson: 'Set up QA early.',
     body: 'Hive made plasma lights for film sets and research labs. I worked with its design and manufacturing teams to bring a 1000W plasma light from development to launch, and set up its QA workflows.',
   },
   {
     title: 'Commercials, music videos, TV, and film',
-    where: 'Freelance camera crew · 2013–2019',
+    where: 'Freelance camera crew',
+    year: '2013–2019',
+    lesson: 'Trust but verify, and test the whole chain before the shoot, not after.',
     body: 'Six years of freelance work filming commercials, music videos, TV, and film. I usually ran high-speed cameras, motion-control robots, and drones, helping crews get technically sophisticated shots. I also worked as a photo assistant, photo digital tech, digital imaging technician, assistant camera, and microwave downlink operator, and was a camera operator in IATSE Local 600. Projects for clients include Netflix (The Kominsky Method, as a DIT assistant), Imaginary Forces, BuzzFeed, T-Mobile, and Harper’s Bazaar.',
   },
   {
     title: 'Nightly news at a public TV station',
-    where: 'KPBS · San Diego · 2008–2013',
+    where: 'KPBS · San Diego',
+    year: '2008–2013',
     body: 'All through college I worked in KPBS’s television production and engineering departments. I ran camera and video control on the nightly newscasts, QC’d footage, and helped move the station from tape to a file-based workflow while the news kept airing. Engineers came to me for troubleshooting, and I demoed new products at the NAB trade show.',
   },
 ];
@@ -126,72 +143,87 @@ const personal: Entry[] = [
       <div class="intro">
         <p>I joined Miris as the first member of its imaging team. When Miris formed a product org, I was promoted to be its first product manager, and I spent nearly 4 years as a PM on the 3D streaming platform for developers that Miris became. The job kept turning up gaps nobody owned: sales had nothing to show, marketing needed accurate content that engineering didn’t have time to write, marketing couldn’t get imagery, and nobody was testing. Each time I built a first version, usually with AI, put it in front of the people who needed it, and then handed it to the team that should own it or ran it myself. Along the way, I was granted 17 <a href="/resume/#patents">patents</a> in 3D capture, imaging, and 3D interfaces.</p>
       </div>
-      <div class="grid">
-        {miris.map((p) => (
-          <article class:list={['card', { case: p.story }]}>
-            <span class="eyebrow">{p.where}</span>
+      <!-- KEV-547: a numbered index for scanners; each case study opens with its one-line result. -->
+      <nav class="toc" aria-label="Case studies">
+        {miris.map((p, i) => <a href={`#case-${i + 1}`}><span class="n">{i + 1}</span><span>{p.title}</span></a>)}
+      </nav>
+      <div class="cases">
+        {miris.map((p, i) => (
+          <article class="case card" id={`case-${i + 1}`}>
+            <div class="case-head">
+              <span class="num">Case study {i + 1}</span>
+              <span class="for">{p.where.replace('Miris · case study · ', '')}</span>
+            </div>
             <h3>{p.title}</h3>
-            {p.story ? (
-              <div class="story">{p.story.map(([h, t]) => <div><h4>{h}</h4><p>{t}</p></div>)}</div>
-            ) : <p>{p.body}</p>}
-            {p.link && <a class="go" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
+            {p.tldr && <p class="tldr">{p.tldr}</p>}
+            <div class="parts">{p.story!.map(([h, t], j) => <div class:list={['part', { used: j === 2 }]}><h4>{h}</h4><p>{t}</p></div>)}</div>
+            {p.link && <a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
       </div>
-
+      <ContactCta heading="Got a gap nobody owns?" text="A demo sales can show, docs, a tool, a process: I build the first version and get it to the people who need it. I’d like to hear about yours." />
       </>}
 
       {key === 'film' && <>
       <div class="intro">
         <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests. Film taught me most of what I use in product. Rocket engine tests meant serving engineers and marketing from the same shot. Live news from a helicopter meant putting systems around loose requirements and still delivering on air. Launching a plasma light taught me to set up QA early. And on set: trust but verify, and test the whole chain before the shoot, not after.</p>
       </div>
-      <div class="grid">
+      <div class="film">
         {film.map((p) => (
-          <article class="card">
-            <span class="eyebrow">{p.where}</span>
-            <h3>{p.title}</h3>
-            <p>{p.body}</p>
+          <article class="film-row card">
+            <div class="film-side">
+              <span class="yr">{p.year}</span>
+              <span class="org">{p.where}</span>
+            </div>
+            <div>
+              <h3>{p.title}</h3>
+              <p>{p.body}</p>
+              {p.lesson && <p class="lesson"><span>Takeaway</span>{p.lesson}</p>}
+            </div>
           </article>
         ))}
       </div>
-
+      <ContactCta text="Want the longer version of any of these, or have a role where this background helps? I’d like to hear about it." />
       </>}
 
       {key === 'personal' && <>
       <div class="intro">
         <p>I use technology to make my life better and to teach myself new skills. I build for things I actually use: I start with what bugs me about the stock experience, map what the hardware can really do, then decide what’s worth building.</p>
       </div>
-      <a class="feature" href="/projects/bag-designer/">
-        <div class="thumb" aria-hidden="true">
-          <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
-        </div>
-        <div>
-          <span class="eyebrow">Live project · runs in your browser</span>
+      <!-- KEV-547: one 2-column grid; the two live projects lead and carry a button. -->
+      <div class="tinker">
+        <a class="tk card live" href="/projects/bag-designer/">
+          <div class="thumb" aria-hidden="true">
+            <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
+          </div>
+          <span class="badge">Live · runs in your browser</span>
           <h3>Bag Designer</h3>
           <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs.</p>
-          <span class="go">Open it →</span>
-        </div>
-      </a>
-      <a class="feature" href="/projects/exact-extract/">
-        <div class="thumb" aria-hidden="true">
-          <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-        </div>
-        <div>
-          <span class="eyebrow">Live project · try the demo</span>
+          <span class="btn primary">Open it →</span>
+        </a>
+        <a class="tk card live" href="/projects/exact-extract/">
+          <div class="thumb" aria-hidden="true">
+            <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          </div>
+          <span class="badge">Live · try the demo</span>
           <h3>Exact Extract</h3>
           <p>A custom iPad and iPhone app for my pressure-profiling espresso machine: machine control only, with no account and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
-          <span class="go">Try it →</span>
-        </div>
-      </a>
-      <div class="grid three">
+          <span class="btn primary">Try it →</span>
+        </a>
         {personal.map((p) => (
-          <article class="card" id={p.id}>
-            <span class="eyebrow">{p.where}</span>
+          <article class="tk card" id={p.id}>
+            <div class="thumb" aria-hidden="true">
+              {p.id === 'garmin-ride'
+                ? <svg viewBox="0 0 120 100" width="120" height="100"><rect x="38" y="12" width="44" height="76" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="45" y="22" width="30" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M49 54 L56 40 L63 47 L71 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 72h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                : <svg viewBox="0 0 120 100" width="120" height="100"><rect x="18" y="24" width="84" height="56" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="50" y="40" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M26 30h50" stroke="currentColor" stroke-width="3" stroke-dasharray="3 3"/><path d="M102 36h8v12h-8 M102 56h8v12h-8" fill="none" stroke="currentColor" stroke-width="2"/></svg>}
+            </div>
+            <span class="badge muted">{p.where}</span>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
           </article>
         ))}
       </div>
+      <ContactCta heading="Building something similar?" text="I like comparing notes on hardware, tools, and what’s worth building. Get in touch." />
       </>}
     </div>
   </div>
@@ -201,42 +233,68 @@ const personal: Entry[] = [
   .back { display: block; width: fit-content; margin-bottom: 1.2rem; font-size: 0.93rem; font-weight: 500; color: var(--accent); text-decoration: none; }
   .back:hover { text-decoration: underline; }
   .page h1 { color: var(--name); }
-  .intro { max-width: 68ch; margin: 0 0 32px; }
+  .intro { max-width: 68ch; margin: 0 0 28px; }
   .intro :global(p) { font-size: 1.1rem; color: var(--ink-2); }
-
-  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-  .grid.three { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
-  .grid p { color: var(--ink-2); }
   .card { scroll-margin-top: 100px; }
-  .case { grid-column: 1 / -1; }
-  .story { max-width: 68ch; margin-bottom: 12px; }
-  .story h4 { margin: 0.6em 0 0.2em; font-size: 0.95rem; }
-  .story p { margin: 0; }
-  .go { color: var(--accent); font-weight: 500; }
+  .card p { color: var(--ink-2); }
 
-  .feature {
-    display: grid;
-    grid-template-columns: 180px 1fr;
-    gap: 28px;
-    align-items: center;
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 24px;
-    text-decoration: none;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  /* Build: index, then one full-width card per case study. */
+  .toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 28px; }
+  .toc a {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-ctl);
+    background: var(--surface); border: 1px solid var(--line); text-decoration: none; font-size: 0.9rem; font-weight: 500; line-height: 1.35;
   }
-  .feature + .feature { margin-top: 16px; }
-  .feature:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.35); }
-  .feature .eyebrow { margin-bottom: 0.5rem; }
-  .thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--bg); color: var(--accent); }
-  .feature p { color: var(--ink-2); }
+  .toc a:hover { border-color: var(--accent); color: var(--ink); }
+  .n {
+    flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700;
+  }
+  .cases { display: grid; gap: 20px; }
+  .case { border-top: 4px solid var(--accent); }
+  .case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+  .num { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+  .for { font-size: 0.8rem; font-weight: 500; color: var(--shade-3-ink); background: var(--shade-3); padding: 2px 10px; border-radius: 999px; }
+  .case h3 { font-size: clamp(1.4rem, 2.4vw, 1.8rem); margin-bottom: 0.35em; }
+  .card p.tldr { font-size: 1.1rem; color: var(--ink); max-width: 68ch; margin-bottom: 20px; }
+  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .part { padding: 16px 18px; border-radius: 10px; background: var(--bg); }
+  .part h4 { margin: 0 0 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+  .part p { margin: 0; font-size: 0.96rem; }
+  .part.used { background: var(--shade-3); }
+  .part.used h4, .card .part.used p { color: var(--shade-3-ink); }
 
-  @media (max-width: 960px) {
-    .grid.three { grid-template-columns: 1fr 1fr; }
+  /* Film: one row per job, the years and company on the left. */
+  .film { display: grid; gap: 16px; }
+  .film-row { display: grid; grid-template-columns: 190px 1fr; gap: 8px 32px; border-left: 4px solid var(--shade-2); }
+  .film-side { display: flex; flex-direction: column; gap: 4px; }
+  .yr { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .film-side .org { font-size: 0.9rem; font-weight: 500; color: var(--ink-3); }
+  .film-row h3 { margin-bottom: 0.4em; }
+  .film-row p { margin-bottom: 0.8em; }
+  .card p.lesson { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--shade-3); color: var(--shade-3-ink); font-weight: 500; }
+  .lesson span { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+
+  /* Tinker: a 2-column grid of equal cards. */
+  .tinker { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .tk { display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
+  .tk p { flex: 1; }
+  a.tk { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+  a.tk:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.35); }
+  .tk.live { border-top: 4px solid var(--accent); }
+  .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 7; border-radius: 10px; background: var(--bg); color: var(--accent); margin-bottom: 16px; }
+  .badge { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+  .badge.muted { color: var(--ink-3); }
+
+  @media (max-width: 900px) {
+    .toc { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 760px) {
-    .feature { grid-template-columns: 1fr; gap: 16px; }
-    .thumb { aspect-ratio: 16 / 7; }
-    .grid, .grid.three { grid-template-columns: 1fr; }
+    .parts, .tinker { grid-template-columns: 1fr; }
+    .film-row { grid-template-columns: 1fr; }
+    .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+    .yr { font-size: 1.05rem; }
+  }
+  @media (max-width: 480px) {
+    .toc { grid-template-columns: 1fr; }
   }
 </style>

@@ -1,0 +1,38 @@
+---
+// KEV-547: the contact block that ends the resume and the Build, Film and Tinker pages. A tinted
+// card with one button, Email me (Kevan: no LinkedIn button here). Screen only: the printed resume has the contact line at the top.
+import { contactLinks } from '../data/site';
+interface Props { heading?: string; text?: string }
+const {
+  heading = 'Let’s talk',
+  text = 'Have a role in mind, or something that needs prototyping? I’d like to hear about it.',
+} = Astro.props;
+const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
+---
+<section class="cta">
+  <div>
+    <span class="kicker">Get in touch</span>
+    <h2>{heading}</h2>
+    <p>{text}</p>
+  </div>
+  <div class="ctas">
+    {email && <a class="btn primary" href={email.href}>Email me</a>}
+  </div>
+</section>
+
+<style>
+  .cta {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px;
+    margin-top: 48px;
+    padding: clamp(22px, 3vw, 36px);
+    border-radius: var(--radius);
+    background: var(--shade-3);
+    color: var(--shade-3-ink);
+    border-left: 5px solid var(--accent);
+  }
+  .kicker { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+  h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); margin: 0 0 0.3em; color: var(--shade-3-ink); }
+  p { margin: 0; max-width: 52ch; color: var(--shade-3-ink); opacity: 0.85; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+  @media print { .cta { display: none; } }
+</style>
