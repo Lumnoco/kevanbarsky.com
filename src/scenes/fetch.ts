@@ -1,6 +1,6 @@
 // Zoë fetch (KEV-430): the hidden /zoe page. Five of the site's objects sit in a tray at the
 // front; drag one and flick it into the yard and Zoë runs it down and brings it back. On the
-// third fetch she brings back Kevan's résumé instead and leaves it with you, then does zoomies.
+// third fetch she brings back Kevan's resume instead and leaves it with you, then does zoomies.
 // Rapier throws the objects; Zoë herself is animated (zoe-rig.ts), not simulated.
 // Reduced motion: no flight and no running. A throw cuts straight to the object in her mouth.
 import * as THREE from 'three';
@@ -15,31 +15,31 @@ export interface FetchOptions {
   reducedMotion: boolean;
   /** Zoë is out fetching (busy) or back and waiting for the next throw (ready). */
   onState?(state: 'ready' | 'busy'): void;
-  /** She brought the résumé (the payoff). */
+  /** She brought the resume (the payoff). */
   onResume?(): void;
   /** Each frame: where a speech bubble above Zoë's head should point, in canvas CSS pixels. */
   onAnchor?(x: number, y: number, show: boolean): void;
   /** She's being petted: float a heart from this point (canvas CSS pixels). */
   onPet?(x: number, y: number): void;
-  /** She brought the résumé back after you threw it: level 1, 2, 3, then 4 (she's had enough). */
+  /** She brought the resume back after you threw it: level 1, 2, 3, then 4 (she's had enough). */
   onSpice?(level: number): void;
   /** Asleep: float a "z" from this point (canvas CSS pixels). */
   onSnore?(x: number, y: number): void;
   /** Her nose hits the screen in the finale. */
   onBoop?(): void;
-  /** She ran right up to the camera with the résumé: time to open it. */
+  /** She ran right up to the camera with the resume: time to open it. */
   onFourthWall?(): void;
 }
 export interface FetchGame {
-  /** Throw a random object from the tray (the keyboard and button path); `resume` throws the résumé. */
+  /** Throw a random object from the tray (the keyboard and button path); `resume` throws the resume. */
   throwOne(resume?: boolean): void;
-  /** Dev aid: where the résumé is and what Zoë is doing. */
+  /** Dev aid: where the resume is and what Zoë is doing. */
   debug(): unknown;
   dispose(): void;
 }
 
 const DOG = 1.3; // Zoë's scale in the yard
-const PAYOFF = 3; // the fetch that brings the résumé
+const PAYOFF = 3; // the fetch that brings the resume
 const GRAVITY = 14;
 const RUN = 5.2; // her top speed, a gallop
 const TROT = 1.9; // walking home
@@ -54,7 +54,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const yawOf = (dx: number, dz: number) => Math.atan2(-dz, dx); // rotation.y that points +x along (dx, dz)
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** The résumé: a sheet of paper with a coral heading and grey lines. Lies flat in x/z. */
+/** The resume: a sheet of paper with a coral heading and grey lines. Lies flat in x/z. */
 function resumeKind(t: number): Kind {
   const b = builder(t);
   b.box(0.3, 0.008, 0.4, 0, 0, 0, 0xf4f3ef);
@@ -63,7 +63,7 @@ function resumeKind(t: number): Kind {
     const w = i % 3 === 0 ? 0.13 : 0.22;
     b.box(w, 0.003, 0.012, -0.11 + w / 2, 0.0055, -0.09 + i * 0.03, 0x8a8998, false);
   }
-  return { name: 'résumé', parts: b.parts, colliders: b.colliders, variants: {} };
+  return { name: 'resume', parts: b.parts, colliders: b.colliders, variants: {} };
 }
 
 /** One kind as two meshes (flat vertex colours, ink shell), centred, scaled to `size` long. */
@@ -249,14 +249,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     jump: 0, // time left in a catching jump
     petFrom: 'home' as 'home' | 'waitOut',
     hearts: 0,
-    nudged: false, // pushed the VR headset aside to make room for the résumé
+    nudged: false, // pushed the VR headset aside to make room for the resume
     laps: 2, // zoomies length, in laps
-    offTo: v3(), // where she runs off screen to fetch the résumé
+    offTo: v3(), // where she runs off screen to fetch the resume
     charged: false,
     look: 0, // head turn set by an action (the nose flick)
     dipNow: 0, // head-down set by an action
-    handing: false, // the résumé hand-over: its own head moves
-    finale: false, // the fourth résumé throw
+    handing: false, // the resume hand-over: its own head moves
+    finale: false, // the fourth resume throw
     pitch: 0, // nose up, for the close-up
     booped: false,
     quiet: 0, // seconds since the visitor last did anything
@@ -320,9 +320,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   paper.group.visible = false;
   scene.add(paper.group);
   let fetches = 0;
-  let spice = 0; // times she's brought the résumé back after you threw it
-  let paperItem: Item | null = null; // the résumé, once it's in the tray
-  const middle = items[2].slot.clone(); // the VR headset's spot, where the résumé goes
+  let spice = 0; // times she's brought the resume back after you threw it
+  let paperItem: Item | null = null; // the resume, once it's in the tray
+  const middle = items[2].slot.clone(); // the VR headset's spot, where the resume goes
   let thrown: Item | null = null;
 
   // ---- sizing
@@ -535,7 +535,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     tween(item.mesh, item.slot.clone(), new THREE.Quaternion(), dur, () => (item.mode = 'tray'));
   }
 
-  /** The résumé hangs from her mouth facing you, heading up, like a sign. */
+  /** The resume hangs from her mouth facing you, heading up, like a sign. */
   function hangSign() {
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3(0, 0, -1), v3(1, 0, 0), v3(0, -1, 0)));
     // Top edge between her jaws: the sheet is 0.4 long at 0.8 scale, so its centre sits 0.15 lower.
@@ -744,7 +744,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
             it.rb = null;
           }
           if (fetches + 1 === PAYOFF && still) {
-            // Reduced motion: no running off, she simply has the résumé instead.
+            // Reduced motion: no running off, she simply has the resume instead.
             paper.group.visible = true;
             paper.group.position.copy(mouthWorld());
             carry(paper.group);
@@ -763,18 +763,18 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           }
         }
         if (zo.t > (still ? 1.3 : 0.45)) {
-          // The résumé, thrown back at her: each time she's a little less patient about it.
+          // The resume, thrown back at her: each time she's a little less patient about it.
           const resume = !!paperItem && zo.carrying === paperItem;
           // Third fetch: she has an idea, and runs off screen with it.
           const payoff = !still && fetches + 1 === PAYOFF && !paperItem;
-          // Fourth résumé throw: the finale. She runs off with it, then pops up in your face.
+          // Fourth resume throw: the finale. She runs off with it, then pops up in your face.
           zo.finale = resume && spice >= 4;
           if (payoff || (zo.finale && !still)) {
             const side = zo.pos.x >= 0 ? 1 : -1;
             zo.offTo.set(side * (yard.halfW + 4), 0, -2.5);
           }
           zo.laps = 2;
-          // The VR headset, once the résumé is down: she puts it on (KEV-441).
+          // The VR headset, once the resume is down: she puts it on (KEV-441).
           const wear = zo.carrying === items[2] && !!paperItem;
           zo.state = wear ? 'wear' : payoff || (zo.finale && !still) ? 'runOff' : zo.finale ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
           if (zo.finale) o.onSpice?.(spice);
@@ -793,7 +793,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           zo.t = 0;
           hangSign();
         } else if (Math.abs(ndc.x) > 1.25 || dist < 0.3) {
-          // ...where she swaps it for the résumé. The object drops back into the tray.
+          // ...where she swaps it for the resume. The object drops back into the tray.
           const it = zo.carrying!;
           zo.carrying = null;
           scene.attach(it.mesh);
@@ -819,7 +819,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         break;
       }
       case 'admire': {
-        // Back behind the résumé, then a big play bow at it.
+        // Back behind the resume, then a big play bow at it.
         const spot = v3(middle.x, 0, lay.trayZ - 0.85);
         const dist = zo.bow > 0 ? 0 : steer(dt, spot, TROT * 1.4, 0.02);
         if (dist < 0.1 || zo.bow > 0) {
@@ -859,7 +859,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         }
         const delivering = paper.group.parent === rig.mouth && !paperItem;
         if (delivering) {
-          // Lunge at the VR headset and flick it away with her nose, then lay the résumé down
+          // Lunge at the VR headset and flick it away with her nose, then lay the resume down
           // in its place. Her right is world -x while she faces you, so she swings to her right.
           zo.handing = true;
           if (!still) {
@@ -919,8 +919,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         break;
       }
       case 'charge': {
-        // The finale: her head rises into the picture from the bottom, résumé in mouth, filling
-        // the screen; she lunges and boops the glass; then the résumé page opens.
+        // The finale: her head rises into the picture from the bottom, resume in mouth, filling
+        // the screen; she lunges and boops the glass; then the resume page opens.
         const t = zo.t;
         zo.speed = 0;
         const rise = still ? 1 : 1 - Math.pow(1 - Math.min(1, t / 0.75), 3);
@@ -983,7 +983,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   function closeUp(rise: number, lunge: number) {
     const C = camera.position;
     const aim = v3(0, -0.2, 0.5).unproject(camera).sub(C).normalize(); // just below the middle
-    // Her mouth this far away fits her head above and the résumé hanging below.
+    // Her mouth this far away fits her head above and the resume hanging below.
     const D = 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const at = C.clone().addScaledVector(aim, D - lunge * (D - 0.4));
     zo.heading = yawOf(-aim.x, -aim.z);
@@ -1072,7 +1072,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     const wag =
       zo.state === 'pet' || zo.state === 'zoomies' ? 1
       : zo.state === 'waitOut' ? (drag ? 0.7 : 0.25) // slow, hopeful wag
-      : zo.state === 'home' ? (spice >= 2 ? 0.12 : drag ? 1 : 0.6) // after a couple of résumé throws, she's not amused
+      : zo.state === 'home' ? (spice >= 2 ? 0.12 : drag ? 1 : 0.6) // after a couple of resume throws, she's not amused
       : napping() ? 0.05
       : zo.state === 'stretch' ? 0.5
       : 0.8;

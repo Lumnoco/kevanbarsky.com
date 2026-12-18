@@ -15,9 +15,9 @@ export interface PollyOptions {
   onAnnounce?(text: string): void;
   /** Polly reached this level (the page remembers it for "Continue"). */
   onReached?(level: number): void;
-  /** Finale: where the "Dad's résumé" bubble should point (canvas CSS px), and whether to show it. */
+  /** Finale: where the "Dad's resume" bubble should point (canvas CSS px), and whether to show it. */
   onBubble?(x: number, y: number, show: boolean): void;
-  /** Finale: the last beat is over (the page opens the résumé). */
+  /** Finale: the last beat is over (the page opens the resume). */
   onFinale?(): void;
   /** Still mode (reduced motion): no loop; the page asks for frames with snapshot(). */
   still?: boolean;
@@ -289,7 +289,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     // she trots to the exit and leaps: through the dog door, or under the blanket
     worldT += dt; P.run += dt;
     if (level.exit === 'zoe') {
-      // she trots up to Zoë, who's holding the résumé
+      // she trots up to Zoë, who's holding the resume
       if (P.x < level.exitX) P.x = Math.min(level.exitX, P.x + 60 * dt);
       else { setPhase('finale'); opt.onAnnounce?.(level.escaped); }
       return;
@@ -504,7 +504,7 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     g.globalAlpha = 1;
   }
 
-  // ---------------- the finale: a tug-of-war, then they drop the résumé and run off ----------------
+  // ---------------- the finale: a tug-of-war, then they drop the resume and run off ----------------
   // Zoë is 80×64 (twice Polly's size); her mouth, facing left, is at (ZX + 9, GROUND - 36).
   const ZX = 150, ZY = GROUND - 61;
   let bubbleAt = -1, finaleSent = false;
@@ -514,14 +514,14 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     if (phase === 'finale' && phaseT > DONE) {
       setPhase('done'); bubbleAt = 0;
       opt.onReached?.(LEVELS.length + 1); // finished: the title screen unlocks the level picker
-      opt.onAnnounce?.('Polly and Zoë dropped the résumé and ran off. It’s sparkling on the sand: Dad’s résumé.');
+      opt.onAnnounce?.('Polly and Zoë dropped the resume and ran off. It’s sparkling on the sand: Dad’s resume.');
     }
     if (phase === 'done') {
       bubbleAt += dt;
       if (bubbleAt > 2.6 && !finaleSent) { finaleSent = true; opt.onFinale?.(); }
     }
   }
-  /** Where the dropped résumé lies on the sand. */
+  /** Where the dropped resume lies on the sand. */
   const paperRest = () => Math.round((P.x + 32 + ZX + 9) / 2) - 6;
   function finaleFrame(t: number) {
     // where everyone is at finale time t
@@ -547,12 +547,12 @@ export async function startPolly(opt: PollyOptions): Promise<PollyGame> {
     return { px, py, pimg, zx, zimg, paper, sparkle: t >= DROP + 0.5 };
   }
   function drawZoeWaiting(sx: number) {
-    // before the finale: Zoë on the sand with the résumé in her mouth
+    // before the finale: Zoë on the sand with the resume in her mouth
     g.drawImage(F.zoeLeft, sx, ZY);
     resumeSheet(g, sx - 3, GROUND - 40);
   }
   function drawSparkle(x: number, y: number) {
-    // the dropped résumé glows and twinkles, mysteriously
+    // the dropped resume glows and twinkles, mysteriously
     g.globalAlpha = 0.25 + 0.1 * Math.sin(clock * 4);
     disc(g, x + 6, y + 4, 11, '#fff2b0');
     g.globalAlpha = 1;

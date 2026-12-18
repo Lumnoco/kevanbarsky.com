@@ -2,7 +2,7 @@
 // Polly's Escape (KEV-431): a hidden page, reached from Polly peeking over the footer. Polly, the
 // white terrier mix, runs from bath time, nail trims and brushing in a pixel side scroller
 // (src/scenes/polly.ts, loaded only here), then plays tug-of-war with Zoë over
-// Kevan's résumé, which they drop, sparkling, for you. One button: tap, click, Space, ↑ or W to jump, hold to jump
+// Kevan's resume, which they drop, sparkling, for you. One button: tap, click, Space, ↑ or W to jump, hold to jump
 // higher. Reduced motion (or ?still) shows a still comic strip instead. KEV-546: always plays (the MIN
 // couch-still fallback went with MIN/MAX). Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
@@ -27,7 +27,7 @@ import Base from '../layouts/Base.astro';
         <div class="pane" data-for="done"><p class="row"><button type="button" class="btn" data-act="again">Play again</button></p></div>
         <div class="pane" data-for="paused"><h2>Paused</h2><p class="row"><button type="button" class="btn primary" data-act="resume">Resume</button></p></div>
       </div>
-      <a class="bubble" id="bubble" href="/resume/" hidden>Dad’s résumé →</a>
+      <a class="bubble" id="bubble" href="/resume/" hidden>Dad’s resume →</a>
       <button type="button" class="pause-btn" id="pause" aria-label="Pause">❚❚</button>
     </div>
     <div class="tapzone" id="tap" aria-hidden="true"><span>tap to jump</span></div>
@@ -35,14 +35,14 @@ import Base from '../layouts/Base.astro';
     <p class="sr-only" id="live" aria-live="polite"></p>
     <div class="strip" id="strip" hidden>
       <h1>Polly’s Escape</h1>
-      <p class="lede">Polly gets out of her bath, her nail trim and her brushing, then finds Zoë with Dad’s résumé.</p>
+      <p class="lede">Polly gets out of her bath, her nail trim and her brushing, then finds Zoë with Dad’s resume.</p>
       <ol class="panels">
         <li><figure><canvas data-still="1"></canvas><figcaption>1 · Bath time: out of the tub and through the house to the dog door.</figcaption></figure></li>
         <li><figure><canvas data-still="2"></canvas><figcaption>2 · Nail trim: down a rainy Seattle sidewalk, under the umbrellas.</figcaption></figure></li>
         <li><figure><canvas data-still="3"></canvas><figcaption>3 · Brushing: along the beach, under the brushes.</figcaption></figure></li>
-        <li><figure><canvas data-still="finale"></canvas><figcaption>Zoë has the résumé. A tug-of-war, then they drop it and run off.</figcaption></figure></li>
+        <li><figure><canvas data-still="finale"></canvas><figcaption>Zoë has the resume. A tug-of-war, then they drop it and run off.</figcaption></figure></li>
       </ol>
-      <a class="btn primary" href="/resume/">Dad’s résumé →</a>
+      <a class="btn primary" href="/resume/">Dad’s resume →</a>
     </div>
   </section>
 </Base>
@@ -68,7 +68,7 @@ import Base from '../layouts/Base.astro';
   /* The title pane sits top right so Polly (left, on the floor) stays visible and tappable. */
   .polly[data-phase='title'] .overlay { place-items: start end; }
   .polly[data-phase='done'] .overlay { place-items: end start; }
-  /* The finale's speech bubble: points at the résumé door (placed by the game), and is the link. */
+  /* The finale's speech bubble: points at the resume door (placed by the game), and is the link. */
   .bubble { position: absolute; left: 0; top: 0; z-index: 3; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 700;
     text-decoration: none; white-space: nowrap; transform: translate(calc(var(--bx, 0px) - 50%), calc(var(--by, 0px) - 100% - 10px)); }
   .bubble[hidden] { display: none; }
@@ -181,7 +181,7 @@ import Base from '../layouts/Base.astro';
         bubble.style.setProperty('--by', `${Math.max(48, y)}px`);
       },
       onFinale() {
-        // the last beat: open the résumé, as Zoë's finale does (dev ?stay keeps you here)
+        // the last beat: open the resume, as Zoë's finale does (dev ?stay keeps you here)
         if (import.meta.env.DEV && params.has('stay')) return;
         section.classList.add('leaving');
         setTimeout(() => (location.href = '/resume/'), 350);
