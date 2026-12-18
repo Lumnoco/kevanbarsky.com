@@ -1,0 +1,10 @@
+extends: existence
+message: "'%s' repeats across the site. Count the hits and vary or cut some."
+level: suggestion
+ignorecase: true
+tokens:
+  - emerging tech(?:nology)?
+  - actually use
+  - usable products
+  - I[’']d love to hear about it
+  - filled gaps

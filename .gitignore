@@ -13,3 +13,8 @@ blender/master/
 # Local tooling
 __pycache__/
 .claude/
+
+# Vale packages (fetched by `vale sync`)
+.vale/styles/*
+!.vale/styles/Kevan/
+!.vale/styles/config/

@@ -1,0 +1,12 @@
+extends: existence
+message: "'%s' is internal or resume jargon. Plain words, unless it's a hiring keyword."
+level: suggestion
+ignorecase: false
+tokens:
+  - agentic
+  - SLA
+  - BD
+  - stood up
+  - groomed
+  - QC[’']d
+  - go-to-market
