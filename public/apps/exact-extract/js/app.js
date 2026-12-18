@@ -553,7 +553,7 @@
     };
     syncOv();
     taste.appendChild(h('div', { class: 'axis' }, [h('span', { class: 't', text: 'Overall' }), ov, ovVal]));
-    taste.appendChild(h('p', { class: 'cap2', text: 'Each axis is how far off the shot was, not how much of it there was. The middle means it was right.' }));
+    taste.appendChild(h('p', { class: 'cap2', text: 'Each slider is how far off the shot was, not how much of that taste it had. The middle means it was just right.' }));
     root.appendChild(taste);
     detailDraw = function () {
       CH.drawLive(svg, { width: box.clientWidth, height: box.clientHeight, xMax: Math.max(30, Math.ceil((s.samples.length ? s.samples[s.samples.length - 1].t : 30) / 5) * 5),
