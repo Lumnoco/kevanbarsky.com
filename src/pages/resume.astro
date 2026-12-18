@@ -2,18 +2,13 @@
 // Text comes only from profile/resume-general.md and profile/master-resume.md in the
 // New_Job_Learning repo. Don't add claims that aren't in those files.
 import Base from '../layouts/Base.astro';
-import ChapterTag from '../components/ChapterTag.astro';
 import Contact from '../components/Contact.astro';
 import ContactCta from '../components/ContactCta.astro';
-import { chapters, type ChapterKey } from '../data/chapters';
 
-// KEV-418: each job carries the home-page chapter it belongs to, linking to that part of /projects/.
-const tag = (k: ChapterKey) => chapters[k];
-
+// KEV-547: no links out to the project pages; this page's job is to get people to make contact.
 const jobs = [
   {
     title: 'Product Manager',
-    chapter: 'tech' as ChapterKey,
     org: 'Miris, Inc. (formerly Illuscio)',
     where: 'Remote',
     when: 'Jan 2023 – Oct 2026',
@@ -31,7 +26,6 @@ const jobs = [
   },
   {
     title: 'Research Photographer & Engineer',
-    chapter: 'tech' as ChapterKey,
     org: 'Illuscio, Inc. (now Miris)',
     where: 'Los Angeles',
     when: 'Oct 2019 – Jan 2023',
@@ -43,7 +37,6 @@ const jobs = [
   },
   {
     title: 'Senior Film Production Engineer',
-    chapter: 'film' as ChapterKey,
     org: 'Vector Launch, Inc.',
     where: 'Huntington Beach, CA',
     when: 'Aug 2018 – Aug 2019',
@@ -130,14 +123,12 @@ const education = [
               <h3>{j.title} <span class="org">· {j.org}</span></h3>
               <p class="when">{j.where} · {j.when}</p>
             </div>
-            <ChapterTag c={tag(j.chapter)} />
             {j.intro && <p class="job-intro">{j.intro}</p>}
             <ul>{j.bullets.map((b) => typeof b === 'string' ? <li>{b}</li> : <li class="web-only">{b.text}</li>)}</ul>
           </article>
         ))}
         <article class="job card">
           <div class="job-head"><h3>Earlier experience</h3></div>
-          <ChapterTag c={tag('film')} />
           <ul class="earlier">{earlier.map(([t, o, when, d]) => <li><strong>{t}</strong> · <span class="org">{o}</span> · <span class="yr">{when}</span>. {d}</li>)}</ul>
         </article>
       </section>
