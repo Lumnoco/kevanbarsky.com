@@ -11,7 +11,6 @@ const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
 ---
 <section class="cta">
   <div>
-    <span class="kicker">Get in touch</span>
     <h2>{heading}</h2>
     <p>{text}</p>
   </div>
@@ -30,7 +29,6 @@ const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
     color: var(--shade-3-ink);
     border-left: 5px solid var(--accent);
   }
-  .kicker { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
   h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); margin: 0 0 0.3em; color: var(--shade-3-ink); }
   p { margin: 0; max-width: 52ch; color: var(--shade-3-ink); opacity: 0.85; }
   .ctas { display: flex; flex-wrap: wrap; gap: 10px; }

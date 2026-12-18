@@ -137,7 +137,6 @@ const personal: Entry[] = [
   <div class="page">
     <div class="wrap">
       <a class="back" href="/projects/">← All projects</a>
-      <span class="eyebrow">{c.sub}</span>
       <h1>{c.word}</h1>
       {key === 'tech' && <>
       <div class="intro">
@@ -150,11 +149,7 @@ const personal: Entry[] = [
       <div class="cases">
         {miris.map((p, i) => (
           <article class="case card" id={`case-${i + 1}`}>
-            <div class="case-head">
-              <span class="num">Case study {i + 1}</span>
-              <span class="for">{p.where.replace('Miris · case study · ', '')}</span>
-            </div>
-            <h3>{p.title}</h3>
+            <h3><span class="num">Case study {i + 1}:</span> {p.title}</h3>
             {p.tldr && <p class="tldr">{p.tldr}</p>}
             <div class="parts">{p.story!.map(([h, t], j) => <div class:list={['part', { used: j === 2 }]}><h4>{h}</h4><p>{t}</p></div>)}</div>
             {p.link && <a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
@@ -178,7 +173,7 @@ const personal: Entry[] = [
             <div>
               <h3>{p.title}</h3>
               <p>{p.body}</p>
-              {p.lesson && <p class="lesson"><span>Takeaway</span>{p.lesson}</p>}
+              {p.lesson && <p class="lesson"><strong>Takeaway:</strong> {p.lesson}</p>}
             </div>
           </article>
         ))}
@@ -196,7 +191,6 @@ const personal: Entry[] = [
           <div class="thumb" aria-hidden="true">
             <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
           </div>
-          <span class="badge">Live · runs in your browser</span>
           <h3>Bag Designer</h3>
           <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs.</p>
           <span class="btn primary">Open it →</span>
@@ -205,7 +199,6 @@ const personal: Entry[] = [
           <div class="thumb" aria-hidden="true">
             <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
           </div>
-          <span class="badge">Live · try the demo</span>
           <h3>Exact Extract</h3>
           <p>A custom iPad and iPhone app for my pressure-profiling espresso machine: machine control only, with no account and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
           <span class="btn primary">Try it →</span>
@@ -217,7 +210,6 @@ const personal: Entry[] = [
                 ? <svg viewBox="0 0 120 100" width="120" height="100"><rect x="38" y="12" width="44" height="76" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="45" y="22" width="30" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M49 54 L56 40 L63 47 L71 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 72h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                 : <svg viewBox="0 0 120 100" width="120" height="100"><rect x="18" y="24" width="84" height="56" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="50" y="40" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M26 30h50" stroke="currentColor" stroke-width="3" stroke-dasharray="3 3"/><path d="M102 36h8v12h-8 M102 56h8v12h-8" fill="none" stroke="currentColor" stroke-width="2"/></svg>}
             </div>
-            <span class="badge muted">{p.where}</span>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
           </article>
@@ -251,14 +243,13 @@ const personal: Entry[] = [
   }
   .cases { display: grid; gap: 20px; }
   .case { border-top: 4px solid var(--accent); }
-  .case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
-  .num { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
-  .for { font-size: 0.8rem; font-weight: 500; color: var(--shade-3-ink); background: var(--shade-3); padding: 2px 10px; border-radius: 999px; }
+  /* KEV-547: no small all-caps labels anywhere; the case number leads the title in the accent. */
+  .num { color: var(--accent); }
   .case h3 { font-size: clamp(1.4rem, 2.4vw, 1.8rem); margin-bottom: 0.35em; }
   .card p.tldr { font-size: 1.1rem; color: var(--ink); max-width: 68ch; margin-bottom: 20px; }
   .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
   .part { padding: 16px 18px; border-radius: 10px; background: var(--bg); }
-  .part h4 { margin: 0 0 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+  .part h4 { margin: 0 0 6px; font-size: 1rem; font-weight: 600; color: var(--accent); }
   .part p { margin: 0; font-size: 0.96rem; }
   .part.used { background: var(--shade-3); }
   .part.used h4, .card .part.used p { color: var(--shade-3-ink); }
@@ -272,7 +263,7 @@ const personal: Entry[] = [
   .film-row h3 { margin-bottom: 0.4em; }
   .film-row p { margin-bottom: 0.8em; }
   .card p.lesson { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--shade-3); color: var(--shade-3-ink); font-weight: 500; }
-  .lesson span { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+  .lesson strong { color: var(--accent); }
 
   /* Tinker: a 2-column grid of equal cards. */
   .tinker { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -282,8 +273,6 @@ const personal: Entry[] = [
   a.tk:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.35); }
   .tk.live { border-top: 4px solid var(--accent); }
   .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 7; border-radius: 10px; background: var(--bg); color: var(--accent); margin-bottom: 16px; }
-  .badge { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
-  .badge.muted { color: var(--ink-3); }
 
   @media (max-width: 900px) {
     .toc { grid-template-columns: 1fr 1fr; }
