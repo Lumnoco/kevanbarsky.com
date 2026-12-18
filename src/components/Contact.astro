@@ -1,13 +1,13 @@
 ---
 // KEV-438: the site's one contact pattern, used in the header's Contact panel, the phone menu,
-// and the résumé (KEV-546: no longer the footer). Two matching outlined controls:
+// and the resume (KEV-546: no longer the footer). Two matching outlined controls:
 // - the email address: a click copies it (the icon turns into a check). It's still a mailto:
 //   link, so it works without JavaScript, and if copying fails it opens the mail app instead.
-// - each web link (LinkedIn, GitHub): its name with an arrow. The printed résumé shows the URL instead.
+// - each web link (LinkedIn, GitHub): its name with an arrow. The printed resume shows the URL instead.
 // Replaces CopyEmail (KEV-429), which put a separate Copy button beside every address.
 import { contactLinks } from '../data/site';
 interface Props { stacked?: boolean; github?: boolean }
-// github={false}: the header already has a GitHub link in the nav, so its Contact panel leaves it out.
+// github={false} leaves the GitHub link out (KEV-547: the header's Contact panel now includes it).
 const { stacked = false, github = true } = Astro.props;
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
 const webLinks = contactLinks.filter((l) => l.href.startsWith('http') && (github || !l.href.includes('github.com')));
@@ -58,7 +58,7 @@ const webLinks = contactLinks.filter((l) => l.href.startsWith('http') && (github
   .ctl[data-copied] .i-copy { display: none; }
   .print { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* Printing (the résumé PDF): plain text, "address · linkedin.com/in/… · github.com/…", as before. */
+  /* Printing (the resume PDF): plain text, "address · linkedin.com/in/… · github.com/…", as before. */
   @media print {
     .contact { display: inline; }
     .item { display: inline; }

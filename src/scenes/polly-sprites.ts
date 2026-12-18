@@ -209,7 +209,7 @@ export interface Frames {
   run: HTMLCanvasElement[]; jrun: HTMLCanvasElement[];
   idle: HTMLCanvasElement; yawn: HTMLCanvasElement; jump: HTMLCanvasElement; jjump: HTMLCanvasElement;
   hit: HTMLCanvasElement; brace: HTMLCanvasElement; zoe: HTMLCanvasElement; zoeBrace: HTMLCanvasElement;
-  /** Zoë (all 80×64, twice Polly's size): facing left with the résumé, and her run cycle. */
+  /** Zoë (all 80×64, twice Polly's size): facing left with the resume, and her run cycle. */
   zoeLeft: HTMLCanvasElement; zrun: HTMLCanvasElement[];
   toys: Record<ToyKind, HTMLCanvasElement>;
 }

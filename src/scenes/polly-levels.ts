@@ -419,7 +419,7 @@ export const LEVEL3: Level = {
     { kind: 'mug', x: 3260, y: 114 },
   ],
   exit: 'zoe', exitX: 104, farSpeed: 0.15,
-  escaped: 'Polly found Zoë on the sand, holding the résumé.',
+  escaped: 'Polly found Zoë on the sand, holding the resume.',
   sky(g, s, t, k) {
     // overcast turning to a golden sunset as she goes
     // three bands, each a step of the sky's ramp (dithered where two bands meet, the 16-bit way)
@@ -478,7 +478,7 @@ export const LEVEL3: Level = {
 export const LEVELS: Level[] = [LEVEL1, LEVEL2, LEVEL3];
 
 // ---------------- the finale ----------------
-/** The résumé sheet: a page with a coral heading and grey lines. */
+/** The resume sheet: a page with a coral heading and grey lines. */
 export function resumeSheet(g: Draw, x: number, y: number) {
   rect(g, x - 1, y - 1, 14, 10, '#57535e'); rect(g, x, y, 12, 8, '#fbfaf6'); rect(g, x + 2, y + 1, 5, 1, '#f26b5b');
   for (let i = 0; i < 3; i++) rect(g, x + 2, y + 3 + i * 2, i === 1 ? 6 : 8, 1, '#9aa3ab');

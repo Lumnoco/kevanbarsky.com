@@ -2,19 +2,13 @@
 // Text comes only from profile/resume-general.md and profile/master-resume.md in the
 // New_Job_Learning repo. Don't add claims that aren't in those files.
 import Base from '../layouts/Base.astro';
-import ChapterTag from '../components/ChapterTag.astro';
 import Contact from '../components/Contact.astro';
-import { chapters, type ChapterKey } from '../data/chapters';
-import { contactLinks } from '../data/site';
-const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
+import ContactCta from '../components/ContactCta.astro';
 
-// KEV-418: each job carries the home-page chapter it belongs to, linking to that part of /projects/.
-const tag = (k: ChapterKey) => chapters[k];
-
+// KEV-547: no links out to the project pages; this page's job is to get people to make contact.
 const jobs = [
   {
     title: 'Product Manager',
-    chapter: 'tech' as ChapterKey,
     org: 'Miris, Inc. (formerly Illuscio)',
     where: 'Remote',
     when: 'Jan 2023 – Oct 2026',
@@ -32,7 +26,6 @@ const jobs = [
   },
   {
     title: 'Research Photographer & Engineer',
-    chapter: 'tech' as ChapterKey,
     org: 'Illuscio, Inc. (now Miris)',
     where: 'Los Angeles',
     when: 'Oct 2019 – Jan 2023',
@@ -44,7 +37,6 @@ const jobs = [
   },
   {
     title: 'Senior Film Production Engineer',
-    chapter: 'film' as ChapterKey,
     org: 'Vector Launch, Inc.',
     where: 'Huntington Beach, CA',
     when: 'Aug 2018 – Aug 2019',
@@ -58,7 +50,7 @@ const jobs = [
 const earlier = [
   ['Aerial Camera Operator', 'Helinet Aviation Services', '2017', 'Live news from helicopters on Shotover and Cineflex systems; ran microwave downlinks and troubleshot camera, gimbal, and microwave systems in flight alongside ABC7 engineers.'],
   ['Project Manager', 'Hive Lighting', '2015 – 2016', 'Managed the development and launch of a 1000W plasma light for cinema and research; set up QA workflows.'],
-  ['Freelance Camera and Imaging Technician', 'Self-employed', '2013 – 2019', 'High-speed (Phantom-certified) and drone work, mostly commercials. Projects for clients include Netflix (The Kominsky Method), Imaginary Forces, BuzzFeed, T-Mobile, and Harper’s Bazaar.'],
+  ['Freelance Camera and Imaging Technician', 'Self-employed', '2013 – 2019', 'High-speed (Phantom-certified) and drone work, mostly commercials. Projects for clients include Netflix, Imaginary Forces, BuzzFeed, T-Mobile, and Harper’s Bazaar.'],
   ['Television Production and Engineering', 'KPBS, San Diego', '2008 – 2013', 'Ran camera and video control on the nightly newscasts, QC’d footage, and helped move the station from tape to a file-based workflow while the news kept airing.'],
 ];
 
@@ -102,11 +94,10 @@ const education = [
   'Phantom high-speed camera technician, Vision Research (2014)',
 ];
 ---
-<Base title="Résumé" description="Kevan Barsky’s résumé: product, prototyping, and solutions for emerging tech; named inventor on 17 granted US patents.">
+<Base title="Resume" description="Kevan Barsky’s resume: product, prototyping, and solutions for emerging tech; named inventor on 17 granted US patents.">
   <div class="page">
     <div class="wrap resume">
       <header class="head">
-        <span class="eyebrow">Résumé</span>
         <h1>Kevan Barsky</h1>
         <p class="lede">Product · Prototyping · Solutions, for emerging tech · Named inventor on 17 granted US patents</p>
         <p class="where">Seattle, WA<span class="sep"> · </span><Contact /></p>
@@ -115,37 +106,38 @@ const education = [
       </header>
 
       <section class="card intro-card">
-        <h2 class="minor">Summary</h2>
+        <h2 class="label">Summary</h2>
         <p class="summary">Product manager with nearly 4 years on a 3D streaming platform for developers at Miris, after starting as the first member of its imaging team (then Illuscio). Hands-on: writes the specs, then ships the demos, developer docs, internal tools, and AI workflows (Claude Code) directly.</p>
-        <h2 class="minor">Skills</h2>
+        <h2 class="label">Skills</h2>
         <div class="skills">
           {skills.map(([k, v]) => <p class="skill"><strong>{k}<span class="pc">:</span></strong> <span>{v}</span></p>)}
         </div>
       </section>
 
+      <!-- KEV-547: each role is its own card: title, then org in the accent, dates as a chip. -->
       <section>
-        <h2>Experience</h2>
+        <h2 class="sec">Experience</h2>
         {jobs.map((j) => (
-          <article class="job">
+          <article class="job card">
             <div class="job-head">
               <h3>{j.title} <span class="org">· {j.org}</span></h3>
               <p class="when">{j.where} · {j.when}</p>
             </div>
-            <ChapterTag c={tag(j.chapter)} />
-            {j.intro && <p>{j.intro}</p>}
+            {j.intro && <p class="job-intro">{j.intro}</p>}
             <ul>{j.bullets.map((b) => typeof b === 'string' ? <li>{b}</li> : <li class="web-only">{b.text}</li>)}</ul>
           </article>
         ))}
-        <article class="job">
+        <article class="job card">
           <div class="job-head"><h3>Earlier experience</h3></div>
-          <ChapterTag c={tag('film')} />
-          <ul>{earlier.map(([t, o, when, d]) => <li><strong>{t}</strong> · {o} · {when}. {d}</li>)}</ul>
+          <ul class="earlier">{earlier.map(([t, o, when, d]) => <li><strong>{t}</strong> · <span class="org">{o}</span> · <span class="yr">{when}</span>. {d}</li>)}</ul>
         </article>
       </section>
 
+      <!-- KEV-547: Patents and Education match Experience: the divider heading, then a card. -->
       <section id="patents">
-        <h2>Patents</h2>
-        <p class="note">17 granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky" target="_blank" rel="noopener">Full list on Justia ↗</a>.</p>
+        <h2 class="sec">Patents</h2>
+        <div class="card">
+        <p class="note"><strong class="big">17</strong> granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky" target="_blank" rel="noopener">Full list on Justia ↗</a>.</p>
         <ul class="patents">{patents.map(([inv, nums]) => <li>{inv}: <span class="nums">US {patentLinks(nums).map((p, i) => <>{i > 0 && ', '}<a href={p.href} target="_blank" rel="noopener">{p.text}</a></>)}</span></li>)}</ul>
         <!-- KEV-439: the PDF keeps one line and three picks; the full list stays on the web page. -->
         <div class="print-only">
@@ -153,21 +145,15 @@ const education = [
           <ul>{topPatents.map((t) => <li>{t}</li>)}</ul>
           <p>Full list: <a href="https://kevanbarsky.com/resume/#patents">kevanbarsky.com/resume/#patents</a></p>
         </div>
+        </div>
       </section>
 
       <section>
-        <h2>Education</h2>
-        <ul>{education.map((e) => <li>{e}</li>)}</ul>
+        <h2 class="sec">Education</h2>
+        <div class="card"><ul>{education.map((e) => <li>{e}</li>)}</ul></div>
       </section>
 
-      <!-- KEV-546: a contact call to action to finish the page. Screen only; the PDF has the contact line at the top. -->
-      <section class="reach card">
-        <h2>Let’s talk</h2>
-        <p>Have a role in mind, or something that needs prototyping? I’d like to hear about it.</p>
-        <div class="reach-ctas">
-          {email && <a class="btn primary" href={email.href}>Email me</a>}
-        </div>
-      </section>
+      <ContactCta />
     </div>
   </div>
 </Base>
@@ -183,37 +169,45 @@ const education = [
   .sep { display: none; }
   .open { color: var(--ink-2); margin: 0; }
   .pdf { margin: 14px 0 0; }
-  section { margin-bottom: 28px; }
-  section > h2 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0 0 8px; }
-  h2.minor { font-size: 1rem; letter-spacing: 0; margin: 0 0 6px; }
-  .intro-card { padding: clamp(18px, 2.4vw, 28px); }
-  .summary { font-size: 1.04rem; margin-bottom: 16px; }
-  .skills { display: grid; gap: 6px; }
-  .skill { display: grid; grid-template-columns: 160px 1fr; gap: 0 18px; margin: 0; }
+  section { margin-bottom: 20px; }
+  /* KEV-547: section titles are small caps in the accent, with a rule, so the page breaks up at a glance. */
+  h2.sec, h2.label {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin: 0 0 12px;
+  }
+  h2.sec::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  h2.label { margin-bottom: 8px; }
+  .intro-card { padding: clamp(20px, 2.6vw, 32px); border-top: 4px solid var(--accent); }
+  .summary { font-size: 1.08rem; margin-bottom: 22px; }
+  .skills { display: grid; gap: 10px; }
+  .skill { display: grid; grid-template-columns: 170px 1fr; gap: 0 18px; margin: 0; }
+  .skill strong { color: var(--ink); font-weight: 600; }
   .skill span { color: var(--ink-2); }
   .pc { display: none; }
   .print-only { display: none; }
-  .job { padding: 12px 0; border-top: 1px solid var(--line); }
-  .job-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; align-items: baseline; }
-  .job h3 { margin: 0 0 4px; }
-  .org { font-weight: 500; color: var(--ink-2); }
-  .when { color: var(--ink-3); font-size: 0.92rem; margin: 0 0 4px; }
-  .job > p { margin: 0 0 6px; }
+  .job { margin-bottom: 14px; padding: clamp(18px, 2.4vw, 28px); }
+  .job-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; margin-bottom: 6px; }
+  .job h3 { margin: 0; font-size: 1.22rem; }
+  .org { font-weight: 500; color: var(--accent); }
+  .when {
+    color: var(--ink-2); font-size: 0.85rem; font-weight: 500; margin: 0;
+    padding: 2px 10px; border-radius: 999px; background: var(--bg); white-space: nowrap;
+  }
+  .job-intro { margin: 0 0 8px; color: var(--ink); }
   ul { padding-left: 1.1em; margin: 0; }
-  li { margin: 0.25em 0; color: var(--ink-2); }
+  li { margin: 0.4em 0; color: var(--ink-2); }
+  li::marker { color: var(--accent); }
   li strong { color: var(--ink); }
-  .note { color: var(--ink-2); margin-bottom: 6px; }
-  .nums { font-variant-numeric: tabular-nums; color: var(--ink-3); }
+  .earlier .yr { color: var(--ink-3); font-variant-numeric: tabular-nums; }
   #patents { scroll-margin-top: 96px; }
+  .note { color: var(--ink-2); margin-bottom: 10px; }
+  .big { font-size: 1.6rem; color: var(--accent); line-height: 1; margin-right: 2px; }
+  .nums { font-variant-numeric: tabular-nums; color: var(--ink-3); }
   @media (max-width: 640px) {
     .skill { grid-template-columns: 1fr; }
   }
-  .reach { margin-top: 40px; }
-  .reach h2 { margin-bottom: 0.3em; }
-  .reach p { color: var(--ink-2); }
-  .reach-ctas { display: flex; flex-wrap: wrap; gap: 10px; }
   @media print {
-    .reach { display: none; }
     @page { size: Letter; margin: 0.6in 0.7in; }
     /* A standard font, no web-font features or tracking: ATS text extraction stays whole. */
     :global(html), :global(body), :global(h1), :global(h2), :global(h3) {
@@ -226,15 +220,27 @@ const education = [
     .print-only { display: block; }
     .web-only { display: none; }
     .print-only p { margin: 0 0 2pt; }
-    .head .eyebrow, .pdf { display: none; }
+    .pdf { display: none; }
     .head h1 { font-size: 20pt; margin: 0 0 2pt; }
     .head .lede { font-size: 10.5pt; color: var(--ink); margin: 0 0 2pt; }
     .where { display: block; margin: 0; }
     .sep { display: inline; }
-    .intro-card { padding: 0; background: none; }
+    .intro-card, .job, .resume .card { padding: 0; background: none; border: 0; border-radius: 0; }
+    h2.sec, h2.label { display: block; text-transform: none; letter-spacing: normal !important; font-weight: 600; color: var(--ink); }
+    h2.sec::after { display: none; }
+    .org, .big { color: inherit; }
+    .big { font-size: inherit; font-weight: inherit; margin: 0; }
+    .when { padding: 0; background: none; color: var(--ink-3); font-weight: 400; }
+    li::marker { color: inherit; }
+    .job { margin-bottom: 0; }
+    /* KEV-547: the screen card spacing must not reach the PDF (it pushed it to 3 pages). */
+    .resume .job-head { margin: 0; }
+    .resume .skills { display: block; }
+    .resume .skill { display: block; margin: 0 0 3pt; }
+    .resume li { margin: 2.5pt 0; }
     section { margin-bottom: 14pt; }
-    section > h2, h2.minor { font-size: 11.5pt; margin: 0 0 5pt; padding-bottom: 2pt; border-bottom: 1px solid var(--line); }
-    h2.minor { margin-top: 10pt; }
+    h2.sec, h2.label { font-size: 11.5pt; margin: 0 0 5pt; padding-bottom: 2pt; border-bottom: 1px solid var(--line); }
+    h2.label { margin-top: 10pt; }
     .summary { font-size: 10pt; margin: 0 0 8pt; }
     .skills { display: block; }
     .skill { display: block; margin: 0 0 3pt; }

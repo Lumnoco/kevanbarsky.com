@@ -6,7 +6,6 @@ const posts = await getPosts();
 <Base title="Blog" description="Writing by Kevan Barsky." noindex={posts.length === 0}>
   <div class="page">
     <div class="wrap narrow">
-      <span class="eyebrow">Blog</span>
       <h1>Writing</h1>
       {posts.length === 0 ? (
         <p class="lede">No posts yet.</p>

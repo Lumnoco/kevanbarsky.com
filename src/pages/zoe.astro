@@ -14,7 +14,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
       <button type="button" class="btn" id="throw">Throw one</button>
     </div>
     <aside class="bubble" id="card" hidden aria-live="polite">
-      <p id="say">I brought you something! It’s my dad’s résumé.</p>
+      <p id="say">I brought you something! It’s my dad’s resume.</p>
       <a class="btn primary" href="/resume/">Hire my dad</a>
     </aside>
   </section>
@@ -68,10 +68,10 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   const yard = document.querySelector('.yard')!;
   const say = document.getElementById('say')!;
   const bubble = { x: 0, y: 0, seen: 0, placed: false };
-  // What Zoë says each time you throw the résumé away and she brings it back.
+  // What Zoë says each time you throw the resume away and she brings it back.
   const SPICE = [
-    'You dropped this. My dad’s résumé.',
-    'Ahem. The résumé.',
+    'You dropped this. My dad’s resume.',
+    'Ahem. The resume.',
     'Okay. Last time. Read it.',
     'Fine. I’ll take you there.',
   ];

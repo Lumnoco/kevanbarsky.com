@@ -5,7 +5,7 @@ import { getNav } from '../data/posts';
 const nav = await getNav();
 const path = Astro.url.pathname;
 const hasContact = contactLinks.length > 0;
-const links = nav.filter((item) => !item.primary);
+const links = nav.filter((item) => !item.primary && !item.footerOnly);
 const resume = nav.find((item) => item.primary);
 const isActive = (href: string) => path.startsWith(href);
 ---
@@ -26,7 +26,7 @@ const isActive = (href: string) => path.startsWith(href);
           <li class="wide">
             <details class="contact-menu">
               <summary>Contact <svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-              <div class="pop"><Contact stacked github={false} /></div>
+              <div class="pop"><Contact stacked /></div>
             </details>
           </li>
         )}
@@ -43,7 +43,7 @@ const isActive = (href: string) => path.startsWith(href);
             <ul class="panel">
               {resume && <li><a href={resume.href} class="panel-primary" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a></li>}
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} rel={item.external ? 'noopener' : undefined}>{item.label}{item.external && <span class="ext" aria-hidden="true"> ↗</span>}</a></li>)}
-              {hasContact && <li class="panel-contact"><Contact stacked github={false} /></li>}
+              {hasContact && <li class="panel-contact"><Contact stacked /></li>}
             </ul>
           </details>
         </li>
@@ -142,7 +142,7 @@ const isActive = (href: string) => path.startsWith(href);
   .panel-contact { padding: 6px 0 2px; font-size: 0.93rem; }
 
   /* KEV-438 desktop Contact: a small panel with the email (click to copy) and LinkedIn, the same
-     controls as the phone menu, footer and résumé. */
+     controls as the phone menu, footer and resume. */
   .contact-menu { position: relative; }
   .contact-menu summary { padding: 7px 10px 7px 14px; gap: 4px; }
   .contact-menu[open] summary { background: color-mix(in srgb, var(--ink) 8%, transparent); }

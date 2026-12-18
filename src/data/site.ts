@@ -10,7 +10,7 @@ export const site = {
 // Contact links shown in the footer and on the resume. Never add a phone number or street address.
 // contact@ is the site's address (forwarded by Squarespace); kevan@ is kept for the resume document,
 // so either can be retired on its own if it attracts spam.
-// `name` is the short word shown on screen for web links; the printed résumé shows `label`.
+// `name` is the short word shown on screen for web links; the printed resume shows `label`.
 export const contactLinks: { label: string; href: string; name?: string }[] = [
   { label: 'contact@kevanbarsky.com', href: 'mailto:contact@kevanbarsky.com' },
   // Label is the address itself so it still reads on the printed resume and PDF.
@@ -19,12 +19,12 @@ export const contactLinks: { label: string; href: string; name?: string }[] = [
   { label: 'github.com/Lumnoco', href: 'https://github.com/Lumnoco', name: 'GitHub' },
 ];
 
-export const nav: { label: string; href: string; primary?: boolean; external?: boolean }[] = [
+export const nav: { label: string; href: string; primary?: boolean; external?: boolean; footerOnly?: boolean }[] = [
   { label: 'Projects', href: '/projects/' },
   { label: 'Blog', href: '/blog/' },
-  // KEV-546: GitHub in the top nav (the same org as in contactLinks).
-  { label: 'GitHub', href: 'https://github.com/Lumnoco', external: true },
-  { label: 'Résumé', href: '/resume/', primary: true },
+  // KEV-547: GitHub sits in the header's Contact menu now, so the nav link is footer-only.
+  { label: 'GitHub', href: 'https://github.com/Lumnoco', external: true, footerOnly: true },
+  { label: 'Resume', href: '/resume/', primary: true },
 ];
 
 // The miris.com/vs comparison is served from this Vercel app (miris.com/vs embeds it). Link here
