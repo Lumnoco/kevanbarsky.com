@@ -133,8 +133,10 @@ const education = [
         </article>
       </section>
 
-      <section id="patents" class="card">
+      <!-- KEV-547: Patents and Education match Experience: the divider heading, then a card. -->
+      <section id="patents">
         <h2 class="sec">Patents</h2>
+        <div class="card">
         <p class="note"><strong class="big">17</strong> granted US patents in 10 families, all assigned to Illuscio. <a href="https://patents.justia.com/inventor/kevan-spencer-barsky" target="_blank" rel="noopener">Full list on Justia ↗</a>.</p>
         <ul class="patents">{patents.map(([inv, nums]) => <li>{inv}: <span class="nums">US {patentLinks(nums).map((p, i) => <>{i > 0 && ', '}<a href={p.href} target="_blank" rel="noopener">{p.text}</a></>)}</span></li>)}</ul>
         <!-- KEV-439: the PDF keeps one line and three picks; the full list stays on the web page. -->
@@ -143,11 +145,12 @@ const education = [
           <ul>{topPatents.map((t) => <li>{t}</li>)}</ul>
           <p>Full list: <a href="https://kevanbarsky.com/resume/#patents">kevanbarsky.com/resume/#patents</a></p>
         </div>
+        </div>
       </section>
 
-      <section class="card">
+      <section>
         <h2 class="sec">Education</h2>
-        <ul>{education.map((e) => <li>{e}</li>)}</ul>
+        <div class="card"><ul>{education.map((e) => <li>{e}</li>)}</ul></div>
       </section>
 
       <ContactCta />
@@ -200,9 +203,6 @@ const education = [
   #patents { scroll-margin-top: 96px; }
   .note { color: var(--ink-2); margin-bottom: 10px; }
   .big { font-size: 1.6rem; color: var(--accent); line-height: 1; margin-right: 2px; }
-  .patents li { padding: 6px 0; margin: 0; border-bottom: 1px solid var(--line); list-style: none; }
-  .patents { padding: 0; }
-  .patents li:last-child { border-bottom: 0; }
   .nums { font-variant-numeric: tabular-nums; color: var(--ink-3); }
   @media (max-width: 640px) {
     .skill { grid-template-columns: 1fr; }
@@ -225,7 +225,7 @@ const education = [
     .head .lede { font-size: 10.5pt; color: var(--ink); margin: 0 0 2pt; }
     .where { display: block; margin: 0; }
     .sep { display: inline; }
-    .intro-card, .job, #patents, section.card { padding: 0; background: none; border: 0; border-radius: 0; }
+    .intro-card, .job, .resume .card { padding: 0; background: none; border: 0; border-radius: 0; }
     h2.sec, h2.label { display: block; text-transform: none; letter-spacing: normal !important; font-weight: 600; color: var(--ink); }
     h2.sec::after { display: none; }
     .org, .big { color: inherit; }
