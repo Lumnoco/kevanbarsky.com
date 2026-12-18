@@ -1,0 +1,6 @@
+extends: existence
+message: "Em dash: a common AI-writing tell. Try a period, comma, colon or parentheses."
+level: warning
+nonword: true
+tokens:
+  - '—'

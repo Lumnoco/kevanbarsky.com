@@ -1,0 +1,29 @@
+extends: existence
+message: "'%s' reads as AI or marketing boilerplate. Say the concrete thing."
+level: warning
+ignorecase: true
+tokens:
+  - delve
+  - seamless(?:ly)?
+  - leverag(?:e|es|ed|ing)
+  - robust
+  - elevat(?:e|es|ed|ing)
+  - unlock(?:s|ed|ing)?
+  - empower(?:s|ed|ing)?
+  - game[- ]chang(?:er|ing)
+  - cutting[- ]edge
+  - innovative
+  - harness(?:es|ed|ing)?
+  - tapestry
+  - landscape
+  - journey
+  - streamlin(?:e|es|ed|ing)
+  - holistic
+  - synerg(?:y|ies)
+  - dive into
+  - deep dive
+  - at the intersection of
+  - in today's
+  - passionate about
+  - world[- ]class
+  - transformative

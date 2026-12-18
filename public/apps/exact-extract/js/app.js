@@ -170,7 +170,7 @@
     if (run.phase === 'idle') {
       var last = lastShotFor(p.id);
       card.appendChild(h('p', { class: 'lastline' }, [last ? 'Last shot: ' + f1(last.seconds) + ' s · ' + f1(last.weight) + ' g' : 'No shots on this profile yet']));
-      if (!adjOpen && !last) card.appendChild(h('p', { class: 'hint', text: 'Tap Grind, Dose or Yield to change it, or hold Start to pull a first shot.' }));
+      if (!adjOpen && !last) card.appendChild(h('p', { class: 'hint', text: 'Tap Grind, Dose, or Yield to change it, or hold Start to pull a first shot.' }));
     }
   }
   // The three recipe knobs and their rulers, ranged as the app's (RecipeCard). KEV-543.
@@ -578,7 +578,7 @@
     });
     tl.sp.parentNode.style.color = 'var(--s-press)';
     var csvg = svgEl(), cbox = h('div', { class: 'chartbox' }, [csvg]), leg = h('p', { class: 'legend' });
-    csvg.setAttribute('aria-label', 'Free run chart: pressure, pump flow and flow into the cup over time.');
+    csvg.setAttribute('aria-label', 'Free run chart: pressure, pump flow, and flow into the cup over time.');
     legendInto(leg, false);
     var chartCard = h('div', { class: 'card fchart' }, [cbox, leg]);
     var startB = h('button', { type: 'button', class: 'start', 'aria-label': 'Start free run. Press and hold for about half a second.' }, [

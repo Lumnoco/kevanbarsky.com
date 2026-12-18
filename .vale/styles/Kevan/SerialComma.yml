@@ -1,0 +1,6 @@
+extends: existence
+message: "Possible missing Oxford comma: '%s'. Kevan uses a comma before the final 'and'/'or' in lists of three or more."
+level: suggestion
+scope: sentence
+raw:
+  - '\b[\w’''-]+, (?:[\w’''-]+ ){0,3}[\w’''-]+ (?:and|or) [\w’''-]+'

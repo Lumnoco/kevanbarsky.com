@@ -13,3 +13,11 @@ blender/master/
 # Local tooling
 __pycache__/
 .claude/
+
+# Vale packages (fetched by `vale sync`)
+.vale/styles/*
+!.vale/styles/Kevan/
+!.vale/styles/config/
+
+# Personal voice samples: local only, repo is public (KEV-548)
+docs/voice/

@@ -9,7 +9,19 @@ export const GET: APIRoute = ({ site: origin }) => {
 
 > ${site.description}
 
-Kevan is based in Seattle and open to technical product, prototyping, and solutions roles in emerging tech: remote, hybrid, or in Seattle. He spent nearly 4 years as a product manager on Miris's 3D streaming platform for developers, after joining as the first member of its imaging team. Before that he worked in film and TV production.
+Kevan lives in Seattle. He's looking for work that starts with people's actual problems: product engineer, UX researcher, design or creative technologist, product manager, or prototyping roles. He'd especially like to work on connected hardware, in fields like healthcare, civic tech, transit, food, film, or non-profits. Mostly remote, with a day or two a week in a Seattle lab or office. He spent nearly four years as a product manager on Miris's 3D streaming platform, after joining as the first member of its imaging team. Before that he worked in film and TV.
+
+## At a glance
+
+- Location: Seattle, WA, USA
+- Looking for: product engineer, UX / user researcher, design or creative technologist, product manager, solutions or prototyping engineer
+- Work style: mostly remote, with one or two days a week in a Seattle lab or office
+- Interested in: connected hardware; healthcare, civic tech, transit, food, film, non-profits
+- Most recent role: Product Manager, Miris (Jan 2023 – Oct 2026); before that first member of the Imaging Team (Oct 2019 – Jan 2023, when the company was Illuscio)
+- Earlier: film, TV, and aerial camera work (2008 – 2019)
+- Education: degree in film production, focused on cinematography
+- Patents: named inventor on 17 granted US patents (10 families, sole inventor on 4) in 3D capture, imaging, and 3D interfaces
+- Tools: Claude Code, git, Linear, Playwright; taught himself AI tooling while building internal tools at Miris
 
 ## Main pages
 
@@ -28,6 +40,7 @@ ${contactLinks.map((l) => `- [${l.label}](${l.href})`).join('\n')}
 ## Optional
 
 - [Bag designer](${u('/projects/bag-designer/')}): a parametric pattern drafter for bags and cycling tops that runs in the browser
+- [Exact Extract](${u('/projects/exact-extract/')}): Kevan's iPad app for his pressure-profiling espresso machine, running in the browser against a simulated machine
 - [Play fetch with Zoë](${u('/zoe/')}): a small 3D game with Kevan's Australian Shepherd
 - [Polly's Escape](${u('/polly/')}): a pixel side scroller with Kevan's terrier
 `;
