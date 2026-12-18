@@ -1,8 +1,8 @@
 ---
 // Past-work entries draw only from profile/stories.md and profile/master-resume.md
 // (New_Job_Learning); personal projects only from their own READMEs. No employer images or
-// assets until Kevan confirms the rights. The personal repos are private, so don't link to them
-// until they go public.
+// assets until Kevan confirms the rights. Tinker cards link only to public repos in the Lumnoco
+// org; never link a private one.
 // KEV-546: one page per group (/projects/build/, /projects/film/, /projects/tinker/), reached
 // from the three cards on /projects/. Group names come from src/data/chapters.ts.
 import Base from '../../layouts/Base.astro';
@@ -15,6 +15,7 @@ export function getStaticPaths() {
 }
 const { key } = Astro.props as { key: ChapterKey };
 const c = chapters[key];
+const gh = 'https://github.com/Lumnoco';
 const descriptions: Record<ChapterKey, string> = {
   tech: 'Product work at Miris: demos, tooling, docs, and process for a 3D streaming startup.',
   film: 'Film, TV, and aerial work: rocket engine tests, news helicopters, cinema lighting, and freelance camera crew.',
@@ -119,12 +120,14 @@ const personal: Entry[] = [
     title: 'Garmin Ride',
     where: 'Garmin Edge 540 · Connect IQ app',
     body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
+    link: { label: 'Code on GitHub ↗', href: `${gh}/Clean-View` },
   },
   {
     id: 'home-pi',
     title: 'AirPlay for an old Sonos',
     where: 'Raspberry Pi · AirPlay to Sonos',
     body: 'A bridge I wrote that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
+    link: { label: 'Code on GitHub ↗', href: `${gh}/raspberry-pi-sonos-bridge` },
   },
 ];
 ---
@@ -179,24 +182,24 @@ const personal: Entry[] = [
       <div class="intro">
         <p>I just like understanding the tools around me, and I’ve never been afraid (OK, slightly, sometimes) to open up some paneling and look inside. I build for my own gear when the hardware is great but the app could use a couple of polish passes. I start with what I’d change about the stock experience, map what the hardware can really do, then decide what’s worth building. I also think that if you buy something, it’s yours to tinker with.</p>
       </div>
-      <!-- KEV-547: one 2-column grid; the two live projects lead and carry a button. -->
+      <!-- KEV-547: one 2-column grid; the two live projects lead; every card links its public repo. -->
       <div class="tinker">
-        <a class="tk card live" href="/projects/bag-designer/">
+        <article class="tk card live">
           <div class="thumb" aria-hidden="true">
             <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
           </div>
           <h3>Bag Designer</h3>
           <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs.</p>
-          <span class="btn primary">Open it →</span>
-        </a>
-        <a class="tk card live" href="/projects/exact-extract/">
+          <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it →</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+        </article>
+        <article class="tk card live">
           <div class="thumb" aria-hidden="true">
             <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
           </div>
           <h3>Exact Extract</h3>
           <p>A custom iPad and iPhone app for my pressure-profiling espresso machine: machine control only, with no account and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
-          <span class="btn primary">Try it →</span>
-        </a>
+          <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it →</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+        </article>
         {personal.map((p) => (
           <article class="tk card" id={p.id}>
             <div class="thumb" aria-hidden="true">
@@ -206,9 +209,11 @@ const personal: Entry[] = [
             </div>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
+            {p.link && <div class="actions"><a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a></div>}
           </article>
         ))}
       </div>
+      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub ↗</a></p>
       <ContactCta text="Working on connected hardware, or a device whose app doesn’t do it justice? I’d love to hear about it." />
       </>}
     </div>
@@ -262,8 +267,8 @@ const personal: Entry[] = [
   .tinker { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .tk { display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
   .tk p { flex: 1; }
-  a.tk { transition: transform 0.25s ease, box-shadow 0.25s ease; }
-  a.tk:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.35); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .more { margin: 20px 0 0; color: var(--ink-2); }
   .tk.live { border-top: 4px solid var(--accent); }
   .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 7; border-radius: 10px; background: var(--bg); color: var(--accent); margin-bottom: 16px; }
 
