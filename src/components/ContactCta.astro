@@ -5,7 +5,7 @@ import { contactLinks } from '../data/site';
 interface Props { heading?: string; text?: string }
 const {
   heading = 'Let’s talk',
-  text = 'Have a role in mind, or something that needs prototyping? I’d like to hear about it.',
+  text = 'Have a role in mind, or something that needs prototyping? I’d love to hear about it.',
 } = Astro.props;
 const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
 ---
