@@ -18,7 +18,7 @@ const c = chapters[key];
 const descriptions: Record<ChapterKey, string> = {
   tech: 'Product work at Miris: demos, tooling, docs, and process for a 3D streaming startup.',
   film: 'Film, TV, and aerial work: rocket engine tests, news helicopters, cinema lighting, and freelance camera crew.',
-  personal: 'Personal projects: tools I build for things I actually use, including Bag Designer and Exact Extract.',
+  personal: 'Personal projects: tools I build for my own gear, including Bag Designer and Exact Extract.',
 };
 
 // KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
@@ -29,53 +29,53 @@ type Entry = { id?: string; title: string; where: string; body: string; tldr?: s
 const miris: Entry[] = [
   {
     title: 'miris.com/vs: showing the difference',
-    tldr: 'A side-by-side demo so BD could show the difference instead of describing it. Used on most early calls.',
-    where: 'Miris · case study · demo for sales and BD',
+    tldr: 'A side-by-side demo so business development could show the difference instead of describing it. Used on most early calls.',
+    where: 'Miris · case study · demo for sales and business development',
     body: '',
     story: [
-      ['The problem', 'When prospects asked how Miris differed from glTF or pixel streaming, BD’s answer was “it’s different.” There was nothing to show them.'],
+      ['The problem', 'When prospects asked how Miris differed from glTF or pixel streaming, business development’s answer was “it’s different.” There was nothing to show them.'],
       ['What I did', 'I heard sales describe this at lunch with the CPO and took it on. I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, so the difference shows on screen instead of on a slide. Once the rough version worked, I polished it with our UI/UX designer to match the brand. I also built a second comparison, Miris’s CDN model against pixel streaming, to show how GPU availability and cost limit scaling; it was about to deploy when I left.'],
-      ['How it was used', 'BD used it on most early calls, often to open the conversation, and it’s still the comparison on miris.com.'],
+      ['How it was used', 'Business development used it on most early calls, often to open the conversation, and it’s still the comparison on miris.com.'],
       ['What I learned', 'The demo used a very detailed turbofan cutaway, and prospects who sold furniture couldn’t make the leap to what it meant for their own customers. A demo has to look like the buyer’s world, so my next step was going to be market-specific versions: a furniture seller sees furniture.'],
     ],
     link: { label: 'See the comparison ↗', href: mirisVsDemo },
   },
   {
     title: 'The content pipeline from engineering to marketing',
-    tldr: 'A repeatable way to get CTO-approved content out of engineering, on an SLA marketing could plan around.',
+    tldr: 'A repeatable way to get CTO-approved content out of engineering, on a schedule marketing could plan around.',
     where: 'Miris · case study · process for marketing and engineering',
     body: '',
     story: [
       ['The problem', 'The CTO wanted factually accurate content about the product, but engineering didn’t have time to write their own blogs. Marketing needed a way to get accurate stories, blogs, and emails out of the engineers without taking up much of their time.'],
-      ['What I did', 'I designed an agentic writing tool, kept in GitHub so anyone could use it, that drew on what the product actually did, phrasing marketing and the CTO had approved, and who to ask about unknown topics. With my manager, I sorted upcoming releases onto a Linear board. For each story chosen for production, a Claude tool set up a Slack channel, a Drive folder, and an entry on marketing’s editorial calendar. I interviewed the engineer, drafted with the writing tool, made the visuals, and took it through review and CTO approval to marketing.'],
-      ['How it was used', 'It produced CTO-approved content that marketing could publish as blog posts, PR, and email, on an SLA marketing could plan around.'],
+      ['What I did', 'I designed an AI writing tool and kept it in GitHub so anyone could use it. It knew what the product actually did, which phrasing marketing and the CTO had approved, and who to ask about unknown topics. With my manager, I sorted upcoming releases onto a Linear board. For each story chosen for production, a Claude tool set up a Slack channel, a Drive folder, and an entry on marketing’s editorial calendar. I interviewed the engineer, drafted with the writing tool, made the visuals, and took it through review and CTO approval to marketing.'],
+      ['How it was used', 'It produced CTO-approved content that marketing could publish as blog posts, PR, and email, on a schedule they could plan around.'],
       ['What I learned', 'Automation only goes so far. The setup for each story automated well: the Slack channel, the Drive folder, and the editorial calendar entry appeared without anyone thinking about them. The nudges didn’t. Automated due-date reminders turned into noise people ignored. What kept stories moving was friendly, manual follow-up with each engineer and reviewer on what they had agreed to. Now I automate the busywork and keep the asks personal.'],
     ],
   },
   {
     title: 'Marketing imagery from 3D streams',
-    tldr: 'A capture tool that gave marketing imagery it had no way to get before, first used behind the CTO’s SIGGRAPH talk.',
+    tldr: 'An image creator for marketing: high-detail stills and video from 3D streams they had no way to get before. First used behind the CTO’s SIGGRAPH talk.',
     where: 'Miris · case study · internal tool for marketing',
     body: '',
     story: [
       ['The problem', 'Miris streams 3D assets at varying levels of detail, and marketing had no way to force the highest-detail version for still marketing imagery. They also couldn’t capture with a transparent background or make key-framed video.'],
       ['What I did', 'I needed a lot of footage on a tight deadline to play behind the CTO’s talk at SIGGRAPH 2026, so I built a capture tool with Claude Code on the Miris web SDK. It forces the highest level of detail, generates an alpha mask, and renders video from a recorded camera track. When our graphic designer asked how to capture imagery, I spent an afternoon polishing it and writing simple docs. He pushed it hard, so I fixed a framing bug at certain resolutions and automated the alpha channel.'],
-      ['How it was used', 'Sections of the video played behind the CTO’s SIGGRAPH talk, and the designer used the tool for imagery in blogs, emails, web pages, and slide decks. Before it, marketing had no way to get this imagery at all.'],
-      ['What I learned', 'Interview the stakeholder before building. My first videos were 360° orbits, and only afterward did I learn they’d read as pre-rendered to a SIGGRAPH audience. Asking the CTO up front would have saved a morning of work.'],
+      ['How it was used', 'Clips from it played behind the CTO’s SIGGRAPH talk, and our designer used the tool for imagery in blogs, emails, web pages, and slide decks. Before it, marketing had no way to get this imagery at all.'],
+      ['What I learned', 'I should have asked the CTO first. My first videos were 360° orbits, and only afterward did I learn they’d read as pre-rendered to a SIGGRAPH audience. Asking the CTO up front would have saved a morning of work.'],
     ],
     // Public talk video on Miris's YouTube (checked 2026-12-16, master resume).
     link: { label: 'Watch the SIGGRAPH talk ↗', href: 'https://www.youtube.com/watch?v=eCGK6VG3gZY' },
   },
   {
     title: 'Automated testing when there was no QA',
-    tldr: 'About 40 core web-portal flows automated in Playwright and handed to DevOps; it caught changes nobody announced.',
+    tldr: 'I automated about 40 core web-portal flows in Playwright and handed them to DevOps. The tests caught changes nobody announced.',
     where: 'Miris · case study · web portal',
     body: '',
     story: [
       ['The problem', 'Miris had no QA. Nothing checked that basic customer features in the web portal still worked as engineers shipped changes. My boss, a senior PM, had created a manual, step-by-step process to review most of the user flows, but it meant a time-consuming manual check for each release.'],
       ['What I did', 'I fleshed out the manual test steps for the core customer flows. Then I used Claude Code to automate them in Playwright, talked with the DevOps manager, and handed the suite to a DevOps engineer to run in CI/CD.'],
-      ['How it was used', 'It was just starting to run in CI/CD when I left. It caught engineering changes nobody had announced, because they broke the tests, and that also flagged docs that needed updating. The team had started talking about requiring new tests for customer-facing changes.'],
-      ['What I learned', 'Build on the process people already use. My boss’s manual steps already defined which flows mattered, so the automation started from work the team had agreed on instead of from scratch. I’d also bring DevOps in from the start. Getting their requirements up front would have made the suite easier for engineering to pick up.'],
+      ['How it was used', 'The suite was just starting to run in CI/CD when I left. It caught engineering changes nobody had announced, because they broke the tests, and that also flagged docs that needed updating. The team had started talking about requiring new tests for customer-facing changes.'],
+      ['What I learned', 'My boss’s step-by-step process was the right place to start. It already defined which flows mattered, so the automation started from work the team had agreed on instead of from scratch. I’d also bring DevOps in from the start. Getting their requirements up front would have made the suite easier for engineering to pick up.'],
     ],
   },
 ];
@@ -109,7 +109,7 @@ const film: Entry[] = [
     title: 'Nightly news at a public TV station',
     where: 'KPBS · San Diego',
     year: '2008–2013',
-    body: 'All through college I worked in KPBS’s television production and engineering departments. I ran camera and video control on the nightly newscasts, QC’d footage, and helped move the station from tape to a file-based workflow while the news kept airing. Engineers came to me for troubleshooting, and I demoed new products at the NAB trade show.',
+    body: 'All through college I worked in KPBS’s television production and engineering departments. I ran camera and video control on the nightly newscasts, checked footage quality, and helped move the station from tape to a file-based workflow while the news kept airing. Engineers came to me for troubleshooting, and I demoed new products at the NAB trade show.',
   },
 ];
 
@@ -135,7 +135,7 @@ const personal: Entry[] = [
       <h1>{c.word}</h1>
       {key === 'tech' && <>
       <div class="intro">
-        <p>I joined Miris as the first member of its imaging team and became its first product manager. For nearly 4 years I filled gaps nobody owned: I built a first version, usually with AI, put it in front of the people who needed it, then handed it off or ran it myself. Along the way I was granted 17 <a href="/resume/#patents">patents</a>.</p>
+        <p>I joined Miris as the first member of its imaging team and became its first product manager. For nearly four years I took on problems nobody owned. I’d build a first version, usually with AI, put it in front of the people who needed it, then hand it off or keep it running myself. I taught myself AI tooling, git, and Linear along the way, and I’m a named inventor on 17 granted <a href="/resume/#patents">patents</a>.</p>
       </div>
       <!-- KEV-547: a numbered index for scanners; each case study opens with its one-line result. -->
       <nav class="toc" aria-label="Case studies">
@@ -177,7 +177,7 @@ const personal: Entry[] = [
 
       {key === 'personal' && <>
       <div class="intro">
-        <p>I use technology to make my life better and to teach myself new skills. I build for things I actually use: I start with what bugs me about the stock experience, map what the hardware can really do, then decide what’s worth building.</p>
+        <p>I just like understanding the tools around me, and I’ve never been afraid (OK, slightly, sometimes) to open up some paneling and look inside. I build for my own gear when the hardware is great but the app could use a couple of polish passes. I start with what I’d change about the stock experience, map what the hardware can really do, then decide what’s worth building. I also think that if you buy something, it’s yours to tinker with.</p>
       </div>
       <!-- KEV-547: one 2-column grid; the two live projects lead and carry a button. -->
       <div class="tinker">
@@ -209,7 +209,7 @@ const personal: Entry[] = [
           </article>
         ))}
       </div>
-      <ContactCta text="Working on connected hardware, a custom app for a device, or a tool people actually use? I’d love to hear about it." />
+      <ContactCta text="Working on connected hardware, or a device whose app doesn’t do it justice? I’d love to hear about it." />
       </>}
     </div>
   </div>
