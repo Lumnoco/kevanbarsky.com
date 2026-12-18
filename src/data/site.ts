@@ -1,6 +1,6 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Product, research and prototyping',
+  title: 'Kevan Barsky · Product, research, and prototyping',
   description:
     'Kevan Barsky works with people to find the actual problem, then prototypes the fix. Product and 3D imaging background, film before that. Named inventor on 17 granted US patents.',
   // GoatCounter site code (KEV-530): counts go to https://<code>.goatcounter.com. See Analytics.astro.
