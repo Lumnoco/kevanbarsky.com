@@ -1,8 +1,8 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Turning emerging tech into usable products',
+  title: 'Kevan Barsky · Product, research and prototyping',
   description:
-    'Product, prototyping, and solutions for emerging tech: turning new technology into usable products through prototypes, demos, and documentation. Named inventor on 17 granted US patents.',
+    'Kevan Barsky works with people to find the actual problem, then prototypes the fix. Product and 3D imaging background, film before that. Named inventor on 17 granted US patents.',
   // GoatCounter site code (KEV-530): counts go to https://<code>.goatcounter.com. See Analytics.astro.
   goatcounter: 'kevanbarsky',
 };
