@@ -14,14 +14,14 @@ const jobs = [
     when: 'Jan 2023 – Oct 2026',
     intro: '3D streaming infrastructure for developers. One of three PMs working with ~40 engineers and designers. Wrote PRDs and specs for the web portal and CLI, and owned the developer docs and the pipeline that turned engineering work into marketing content.',
     bullets: [
-      'Marketing needed accurate posts about engineering work but couldn’t take engineers’ time, and the CTO approved every line. Designed the workflow, sorted the release board with the CTO, built an AI writing tool (Claude, Claude Code), and set a turnaround marketing could plan around. Shipped 8 CTO-approved blog posts, each with a companion email.',
-      'The public beta needed developer docs, and there were none and no engineering time to write them. Set up a separate docs site pre-beta users could test, drafted it from the monorepo with Claude, built the interactive code playground, and checked it by having people and AI build apps from the docs alone. Launched with the beta.',
-      'Sales was struggling to explain how Miris differed from glTF, so I conceived, designed, and built the Miris vs glTF demo (miris.com/vs): a Miris stream beside Draco-compressed and uncompressed glTF. Business development used it on most early calls. One of ~10 AI-assisted demos I built for sales and marketing.',
-      'There was no QA, so I automated ~40 end-to-end web portal flows in Playwright with Claude Code and handed the suite to DevOps to run in CI/CD. It caught product changes nobody had announced, and the docs they affected.',
-      'Marketing couldn’t get full-quality images out of our 3D streams, so I built an image creator on the Miris web SDK with Claude Code (highest level of detail, alpha-channel stills, video from a captured camera track). First used for the CTO’s SIGGRAPH 2026 talk, then by our graphic designer for blogs, emails, web pages, and decks.',
+      'Owned the pipeline that turned engineering work into accurate marketing content without taking engineers’ time, with the CTO approving every line: designed the workflow, sorted the release board with the CTO, built an AI writing tool (Claude, Claude Code), and set a turnaround marketing could plan around. Shipped 8 CTO-approved blog posts, each with a companion email.',
+      'Owned developer docs for the public beta, starting from no docs and no engineering time: set up a separate docs site pre-beta users could test, drafted it from the monorepo with Claude, built the interactive code playground, and checked it by having people and AI build apps from the docs alone. Launched with the beta.',
+      'Conceived, designed, and built the Miris vs glTF demo (miris.com/vs) after sales struggled to explain the difference: a Miris stream beside Draco-compressed and uncompressed glTF. Business development used it on most early calls. One of ~10 AI-assisted demos built for sales and marketing.',
+      'Automated ~40 end-to-end web portal flows in Playwright with Claude Code where no QA existed, and handed the suite to DevOps for CI/CD; it caught unannounced product changes and the docs they affected.',
+      'Built an image creator on the Miris web SDK with Claude Code so marketing could get full-quality images out of 3D streams (highest level of detail, alpha-channel stills, video from a captured camera track). First used for the CTO’s SIGGRAPH 2026 talk, then by our graphic designer for blogs, emails, web pages, and decks.',
       // KEV-442: web only, so the PDF stays at two pages.
       { text: 'Set up a daily news digest for the other PMs and a daily changelog of what landed in dev (Claude routines, Notion).', webOnly: true },
-      'Helped run competitive research that shaped the CPO’s go-to-market strategy, and reviewed how prospects’ users would actually use the prototypes our solutions architects built for them.',
+      'Helped run competitive research that shaped the CPO’s go-to-market strategy; reviewed how prospects’ users would interact with prototypes the solutions architects built for them.',
     ],
   },
   {
@@ -30,8 +30,8 @@ const jobs = [
     where: 'Los Angeles',
     when: 'Oct 2019 – Jan 2023',
     bullets: [
-      'First member of the Imaging Team. Named inventor on 17 granted US patents (10 families, sole inventor on 4) in 3D capture, imaging, and 3D interfaces. Usually came up with the core idea and how people would interact with it, then worked out the technical approach with engineers.',
-      'Demoed the company’s high-resolution scans and talked with customers about how they’d use them. What we learned shaped product changes and pitches, and helped the company pivot from a VR streaming network to 3D streaming infrastructure for developers.',
+      'First member of the Imaging Team. Named inventor on 17 granted US patents (10 families, sole inventor on 4) in 3D capture, imaging, and 3D interfaces; typically originated the core idea and interaction model, then worked out the technical approach with engineers.',
+      'Ran product demos and customer conversations about uses for the company’s high-resolution scans; findings shaped product changes and pitches and helped the company pivot from a VR streaming network to 3D streaming infrastructure for developers.',
       'Adapted off-the-shelf capture hardware in house (co-sited LiDAR with bracketed HDR panoramas, structured light, laser line scanners, turntables, robotic rigs), worked out new processes with existing software, and produced the research datasets the streaming and compression software was built on.',
     ],
   },
@@ -41,7 +41,7 @@ const jobs = [
     where: 'Huntington Beach, CA',
     when: 'Aug 2018 – Aug 2019',
     bullets: [
-      'Worked with engineering to define what to capture on the vehicle, in the field, and at the test site. Shot high-speed footage of engine test runs that engineers used to review startup, shutdown, flow separation, and failures.',
+      'Defined imaging requirements with engineering for on-vehicle, field, and test-site capture; shot high-speed footage of engine test runs that engineers used to review startup, shutdown, flow separation, and failures.',
       'Chief Drone Pilot for test and launch imaging. Built an IP-based live broadcast system that streamed to multiple CDNs at once, and produced all internal and external media.',
     ],
   },
@@ -107,7 +107,7 @@ const education = [
 
       <section class="card intro-card">
         <h2 class="label">Summary</h2>
-        <p class="summary">I joined Miris (then Illuscio) as the first member of its imaging team, then moved into product and spent nearly 4 years as a PM on its 3D streaming platform for developers. I write the specs, then build what’s needed myself: demos, developer docs, internal tools, and AI workflows (Claude Code).</p>
+        <p class="summary">Product manager with nearly 4 years on a 3D streaming platform for developers at Miris, after joining as the first member of its imaging team (then Illuscio). Writes the specs, then builds the demos, developer docs, internal tools, and AI workflows (Claude Code) directly.</p>
         <h2 class="label">Skills</h2>
         <div class="skills">
           {skills.map(([k, v]) => <p class="skill"><strong>{k}<span class="pc">:</span></strong> <span>{v}</span></p>)}
