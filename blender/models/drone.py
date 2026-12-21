@@ -20,7 +20,6 @@ WELL = mat("well", "060607", rough=0.85)
 METAL = mat("metal", "8f9296", metal=1, rough=0.38)
 CHROME = mat("chrome", "c9cbce", metal=1, rough=0.22)
 GLASS = mat("glass", "07080a", rough=0.05, coat=1.0)
-GREEN = mat("coating", "1d6a48", metal=0.8, rough=0.1, coat=1.0)
 ORANGE = mat("orange", "f08a1c", rough=0.5)
 AMBER = mat("amber", "c98a35", rough=0.25, coat=1.0)
 BLUE = mat("blue", "1546b8", rough=0.2, coat=1.0)
@@ -222,39 +221,86 @@ for sx in (1, -1):
     motor(rx, ry, 27.4)
     propeller(rx, ry, 47.4, [math.atan2(-81, 88 * sx), math.atan2(84, -82 * sx)], -sx)
 
-# ---- three-lens camera on its gimbal. (u, v) = right and up on the face, centred at C.
+# ---- three-lens camera on its gimbal. (u, v) = right and up on the face, centred at C. The face, windows and
+# lens positions are measured off a straight-on photo (52 mm across the top).
 C = (0, -96, 35.5); FY = -122
-face = [(-18, 25), (18, 25), (26, 17), (25, 5), (17, -21), (14, -25), (-14, -25), (-17, -21), (-25, 5), (-26, 17)]
-cam = loft([[(u * k, y, C[2] + v * kv) for u, v in face] for y, k, kv in ((FY, 1, 1), (FY + 14, 1.0, 1.0), (-82, 0.94, 0.94), (-76, 0.8, 0.8))], BLACK, 1.5, 3)
-top_l = [(-17, 22.3), (-1.3, 22.3), (-1.3, 4), (-19.5, -1), (-23, 14.5)]
+LENS = mat("lens", "4b4e50", metal=0.7, rough=0.36)
+PANE = mat("pane", "0a100f", rough=0.12, coat=1.0)
+COAT = mat("coat", "12382a", metal=0.75, rough=0.08, coat=1.0)
+face = [(19.9, 26.2), (-19.9, 26.2), (-26, 18), (-25.7, 13), (-16.6, -22.5), (-14, -26), (14, -26), (16.6, -22.5), (25.7, 13), (26, 18)]
+def ray(outline, a):
+    """Where a line from the centre at angle a leaves a convex outline."""
+    d = (math.cos(a), math.sin(a)); best = 0
+    for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
+        ex, ey = x1 - x0, y1 - y0; k = d[0] * ey - d[1] * ex
+        if abs(k) < 1e-9: continue
+        t = (x0 * ey - y0 * ex) / k; w = (x0 * d[1] - y0 * d[0]) / k
+        if t > 0 and -1e-6 <= w <= 1 + 1e-6: best = max(best, t)
+    return best
+angles = sorted({round(math.atan2(v, u) % TAU, 4) for u, v in face} | {round(TAU * i / 36 + 0.03, 4) for i in range(36)})
+angles = [a for i, a in enumerate(angles) if i == 0 or a - angles[i - 1] > 0.03 or any(abs(a - math.atan2(v, u) % TAU) < 1e-3 for u, v in face)]
+def pod(y, blend, w, h, r, inset=0):
+    """A slice of the housing: the shield-shaped face (blend 0) swelling into a rounded box (blend 1)."""
+    back = _rrect(w, h, r, 8); out = []
+    for a in angles:
+        t = ray(face, a) * (1 - blend) + ray(back, a) * blend - inset
+        out.append((t * math.cos(a), y, C[2] + t * math.sin(a)))
+    return out
+cam = loft([pod(FY, 0, 52, 53, 13, 1.1), pod(FY + 0.25, 0, 52, 53, 13, 0.55), pod(FY + 0.75, 0, 52, 53, 13, 0.18), pod(FY + 1.5, 0, 52, 53, 13), pod(FY + 2.5, 0.0, 52, 53, 13), pod(FY + 7, 0.35, 52, 53, 13), pod(FY + 13, 0.75, 52.5, 53, 13), pod(FY + 20, 1, 53, 53, 13),
+            pod(FY + 34, 1, 53, 53, 14), pod(FY + 41, 1, 49, 49, 15), pod(FY + 45, 1, 41, 41, 15), pod(FY + 46.5, 1, 32, 32, 13)], BLACK, 0, 2, 40)
+top_l = [(-19, 24.4), (-1.3, 24.4), (-1.3, 8.8), (-17.6, 3.3), (-23.9, 17.3)]
 top_r = [(-u, v) for u, v in reversed(top_l)]
-low = [(0, 1.2), (18, -4), (14, -19.6), (-14, -19.6), (-18, -4)]
+low, low_in = [(0, 5.6), (16.4, 0.4), (13.9, -21), (-13.9, -21), (-16.4, 0.4)], [(0, 2.6), (14.6, -1.9), (12.9, -19.9), (-12.9, -19.9), (-14.6, -1.9)]
 fc = (0, FY, C[2])
-cut(cam, scoop("-y", fc, top_l, 7, BLACK, slope=0.96), scoop("-y", fc, top_r, 7, BLACK, slope=0.96), scoop("-y", fc, low, 2.2, BLACK, slope=0.97))
 def shrink(o, k):
     cu = sum(p[0] for p in o) / len(o); cv = sum(p[1] for p in o) / len(o); return [(cu + (u - cu) * k, cv + (v - cv) * k) for u, v in o]
-for o in (top_l, top_r): prism("-y", (0, FY + 7.2, C[2]), shrink(o, 0.97), 0.6, WELL, 0)
-prism("-y", (0, FY + 2.4, C[2]), shrink(low, 0.965), 0.9, GLASS, 0.2)
-def lens(u, v, r, y0, h):
-    """Barrel, stepped inner rings and a coated front element. y0 = where it starts, h = how far it stands out."""
+def soften(o, r=1.3, n=3):
+    """Round a convex outline's corners."""
+    out = []
+    for i, p in enumerate(o):
+        p = Vector(p); a = (Vector(o[i - 1]) - p).normalized() * r; b = (Vector(o[(i + 1) % len(o)]) - p).normalized() * r
+        for k in range(n + 1): t = k / n; out.append(tuple(p + a * (1 - t) ** 2 + b * t ** 2))
+    return out
+def window(o, floor, depth):
+    """A cutter for a sunken window whose rim is rounded over instead of sharp."""
+    o, floor = soften(o), soften(floor)
+    rings = [(floor, depth), (o, 0.9), (shrink(o, 1.025), 0.4), (shrink(o, 1.065), 0.1), (shrink(o, 1.1), 0), (shrink(o, 1.1), -3)]
+    return loft([[(u, FY + d, C[2] + v) for u, v in ring] for ring, d in rings], BLACK, 0)
+cut(cam, window(top_l, shrink(top_l, 0.9), 9), window(top_r, shrink(top_r, 0.9), 9), window(low, low_in, 3.4))
+bpy.context.view_layer.objects.active = cam; cam.select_set(True)
+bpy.ops.object.shade_smooth_by_angle(angle=math.radians(48))
+for o in (top_l, top_r): prism("-y", (0, FY + 9.2, C[2]), shrink(o, 0.895), 0.4, PANE, 0)
+prism("-y", (0, FY + 3.6, C[2]), shrink(low_in, 0.985), 0.5, PANE, 0.15)
+def lens(u, v, r, y0, h, steps=3):
+    """Stepped grey rings going down to a dark coated element. y0 = where it starts, h = how far it stands out."""
     c = (u, y0, C[2] + v)
-    lathe("-y", c, [(r, 0), (r, h - 0.4), (r - 0.4, h), (r - 1, h), (r - 1.3, h - 1.2), (r - 2, h - 1.2), (r - 2.3, h - 2.2), (r * 0.52, h - 2.2)], MOTOR, 32)
-    lathe("-y", c, [(r - 0.5, h + 0.02), (r - 0.75, h + 0.02)], METAL, 32)
-    lathe("-y", c, [(r * 0.56, h - 2.3), (r * 0.36, h - 1.7), (0, h - 1.3)], GREEN, 24, angle=60)
-    lathe("-y", c, [(r * 0.3, h - 1.5), (r * 0.18, h - 1.2), (0, h - 1.1)], GLASS, 28, angle=60)
-lens(-11.2, 12.2, 6.6, FY + 7, 4.4)
-lens(11.2, 12.2, 7.4, FY + 7, 5.2)
-prism("-y", (0, FY + 1.6, C[2] - 9.6), rrect(15.6, 13.4, 5.4), 0.25, WELL, 0)
-lens(0, -9.6, 6.2, FY + 1.4, 2.6)
-for i in range(9): box(-11 + i * 2.6, -9.8 + i * 2.6, -108, -96, 59.6, 62.2, BLACK, 0)   # cooling fins, top and bottom
-for i in range(8): box(-10 + i * 2.6, -8.8 + i * 2.6, -108, -92, 9.6, 11, BLACK, 0)
-for sx, a in ((1, "+x"), (-1, "-x")):                                                   # ribbed tilt motors and the yoke
-    pr = [(11, 0), (12.4, 6)]
-    for i in range(4): pr += [(14, 6 + i * 2.2), (14, 7.3 + i * 2.2), (12.9, 7.5 + i * 2.2), (12.9, 8 + i * 2.2)]
-    lathe(a, (sx * 21, C[1], C[2] + 2), pr + [(12.9, 15), (12.2, 16.2), (0, 16.2)], BLACK, 32)
-    hull([(sx * x, y, z) for x, y in ((36.8, -92), (39.6, -92), (36.8, -76), (39.6, -75)) for z in (29, 46)], BLACK, 1, 2)
-    hull([(sx * x, y, z) for x, y in ((36.8, -78), (39.6, -75.6), (20, -59), (21, -55)) for z in (29, 46)], BLACK, 1, 2)
-box(-21, 21, -60, -55.4, 29, 46, BLACK, 1)
+    lathe("-y", c, [(r, 0), (r, h - 0.3), (r - 0.3, h), (r - 0.9, h)], LENS, 40)
+    pr, k = [(r - 0.9, h)], h
+    for i in range(steps): k -= 0.55; q = r - 0.9 - i * 0.62; pr += [(q, k), (q - 0.62, k)]
+    lathe("-y", c, pr, MOTOR, 40)
+    e = r - 0.9 - steps * 0.62
+    lathe("-y", c, [(e + 0.15, k - 0.1), (e - 0.25, k + 0.1)], LENS, 40)
+    lathe("-y", c, [(e - 0.2, k - 0.2), (e * 0.62, k + 0.35)], PANE, 32, angle=60)
+    lathe("-y", c, [(e * 0.62, k + 0.35), (e * 0.32, k + 0.6), (0, k + 0.7)], COAT, 32, angle=60)
+lens(-12.9, 13, 6.9, FY + 8.9, 4, 1)
+lens(12.7, 12.4, 7.5, FY + 8.9, 4.8)
+prism("-y", (0, FY + 3.15, C[2] - 11.6), rrect(15.8, 13.2, 5.2, 5), 0.12, WELL, 0)
+lens(0, -11.6, 6.1, FY + 3.1, 1.9)
+for i in range(9):                                                                      # cooling fins, sunk into the top and bottom
+    x = -11 + i * 2.6
+    box(x, x + 1.2, -109, -97, 60, 62.7, BLACK, 0.4, 1)
+    if i < 8: box(x + 0.7, x + 1.9, -109, -92, 8.3, 11, BLACK, 0.4, 1)
+for sx, a in ((1, "+x"), (-1, "-x")):
+    # tilt motor: flares out of the housing, ribbed neck, flat cap
+    pr = [(17.5, 0), (15.4, 2.2), (14, 4.6), (13.4, 7)]
+    for i in range(4): pr += [(13.4, 7.2 + i * 1.9), (14, 7.3 + i * 1.9), (14, 8.3 + i * 1.9), (12.6, 8.4 + i * 1.9), (12.6, 9 + i * 1.9)]
+    lathe(a, (sx * 22.5, C[1], C[2]), pr + [(13, 15), (12.4, 16.4), (0, 16.4)], BLACK, 40)
+    # gimbal arm: a rounded ear over the cap, narrowing as it runs back, then turning in behind the housing
+    ear = [(C[1] + 11 * math.cos(t), C[2] + 11 * math.sin(t)) for t in [math.pi / 2 + math.pi * i / 12 for i in range(13)]] + [(-73, C[2] - 7.6), (-73, C[2] + 7.6)]
+    prism(a, (sx * 38.6, 0, 0), [(sx * y, z) for y, z in ear], 3, BLACK, 0.9, 2)
+    hull([(sx * x, y, C[2] + z) for x, y in ((38.6, -75), (41.6, -73.6), (21, -57), (23, -53.6)) for z in (-7.6, 7.6)], BLACK, 0.9, 2)
+    for v in (15.5, -15.5): screw(a, (sx * 26.2, -86, C[2] + v), 1.1)
+box(-22.5, 22.5, -58, -53.8, C[2] - 7.6, C[2] + 7.6, BLACK, 0.9)
 lathe("-y", (0, -38, 41), [(17, 0), (17, 12), (16, 13), (15, 13), (15, 17.6), (0, 17.6)], BLACK, 32)
 lathe("-y", (0, -38, 41), [(17.1, 9.4), (17.1, 10.2)], METAL, 32)
 
@@ -265,4 +311,4 @@ if arg("--tally"):
     for k, n in t.most_common(28): print("MODEL part", k, n)
 finish("drone", arg("--out"), arg("--renders"), views=(
     ("site", (0.0, -0.62, 0.78)), ("front", (0.18, -1, 0.3)), ("top", (0, -0.001, 1)), ("back", (-0.6, 0.8, 0.45)), ("side", (1, -0.02, 0.06)), ("belly", (0.3, -0.5, -0.9)),
-    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
+    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
