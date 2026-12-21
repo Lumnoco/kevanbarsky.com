@@ -2,7 +2,8 @@
 // cutting mat, in two squared-up rows. Back: plasma light (Hive), camera drone, medium-format
 // still camera. Front: cinema camera, slate, telephoto lens. Motion lives in diorama.ts.
 import * as THREE from 'three';
-import { builder, cinemaCamera, drone, dslr, telephoto, type Kind } from './pile';
+import { builder, cinemaCamera, drone, telephoto, type Kind } from './pile';
+import { STILL_CAMERA } from './models';
 import { plasmaLight, slate } from './film-parts';
 import { T_WORLD, startDiorama, type Diorama, type DioramaDef } from './diorama';
 
@@ -36,7 +37,8 @@ const FILM: DioramaDef = {
   desk: { halfW: 3.1, z0: -2.6, z1: 2.9 },
   look: new THREE.Vector3(0, 0.2, 0.15),
   frame: [-2.7, 2.7].flatMap((x) => [0, 1.0].flatMap((y) => [-2.0, 2.25].map((z) => new THREE.Vector3(x, y, z)))),
-  build({ bakeStatic, solid, add }) {
+  models: [STILL_CAMERA],
+  build({ bakeStatic, solid, add, addModel }) {
     bakeStatic(mat(T_WORLD));
     solid(MAT.w / 2, MAT.top / 2, MAT.d / 2, new THREE.Vector3(0, MAT.top / 2, MAT.z));
     const y = MAT.top;
@@ -46,7 +48,7 @@ const FILM: DioramaDef = {
     const COL = [-1.75, 0, 1.75];
     add(plasmaLight, 2.0, COL[0], BACK, { body: 0xf26b5b }, y);
     add(drone, 2.1, COL[1], BACK, { body: 0xcfd2d8, prop: 0x2b2c34 }, y);
-    add(dslr, 2.3, COL[2], BACK, { body: 0x2e3038, accent: 0xf26b5b }, y); // Mamiya 645-style still camera
+    addModel(STILL_CAMERA, 8.4, COL[2], BACK, y);
     add(cinemaCamera, 1.25, COL[0], FRONT, { body: 0x3a3d44, mag: 0x24252b, accent: 0x3d7be0 }, y);
     add(slate, 2.0, COL[1], FRONT, {}, y);
     add(telephoto, 1.6, COL[2], FRONT, {}, y);

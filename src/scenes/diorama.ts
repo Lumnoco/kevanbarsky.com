@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { loadModel, type ModelDef } from './models';
 import { INK, builder, initRapier, toonRamp, type Kind } from './pile';
 
 export const T_WORLD = 0.016; // ink thickness in world units, matched by eye to the hero pile
@@ -59,8 +61,8 @@ export function bake(kind: Kind, choose: Record<string, number>, fill: THREE.Mat
   return group;
 }
 
-/** Lowest point of a kind, from its colliders (local units). */
-function bottomOf(kind: Kind) {
+/** Lowest point of an object, from its colliders (local units). */
+function bottomOf(kind: Pick<Kind, 'colliders'>) {
   let lo = Infinity;
   for (const c of kind.colliders) {
     const ext = c.kind === 'box' ? c.half[1] : c.axis === 'y' ? c.halfH : c.r;
@@ -77,6 +79,8 @@ export interface BuildCtx {
   solid(hx: number, hy: number, hz: number, p: THREE.Vector3): void;
   /** A piece whose home is world (x, baseY, z), resting on its lowest point, turned by yaw. */
   add(make: (t: number) => Kind, scale: number, x: number, z: number, choose?: Record<string, number>, baseY?: number, yaw?: number): void;
+  /** The same, for a Blender-made model listed in the def's `models` (KEV-553). */
+  addModel(model: ModelDef, scale: number, x: number, z: number, baseY?: number, yaw?: number): void;
 }
 
 export interface DioramaDef {
@@ -89,6 +93,8 @@ export interface DioramaDef {
   /** The camera keeps all of these in view. */
   frame: THREE.Vector3[];
   look: THREE.Vector3;
+  /** Realistic models to load first (KEV-553). Any turns on reflections, soft shadows and real materials for the scenery. */
+  models?: ModelDef[];
   build(ctx: BuildCtx): void;
 }
 
@@ -99,7 +105,8 @@ export interface Diorama {
 }
 
 export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, opts: { reducedMotion?: boolean } = {}): Promise<Diorama> {
-  await initRapier();
+  const [loaded] = await Promise.all([Promise.all((def.models ?? []).map(loadModel)), initRapier()]);
+  const real = loaded.length > 0;
   const reducedMotion = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
   const DESK = def.desk;
@@ -117,7 +124,25 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   ink.toneMapped = false;
   const sun = new THREE.DirectionalLight(0xffffff, 2.6);
   sun.position.set(-4, 7, 6);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.25), sun);
+  scene.add(new THREE.AmbientLight(0xffffff, real ? 0.3 : 1.25), sun);
+  let envMap: THREE.WebGLRenderTarget | null = null;
+  const surface = real ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }) : fill;
+  if (real) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    envMap = pmrem.fromScene(room, 0.03);
+    room.dispose();
+    pmrem.dispose();
+    scene.environment = envMap.texture;
+    scene.environmentIntensity = 0.75;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+    sun.shadow.radius = 5;
+    sun.shadow.normalBias = 0.02;
+    Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 0.5, far: 22 });
+  }
   if (DESK.color !== undefined) {
     const b = builder(T_WORLD);
     // Bleeds well off the panel on every side, so taller panels (KEV-417: the chapters fill the
@@ -145,7 +170,15 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
 
   function add(make: (t: number) => Kind, scale: number, x: number, z: number, choose: Record<string, number> = {}, baseY = 0, yaw = 0) {
     const kind = make(T_WORLD / scale);
-    const group = bake(kind, choose, fill, ink);
+    place(bake(kind, choose, fill, ink), kind, scale, x, z, baseY, yaw);
+  }
+  function addModel(model: ModelDef, scale: number, x: number, z: number, baseY = 0, yaw = 0) {
+    // The loaded scene moves as a whole, inside a group that physics drives.
+    const group = new THREE.Group();
+    group.add(loaded[def.models!.indexOf(model)].clone());
+    place(group, model, scale, x, z, baseY, yaw);
+  }
+  function place(group: THREE.Group, kind: Pick<Kind, 'colliders'>, scale: number, x: number, z: number, baseY: number, yaw: number) {
     group.scale.setScalar(scale);
     scene.add(group);
     const home = new THREE.Vector3(x, baseY - bottomOf(kind) * scale, z);
@@ -169,9 +202,18 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   }
   def.build({
     scene,
-    bakeStatic: (kind, choose = {}) => { const g = bake(kind, choose, fill, ink); scene.add(g); return g; },
+    bakeStatic: (kind, choose = {}) => { const g = bake(kind, choose, surface, ink);
+      if (real) { // no ink outline; catch the shadows
+        const [body, outline] = g.children as THREE.Mesh[];
+        body.receiveShadow = true;
+        if (outline) { g.remove(outline); outline.geometry.dispose(); }
+      }
+      scene.add(g);
+      return g;
+    },
     solid,
     add,
+    addModel,
   });
 
   // KEV-535: invisible walls at the edge of what the camera frames (widened only where a piece's
@@ -442,8 +484,8 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
       document.removeEventListener('visibilitychange', onVis);
       canvas.removeEventListener('click', poke);
       world.free();
-      scene.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); });
-      fill.dispose(); ink.dispose(); ramp.dispose();
+      scene.traverse((m) => { if (m instanceof THREE.Mesh) { m.geometry.dispose(); if (m.material !== fill && m.material !== ink) (m.material as THREE.Material).dispose(); } });
+      fill.dispose(); ink.dispose(); surface.dispose(); envMap?.dispose(); ramp.dispose();
       renderer.dispose();
     },
   };

@@ -1,0 +1,197 @@
+"""Shared helpers for the realistic site objects (KEV-553).
+
+Units are millimetres while modelling; finish() scales to metres. Blender axes: the object's
+front faces -Y, up is +Z (glTF: front +Z, up +Y). Everything is modelled by us; downloaded
+photos in reference/ are for measuring only.
+"""
+import bpy, bmesh, math, sys, os
+from mathutils import Vector
+
+TAU = 2 * math.pi
+bpy.ops.wm.read_factory_settings(use_empty=True)
+PARTS = []
+
+def arg(name, default=None):
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    return a[a.index(name) + 1] if name in a else default
+
+def srgb(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(((x + 0.055) / 1.055) ** 2.4 if x > 0.04045 else x / 12.92 for x in c)
+
+def mat(name, hexcol, metal=0.0, rough=0.5, coat=0.0, glow=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.use_backface_culling = True
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (*srgb(hexcol), 1)
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Coat Weight"].default_value = coat
+    b.inputs["Coat Roughness"].default_value = 0.03
+    if glow:
+        b.inputs["Emission Color"].default_value = (*srgb(hexcol), 1)
+        b.inputs["Emission Strength"].default_value = glow
+    return m
+
+def _obj(bm, m, bevel=0, seg=2, angle=30, recalc=True):
+    if recalc:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("part")
+    bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("part", me)
+    bpy.context.collection.objects.link(o)
+    me.materials.append(m)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle))
+    if bevel:
+        b = o.modifiers.new("b", "BEVEL")
+        b.width, b.segments, b.limit_method, b.angle_limit = bevel, seg, "ANGLE", math.radians(25)
+        b.harden_normals = True
+        bpy.ops.object.modifier_apply(modifier="b")
+    PARTS.append(o)
+    return o
+
+def hull(pts, m, bevel=1.0, seg=2):
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in pts]
+    r = bmesh.ops.convex_hull(bm, input=vs)
+    bmesh.ops.delete(bm, geom=list({e for e in r["geom_interior"] + r["geom_unused"] if isinstance(e, bmesh.types.BMVert)}), context="VERTS")
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges)
+    return _obj(bm, m, bevel, seg)
+
+def box(x0, x1, y0, y1, z0, z1, m, bevel=1.0, seg=2):
+    return hull([(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], m, bevel, seg)
+
+def frame(axis, c):
+    """(u, v, w) -> world: w runs along the axis's outward direction, centred at c."""
+    c = Vector(c)
+    U, V, W = {
+        "-y": ((1, 0, 0), (0, 0, 1), (0, -1, 0)), "+y": ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
+        "+x": ((0, 1, 0), (0, 0, 1), (1, 0, 0)), "-x": ((0, -1, 0), (0, 0, 1), (-1, 0, 0)),
+        "+z": ((1, 0, 0), (0, 1, 0), (0, 0, 1)), "-z": ((1, 0, 0), (0, -1, 0), (0, 0, -1)),
+    }[axis]
+    U, V, W = Vector(U), Vector(V), Vector(W)
+    return lambda u, v, w: c + U * u + V * v + W * w
+
+def lathe(axis, c, profile, m, seg=64, angle=30):
+    """Spin (radius, w) points round the axis; w grows outward. Radius 0 closes an end."""
+    f, bm = frame(axis, c), bmesh.new()
+    rings = []
+    for r, w in profile:
+        if r < 1e-6: rings.append([bm.verts.new(f(0, 0, w))])
+        else: rings.append([bm.verts.new(f(r * math.cos(TAU * i / seg), r * math.sin(TAU * i / seg), w)) for i in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            if len(a) == 1 and len(b) == 1: continue
+            if len(a) == 1: bm.faces.new((a[0], b[i], b[j]))
+            elif len(b) == 1: bm.faces.new((a[i], a[j], b[0]))
+            else: bm.faces.new((a[i], a[j], b[j], b[i]))
+    # Profiles are drawn from the back outward, so this winding already faces out.
+    return _obj(bm, m, angle=angle, recalc=False)
+
+def disc(axis, c, r, h, m, ch=0.4, seg=40):
+    return lathe(axis, c, [(r, 0), (r, h - ch), (r - ch, h), (0, h)], m, seg)
+
+def prism(axis, c, outline, h, m, bevel=0.5, seg=2):
+    f, bm = frame(axis, c), bmesh.new()
+    a = [bm.verts.new(f(u, v, 0)) for u, v in outline]
+    b = [bm.verts.new(f(u, v, h)) for u, v in outline]
+    n = len(a)
+    bm.faces.new(a); bm.faces.new(b)
+    for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    return _obj(bm, m, bevel, seg)
+
+def rrect(w, h, r, seg=6):
+    out = []
+    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        for i in range(seg + 1):
+            a = math.radians(a0 + 90 * i / seg)
+            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+def knurl(axis, c, r, depth, n, w0, w1, m, duty=0.55):
+    """A gripped ring: n raised ribs, with small chamfers so the edges catch light."""
+    f, bm = frame(axis, c), bmesh.new()
+    rings = []
+    for w, inset in ((w0, 0.5), (w0 + 0.5, 0), (w1 - 0.5, 0), (w1, 0.5)):
+        ring = []
+        for i in range(n):
+            for frac, rr in ((0.06, r), (duty - 0.06, r), (duty + 0.06, r - depth), (0.94, r - depth)):
+                a = TAU * (i + frac) / n
+                ring.append(bm.verts.new(f((rr - inset) * math.cos(a), (rr - inset) * math.sin(a), w)))
+        rings.append(ring)
+    k = 4 * n
+    for a, b in zip(rings, rings[1:]):
+        for i in range(k): bm.faces.new((a[i], a[(i + 1) % k], b[(i + 1) % k], b[i]))
+    inner = [bm.verts.new(f((r - depth - 2) * math.cos(TAU * i / k), (r - depth - 2) * math.sin(TAU * i / k), w1)) for i in range(k)]
+    for i in range(k): bm.faces.new((rings[-1][i], rings[-1][(i + 1) % k], inner[(i + 1) % k], inner[i]))
+    return _obj(bm, m, angle=20, recalc=False)
+
+def text(s, size, m, place, normal, align="CENTER", res=2):
+    """Flat lettering: place(u, v) -> world; normal = the way it should face (or a function of position)."""
+    cu = bpy.data.curves.new("t", "FONT")
+    cu.body, cu.size, cu.align_x, cu.align_y, cu.resolution_u = s, size, align, "CENTER", res
+    o = bpy.data.objects.new("t", cu)
+    bpy.context.collection.objects.link(o)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(o)
+    bm = bmesh.new(); bm.from_mesh(me)
+    for v in bm.verts: v.co = Vector(place(v.co.x, v.co.y))
+    bm.normal_update()
+    want = normal if callable(normal) else (lambda p: Vector(normal))
+    flip = [x for x in bm.faces if x.normal.dot(want(x.calc_center_median())) < 0]
+    if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+    for mi in bm.faces: mi.material_index = 0
+    return _obj(bm, m, recalc=False)
+
+def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38))), samples=int(arg("--samples", "16"))):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in PARTS: o.select_set(True)
+    bpy.context.view_layer.objects.active = PARTS[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = name
+    o.scale = (0.001,) * 3
+    bpy.ops.object.transform_apply(scale=True)
+    # Merge duplicate material slots, so each material is one draw call.
+    bpy.ops.object.material_slot_remove_unused()
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    lo = [min(v.co[i] for v in o.data.vertices) for i in range(3)]; hi = [max(v.co[i] for v in o.data.vertices) for i in range(3)]
+    print(f"MODEL {name}: {tris} tris, {len(o.data.materials)} materials, min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True, export_texcoords=False)
+    if renders: preview(o, lo, hi, renders, name, views, samples)
+
+def preview(o, lo, hi, folder, name, views, samples):
+    s = bpy.context.scene
+    os.makedirs(folder, exist_ok=True)
+    s.render.engine = "CYCLES"
+    s.cycles.samples, s.cycles.use_denoising = samples, True
+    try:
+        p = bpy.context.preferences.addons["cycles"].preferences
+        p.compute_device_type = "METAL"; p.get_devices()
+        for d in p.devices: d.use = True
+        s.cycles.device = "GPU"
+    except Exception as e: print("CPU render:", e)
+    s.render.resolution_x = s.render.resolution_y = int(arg("--size", "600"))
+    s.view_settings.view_transform = "AgX"
+    c = (Vector(lo) + Vector(hi)) / 2; R = (Vector(hi) - Vector(lo)).length / 2
+    w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True
+    next(n for n in w.node_tree.nodes if n.type == "BACKGROUND").inputs[0].default_value = (0.35, 0.37, 0.4, 1)
+    bpy.ops.mesh.primitive_plane_add(size=R * 40, location=(c.x, c.y, lo[2]))
+    fl = bpy.context.object; g = mat("floor", "2f6f5b", rough=0.8); fl.data.materials.append(g)
+    for d, size, power in (((-0.7, -0.5, 1.2), 1.6, 60), ((1.2, -0.3, 0.7), 1.2, 22), ((0, 1.2, 0.9), 1.6, 40)):
+        l = bpy.data.lights.new("a", "AREA"); l.size = size * R * 2; l.energy = power * (R * 4) ** 2
+        lo_ = bpy.data.objects.new("a", l); s.collection.objects.link(lo_)
+        lo_.location = c + Vector(d) * R * 4
+        lo_.rotation_euler = (c - lo_.location).to_track_quat("-Z", "Y").to_euler()
+    cd = bpy.data.cameras.new("c"); cd.lens = 70; cam = bpy.data.objects.new("c", cd); s.collection.objects.link(cam); s.camera = cam
+    cd.clip_start = 0.001
+    for vn, d in views:
+        cam.location = c + Vector(d).normalized() * R * 4.6
+        cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+        s.render.filepath = os.path.join(os.path.abspath(folder), f"{name}-{vn}.png")
+        bpy.ops.render.render(write_still=True)
