@@ -44,6 +44,21 @@ export const CINEMA_CAMERA: ModelDef = {
   ],
 };
 
+/** Folding camera drone, arms and propellers open, standing on its feet. */
+export const DRONE: ModelDef = {
+  name: 'drone',
+  url: '/models/objects/drone.glb',
+  colliders: [
+    box(-0.043, 0.043, 0.023, 0.1, -0.098, 0.107), // body
+    box(-0.038, 0.038, 0.01, 0.062, 0.07, 0.122), // camera
+    ...[-1, 1].flatMap((s): ColliderDef[] => [
+      { kind: 'cyl', r: 0.014, halfH: 0.0405, pos: [s * 0.163, 0.0405, 0.081], axis: 'y' }, // front motor and leg
+      { kind: 'cyl', r: 0.014, halfH: 0.0265, pos: [s * 0.1284, 0.0265, -0.1638], axis: 'y' }, // rear motor and foot
+      box(s > 0 ? 0.04 : -0.15, s > 0 ? 0.15 : -0.04, 0.045, 0.07, 0.045, 0.08), // front arm
+    ]),
+  ],
+};
+
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
   scene.updateMatrixWorld(true);

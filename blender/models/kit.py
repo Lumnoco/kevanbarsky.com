@@ -281,6 +281,7 @@ def preview(o, lo, hi, folder, name, views, samples):
     only = arg("--only", "").split(",")                        # e.g. --only site,rear for a quick look
     for vn, d, *near in [v for v in views if only == [""] or v[0] in only]:                                 # (name, direction[, centre mm, radius mm]) for a close-up
         at, rad = (Vector(near[0]) / 1000, near[1] / 1000) if near else (c, R)
+        fl.hide_render = d[2] < 0                              # looking up from below: lift the floor away
         cam.location = at + Vector(d).normalized() * rad * 3.7
         cam.rotation_euler = (at - cam.location).to_track_quat("-Z", "Y").to_euler()
         s.render.filepath = os.path.join(os.path.abspath(folder), f"{name}-{vn}.png")
