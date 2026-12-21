@@ -1,0 +1,86 @@
+// Surface grain for the realistic models (KEV-553): a fine moulded texture on plastic and rubber,
+// plus broad, faint patches where the finish is a little shinier or duller, like handled gear. One
+// small tiling texture is made in code (nothing to download) and projected from three sides, so
+// models need no UVs. Mipmaps fade the grain out smoothly when an object is small on screen.
+import * as THREE from 'three';
+
+const SIZE = 256;
+const GRAIN_TILE = 0.022; // metres covered by one tile of the fine grain
+const PATCH_TILE = 0.13; // and of the broad patches
+
+/** Which materials (by their Blender name) get grain: [bump strength, how much the shine varies]. */
+const GRAINED: Record<string, [number, number]> = { body: [0.5, 0.4], prism: [0.35, 0.3], rubber: [0.8, 0.35] };
+
+/** Smooth noise that tiles: `cells` bumps across. Seeded, so it looks the same on every visit. */
+function noise(cells: number, seed: number) {
+  let s = seed;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const g = Array.from({ length: cells * cells }, rnd);
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  return (x: number, y: number) => {
+    const u = (x / SIZE) * cells, v = (y / SIZE) * cells;
+    const i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j);
+    const at = (p: number, q: number) => g[(((q % cells) + cells) % cells) * cells + (((p % cells) + cells) % cells)];
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(i, j), at(i + 1, j), a), THREE.MathUtils.lerp(at(i, j + 1), at(i + 1, j + 1), a), b);
+  };
+}
+
+let shared: THREE.DataTexture | null = null;
+/** Red and green: the grain's slope. Blue: the broad patches. */
+function grainTexture() {
+  if (shared) return shared;
+  const fine = noise(64, 11), mid = noise(32, 23), broad = noise(5, 37), broad2 = noise(13, 41);
+  const h = (x: number, y: number) => fine(x, y) * 0.65 + mid(x, y) * 0.35;
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const o = (y * SIZE + x) * 4;
+    data[o] = 127.5 + 127.5 * THREE.MathUtils.clamp((h(x - 1, y) - h(x + 1, y)) * 1.6, -1, 1);
+    data[o + 1] = 127.5 + 127.5 * THREE.MathUtils.clamp((h(x, y - 1) - h(x, y + 1)) * 1.6, -1, 1);
+    data[o + 2] = 255 * (broad(x, y) * 0.65 + broad2(x, y) * 0.35);
+    data[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, SIZE, SIZE);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return (shared = t);
+}
+
+/** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates. */
+export function addGrain(material: THREE.Material, unit: number) {
+  const amount = GRAINED[material.name];
+  if (!amount || !(material instanceof THREE.MeshStandardMaterial)) return;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.grainMap = { value: grainTexture() };
+    shader.uniforms.grainAmount = { value: new THREE.Vector2(...amount) };
+    shader.uniforms.grainUnit = { value: unit };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nvarying vec3 vGrainPos;\nvarying vec3 vGrainNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit;\nvGrainNormal = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D grainMap;
+uniform vec2 grainAmount;
+uniform mat3 normalMatrix;
+varying vec3 vGrainPos;
+varying vec3 vGrainNormal;
+vec3 grainWeights() { vec3 w = pow(abs(normalize(vGrainNormal)), vec3(4.0)); return w / (w.x + w.y + w.z); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+{
+  vec3 w = grainWeights(), p = vGrainPos / ${PATCH_TILE.toFixed(4)};
+  float patches = texture2D(grainMap, p.yz).b * w.x + texture2D(grainMap, p.xz).b * w.y + texture2D(grainMap, p.xy).b * w.z;
+  roughnessFactor = clamp(roughnessFactor * (1.0 + (patches - 0.5) * 2.0 * grainAmount.y), 0.05, 1.0);
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  vec3 w = grainWeights(), p = vGrainPos / ${GRAIN_TILE.toFixed(4)};
+  vec2 gx = texture2D(grainMap, p.yz).xy * 2.0 - 1.0, gy = texture2D(grainMap, p.xz).xy * 2.0 - 1.0, gz = texture2D(grainMap, p.xy).xy * 2.0 - 1.0;
+  vec3 bump = vec3(0.0, gx) * w.x + vec3(gy.x, 0.0, gy.y) * w.y + vec3(gz, 0.0) * w.z;
+  normal = normalize(normal + normalMatrix * bump * grainAmount.x);
+}`);
+  };
+  material.customProgramCacheKey = () => 'grain';
+}

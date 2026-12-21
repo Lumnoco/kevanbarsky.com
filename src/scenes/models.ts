@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { addGrain } from './grain';
 import type { ColliderDef } from './pile-parts';
 
 export interface ModelDef {
@@ -30,6 +31,13 @@ export const STILL_CAMERA: ModelDef = {
 
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
-  scene.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = m.receiveShadow = true; });
+  scene.updateMatrixWorld(true);
+  const plain = import.meta.env.DEV && new URLSearchParams(location.search).has('nograin'); // dev only: compare without grain
+  scene.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    m.castShadow = m.receiveShadow = true;
+    // Compression stores positions in its own units; the mesh's scale turns them back into metres.
+    if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis());
+  });
   return scene;
 }
