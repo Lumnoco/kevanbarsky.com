@@ -8,8 +8,11 @@ const SIZE = 256;
 const GRAIN_TILE = 0.022; // metres covered by one tile of the fine grain
 const PATCH_TILE = 0.13; // and of the broad patches
 
-/** Which materials (by their Blender name) get grain: [bump strength, how much the shine varies]. */
-const GRAINED: Record<string, [number, number]> = { body: [0.5, 0.4], prism: [0.35, 0.3], rubber: [0.8, 0.35] };
+/** Which materials (by their Blender name) get grain: [bump strength, how much the shine varies, grain size, pale flecks]. */
+const GRAINED: Record<string, [number, number, number, number]> = {
+  body: [0.5, 0.4, 1, 0], prism: [0.35, 0.3, 1, 0], rubber: [0.8, 0.35, 1, 0],
+  crinkle: [0.75, 0.45, 3, 0.5], // the cinema camera's coarse cream paint
+};
 
 /** Smooth noise that tiles: `cells` bumps across. Seeded, so it looks the same on every visit. */
 function noise(cells: number, seed: number) {
@@ -26,10 +29,10 @@ function noise(cells: number, seed: number) {
 }
 
 let shared: THREE.DataTexture | null = null;
-/** Red and green: the grain's slope. Blue: the broad patches. */
+/** Red and green: the grain's slope. Blue: the broad patches. Alpha: sparse flecks. */
 function grainTexture() {
   if (shared) return shared;
-  const fine = noise(64, 11), mid = noise(32, 23), broad = noise(5, 37), broad2 = noise(13, 41);
+  const fine = noise(64, 11), mid = noise(32, 23), broad = noise(5, 37), broad2 = noise(13, 41), fleck = noise(48, 53);
   const h = (x: number, y: number) => fine(x, y) * 0.65 + mid(x, y) * 0.35;
   const data = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
@@ -37,7 +40,7 @@ function grainTexture() {
     data[o] = 127.5 + 127.5 * THREE.MathUtils.clamp((h(x - 1, y) - h(x + 1, y)) * 1.6, -1, 1);
     data[o + 1] = 127.5 + 127.5 * THREE.MathUtils.clamp((h(x, y - 1) - h(x, y + 1)) * 1.6, -1, 1);
     data[o + 2] = 255 * (broad(x, y) * 0.65 + broad2(x, y) * 0.35);
-    data[o + 3] = 255;
+    data[o + 3] = 255 * THREE.MathUtils.smoothstep(fleck(x, y), 0.68, 0.86);
   }
   const t = new THREE.DataTexture(data, SIZE, SIZE);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -55,7 +58,7 @@ export function addGrain(material: THREE.Material, unit: number) {
   if (!amount || !(material instanceof THREE.MeshStandardMaterial)) return;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grainMap = { value: grainTexture() };
-    shader.uniforms.grainAmount = { value: new THREE.Vector2(...amount) };
+    shader.uniforms.grainAmount = { value: new THREE.Vector4(...amount) };
     shader.uniforms.grainUnit = { value: unit };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nvarying vec3 vGrainPos;\nvarying vec3 vGrainNormal;')
@@ -63,11 +66,17 @@ export function addGrain(material: THREE.Material, unit: number) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D grainMap;
-uniform vec2 grainAmount;
+uniform vec4 grainAmount;
 uniform mat3 normalMatrix;
 varying vec3 vGrainPos;
 varying vec3 vGrainNormal;
 vec3 grainWeights() { vec3 w = pow(abs(normalize(vGrainNormal)), vec3(4.0)); return w / (w.x + w.y + w.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if (grainAmount.w > 0.0) {
+  vec3 w = grainWeights(), p = vGrainPos / (${GRAIN_TILE.toFixed(4)} * grainAmount.z);
+  float fleck = texture2D(grainMap, p.yz).a * w.x + texture2D(grainMap, p.xz).a * w.y + texture2D(grainMap, p.xy).a * w.z;
+  diffuseColor.rgb *= 1.0 + (fleck - 0.12) * grainAmount.w;
+}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 {
   vec3 w = grainWeights(), p = vGrainPos / ${PATCH_TILE.toFixed(4)};
@@ -76,7 +85,7 @@ vec3 grainWeights() { vec3 w = pow(abs(normalize(vGrainNormal)), vec3(4.0)); ret
 }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
-  vec3 w = grainWeights(), p = vGrainPos / ${GRAIN_TILE.toFixed(4)};
+  vec3 w = grainWeights(), p = vGrainPos / (${GRAIN_TILE.toFixed(4)} * grainAmount.z);
   vec2 gx = texture2D(grainMap, p.yz).xy * 2.0 - 1.0, gy = texture2D(grainMap, p.xz).xy * 2.0 - 1.0, gz = texture2D(grainMap, p.xy).xy * 2.0 - 1.0;
   vec3 bump = vec3(0.0, gx) * w.x + vec3(gy.x, 0.0, gy.y) * w.y + vec3(gz, 0.0) * w.z;
   normal = normalize(normal + normalMatrix * bump * grainAmount.x);

@@ -130,10 +130,11 @@ def knurl(axis, c, r, depth, n, w0, w1, m, duty=0.55):
     for i in range(k): bm.faces.new((rings[-1][i], rings[-1][(i + 1) % k], inner[(i + 1) % k], inner[i]))
     return _obj(bm, m, angle=20, recalc=False)
 
-def text(s, size, m, place, normal, align="CENTER", res=2):
+def text(s, size, m, place, normal, align="CENTER", res=2, font=None):
     """Flat lettering: place(u, v) -> world; normal = the way it should face (or a function of position)."""
     cu = bpy.data.curves.new("t", "FONT")
     cu.body, cu.size, cu.align_x, cu.align_y, cu.resolution_u = s, size, align, "CENTER", res
+    if font: cu.font = bpy.data.fonts.load(os.path.abspath(font), check_existing=True)
     o = bpy.data.objects.new("t", cu)
     bpy.context.collection.objects.link(o)
     me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
@@ -188,6 +189,51 @@ def label(s, size, m, axis, c, turn=0.0, res=2, align="CENTER"):
     n = f(0, 0, 1) - f(0, 0, 0)
     return text(s, size, m, lambda u, v: f(u * ct + v * st, -u * st + v * ct, 0), n, align, res)
 
+def tube(pts, r, m, seg=10, n=28):
+    """A cable: a round tube along a smooth curve through the four Bezier points."""
+    P = [Vector(p) for p in pts]; bm = bmesh.new(); rings = []; side = None
+    for i in range(n + 1):
+        t = i / n; k = 1 - t
+        c = P[0] * k ** 3 + P[1] * 3 * k * k * t + P[2] * 3 * k * t * t + P[3] * t ** 3
+        d = ((P[1] - P[0]) * k * k + (P[2] - P[1]) * 2 * k * t + (P[3] - P[2]) * t * t).normalized()
+        side = (side - d * side.dot(d)).normalized() if side else d.orthogonal().normalized()
+        up = d.cross(side)
+        rings.append([bm.verts.new(c + (side * math.cos(TAU * j / seg) + up * math.sin(TAU * j / seg)) * r) for j in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(seg): bm.faces.new((a[j], a[(j + 1) % seg], b[(j + 1) % seg], b[j]))
+    return _obj(bm, m, angle=60)
+
+def wear(p0, p1, n1, n2, r, m, seed, size=1.0, gap=9.0):
+    """Paint rubbed through along a rounded edge: ragged bare patches that hug the bevel.
+    p0-p1 is the sharp corner line, n1 and n2 the two faces' outward directions, r the bevel radius."""
+    import random
+    rnd = random.Random(seed); p0, p1, n1, n2 = map(Vector, (p0, p1, n1, n2)); L = (p1 - p0).length; d = (p1 - p0) / L
+    bm, at = bmesh.new(), rnd.uniform(0, gap)
+    while at < L - 2:
+        ln = min(rnd.choice((2, 3, 4, 7, 14)) * size * rnd.uniform(0.7, 1.3), L - at); k = max(3, int(ln / 1.2)); prev = None
+        for i in range(k + 1):
+            f = math.sin(math.pi * i / k) ** 0.6; mid = math.pi / 4 + rnd.uniform(-0.12, 0.12); half = 0.03 + f * rnd.uniform(0.14, 0.42)
+            row = [bm.verts.new(p0 + d * (at + ln * i / k) - (n1 + n2) * r + (n1 * math.cos(mid + half * s) + n2 * math.sin(mid + half * s)) * (r + 0.14)) for s in (-1, -0.33, 0.33, 1)]
+            if prev:
+                for a in range(3): bm.faces.new((prev[a], prev[a + 1], row[a + 1], row[a]))
+            prev = row
+        at += ln + rnd.expovariate(1 / gap)
+    bm.normal_update()
+    flip = [x for x in bm.faces if x.normal.dot(n1 + n2) < 0]
+    if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+    return _obj(bm, m, recalc=False)
+
+def keep_colors(path, only=("optic",)):
+    """Blender writes per-point colours for every material once one part has them; drop the empty ones
+    (they add size and would turn the other parts black). The compress step removes the leftover data."""
+    import json, struct
+    d = open(path, "rb").read(); n = struct.unpack("<I", d[12:16])[0]; g = json.loads(d[20:20 + n])
+    for me in g["meshes"]:
+        for p in me["primitives"]:
+            if g["materials"][p["material"]]["name"] not in only: p["attributes"].pop("COLOR_0", None)
+    j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); rest = d[20 + n:]
+    open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(j) + len(rest)) + struct.pack("<I4s", len(j), b"JSON") + j + rest)
+
 def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16"))):
     bpy.ops.object.select_all(action="DESELECT")
     for o in PARTS: o.select_set(True)
@@ -204,6 +250,7 @@ def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quart
     print(f"MODEL {name}: {tris} tris, {len(o.data.materials)} materials, min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True, export_texcoords=False)
+    keep_colors(out)
     if renders: preview(o, lo, hi, renders, name, views, samples)
 
 def preview(o, lo, hi, folder, name, views, samples):

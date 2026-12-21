@@ -11,12 +11,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from mathutils import Matrix
 
-BODY = mat("body", "a09a8b", rough=0.5)                        # cream crinkle paint, greyed because the site light is warm
+BODY = mat("crinkle", "a09a8b", rough=0.5)                        # cream crinkle paint, greyed because the site light is warm
 BLACK = mat("prism", "1f2023", rough=0.38)
 RUBBER = mat("rubber", "141517", rough=0.7)
 STEEL = mat("steel", "c3c5c8", metal=1, rough=0.32)
 GLASS = mat("glass", "070a12", rough=0.04, coat=1.0)
-COATING = mat("coating", "2f4a86", metal=0.85, rough=0.08, coat=1.0)
+OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.07, coat=1.0)  # coated front glass, coloured point by point below
+_n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
+_n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+TAPE = mat("tape", "d9d6cb", rough=0.85)
+BARE = mat("bare", "8f8e8a", metal=0.9, rough=0.45)            # metal showing where paint has rubbed off
 WHITE = mat("white", "e9e9e6", rough=0.6)
 GREY = mat("grey", "a3a5a6", rough=0.5)
 INK = mat("ink", "1b1c1e", rough=0.6)
@@ -56,7 +60,9 @@ prism("+x", (D + 0.5, 0, 0), [(0.5, 7), (69, 7), (72, 10), (76, 27), (90, 91), (
 def half(r, a0, a1, n=24): return [(r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 def latch(axis, c, r):
     """Flush round latch: a steel dish with a fold-out half-moon handle and thumb ridges."""
-    lathe(axis, c, [(r, 0), (r, 0.6), (r - 0.7, 1.1), (r * 0.97, 1.1), (r * 0.5, 1.5), (0, 1.6)], STEEL, 64)
+    lathe(axis, c, [(r + 1.1, 0), (r + 1.1, 0.25), (r, 0.25)], INK, 64)            # shadow gap round the dish
+    lathe(axis, c, [(r, 0), (r, 0.6), (r - 0.7, 1.1), (r * 0.955, 1.1), (r * 0.95, 0.85), (r * 0.935, 0.85), (r * 0.93, 1.15), (r * 0.5, 1.5), (0, 1.6)], STEEL, 64)
+    for sx in (-1, 1): lathe("+x" if axis == "+x" else axis, frame(axis, c)(sx * r * 0.52, r * 0.1, 1.5), [(r * 0.05, 0), (r * 0.05, 0.6), (0, 0.75)], STEEL, 16)    # hinge pins
     g = frame(axis, c)
     prism(axis, g(0, 0, 1.0), half(r * 0.945, 180, 360), 0.75, INK, 0)       # the gap round the handle
     prism(axis, g(0, r * 0.14, 1.0), half(r * 0.5, 0, 180), 0.9, INK, 0)
@@ -70,7 +76,14 @@ def latch(axis, c, r):
         prism(axis, g(0, -r * (0.34 + i * 0.065), 1.9), rrect(w, r * 0.028, 0.05, 1), 0.35, GREY, 0)
 latch("+x", (D + 6.6, 51, 109), 20.5)
 label("35 MM", 5.5, INK, "+x", (D + 4.55, 103, 36)); label("SYNC SOUND", 2.6, INK, "+x", (D + 4.55, 103, 30.5))
-for z0, z1 in ((8, 23), (102, 114), (166, 173)): lathe("+z", (D + 1, 129.5, z0), [(0, 0), (3.8, 0), (3.8, z1 - z0), (0, z1 - z0)], STEEL, 24)   # hinge
+for z0, z1 in ((8, 23), (98, 118), (158, 173)):                # hinges: three knuckles on a pin, and a screwed leaf
+    k = (z1 - z0) / 3
+    for i in range(3): lathe("+z", (D + 1, 129.5, z0 + i * k + 0.25), [(0, 0), (3.3, 0), (3.8, 0.5), (3.8, k - 1), (3.3, k - 0.5), (0, k - 0.5)], STEEL, 24)
+    lathe("+z", (D + 1, 129.5, z0 - 0.8), [(0, 0), (1.7, 0), (2, 0.4), (2, z1 - z0 + 1.2), (1.7, z1 - z0 + 1.6), (0, z1 - z0 + 1.6)], BLACK, 16)
+    box(D + 4.2, D + 4.9, 114, 127.5, z0 + 1, z1 - 1, STEEL, 0.25, 1) if z0 > 24 else None
+    for z in ((z0 + 4, z1 - 4) if z0 > 24 else ()): screw("+x", (D + 4.8, 118.5, z), 1.7)
+prism("+x", (D - 0.4, 0, 0), [(-0.8, 5.6), (70, 5.6), (74, 9), (77.5, 22.4), (119, 22.4), (126.6, 29), (126.6, 113), (123.6, 143), (118.4, 175.4), (-0.8, 175.4)], 0.9, INK, 0)       # dark seal showing round the door
+for y, z in ((6, 13), (64, 13), (6, 168), (74, 168)): screw("+x", (D + 6.9, y, z), 1.6)
 box(D - 3, D + 1, 125, 133, 48, 88, STEEL, 0.6); box(D + 0.5, D + 4, 126.5, 131.5, 56, 68, BLACK, 0.8)
 for z in (52, 73): screw("+x", (D + 1, 129, z))
 
@@ -204,6 +217,33 @@ prism("-x", (F, y0 - 4, z0), rrect(52, 24, 2), 1.2, BLACK, 0.4)
 for i in range(13): box(F - 1.5, F - 1.1, y0 - 25 + i * 3.6, y0 - 24.4 + i * 3.6, z0 - (8 if i % 3 == 0 else 5), z0 + 1, WHITE, 0)
 for i, s in enumerate(("400", "300", "200", "100", "0")): label(s, 4, WHITE, "-x", (F - 1.3, y0 - 25 + i * 10.8, z0 + 6))
 lathe("-x", (F + 0.5, y0 - 50, z0 - 8), [(5, 0), (5, 3), (4, 4), (0, 4.4)], STEEL, 28); prism("-x", (F - 2, y0 - 50, z0 + 3), stadium(4.6, 24), 2, STEEL, 0.6)
+# White camera tape right round the seam where the two halves meet, sealing out light.
+SEAM, TW, _n2 = -1.5, 24, len(MAG)                             # seam position and tape width (one inch)
+ring = [Vector((y, z)) for y, z in MAG]; k0 = min(range(_n2), key=lambda k: abs(ring[k].x) + (1e3 if ring[k].y < 0 else 0)); ring = ring[k0:] + ring[:k0]
+arc = [0.0]                                                    # distance along the edge from the top middle, heading for the lens
+for a, b in zip(ring, ring[1:] + ring[:1]): arc.append(arc[-1] + (b - a).length)
+heading = -1 if ring[1].x < ring[0].x else 1
+def on_edge(u, x, lift):
+    """u mm along the magazine's edge from the top middle (+ = toward the lens), at x across it."""
+    u = (u * -heading) % arc[-1]
+    k = next(k for k in range(_n2) if arc[k + 1] >= u - 1e-6); a, b = ring[k], ring[(k + 1) % _n2]
+    t = (u - arc[k]) / (arc[k + 1] - arc[k]); q = a.lerp(b, t)
+    nm = lambda k: ((ring[(k + 1) % _n2] - ring[k - 1]).normalized())
+    d = nm(k).lerp(nm((k + 1) % _n2), t).normalized(); out = Vector((d.y, -d.x)); out = out if out.dot(q) > 0 else -out
+    q = q + out * lift; return (x, y0 + q.x, z0 + q.y)
+def outward(p): return Vector((0, p.y - y0, p.z - z0))
+bm = bmesh.new(); N = 150; span = arc[-1] + 26                 # overlaps itself by an inch, torn end on top
+rows = []
+for i in range(N + 1):
+    u = 96 - span * i / N; lift = 0.3 + 0.35 * max(0, 1 - i / 8)       # the starting end lies over the finish
+    rows.append([bm.verts.new(on_edge(u + ((0.9 if k % 2 else -0.9) if i in (0, N) else 0), SEAM - TW / 2 + TW * k / 5, lift)) for k in range(6)])
+for a, b in zip(rows, rows[1:]):
+    for k in range(5): bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+bm.normal_update()
+flip = [f for f in bm.faces if f.normal.dot(outward(f.calc_center_median())) < 0]
+if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+_kit_obj(bm, TAPE, angle=60, recalc=False)
+text("Zo\u00eb goes on an adventure", 14.5, INK, lambda u, v: on_edge(u, SEAM + v, 0.85), outward, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/PermanentMarker-Regular.ttf"))
 turned(M0, MC, 10)
 T0 = len(PARTS)                                                # throat: stepped plates down to the camera's port
 hull([(x, y, z) for x in (-30, 28) for y, z in ((150, 44), (150, 142), (200, 28), (180, 154))], BODY, 1.4)   # runs on into the tipped magazine, so no gap
@@ -260,14 +300,22 @@ knurl("-y", L, 47.4, 2, 110, 62, 74, BLACK, 0.5)               # geared focus ri
 lathe("-y", L, [(45.4, 74), (46, 75), (46, 108), (47, 109)], BLACK, 80)
 knurl("-y", L, 48.4, 1, 72, 108, 122, RUBBER)
 lathe("-y", L, [(47, 122), (51, 126), (51, 146), (50, 147.4), (47, 147.4), (46, 142), (38, 134), (36, 134)], BLACK, 88)
-lathe("-y", L, [(37, 132), (30, 137), (20, 141), (10, 143), (0, 143.6)], GLASS, 72, angle=60)
-lathe("-y", L, [(20, 141.25), (14, 142.6), (7, 143.6), (0, 143.9)], COATING, 48, angle=60)
+front = lathe("-y", L, [(37 * math.cos(i / 22 * math.pi / 2) if i < 22 else 0, 132 + 11.6 * math.sin(i / 22 * math.pi / 2)) for i in range(23)], OPTIC, 72, angle=60)
+def coated(p):
+    """Overlapping soft reflections, as in multi-coated glass: (centre x, z, size, colour)."""
+    out = Vector((0.004, 0.005, 0.010))
+    for cx, cz, s, col in ((-7, 9, 15, (0.05, 0.11, 0.42)), (9, -8, 11, (0.22, 0.04, 0.26)), (-13, 16, 7, (0.05, 0.30, 0.30)), (12, 13, 5, (0.30, 0.16, 0.03)), (0, 0, 28, (0.02, 0.02, 0.07))):
+        out += Vector(col) * math.exp(-((p.x - cx) ** 2 + (p.z - AX - cz) ** 2) / (s * s))
+    e = math.hypot(p.x, p.z - AX) / 37
+    return out * (1 - e ** 6)
+_c = front.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+for v in front.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
 def scale(labels, w, r, size, m, step, mid):
     """A row of figures round the barrel, centred on angle `mid` from the top."""
     for i, s in enumerate(labels):
         a0 = mid + (i - (len(labels) - 1) / 2) * step
         text(s, size, m, lambda u, v: (-r * math.sin(a0 + u / r), L[1] - w - v, L[2] + r * math.cos(a0 + u / r)), lambda p: Vector((p.x, 0, p.z - L[2])), res=1)
-for mid in (0, math.pi / 2, -math.pi / 2):
+for mid in (0, math.pi / 2):                                   # the operator side is left bare: the finder hides it
     scale(["1.9", "2.8", "4", "5.6", "8", "11", "16", "22"], 53, 43.12, 4.6, WHITE, 0.19, mid)
     scale(["2'", "2'6", "3'", "4'", "5'", "7'", "12'", "∞"], 96, 46.12, 5.2, YELLOW, 0.19, mid)
     scale(["|"] * 24, 85, 46.12, 5, WHITE, 0.063, mid)
@@ -286,6 +334,36 @@ hull([(RX + x, y, z) for x in (-11, 11) for y in (-172, -160) for z in (AX - 24,
 hull([(x, y, z) for y in (-171, -161) for x, z in ((RX, AX + 26), (RX, AX - 4), (-47, AX + 16), (-47, AX - 10))], BLACK, 1.5)
 lathe("-y", (0, -160, AX), [(47.6, 0), (55, 0), (55, 11), (47.6, 11)], BLACK, 80)              # lens ring
 for z in (AX + 66, AX - 10): lathe("-x", (RX - 10.8, -166, z), [(4, 0), (4, 4), (7, 5), (7, 12), (6, 13), (0, 13)], BLACK, 28)
+
+# ---- focus and iris motors, geared to the lens and clamped to the rods, each with a short lead
+def motor(cx, cz, gy, gr, y0_, y1_, rod, plug, tag):
+    knurl("-y", (cx, gy, cz), gr, 1.8, round(gr * 2.3), 0, 9, STEEL, 0.5); lathe("-y", (cx, gy, cz), [(gr - 2.5, 0), (gr - 2.5, 9.6), (5, 9.8), (4, 11), (0, 11)], BLACK, 40)
+    lathe("-y", (cx, y0_, cz), [(0, 0), (12.4, 0), (13.6, 1.2), (13.6, y0_ - y1_ - 9), (13, y0_ - y1_ - 8), (13, y0_ - y1_ - 7), (13.6, y0_ - y1_ - 6), (13.6, y0_ - y1_ - 1.2), (12.4, y0_ - y1_), (0, y0_ - y1_)], BLACK, 48)
+    ym = (y0_ + y1_) / 2
+    hull([(x, y, z) for y in (ym - 7, ym + 7) for x, z in ((cx - 7, cz - 8), (cx - 7, cz + 8), (RX + 2, rod - 9), (RX + 2, rod + 9))], BLACK, 1.4)
+    lathe("+y", (RX, ym - 8, rod), [(8, 0), (12, 0), (12.6, 0.6), (12.6, 15.4), (12, 16), (8, 16)], BLACK, 40)
+    knurl("-x", (RX - 12, ym, rod), 5, 0.6, 18, 0, 8, RUBBER); lathe("-x", (RX - 12, ym, rod), [(4.2, 7.8), (4, 8.4), (0, 8.4)], STEEL, 20)
+    label(tag, 5, WHITE, "+z", (cx, ym - 11, cz + 13.75), math.pi / 2)
+    a, b = Vector((cx - 6, y1_ + 4, cz + 9)), Vector((RX, -60, plug))
+    lathe("-x", (cx - 11, y1_ + 9, cz), [(4, 0), (4, 5), (3, 6), (3, 9), (0, 9)], STEEL, 20)
+    a = Vector((cx - 19, y1_ + 9, cz))
+    tube((a, a + Vector((-26, -4, 4)), b + Vector((-22, -34, 0)), b), 2.1, RUBBER)
+    lathe("-y", (RX, -48, plug), [(4.4, 0), (4.4, 7), (3, 9), (2.6, 14), (0, 14)], STEEL, 24)
+motor(-49, 129, -103.5, 17.5, -116, -157, AX + 66, 128, "FOCUS")
+motor(-64, 80, -76.5, 21.2, -88, -148, AX - 10, 118, "IRIS")
+
+# ---- light wear on the edges hands and gear rub
+X, Yy, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1); nX, nY = (-1, 0, 0), (0, -1, 0)
+wear((-31, 6, 214), (-31, 100, 214), nX, Z, 3, BARE, 1); wear((-8, 6, 214), (-8, 100, 214), X, Z, 3, BARE, 2)
+wear((-52, -114, 0.4), (-52, 146, 0.4), nX, Z, 2, BARE, 3); wear((34, -114, 0.4), (34, -60, 0.4), X, Z, 2, BARE, 4)
+wear((-48, 150, 0.4), (30, 150, 0.4), Yy, Z, 2, BARE, 5)
+wear((RX - 13, -48, 64), (RX - 13, -48, 172), nX, nY, 2.4, BARE, 6); wear((RX - 13, -44, 176), (RX - 13, -30, 176), nX, Z, 2.4, BARE, 7, 0.7, 4)
+wear((RX - 13, -26, 64), (RX - 13, -26, 172), nX, Yy, 2.4, BARE, 8)
+for k in range(2):
+    for sx in (-1, 1): wear((sx * 86, -192 - k * 14, AX + 72), (sx * 86, -203 - k * 14, AX + 72), (sx, 0, 0), Z, 4, BARE, 20 + k * 2 + sx, 0.45, 4)
+wear((-94, -314, AX + 102.4), (94, -314, AX + 102.4), nY, Z, 0.8, BARE, 9, 1.4, 14)
+wear((-76, 2, 190), (-76, 40, 190), nX, Z, 2, BARE, 10, 0.7)
+wear((57, -90, 181), (57, -4, 181), nX, Z, 2.6, BARE, 11)
 
 # ---- follow focus on the operator's side
 FY, FZ = -98, 26
@@ -339,4 +417,4 @@ if arg("--tally"):                                             # which parts cos
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
 finish("cinema-camera", arg("--out"), arg("--renders"), views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
-    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))
+    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))
