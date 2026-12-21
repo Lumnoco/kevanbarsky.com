@@ -21,8 +21,9 @@ export const STILL_CAMERA: ModelDef = {
   name: 'still camera',
   url: '/models/objects/still-camera.glb',
   colliders: [
-    box(-0.058, 0.05, 0, 0.088, -0.065, 0.064),
+    box(-0.0485, 0.05, 0, 0.088, -0.065, 0.064),
     box(-0.036, 0.04, 0.088, 0.135, -0.074, 0.05),
+    { kind: 'cyl', r: 0.021, halfH: 0.009, pos: [-0.0575, 0.05, 0.029], axis: 'x' }, // winding crank
     { kind: 'cyl', r: 0.036, halfH: 0.02, pos: [0.004, 0.0474, 0.084], axis: 'z' },
   ],
 };

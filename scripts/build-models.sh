@@ -8,7 +8,8 @@ BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 mkdir -p blender/master public/models/objects
 for n in "$@"; do
   out=${n//_/-}
-  "$BLENDER" -b --python-exit-code 1 -P blender/models/$n.py -- --out blender/master/$out.glb ${RENDERS:+--renders $RENDERS} | grep -E "MODEL|Error|Traceback" || { echo "$n failed"; exit 1; }
+  extra=(); [ -n "$RENDERS" ] && extra=(--renders "$RENDERS")
+  "$BLENDER" -b --python-exit-code 1 -P blender/models/$n.py -- --out blender/master/$out.glb $extra | grep -E "MODEL|Error|Traceback" || { echo "$n failed"; exit 1; }
   npx --yes @gltf-transform/cli@4.5.1 optimize blender/master/$out.glb public/models/objects/$out.glb --compress meshopt --simplify false --palette false --flatten false > /dev/null
   ls -l public/models/objects/$out.glb | awk '{print $9, $5, "bytes"}'
 done

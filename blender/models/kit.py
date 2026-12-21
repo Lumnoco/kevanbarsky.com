@@ -147,7 +147,48 @@ def text(s, size, m, place, normal, align="CENTER", res=2):
     for mi in bm.faces: mi.material_index = 0
     return _obj(bm, m, recalc=False)
 
-def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38))), samples=int(arg("--samples", "16"))):
+def cut(target, *cutters):
+    """Carve shapes out of a part (recesses, wells), then re-smooth it."""
+    bpy.ops.object.select_all(action="DESELECT")
+    target.select_set(True); bpy.context.view_layer.objects.active = target
+    for c in cutters:
+        m = target.modifiers.new("c", "BOOLEAN")
+        m.operation, m.solver, m.object = "DIFFERENCE", "EXACT", c
+        bpy.ops.object.modifier_apply(modifier="c")
+        PARTS.remove(c); bpy.data.objects.remove(c)
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(32))
+    m = target.modifiers.new("n", "WEIGHTED_NORMAL"); m.keep_sharp = True
+    bpy.ops.object.modifier_apply(modifier="n")
+    return target
+
+def scoop(axis, c, outline, depth, m, slope=0.86, floor=None):
+    """A cutter with sloped walls: `outline` at the surface, shrunk by `slope` (or `floor`) at the bottom."""
+    f, bm = frame(axis, c), bmesh.new()
+    cu = sum(p[0] for p in outline) / len(outline); cv = sum(p[1] for p in outline) / len(outline)
+    small = floor or [(cu + (u - cu) * slope, cv + (v - cv) * slope) for u, v in outline]
+    rings = [[bm.verts.new(f(u, v, w)) for u, v in o] for o, w in ((small, -depth), (outline, 0), (outline, 3))]
+    n = len(outline)
+    bm.faces.new(rings[0]); bm.faces.new(rings[2])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    return _obj(bm, m)
+
+def ribs(axis, c, w, h, n, along, m, height=0.5, duty=0.55):
+    """n raised grip ribs filling a w x h patch. along="v": ribs run up; "u": ribs run across."""
+    span = w if along == "v" else h
+    for i in range(n):
+        o = (i + 0.5) / n * span - span / 2
+        t = span / n * duty
+        rect = [(o - t / 2, -h / 2), (o + t / 2, -h / 2), (o + t / 2, h / 2), (o - t / 2, h / 2)] if along == "v" else [(-w / 2, o - t / 2), (w / 2, o - t / 2), (w / 2, o + t / 2), (-w / 2, o + t / 2)]
+        prism(axis, c, rect, height, m, 0.18, 1)
+
+def label(s, size, m, axis, c, turn=0.0, res=2, align="CENTER"):
+    """Flat lettering on a face, reading upright from outside; turn is clockwise radians."""
+    f = frame(axis, c); ct, st = math.cos(turn), math.sin(turn)
+    n = f(0, 0, 1) - f(0, 0, 0)
+    return text(s, size, m, lambda u, v: f(u * ct + v * st, -u * st + v * ct, 0), n, align, res)
+
+def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16"))):
     bpy.ops.object.select_all(action="DESELECT")
     for o in PARTS: o.select_set(True)
     bpy.context.view_layer.objects.active = PARTS[0]
@@ -191,7 +232,7 @@ def preview(o, lo, hi, folder, name, views, samples):
     cd = bpy.data.cameras.new("c"); cd.lens = 70; cam = bpy.data.objects.new("c", cd); s.collection.objects.link(cam); s.camera = cam
     cd.clip_start = 0.001
     for vn, d in views:
-        cam.location = c + Vector(d).normalized() * R * 4.6
+        cam.location = c + Vector(d).normalized() * R * 3.7
         cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
         s.render.filepath = os.path.join(os.path.abspath(folder), f"{name}-{vn}.png")
         bpy.ops.render.render(write_still=True)
