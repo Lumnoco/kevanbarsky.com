@@ -206,8 +206,8 @@ for i, s in enumerate(("400", "300", "200", "100", "0")): label(s, 4, WHITE, "-x
 lathe("-x", (F + 0.5, y0 - 50, z0 - 8), [(5, 0), (5, 3), (4, 4), (0, 4.4)], STEEL, 28); prism("-x", (F - 2, y0 - 50, z0 + 3), stadium(4.6, 24), 2, STEEL, 0.6)
 turned(M0, MC, 10)
 T0 = len(PARTS)                                                # throat: stepped plates down to the camera's port
-hull([(x, y, z) for x in (-30, 28) for y, z in ((150, 44), (150, 142), (170, 32), (170, 152))], BODY, 1.4)
-hull([(x, y, z) for x in (-27, 25) for y, z in ((137, 46), (137, 138), (152, 46), (152, 138))], STEEL, 1)
+hull([(x, y, z) for x in (-30, 28) for y, z in ((150, 44), (150, 142), (200, 28), (180, 154))], BODY, 1.4)   # runs on into the tipped magazine, so no gap
+hull([(x, y, z) for x in (-27, 25) for y, z in ((128, 46), (128, 138), (152, 46), (152, 138))], STEEL, 1)
 for y in (143, 147): box(-27.4, 25.4, y, y + 0.7, 45.6, 138.4, INK, 0)
 turned(T0, (0, 137, 92), 6)
 
@@ -339,4 +339,4 @@ if arg("--tally"):                                             # which parts cos
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
 finish("cinema-camera", arg("--out"), arg("--renders"), views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
-    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))
+    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))
