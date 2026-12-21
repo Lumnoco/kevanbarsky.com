@@ -22,8 +22,11 @@ CHROME = mat("chrome", "c9cbce", metal=1, rough=0.22)
 GLASS = mat("glass", "07080a", rough=0.05, coat=1.0)
 ORANGE = mat("orange", "f08a1c", rough=0.5)
 AMBER = mat("amber", "c98a35", rough=0.25, coat=1.0)
-COPPER = mat("copper", "b5642c", metal=0.9, rough=0.35)
-LIT = mat("lit", "37f07a", rough=0.3, glow=2.2)                                         # status lights, switched on
+BEZEL = mat("bezel", "0f1012", rough=0.34)
+DOME = mat("dome", "050607", rough=0.16, coat=0.4)
+RING = mat("ring", "2b2f32", rough=0.3)
+RED_LED = mat("led-red", "ff1408", rough=0.3, glow=1.5)                                 # front lights: solid red when switched on and parked (manual p. 44)
+GREEN_LED = mat("led-green", "18e05a", rough=0.3, glow=1.3)                             # rear status lights
 MARK = mat("mark", "46494c", rough=0.4)
 WORN = mat("worn", "858a8e", rough=0.6)
 NICK = mat("nick", "54585b", rough=0.6)                                                 # scuffed edges
@@ -60,11 +63,15 @@ def strut(p0, p1, w0, h0, w1, h1, m, bevel=2.0, seg=3):
     p0, p1 = Vector(p0), Vector(p1); d = p1 - p0; s = Vector((-d.y, d.x, 0)).normalized()
     return hull([p + s * a * w / 2 + Vector((0, 0, b * h / 2)) for p, w, h in ((p0, w0, h0), (p1, w1, h1)) for a in (-1, 1) for b in (-1, 1)], m, bevel, seg)
 
-def eye(loc, rx, rz, r=6.0):
-    """A wide-angle vision sensor: black collar, domed glass, a small bright ring inside."""
-    move(lathe("-y", (0, 0, 0), [(r + 1.8, -3), (r + 1.8, 0.4), (r + 1.3, 0.9), (r + 0.4, 1), (r, 0.5), (r - 0.4, 0.2)], BLACK, 28), loc, rx, rz)
-    move(lathe("-y", (0, 0, 0), [(r - 0.3, 0.2), (r * 0.8, 1.3), (r * 0.45, 2.2), (0, 2.6)], GLASS, 24, angle=60), loc, rx, rz)
-    move(lathe("-y", (0, 0, 0), [(r * 0.5, 2.14), (r * 0.42, 2.32)], METAL, 28, angle=60), loc, rx, rz)
+def eye(loc, rx, rz, r=6.9):
+    """A navigation camera: a thin shadow gap, a wide black surround and one smooth dark dome, with the
+    small lens just showing at the centre."""
+    def part(profile, m, seg=36, angle=60): move(lathe("-y", (0, 0, 0), profile, m, seg, angle), loc, rx, rz)
+    part([(r + 1.3, 0.25), (r + 0.9, -0.9), (r - 0.2, -1)], WELL)
+    part([(r, -1), (r, 0.3), (r - 0.25, 0.8), (r - 0.8, 1.15), (r * 0.74, 1.6), (r * 0.7, 1.6)], BEZEL)
+    part([(r * 0.71, 1.5), (r * 0.62, 1.95), (r * 0.48, 2.4), (r * 0.3, 2.75), (0, 2.95)], DOME)
+    part([(r * 0.33, 2.73), (r * 0.27, 2.83)], RING, 28)
+    part([(r * 0.13, 2.97), (0, 3)], RING, 16)
 
 def screw(axis, c, r=1.5):
     lathe(axis, c, [(r, 0), (r, 0.3), (r * 0.75, 0.45), (r * 0.5, 0.15), (0, 0.15)], MOTOR, 10)
@@ -85,7 +92,15 @@ nose = loft([
 ], SHELL, 1.8, 3, 40)
 loft([sym(0, (23, 96.9, -96), (28, 96.2, -95.6), (41.6, 88.1, -80.6), (41.4, 73.3, -79), (35.6, 65.6, -78)),
       sym(0, (23, 96.6, -101), (27, 95.8, -100.6), (40.8, 88, -85.6), (40.6, 73.6, -84), (35, 66, -83))], WELL, 0)      # shadow in the seam
-cut(main, scoop("+z", (0, -88, 99), [(-22, -8.2), (22, -8.2), (21.4, 8.6), (-21.4, 8.6)], 3.2, SHELL, floor=[(-20.5, 1.5), (20.5, 1.5), (20.5, 8.4), (-20.5, 8.4)]))
+# Top intake: a ramp scooped into the shell, deepest at the back, whose soft side walls fade out toward the
+# nose; at its deep end a narrow round-ended slot with twelve curved fins.
+def skin(y): return 99.7 - (-62 - y) * 0.055                                            # height of the top panel
+def ramp(y, w, d):
+    z = skin(y)
+    half = [(w - 3.4, z - d), (w - 1.6, z - d * 0.9), (w, z - d * 0.62), (w + 1.1, z - d * 0.28), (w + 2, z + 0.02), (w + 2.6, z + 3)]
+    return [(x, y, q) for x, q in half] + [(-x, y, q) for x, q in reversed(half)]
+cut(main, loft([ramp(-78.6, 18.6, 3.3), ramp(-79, 19.9, 3.3), ramp(-79.8, 20.9, 3.25), ramp(-81.6, 21.4, 3.1), ramp(-85, 21.5, 2.3), ramp(-89, 21.6, 1.4), ramp(-93, 21.8, 0.55), ramp(-96, 22, -0.1)], SHELL, 0))
+cut(main, prism("+z", (0, -80.4, 90), rrect(41.4, 2.9, 1.42, 5), 12, SHELL, 0))
 def crisp(o, lo=5, area=45):
     """Keep the gentle creases between the shell's large facets sharp, so they catch the light."""
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -95,11 +110,15 @@ def crisp(o, lo=5, area=45):
     bpy.context.view_layer.objects.active = o
     w = o.modifiers.new("n", "WEIGHTED_NORMAL"); w.keep_sharp = True; bpy.ops.object.modifier_apply(modifier="n")
 crisp(main)
-box(-20.3, 20.3, -80.6, -79.2, 95.4, 99, WELL, 0)                                      # intake grille
-for i in range(21): box(-20 + i * 1.95, -19 + i * 1.95, -81.3, -80, 95.6, 98.8, BLACK, 0, 1)
+box(-20.6, 20.6, -81.8, -79, 90.5, 92.4, WELL, 0); box(-19.6, 19.6, -79.2, -79, 92, 96, WELL, 0)                                       # intake: dark floor and the fins
+for i in range(12):
+    x = -17.9 + i * 3.25
+    fin = [(-81.8, 92), (-81.8, 94.4), (-81.3, 95.2), (-80.5, 95.7), (-79, 95.9), (-79, 92)]
+    loft([[(x + dx, y, z) for y, z in fin] for dx in (0, 1.05)], BLACK, 0.22, 1)
 for sx in (1, -1):
-    move(lathe("-y", (0, 0, 0), [(12.4, -7), (11.6, -3), (10.7, -1), (9.7, 0.1), (8.9, 0.4), (8, 0.3)], SHELL, 36, 50), (sx * 35.2, -95.5, 81), 0, sx * 0.92)
-    eye((sx * 35.4, -95.8, 81), 0.0, sx * 0.92, 6.4)                                  # forward vision sensors
+    # a clean dish cut into the corner of the nose, with a softened rim, for the lens to sit in
+    cut(nose, move(lathe("-y", (0, 0, 0), [(0, -5), (7.7, -5), (7.7, -1.6), (8, -0.7), (8.7, 0.1), (9.8, 0.7), (11.4, 1.1), (11.4, 9), (0, 9)], SHELL, 48), (sx * 35.4, -95.6, 81), 0, sx * 0.92))
+    eye((sx * 35.5, -95.7, 81), 0.0, sx * 0.92, 6.9)                                  # forward vision sensors
     for i in range(2):                                                                  # side vents, by the back
         y = 46 - i * 9
         hull([(sx * (x + dx), y + dy, z) for x, z, dy in ((31.6 + (46 - y) * 0.09, 87.5, 0), (34.6 + (46 - y) * 0.075, 72, 3)) for dx in (-2.5, 0.35) for dy in (dy, dy + 4.6)], WELL, 0.2, 1)
@@ -163,8 +182,7 @@ for x in (-24, 24): screw("-z", (x, -27, 23))
 # ---- arms, motors, propellers
 FRONT, REAR = (163, -81), (128.4, 163.8)                                                # motor centres
 def motor(x, y, z):
-    lathe("+z", (x, y, z), [(13, 0), (13.4, 0.6), (13.4, 2.8), (12.8, 3.1), (11.2, 3.1), (11.2, 5.8), (13.2, 5.8), (13.6, 6.2), (13.6, 16.6), (12.8, 17.6), (7.2, 17.8), (6.4, 17.2), (6.4, 19), (0, 19)], MOTOR, 32)
-    knurl("+z", (x, y, z), 12.5, 1.1, 14, 2.9, 5.9, COPPER)                              # windings, seen through the gap
+    lathe("+z", (x, y, z), [(13, 0), (13.4, 0.6), (13.4, 2.8), (12.9, 3), (12.2, 3), (12.2, 4), (13.2, 4), (13.6, 4.4), (13.6, 16.6), (12.8, 17.6), (7.2, 17.8), (6.4, 17.2), (6.4, 19), (0, 19)], MOTOR, 32)
     for w in (7.4, 14.8): lathe("+z", (x, y, z), [(13.72, w), (13.72, w + 0.45)], METAL, 32)
     for i in range(9):                                                                  # cooling slots round the top
         a = TAU * i / 9; move(prism("+z", (0, 0, 0), rrect(4.2, 1.7, 0.8, 2), 0.08, WELL, 0), (x + 10 * math.cos(a), y + 10 * math.sin(a), z + 17.68), 0, a + 0.5)
@@ -247,15 +265,17 @@ for sx in (1, -1):
     strut((sx * 62.6, -52.1, 63.3), (sx * (FRONT[0] - 6), fy + 1.8, 48.6), 15.4, 15, 12.4, 12.6, SHELL)
     lathe("+z", (fx, fy, 42), [(0, 0), (9, 0.4), (12, 2.4), (13.4, 6), (13.4, 13), (12.8, 13.6), (0, 13.6)], SHELL, 32)
     hull([(fx + sx * dx, fy + dy, z) for dx, dy, z in ((-10, -7, 50), (11, -7, 50), (-10, 7, 50), (11, 7, 50), (-17.5, -4, 1.4), (-9, -4, 0), (-17.5, 4, 1.4), (-9, 4, 0))], SHELL, 2.4, 3)
-    move(prism("-y", (0, 0, 0), rrect(6, 13, 2.8), 0.8, GLASS, 0.3), (fx + sx * 5, fy - 7.6, 41), -0.07, sx * 0.25)
-    for dz in (-3.4, 0, 3.4): move(box(-1.5, 1.5, -1.1, -0.7, dz - 1.3, dz + 1.3, LIT, 0), (fx + sx * 5, fy - 7.6, 41), -0.07, sx * 0.25)
+    turn = -sx * (math.pi / 2 - 0.3)                                                    # facing outward and a little forward
+    spot = Vector((fx + sx * 9.6, fy - 1.6, 41.5))
+    def lamp(o): o.data.transform(Matrix.Translation(spot) @ Matrix.Rotation(sx * 0.36, 4, "Y") @ Matrix.Rotation(-turn, 4, "Z")); return o
+    lamp(prism("-y", (0, 0, 0), rrect(7.4, 14.6, 3.4), 0.9, SHELL, 0.4)); lamp(prism("-y", (0, 0, 0), rrect(5.6, 12.6, 2.6), 1.15, GLASS, 0.15))
+    for dz in (-3.9, -1.3, 1.3, 3.9): lamp(box(-1.7, 1.7, -1.3, -1.1, dz - 1.05, dz + 1.05, RED_LED, 0))
     A, B = Vector((sx * 62.6, -52.1, 63.3)), Vector((sx * (FRONT[0] - 6), fy + 1.8, 48.6))
     def arm(t, side=0, up=0): d = B - A; n = Vector((-d.y, d.x, 0)).normalized(); return A + d * t + n * side + Vector((0, 0, up))
     strut(arm(0.05, 0, 7.4), arm(0.84, 0, 6.5), 4.6, 0.9, 3.4, 0.9, SHELL, 0.35, 1)                  # raised spine
     screw("-z", (sx * 38, -45, 57), 2); screw("-z", arm(0.12, 0, -7), 1.4); screw("-z", arm(0.88, 0, -6.3), 1.4)
     n = (arm(0, 1) - arm(0)).normalized(); f = n if n.y < 0 else -n                     # f = the arm's front side
     wear(arm(0.1) + f * 7.6 + Vector((0, 0, 7.4)), arm(0.92) + f * 6.4 + Vector((0, 0, 6.4)), f, (0, 0, 1), 2.0, WORN, 11 + sx, 0.45, 26)
-    wear((fx + sx * 10.4, fy - 6.8, 47), (fx - sx * 8.4, fy - 4.1, 3), (sx * 0.93, 0, -0.37), (0, -1, 0), 2.4, WORN, 21 + sx, 0.5, 9)
     wear((fx - sx * 9, fy - 4, 0), (fx - sx * 17.5, fy - 4, 1.4), (0, -1, 0), (0, 0, -1), 2.4, WORN, 31 + sx, 0.7, 2)
     motor(fx, fy, 55.4)
     propeller(fx, fy, 75.4, [math.atan2(-105, -55.7 * sx), math.atan2(102.7, 63.8 * sx)], sx)
@@ -268,7 +288,10 @@ for sx in (1, -1):
     strut((sx * 47.6, 87.6, 31.5), (sx * (REAR[0] - 4), ry - 4, 21), 15.6, 13.4, 12.6, 11.6, SHELL)
     strut((sx * 104, 140.6, 17.6), (sx * 110, 146.4, 16.8), 7, 3.4, 7, 3.4, SHELL, 0.8, 2)
     lathe("+z", (rx, ry, 0), [(0, 0), (4.6, 0), (6.4, 1.2), (10.6, 9), (13, 14), (13.4, 17), (13.4, 27), (12.8, 27.6), (0, 27.6)], SHELL, 32)
-    move(prism("+y", (0, 0, 0), rrect(7, 5, 2), 0.7, LIT, 0.3), (rx + sx * 8.8, ry + 8.8, 18.5), 0, -sx * 0.78)
+    out = -sx * math.atan2(81, 77)                                                      # along the arm, away from the body
+    spot2 = (rx + sx * 0.725 * 11.4, ry + 0.689 * 11.4, 13)
+    move(prism("+y", (0, 0, 0), rrect(6.4, 8.4, 2.8), 1.2, GLASS, 0.3), spot2, -0.42, out)
+    for dz in (-2, 0.6): move(box(-1.8, 1.8, 1.2, 1.4, dz - 0.1, dz + 1.7, GREEN_LED, 0), spot2, -0.42, out)
     screw("-z", (sx * 31, 72, 25), 2); screw("-z", (rx - sx * 14, ry - 14, 16.4), 1.4)
     tri = [Vector((sx * 39.5, 77, 24.9)), Vector((sx * 46.4, 79.6, 24.7)), Vector((sx * 43, 87.4, 24.7))]  # triangle mark by the hinge
     for i in range(3): strut(tri[i], tri[(i + 1) % 3], 1, 1, 1, 1, SHELL, 0.2, 1)
@@ -379,4 +402,4 @@ if arg("--tally"):
     for k, n in t.most_common(28): print("MODEL part", k, n)
 finish("drone", arg("--out"), arg("--renders"), views=(
     ("site", (0.0, -0.62, 0.78)), ("front", (0.18, -1, 0.3)), ("top", (0, -0.001, 1)), ("back", (-0.6, 0.8, 0.45)), ("side", (1, -0.02, 0.06)), ("belly", (0.3, -0.5, -0.9)),
-    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
+    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-led", (1, -0.75, 0.15), (155, -80, 50), 48), ("near-rled", (0.75, 0.9, 0.1), (125, 160, 28), 42), ("near-vent", (0.25, -1, 0.75), (0, -84, 97), 27), ("near-vtop", (0.001, -0.05, 1), (0, -84, 97), 34), ("near-eye", (0.75, -0.8, 0.12), (34, -96, 81), 20), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
