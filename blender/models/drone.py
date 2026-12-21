@@ -224,10 +224,14 @@ for sx in (1, -1):
 # ---- three-lens camera on its gimbal. (u, v) = right and up on the face, centred at C. The face, windows and
 # lens positions are measured off a straight-on photo (52 mm across the top).
 C = (0, -96, 35.5); FY = -122
-LENS = mat("lens", "4b4e50", metal=0.7, rough=0.36)
+LENS = mat("lens", "686d6d", metal=0.3, rough=0.4)
 PANE = mat("pane", "0a100f", rough=0.12, coat=1.0)
-COAT = mat("coat", "12382a", metal=0.75, rough=0.08, coat=1.0)
+STEP = mat("step", "3c4041", metal=0.3, rough=0.4)
+MASK = mat("mask", "23282b", rough=0.4)
+COAT = mat("coat", "1f4a37", metal=0.6, rough=0.08, coat=1.0, glow=0.08)   # the faint glow stands in for light passing through
 face = [(19.9, 26.2), (-19.9, 26.2), (-26, 18), (-25.7, 13), (-16.6, -22.5), (-14, -26), (14, -26), (16.6, -22.5), (25.7, 13), (26, 18)]
+COVER = mat("cover", "1a2b28", rough=0.03, coat=1.0)                                   # clear pane in front of the lenses
+next(n for n in COVER.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.09
 def ray(outline, a):
     """Where a line from the centre at angle a leaves a convex outline."""
     d = (math.cos(a), math.sin(a)); best = 0
@@ -266,26 +270,30 @@ def window(o, floor, depth):
     o, floor = soften(o), soften(floor)
     rings = [(floor, depth), (o, 0.9), (shrink(o, 1.025), 0.4), (shrink(o, 1.065), 0.1), (shrink(o, 1.1), 0), (shrink(o, 1.1), -3)]
     return loft([[(u, FY + d, C[2] + v) for u, v in ring] for ring, d in rings], BLACK, 0)
-cut(cam, window(top_l, shrink(top_l, 0.9), 9), window(top_r, shrink(top_r, 0.9), 9), window(low, low_in, 3.4))
+cut(cam, window(top_l, shrink(top_l, 0.9), 12), window(top_r, shrink(top_r, 0.9), 12), window(low, low_in, 3.4),
+    prism("-y", (0, FY + 12, C[2]), shrink(low_in, 0.96), 9.5, BLACK, 0))
 bpy.context.view_layer.objects.active = cam; cam.select_set(True)
 bpy.ops.object.shade_smooth_by_angle(angle=math.radians(48))
-for o in (top_l, top_r): prism("-y", (0, FY + 9.2, C[2]), shrink(o, 0.895), 0.4, PANE, 0)
-prism("-y", (0, FY + 3.6, C[2]), shrink(low_in, 0.985), 0.5, PANE, 0.15)
+for o in (top_l, top_r): prism("-y", (0, FY + 12.2, C[2]), shrink(o, 0.9), 0.4, WELL, 0)
+for o in (top_l, top_r): prism("-y", (0, FY + 2.6, C[2]), shrink(o, 0.982), 0.3, COVER, 0)
+mask = prism("-y", (0, FY + 5, C[2]), shrink(low_in, 0.965), 0.8, MASK, 0)              # dark panel with a flat-sided opening for the lens
+cut(mask, prism("-y", (0, FY + 7, C[2] - 11.2), rrect(15.8, 13.2, 5.2, 5), 5, MASK, 0))
+prism("-y", (0, FY + 12.2, C[2]), shrink(low_in, 0.96), 0.4, WELL, 0)
+prism("-y", (0, FY + 3.5, C[2]), shrink(low_in, 0.985), 0.3, COVER, 0)
 def lens(u, v, r, y0, h, steps=3):
     """Stepped grey rings going down to a dark coated element. y0 = where it starts, h = how far it stands out."""
     c = (u, y0, C[2] + v)
     lathe("-y", c, [(r, 0), (r, h - 0.3), (r - 0.3, h), (r - 0.9, h)], LENS, 40)
     pr, k = [(r - 0.9, h)], h
     for i in range(steps): k -= 0.55; q = r - 0.9 - i * 0.62; pr += [(q, k), (q - 0.62, k)]
-    lathe("-y", c, pr, MOTOR, 40)
+    lathe("-y", c, pr, STEP, 40)
     e = r - 0.9 - steps * 0.62
     lathe("-y", c, [(e + 0.15, k - 0.1), (e - 0.25, k + 0.1)], LENS, 40)
-    lathe("-y", c, [(e - 0.2, k - 0.2), (e * 0.62, k + 0.35)], PANE, 32, angle=60)
-    lathe("-y", c, [(e * 0.62, k + 0.35), (e * 0.32, k + 0.6), (0, k + 0.7)], COAT, 32, angle=60)
-lens(-12.9, 13, 6.9, FY + 8.9, 4, 1)
-lens(12.7, 12.4, 7.5, FY + 8.9, 4.8)
-prism("-y", (0, FY + 3.15, C[2] - 11.6), rrect(15.8, 13.2, 5.2, 5), 0.12, WELL, 0)
-lens(0, -11.6, 6.1, FY + 3.1, 1.9)
+    lathe("-y", c, [(e - 0.2, k - 0.2), (e * 0.8, k + 0.22)], PANE, 32, angle=60)
+    lathe("-y", c, [(e * 0.8, k + 0.22), (e * 0.4, k + 0.6), (0, k + 0.7)], COAT, 32, angle=60)
+lens(-12.9, 13, 6.9, FY + 12, 6.8, 1)
+lens(12.7, 12.4, 7.5, FY + 12, 7.6)
+lens(0, -11.2, 6.1, FY + 12, 7)
 for i in range(9):                                                                      # cooling fins, sunk into the top and bottom
     x = -11 + i * 2.6
     box(x, x + 1.2, -109, -97, 60, 62.7, BLACK, 0.4, 1)
