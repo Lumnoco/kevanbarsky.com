@@ -24,7 +24,12 @@ ORANGE = mat("orange", "f08a1c", rough=0.5)
 AMBER = mat("amber", "c98a35", rough=0.25, coat=1.0)
 BEZEL = mat("bezel", "0f1012", rough=0.34)
 DOME = mat("dome", "050607", rough=0.16, coat=0.4)
-RING = mat("ring", "2b2f32", rough=0.3)
+RING = mat("ring", "5a6063", metal=0.3, rough=0.35)
+def clear_mat(name, hexcol, alpha):
+    m = mat(name, hexcol, rough=0.03, coat=1.0)
+    next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = alpha
+    return m
+COVER = clear_mat("cover", "1a2b28", 0.09)                                              # clear pane or dome in front of a lens
 RED_LED = mat("led-red", "ff1408", rough=0.3, glow=1.5)                                 # front lights: solid red when switched on and parked (manual p. 44)
 GREEN_LED = mat("led-green", "18e05a", rough=0.3, glow=1.3)                             # rear status lights
 MARK = mat("mark", "46494c", rough=0.4)
@@ -63,15 +68,19 @@ def strut(p0, p1, w0, h0, w1, h1, m, bevel=2.0, seg=3):
     p0, p1 = Vector(p0), Vector(p1); d = p1 - p0; s = Vector((-d.y, d.x, 0)).normalized()
     return hull([p + s * a * w / 2 + Vector((0, 0, b * h / 2)) for p, w, h in ((p0, w0, h0), (p1, w1, h1)) for a in (-1, 1) for b in (-1, 1)], m, bevel, seg)
 
-def eye(loc, rx, rz, r=6.9):
-    """A navigation camera: a thin shadow gap, a wide black surround and one smooth dark dome, with the
-    small lens just showing at the centre."""
-    def part(profile, m, seg=36, angle=60): move(lathe("-y", (0, 0, 0), profile, m, seg, angle), loc, rx, rz)
+def eye(loc, rx, rz, r=6.9, deep=3.6):
+    """A navigation camera: a wide black surround, a dark well with the small lens down inside it, and a clear
+    protective dome over the top. The surface behind must be cut away to `deep`."""
+    def part(profile, m, seg=36, angle=60): move(lathe("-y", (0, 0, 0), profile, m, seg if r > 6.5 else 20, angle), loc, rx, rz)   # small ones get fewer sides
     part([(r + 1.3, 0.25), (r + 0.9, -0.9), (r - 0.2, -1)], WELL)
-    part([(r, -1), (r, 0.3), (r - 0.25, 0.8), (r - 0.8, 1.15), (r * 0.74, 1.6), (r * 0.7, 1.6)], BEZEL)
-    part([(r * 0.71, 1.5), (r * 0.62, 1.95), (r * 0.48, 2.4), (r * 0.3, 2.75), (0, 2.95)], DOME)
-    part([(r * 0.33, 2.73), (r * 0.27, 2.83)], RING, 28)
-    part([(r * 0.13, 2.97), (0, 3)], RING, 16)
+    part([(r, -1), (r, 0.3), (r - 0.25, 0.8), (r - 0.8, 1.15), (r * 0.76, 1.55), (r * 0.72, 1.5), (r * 0.69, 0.9)], BEZEL)
+    part([(r * 0.69, 0.9), (r * 0.6, -deep * 0.5), (r * 0.55, -deep), (0, -deep)], WELL, 28, 30)
+    b = -deep
+    part([(r * 0.42, b), (r * 0.42, b + 1.3), (r * 0.38, b + 1.5), (r * 0.31, b + 1.5), (r * 0.28, b + 1)], RING, 28, 30)
+    part([(r * 0.285, b + 1), (r * 0.16, b + 1.35), (0, b + 1.5)], DOME, 24)
+    part([(r * 0.735, 1.5), (r * 0.67, 2.15), (r * 0.54, 2.85), (r * 0.36, 3.35), (r * 0.17, 3.6), (0, 3.66)], COVER)
+def well_cutter(loc, rx, rz, r, deep):
+    return move(lathe("-y", (0, 0, 0), [(0, -deep), (r, -deep), (r, 6), (0, 6)], BLACK, 32), loc, rx, rz)
 
 def screw(axis, c, r=1.5):
     lathe(axis, c, [(r, 0), (r, 0.3), (r * 0.75, 0.45), (r * 0.5, 0.15), (0, 0.15)], MOTOR, 10)
@@ -145,7 +154,9 @@ hood = loft([
 cut(hood, box(-9, 9, 59, 77, 90, 99, BLACK, 1))
 box(-8.8, 8.8, 60, 76.6, 88, 90.4, WELL, 0)
 for i in range(6): hull([(x, y, z) for x in (-7.6 + i * 2.7, -6.2 + i * 2.7) for y, z in ((60.2, 89), (60.2, 94.6), (76.4, 89), (76.4, 92))], BLACK, 0)
-for sx in (1, -1): eye((sx * 19.7, 79.5, 91.6), -1.98, 0, 4.4)
+for sx in (1, -1):
+    cut(hood, well_cutter((sx * 19.7, 79.5, 91.6), -1.98, 0, 5, 3.6))
+    eye((sx * 19.7, 79.5, 91.6), -1.98, 0, 4.6, 3.2)
 battery = loft([sym(88, (30, 59), (31, 32), (26.5, 28), (23, 25.5)), sym(98.4, (25, 58), (26, 47), (22, 30), (19, 28))], BLACK, 2, 3)
 for i in range(4): box(5 + i * 4.2, 6.4 + i * 4.2, 98, 98.7, 45.5, 48.5, WHITE, 0)
 prism("+y", (-9, 98, 47), rrect(11, 7, 2), 0.9, MOTOR, 0.35)
@@ -154,7 +165,8 @@ for sx, a in ((1, "+x"), (-1, "-x")):                                           
     c = (sx * 30.2, 90, 47); prism(a, c, rrect(9, 12, 2), 1.6, BLACK, 0.5); ribs(a, (c[0] + sx * 1.4, 90, 47), 6, 8, 5, "u", BLACK, 0.6)
 
 # ---- underside: finned metal plate, downward sensors, light, infrared window, rubber feet
-prism("-z", (0, 38, 24.6), rrect(52, 108, 5), 1.8, METAL, 0.6)
+plate = prism("-z", (0, 38, 24.6), rrect(52, 108, 5), 1.8, METAL, 0.6)
+for y in (62, 17): cut(plate, well_cutter((0, y, 22), math.pi / 2, 0, 6, 1.9))
 def clear(x, y): return all(math.hypot(x - cx, y - cy) > r for cx, cy, r in ((0, 62, 13.2), (0, 17, 13.2), (0, 81, 10.4), (0, -3, 9.6)))
 for i in range(12):
     x = -22 + i * 4; y = -13.0; start = None
@@ -168,8 +180,8 @@ for i in range(12):
         y += 1
 for y in (62, 17):
     for q in (10, 12.2): lathe("-z", (0, y, 22.9), [(q, 0), (q, 0.9), (q + 1, 0.9), (q + 1, 0)], METAL, 32)
-    lathe("-z", (0, y, 22.9), [(8.4, 0), (8.4, 1.4), (7.6, 1.9), (6, 1.9), (5.6, 1.2)], BLACK, 28)
-    lathe("-z", (0, y, 22.9), [(5.7, 1.2), (4, 2.2), (0, 3)], GLASS, 24, angle=60)
+    lathe("-z", (0, y, 22.9), [(8.4, 0), (8.4, 1.4), (7.6, 1.6), (6, 1.6)], BLACK, 28)
+    eye((0, y, 22), math.pi / 2, 0, 6, 1.8)
 prism("-z", (0, -3, 22.9), rrect(9, 22, 4.4), 1, BLACK, 0.3)
 for x in (-5, 5): lathe("-z", (x, -3, 23.9), [(3.6, 0.1), (1.6, -0.3), (1.6, 0.2), (0, 0.4)], AMBER, 24)
 prism("-z", (0, 81, 22.9), rrect(19.4, 9.6, 4.7), 0.8, BLUE, 0.2); box(-0.2, 0.2, 76.2, 85.8, 22, 22.09, WELL, 0)
@@ -309,8 +321,6 @@ STEP = mat("step", "3c4041", metal=0.3, rough=0.4)
 MASK = mat("mask", "23282b", rough=0.4)
 COAT = mat("coat", "1f4a37", metal=0.6, rough=0.08, coat=1.0, glow=0.08)   # the faint glow stands in for light passing through
 face = [(19.9, 26.2), (-19.9, 26.2), (-26, 18), (-25.7, 13), (-16.6, -22.5), (-14, -26), (14, -26), (16.6, -22.5), (25.7, 13), (26, 18)]
-COVER = mat("cover", "1a2b28", rough=0.03, coat=1.0)                                   # clear pane in front of the lenses
-next(n for n in COVER.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.09
 def ray(outline, a):
     """Where a line from the centre at angle a leaves a convex outline."""
     d = (math.cos(a), math.sin(a)); best = 0
@@ -402,4 +412,4 @@ if arg("--tally"):
     for k, n in t.most_common(28): print("MODEL part", k, n)
 finish("drone", arg("--out"), arg("--renders"), views=(
     ("site", (0.0, -0.62, 0.78)), ("front", (0.18, -1, 0.3)), ("top", (0, -0.001, 1)), ("back", (-0.6, 0.8, 0.45)), ("side", (1, -0.02, 0.06)), ("belly", (0.3, -0.5, -0.9)),
-    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-led", (1, -0.75, 0.15), (155, -80, 50), 48), ("near-rled", (0.75, 0.9, 0.1), (125, 160, 28), 42), ("near-vent", (0.25, -1, 0.75), (0, -84, 97), 27), ("near-vtop", (0.001, -0.05, 1), (0, -84, 97), 34), ("near-eye", (0.75, -0.8, 0.12), (34, -96, 81), 20), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
+    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-led", (1, -0.75, 0.15), (155, -80, 50), 48), ("near-rled", (0.75, 0.9, 0.1), (125, 160, 28), 42), ("near-vent", (0.25, -1, 0.75), (0, -84, 97), 27), ("near-vtop", (0.001, -0.05, 1), (0, -84, 97), 34), ("near-reye", (-0.2, 1, 1.5), (0, 80, 91), 27), ("near-deye", (0.3, -0.4, -1), (0, 40, 22), 34), ("near-eye", (0.75, -0.8, 0.12), (34, -96, 81), 20), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
