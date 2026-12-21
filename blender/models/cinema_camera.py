@@ -19,7 +19,7 @@ GLASS = mat("glass", "070a12", rough=0.04, coat=1.0)
 OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.07, coat=1.0)  # coated front glass, coloured point by point below
 _n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
 _n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
-TAPE = mat("tape", "d9d6cb", rough=0.85)
+TAPE = mat("tape", "c22a22", rough=0.75)
 BARE = mat("bare", "8f8e8a", metal=0.9, rough=0.45)            # metal showing where paint has rubbed off
 WHITE = mat("white", "e9e9e6", rough=0.6)
 GREY = mat("grey", "a3a5a6", rough=0.5)
@@ -217,7 +217,7 @@ prism("-x", (F, y0 - 4, z0), rrect(52, 24, 2), 1.2, BLACK, 0.4)
 for i in range(13): box(F - 1.5, F - 1.1, y0 - 25 + i * 3.6, y0 - 24.4 + i * 3.6, z0 - (8 if i % 3 == 0 else 5), z0 + 1, WHITE, 0)
 for i, s in enumerate(("400", "300", "200", "100", "0")): label(s, 4, WHITE, "-x", (F - 1.3, y0 - 25 + i * 10.8, z0 + 6))
 lathe("-x", (F + 0.5, y0 - 50, z0 - 8), [(5, 0), (5, 3), (4, 4), (0, 4.4)], STEEL, 28); prism("-x", (F - 2, y0 - 50, z0 + 3), stadium(4.6, 24), 2, STEEL, 0.6)
-# White camera tape right round the seam where the two halves meet, sealing out light.
+# Red camera tape right round the seam where the two halves meet, sealing out light.
 SEAM, TW, _n2 = -1.5, 24, len(MAG)                             # seam position and tape width (one inch)
 ring = [Vector((y, z)) for y, z in MAG]; k0 = min(range(_n2), key=lambda k: abs(ring[k].x) + (1e3 if ring[k].y < 0 else 0)); ring = ring[k0:] + ring[:k0]
 arc = [0.0]                                                    # distance along the edge from the top middle, heading for the lens
@@ -336,21 +336,20 @@ lathe("-y", (0, -160, AX), [(47.6, 0), (55, 0), (55, 11), (47.6, 11)], BLACK, 80
 for z in (AX + 66, AX - 10): lathe("-x", (RX - 10.8, -166, z), [(4, 0), (4, 4), (7, 5), (7, 12), (6, 13), (0, 13)], BLACK, 28)
 
 # ---- focus and iris motors, geared to the lens and clamped to the rods, each with a short lead
-def motor(cx, cz, gy, gr, y0_, y1_, rod, plug, tag):
+def motor(cx, cz, gy, gr, y0_, y1_, rod, plug):
     knurl("-y", (cx, gy, cz), gr, 1.8, round(gr * 2.3), 0, 9, STEEL, 0.5); lathe("-y", (cx, gy, cz), [(gr - 2.5, 0), (gr - 2.5, 9.6), (5, 9.8), (4, 11), (0, 11)], BLACK, 40)
     lathe("-y", (cx, y0_, cz), [(0, 0), (12.4, 0), (13.6, 1.2), (13.6, y0_ - y1_ - 9), (13, y0_ - y1_ - 8), (13, y0_ - y1_ - 7), (13.6, y0_ - y1_ - 6), (13.6, y0_ - y1_ - 1.2), (12.4, y0_ - y1_), (0, y0_ - y1_)], BLACK, 48)
     ym = (y0_ + y1_) / 2
     hull([(x, y, z) for y in (ym - 7, ym + 7) for x, z in ((cx - 7, cz - 8), (cx - 7, cz + 8), (RX + 2, rod - 9), (RX + 2, rod + 9))], BLACK, 1.4)
     lathe("+y", (RX, ym - 8, rod), [(8, 0), (12, 0), (12.6, 0.6), (12.6, 15.4), (12, 16), (8, 16)], BLACK, 40)
     knurl("-x", (RX - 12, ym, rod), 5, 0.6, 18, 0, 8, RUBBER); lathe("-x", (RX - 12, ym, rod), [(4.2, 7.8), (4, 8.4), (0, 8.4)], STEEL, 20)
-    label(tag, 5, WHITE, "+z", (cx, ym - 11, cz + 13.75), math.pi / 2)
     a, b = Vector((cx - 6, y1_ + 4, cz + 9)), Vector((RX, -60, plug))
     lathe("-x", (cx - 11, y1_ + 9, cz), [(4, 0), (4, 5), (3, 6), (3, 9), (0, 9)], STEEL, 20)
     a = Vector((cx - 19, y1_ + 9, cz))
     tube((a, a + Vector((-26, -4, 4)), b + Vector((-22, -34, 0)), b), 2.1, RUBBER)
     lathe("-y", (RX, -48, plug), [(4.4, 0), (4.4, 7), (3, 9), (2.6, 14), (0, 14)], STEEL, 24)
-motor(-49, 129, -103.5, 17.5, -116, -157, AX + 66, 128, "FOCUS")
-motor(-64, 80, -76.5, 21.2, -88, -148, AX - 10, 118, "IRIS")
+motor(-49, 129, -103.5, 17.5, -116, -157, AX + 66, 128)                   # focus
+motor(-64, 80, -76.5, 21.2, -88, -148, AX - 10, 118)                     # iris
 
 # ---- light wear on the edges hands and gear rub
 X, Yy, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1); nX, nY = (-1, 0, 0), (0, -1, 0)
