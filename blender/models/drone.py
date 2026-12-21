@@ -22,6 +22,11 @@ CHROME = mat("chrome", "c9cbce", metal=1, rough=0.22)
 GLASS = mat("glass", "07080a", rough=0.05, coat=1.0)
 ORANGE = mat("orange", "f08a1c", rough=0.5)
 AMBER = mat("amber", "c98a35", rough=0.25, coat=1.0)
+COPPER = mat("copper", "b5642c", metal=0.9, rough=0.35)
+LIT = mat("lit", "37f07a", rough=0.3, glow=2.2)                                         # status lights, switched on
+MARK = mat("mark", "46494c", rough=0.4)
+WORN = mat("worn", "858a8e", rough=0.6)
+NICK = mat("nick", "54585b", rough=0.6)                                                 # scuffed edges
 BLUE = mat("blue", "1546b8", rough=0.2, coat=1.0)
 WHITE = mat("white", "dfe0de", rough=0.5)
 
@@ -57,37 +62,47 @@ def strut(p0, p1, w0, h0, w1, h1, m, bevel=2.0, seg=3):
 
 def eye(loc, rx, rz, r=6.0):
     """A wide-angle vision sensor: black collar, domed glass, a small bright ring inside."""
-    move(lathe("-y", (0, 0, 0), [(r + 1.8, -3), (r + 1.8, 0.4), (r + 1.2, 1), (r, 1), (r - 0.4, 0.2)], BLACK, 28), loc, rx, rz)
+    move(lathe("-y", (0, 0, 0), [(r + 1.8, -3), (r + 1.8, 0.4), (r + 1.3, 0.9), (r + 0.4, 1), (r, 0.5), (r - 0.4, 0.2)], BLACK, 28), loc, rx, rz)
     move(lathe("-y", (0, 0, 0), [(r - 0.3, 0.2), (r * 0.8, 1.3), (r * 0.45, 2.2), (0, 2.6)], GLASS, 24, angle=60), loc, rx, rz)
-    move(lathe("-y", (0, 0, 0), [(r * 0.5, 2.14), (r * 0.36, 2.42)], METAL, 28, angle=60), loc, rx, rz)
+    move(lathe("-y", (0, 0, 0), [(r * 0.5, 2.14), (r * 0.42, 2.32)], METAL, 28, angle=60), loc, rx, rz)
 
 def screw(axis, c, r=1.5):
     lathe(axis, c, [(r, 0), (r, 0.3), (r * 0.75, 0.45), (r * 0.5, 0.15), (0, 0.15)], MOTOR, 10)
 
 # ---- upper shell: the top panel is narrow at the back and steps out to the shoulders near the front
+# Outline points: panel crease, top edge, shoulder, side, bottom. The last ring is the angled nose seam.
 main = loft([
-    sym(60, (23.5, 96), (31, 88), (34, 68), (32, 58)),
-    sym(-4, (27.5, 99), (37.5, 88.5), (39.5, 68), (36, 58)),
-    sym(-27, (36.5, 100), (42.6, 90), (42.4, 70), (38, 60)),
-    sym(-83, (36, 99.4), (42.4, 89), (42, 73), (36, 65)),
-], SHELL, 1.0, 2)
+    sym(60, (21, 96.2), (23.8, 95.6), (31, 88), (34, 68), (32, 58)),
+    sym(-4, (25, 99.5), (28, 98.8), (37.5, 88.5), (39.5, 68), (36, 58)),
+    sym(-23, (26, 100), (38, 98.6), (42.8, 90), (42.6, 70), (38, 60)),
+    sym(-62, (25.5, 99.7), (38, 98.6), (42.8, 89.6), (42.4, 71.5), (37.4, 62)),
+    [q for q in sym(0, (24, 97.7, -98.4), (28.5, 97, -98), (42.2, 88.6, -82.6), (41.9, 73, -81), (36, 65, -80))],
+], SHELL, 0.6, 2)
 nose = loft([
-    sym(-83.6, (36, 99.3), (42.3, 89), (41.9, 73), (36, 65)),
-    sym(-98, (28.5, 97), (35.5, 88), (35.5, 73), (30, 66.5)),
-    sym(-107, (23, 91.5), (27, 86), (27, 75), (23, 70)),
-], SHELL, 2.2, 3)
-loft([sym(-80, (33, 94.6), (41.4, 88.5), (41, 73.5), (35, 66)), sym(-86, (32, 94.6), (40, 88), (40, 74), (34, 67))], WELL, 0)   # seam shadow
-slot = scoop("+z", (0, -88, 99.4), [(-22, -6), (22, -6), (21, 8.6), (-21, 8.6)], 3.4, SHELL, floor=[(-20.5, 1.5), (20.5, 1.5), (20.5, 8.4), (-20.5, 8.4)])
-slot2 = scoop("+z", (0, -88, 99.4), [(-22, -6), (22, -6), (21, 8.6), (-21, 8.6)], 3.4, SHELL, floor=[(-20.5, 1.5), (20.5, 1.5), (20.5, 8.4), (-20.5, 8.4)])
-cut(main, slot); cut(nose, slot2)
+    sym(0, (24, 97.6, -99), (28.4, 96.9, -98.6), (42.1, 88.5, -83.3), (41.8, 73, -81.7), (36, 65.2, -80.7)),
+    sym(0, (23, 96.3, -102.6), (27, 95.4, -102.4), (38.4, 87.6, -93.5), (38.4, 74, -92.5), (32.5, 67, -91)),
+    sym(0, (21, 92, -107.4), (24.5, 91, -107), (28.5, 85.5, -105.6), (28.5, 75.5, -105), (24, 70, -104)),
+], SHELL, 1.8, 3, 40)
+loft([sym(0, (23, 96.9, -96), (28, 96.2, -95.6), (41.6, 88.1, -80.6), (41.4, 73.3, -79), (35.6, 65.6, -78)),
+      sym(0, (23, 96.6, -101), (27, 95.8, -100.6), (40.8, 88, -85.6), (40.6, 73.6, -84), (35, 66, -83))], WELL, 0)      # shadow in the seam
+cut(main, scoop("+z", (0, -88, 99), [(-22, -8.2), (22, -8.2), (21.4, 8.6), (-21.4, 8.6)], 3.2, SHELL, floor=[(-20.5, 1.5), (20.5, 1.5), (20.5, 8.4), (-20.5, 8.4)]))
+def crisp(o, lo=5, area=45):
+    """Keep the gentle creases between the shell's large facets sharp, so they catch the light."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and min(f.calc_area() for f in e.link_faces) > area and e.calc_face_angle(0) > math.radians(lo): e.smooth = False
+    bm.to_mesh(o.data); bm.free()
+    bpy.context.view_layer.objects.active = o
+    w = o.modifiers.new("n", "WEIGHTED_NORMAL"); w.keep_sharp = True; bpy.ops.object.modifier_apply(modifier="n")
+crisp(main)
 box(-20.3, 20.3, -80.6, -79.2, 95.4, 99, WELL, 0)                                      # intake grille
 for i in range(21): box(-20 + i * 1.95, -19 + i * 1.95, -81.3, -80, 95.6, 98.8, BLACK, 0, 1)
 for sx in (1, -1):
-    move(lathe("-y", (0, 0, 0), [(10.4, -7), (10.4, -1), (9.6, 0.4), (8, 0.8)], SHELL, 28), (sx * 35, -96.6, 81.5), 0, sx * 0.9)
-    eye((sx * 35.5, -97, 81.5), 0.0, sx * 0.9, 6.4)                                  # forward vision sensors
+    move(lathe("-y", (0, 0, 0), [(12.4, -7), (11.6, -3), (10.7, -1), (9.7, 0.1), (8.9, 0.4), (8, 0.3)], SHELL, 36, 50), (sx * 35.2, -95.5, 81), 0, sx * 0.92)
+    eye((sx * 35.4, -95.8, 81), 0.0, sx * 0.92, 6.4)                                  # forward vision sensors
     for i in range(2):                                                                  # side vents, by the back
         y = 46 - i * 9
-        hull([(sx * (x + dx), y + dy, z) for x, z, dy in ((31.6 + (46 - y) * 0.09, 87.5, 0), (34.6 + (46 - y) * 0.075, 72, 3)) for dx in (-1.5, 0.5) for dy in (dy, dy + 4.6)], WELL, 0.2, 1)
+        hull([(sx * (x + dx), y + dy, z) for x, z, dy in ((31.6 + (46 - y) * 0.09, 87.5, 0), (34.6 + (46 - y) * 0.075, 72, 3)) for dx in (-2.5, 0.35) for dy in (dy, dy + 4.6)], WELL, 0.2, 1)
 
 # ---- lower body, battery bay and the dark bay the camera hangs in
 loft([
@@ -97,7 +112,7 @@ loft([
     sym(-36, (38, 64, -26), (35.5, 50, -14), (31, 30, 0), (26, 26, 2)),
 ], SHELL, 1.6, 3)
 loft([sym(-34, (33, 68), (31, 50), (26, 32), (22, 29)), sym(-41, (33, 68, -24), (30, 50, -8), (25, 33), (21, 30))], WELL, 0.5)
-box(-30, 30, -90, -36, 65.4, 70, WELL, 0)
+hull([(x, y, z) for x in (-30, 30) for y, z in ((-36, 60.2), (-62, 61.6), (-80, 64.6), (-89, 66.4), (-89, 69), (-36, 69))], WELL, 0)
 for sx in (1, -1):
     screw("+x" if sx > 0 else "-x", (sx * 33.6, -20, 28)); screw("+x" if sx > 0 else "-x", (sx * 32, 60, 28))
 
@@ -121,7 +136,7 @@ for sx, a in ((1, "+x"), (-1, "-x")):                                           
 
 # ---- underside: finned metal plate, downward sensors, light, infrared window, rubber feet
 prism("-z", (0, 38, 24.6), rrect(52, 108, 5), 1.8, METAL, 0.6)
-def clear(x, y): return all(math.hypot(x - cx, y - cy) > r for cx, cy, r in ((0, 62, 9.5), (0, 17, 9.5), (0, 81, 11), (0, -3, 10.5)))
+def clear(x, y): return all(math.hypot(x - cx, y - cy) > r for cx, cy, r in ((0, 62, 13.2), (0, 17, 13.2), (0, 81, 10.4), (0, -3, 9.6)))
 for i in range(12):
     x = -22 + i * 4; y = -13.0; start = None
     if abs(x) > 17: box(x - 0.7, x + 0.7, -12, 66, 21.9, 23, METAL, 0); continue
@@ -133,11 +148,12 @@ for i in range(12):
             start = None
         y += 1
 for y in (62, 17):
+    for q in (10, 12.2): lathe("-z", (0, y, 22.9), [(q, 0), (q, 0.9), (q + 1, 0.9), (q + 1, 0)], METAL, 32)
     lathe("-z", (0, y, 22.9), [(8.4, 0), (8.4, 1.4), (7.6, 1.9), (6, 1.9), (5.6, 1.2)], BLACK, 28)
     lathe("-z", (0, y, 22.9), [(5.7, 1.2), (4, 2.2), (0, 3)], GLASS, 24, angle=60)
 prism("-z", (0, -3, 22.9), rrect(9, 22, 4.4), 1, BLACK, 0.3)
 for x in (-5, 5): lathe("-z", (x, -3, 23.9), [(3.6, 0.1), (1.6, -0.3), (1.6, 0.2), (0, 0.4)], AMBER, 24)
-for x in (-4.9, 4.9): prism("-z", (x, 81, 22.9), rrect(9.4, 9.6, 3.4), 0.8, BLUE, 0.2)
+prism("-z", (0, 81, 22.9), rrect(19.4, 9.6, 4.7), 0.8, BLUE, 0.2); box(-0.2, 0.2, 76.2, 85.8, 22, 22.09, WELL, 0)
 for x in (-21.4, 21.4): prism("-z", (x, 73, 22.9), rrect(5, 21, 1.6), 1.5, BLACK, 0.5)
 for x in (-24.4, 24.4):
     for y in (70, 20): screw("-z", (x, y, 23))
@@ -147,12 +163,15 @@ for x in (-24, 24): screw("-z", (x, -27, 23))
 # ---- arms, motors, propellers
 FRONT, REAR = (163, -81), (128.4, 163.8)                                                # motor centres
 def motor(x, y, z):
-    lathe("+z", (x, y, z), [(13, 0), (13.4, 0.6), (13.4, 3), (12.6, 3.4), (12.2, 3.4), (12.2, 4.8), (13.6, 5), (13.6, 16.4), (13, 17.4), (10.6, 18), (9.6, 17.4), (6.4, 17.4), (6.4, 19), (0, 19)], MOTOR, 32)
-    lathe("+z", (x, y, z), [(13.72, 6.2), (13.72, 6.7)], METAL, 32); lathe("+z", (x, y, z), [(13.72, 14.8), (13.72, 15.2)], METAL, 32)
+    lathe("+z", (x, y, z), [(13, 0), (13.4, 0.6), (13.4, 2.8), (12.8, 3.1), (11.2, 3.1), (11.2, 5.8), (13.2, 5.8), (13.6, 6.2), (13.6, 16.6), (12.8, 17.6), (7.2, 17.8), (6.4, 17.2), (6.4, 19), (0, 19)], MOTOR, 32)
+    knurl("+z", (x, y, z), 12.5, 1.1, 14, 2.9, 5.9, COPPER)                              # windings, seen through the gap
+    for w in (7.4, 14.8): lathe("+z", (x, y, z), [(13.72, w), (13.72, w + 0.45)], METAL, 32)
+    for i in range(9):                                                                  # cooling slots round the top
+        a = TAU * i / 9; move(prism("+z", (0, 0, 0), rrect(4.2, 1.7, 0.8, 2), 0.08, WELL, 0), (x + 10 * math.cos(a), y + 10 * math.sin(a), z + 17.68), 0, a + 0.5)
 
 # (radius, chord, how far the leading edge sits ahead of the pivot line, twist, thickness)
 SPAN = [(9.5, 8, 4, 0.10, 3.4), (15, 9, 4.6, 0.28, 3.0), (21, 14.5, 9, 0.36, 2.6), (28, 20, 13.4, 0.36, 2.3), (36, 22.5, 14.6, 0.32, 2.1), (50, 21.6, 13, 0.27, 1.8),
-        (68, 19, 10.8, 0.22, 1.5), (86, 16.2, 8.8, 0.18, 1.2), (102, 13.6, 7.2, 0.15, 1.0), (108.5, 12.6, 6.6, 0.14, 0.95), (112.5, 11.8, 6.2, 0.14, 0.9), (117, 9.6, 5, 0.13, 0.8), (119.6, 5.4, 2.6, 0.13, 0.6)]
+        (68, 19, 10.8, 0.22, 1.5), (86, 16.2, 8.8, 0.18, 1.2), (102, 13.6, 7.2, 0.15, 1.0), (106.5, 12.9, 6.8, 0.14, 0.95), (112.5, 11.8, 6.2, 0.14, 0.9), (117, 9.6, 5, 0.13, 0.8), (119.6, 5.4, 2.6, 0.13, 0.6)]
 PROFILE = [(0, 0.0), (0.06, 0.42), (0.25, 0.8), (0.55, 0.72), (1, 0.08)]                # upper surface, leading to trailing edge
 def blade(c, ang, hand):
     """One blade pointing along ang; hand = +1 puts the full leading side anticlockwise seen from above."""
@@ -187,6 +206,28 @@ def blade(c, ang, hand):
             if f.normal.dot(Vector((math.cos(ang), math.sin(ang), 0))) * (1 if tip else -1) < 0: f.normal_flip()
         _obj(bm, m, angle=40, recalc=False)
 
+def on_blade(c, ang, hand, rad, s, up=0.1):
+    """A point on a blade's upper surface: rad out from the hub, s ahead of the pivot line."""
+    a, b = next((a, b) for a, b in zip(SPAN, SPAN[1:]) if a[0] <= rad <= b[0]); f = (rad - a[0]) / (b[0] - a[0])
+    _, ch, lead, tw, th = [x + (y - x) * f for x, y in zip(a, b)]
+    t = min(max((lead - s) / ch, 0), 1); (t0, h0), (t1, h1) = next((a, b) for a, b in zip(PROFILE, PROFILE[1:]) if a[0] <= t <= b[0])
+    z = th * (h0 + (h1 - h0) * (t - t0) / (t1 - t0)) + up
+    s, z = s * math.cos(tw) - z * math.sin(tw), s * math.sin(tw) + z * math.cos(tw)
+    return Vector((c[0] + rad * math.cos(ang) - hand * s * math.sin(ang), c[1] + rad * math.sin(ang) + hand * s * math.cos(ang), c[2] + z + (rad / 119) ** 2 * 2.4))
+def patch(pts, m):
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new(p) for p in pts]); f.normal_update()
+    if f.normal.z < 0: f.normal_flip()
+    _obj(bm, m, recalc=False)
+import random
+RND = random.Random(7)
+def marks(c, ang, hand):
+    """The moulded part number and spin arrow near the root, and scuffs on the leading edge."""
+    text("9453F", 3.4, MARK, lambda u, v: on_blade(c, ang, hand, 45 + u, hand * v - 3.4, 0.32), (0, 0, 1), res=1)
+    for a, b, w in ((25.5, 30, 0.35), (28.6, 30, 1.2)): patch([on_blade(c, ang, hand, q, t) for q, t in ((a, 2 - w), (a, 2 + w), (b, 2 + 0.1), (b, 2 - 0.1))], MARK)
+    for i in range(3):
+        a = RND.uniform(58, 100); b = a + RND.uniform(1.5, 5); e = [next(l0[2] + (l1[2] - l0[2]) * (q - l0[0]) / (l1[0] - l0[0]) for l0, l1 in zip(SPAN, SPAN[1:]) if l0[0] <= q <= l1[0]) for q in (a, b)]
+        patch([on_blade(c, ang, hand, q, t) for q, t in ((a, e[0] - 0.1), ((a + b) / 2, sum(e) / 2 - RND.uniform(0.25, 0.55)), (b, e[1] - 0.1))], NICK)
+
 def propeller(x, y, z, angs, hand):
     a = angs[0]; plate = prism("+z", (0, 0, 0), rrect(28, 11, 5.4), 2.2, MOTOR, 0.6); move(plate, (x, y, z + 2.6), 0, a)
     move(prism("+z", (0, 0, 0), rrect(27, 10, 4.9), 1.8, MOTOR, 0.4), (x, y, z - 1.6), 0, a)
@@ -194,30 +235,45 @@ def propeller(x, y, z, angs, hand):
     for s in (1, -1):
         px, py = x + s * 9.5 * math.cos(a), y + s * 9.5 * math.sin(a)
         lathe("+z", (px, py, z + 4.6), [(2.9, 0), (2.9, 0.5), (2.2, 0.9), (1.5, 0.9), (1.2, 0.4), (0, 0.4)], CHROME, 14)
-    for ang in angs: blade((x, y, z + 1), ang, hand)
+    for ang in angs: blade((x, y, z + 1), ang, hand); marks((x, y, z + 1), ang, hand)
 
 for sx in (1, -1):
     # front arm: from the shoulder, sloping down to the motor, with the tall landing leg under it
     fx, fy = sx * FRONT[0], FRONT[1]
     lathe("+z", (sx * 38, -45, 57), [(0, 0), (8, 0), (9.4, 1.4), (9.4, 17), (8, 18.4), (0, 18.4)], SHELL, 28)
     strut((sx * 40, -45.5, 66), (sx * 62, -52, 63.4), 16, 15.6, 15.4, 15, SHELL)
-    strut((sx * 61, -51.6, 63.5), (sx * 63, -52.2, 63.3), 14.6, 14.2, 14.6, 14.2, WELL, 1)
+    strut((sx * 59.5, -51.2, 63.7), (sx * 65.5, -53, 63), 15.1, 14.7, 15.1, 14.7, SHELL, 1.2, 2)
+    strut((sx * 62, -51.95, 63.4), (sx * 62.5, -52.1, 63.35), 15.3, 14.9, 15.3, 14.9, WELL, 1, 2)
     strut((sx * 62.6, -52.1, 63.3), (sx * (FRONT[0] - 6), fy + 1.8, 48.6), 15.4, 15, 12.4, 12.6, SHELL)
     lathe("+z", (fx, fy, 42), [(0, 0), (9, 0.4), (12, 2.4), (13.4, 6), (13.4, 13), (12.8, 13.6), (0, 13.6)], SHELL, 32)
     hull([(fx + sx * dx, fy + dy, z) for dx, dy, z in ((-10, -7, 50), (11, -7, 50), (-10, 7, 50), (11, 7, 50), (-17.5, -4, 1.4), (-9, -4, 0), (-17.5, 4, 1.4), (-9, 4, 0))], SHELL, 2.4, 3)
     move(prism("-y", (0, 0, 0), rrect(6, 13, 2.8), 0.8, GLASS, 0.3), (fx + sx * 5, fy - 7.6, 41), -0.07, sx * 0.25)
-    for dz in (-3.4, 0, 3.4): move(box(-1.5, 1.5, -1.1, -0.7, dz - 1, dz + 1, AMBER, 0), (fx + sx * 5, fy - 7.6, 41), -0.07, sx * 0.25)
+    for dz in (-3.4, 0, 3.4): move(box(-1.5, 1.5, -1.1, -0.7, dz - 1.3, dz + 1.3, LIT, 0), (fx + sx * 5, fy - 7.6, 41), -0.07, sx * 0.25)
+    A, B = Vector((sx * 62.6, -52.1, 63.3)), Vector((sx * (FRONT[0] - 6), fy + 1.8, 48.6))
+    def arm(t, side=0, up=0): d = B - A; n = Vector((-d.y, d.x, 0)).normalized(); return A + d * t + n * side + Vector((0, 0, up))
+    strut(arm(0.05, 0, 7.4), arm(0.84, 0, 6.5), 4.6, 0.9, 3.4, 0.9, SHELL, 0.35, 1)                  # raised spine
+    screw("-z", (sx * 38, -45, 57), 2); screw("-z", arm(0.12, 0, -7), 1.4); screw("-z", arm(0.88, 0, -6.3), 1.4)
+    n = (arm(0, 1) - arm(0)).normalized(); f = n if n.y < 0 else -n                     # f = the arm's front side
+    wear(arm(0.1) + f * 7.6 + Vector((0, 0, 7.4)), arm(0.92) + f * 6.4 + Vector((0, 0, 6.4)), f, (0, 0, 1), 2.0, WORN, 11 + sx, 0.45, 26)
+    wear((fx + sx * 10.4, fy - 6.8, 47), (fx - sx * 8.4, fy - 4.1, 3), (sx * 0.93, 0, -0.37), (0, -1, 0), 2.4, WORN, 21 + sx, 0.5, 9)
+    wear((fx - sx * 9, fy - 4, 0), (fx - sx * 17.5, fy - 4, 1.4), (0, -1, 0), (0, 0, -1), 2.4, WORN, 31 + sx, 0.7, 2)
     motor(fx, fy, 55.4)
     propeller(fx, fy, 75.4, [math.atan2(-105, -55.7 * sx), math.atan2(102.7, 63.8 * sx)], sx)
     # rear arm: hinged low on the body, on a short rounded foot
     rx, ry = sx * REAR[0], REAR[1]
     lathe("+z", (sx * 31, 72, 25), [(0, 0), (8.6, 0), (10, 1.4), (10, 13.6), (8.6, 15), (0, 15)], SHELL, 28)
     strut((sx * 32, 73, 32.6), (sx * 47, 87, 31.6), 17, 14, 15.6, 13.4, SHELL)
-    strut((sx * 46, 86, 31.6), (sx * 48, 88, 31.4), 14.8, 12.8, 14.8, 12.8, WELL, 1)
+    strut((sx * 45, 85.1, 31.7), (sx * 50, 89.8, 31.1), 15.3, 13.1, 15.3, 13.1, SHELL, 1.2, 2)
+    strut((sx * 47.1, 87.1, 31.5), (sx * 47.5, 87.5, 31.5), 15.55, 13.35, 15.55, 13.35, WELL, 1, 2)
     strut((sx * 47.6, 87.6, 31.5), (sx * (REAR[0] - 4), ry - 4, 21), 15.6, 13.4, 12.6, 11.6, SHELL)
     strut((sx * 104, 140.6, 17.6), (sx * 110, 146.4, 16.8), 7, 3.4, 7, 3.4, SHELL, 0.8, 2)
     lathe("+z", (rx, ry, 0), [(0, 0), (4.6, 0), (6.4, 1.2), (10.6, 9), (13, 14), (13.4, 17), (13.4, 27), (12.8, 27.6), (0, 27.6)], SHELL, 32)
-    move(prism("+y", (0, 0, 0), rrect(7, 5, 2), 0.7, AMBER, 0.3), (rx + sx * 8.8, ry + 8.8, 18.5), 0, -sx * 0.78)
+    move(prism("+y", (0, 0, 0), rrect(7, 5, 2), 0.7, LIT, 0.3), (rx + sx * 8.8, ry + 8.8, 18.5), 0, -sx * 0.78)
+    screw("-z", (sx * 31, 72, 25), 2); screw("-z", (rx - sx * 14, ry - 14, 16.4), 1.4)
+    tri = [Vector((sx * 39.5, 77, 24.9)), Vector((sx * 46.4, 79.6, 24.7)), Vector((sx * 43, 87.4, 24.7))]  # triangle mark by the hinge
+    for i in range(3): strut(tri[i], tri[(i + 1) % 3], 1, 1, 1, 1, SHELL, 0.2, 1)
+    strut((sx * 53, 93, 37.6), (sx * 112, 148.4, 29.6), 4.6, 0.9, 3.6, 0.9, SHELL, 0.35, 1)
+    wear((sx * 55, 86.5, 37.4), (sx * 118, 145.6, 28.5), (0.69 * sx, -0.73, 0), (0, 0, 1), 2.0, WORN, 41 + sx, 0.45, 26)
     motor(rx, ry, 27.4)
     propeller(rx, ry, 47.4, [math.atan2(-81, 88 * sx), math.atan2(84, -82 * sx)], -sx)
 
@@ -294,6 +350,10 @@ def lens(u, v, r, y0, h, steps=3):
 lens(-12.9, 13, 6.9, FY + 12, 6.8, 1)
 lens(12.7, 12.4, 7.5, FY + 12, 7.6)
 lens(0, -11.2, 6.1, FY + 12, 7)
+loft([pod(FY + 30, 1, 53, 53, 13, -0.04), pod(FY + 30.45, 1, 53, 53, 13, -0.04)], WELL, 0, 2, 40)  # where the housing's halves meet
+for sx in (1, -1):
+    for z in (33, 58): lathe("-y", (sx * 21.5, -37, z), [(3.6, 0), (3.6, 1.6), (2.2, 2.6), (2.2, 4), (3.4, 4.8), (3.4, 6.4), (2.4, 7), (0, 7)], BLACK, 20)  # rubber dampers
+    tube([(sx * 9, -57, C[2] + 7), (sx * 13, -62, C[2] + 24), (sx * 17, -48, C[2] + 26), (sx * 14, -38, C[2] + 22)], 1.3, WELL, 8, 14)                       # gimbal cable
 for i in range(9):                                                                      # cooling fins, sunk into the top and bottom
     x = -11 + i * 2.6
     box(x, x + 1.2, -109, -97, 60, 62.7, BLACK, 0.4, 1)
@@ -319,4 +379,4 @@ if arg("--tally"):
     for k, n in t.most_common(28): print("MODEL part", k, n)
 finish("drone", arg("--out"), arg("--renders"), views=(
     ("site", (0.0, -0.62, 0.78)), ("front", (0.18, -1, 0.3)), ("top", (0, -0.001, 1)), ("back", (-0.6, 0.8, 0.45)), ("side", (1, -0.02, 0.06)), ("belly", (0.3, -0.5, -0.9)),
-    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
+    ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))
