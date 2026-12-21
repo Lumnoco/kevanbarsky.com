@@ -231,8 +231,10 @@ def preview(o, lo, hi, folder, name, views, samples):
         lo_.rotation_euler = (c - lo_.location).to_track_quat("-Z", "Y").to_euler()
     cd = bpy.data.cameras.new("c"); cd.lens = 70; cam = bpy.data.objects.new("c", cd); s.collection.objects.link(cam); s.camera = cam
     cd.clip_start = 0.001
-    for vn, d in views:
-        cam.location = c + Vector(d).normalized() * R * 3.7
-        cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+    only = arg("--only", "").split(",")                        # e.g. --only site,rear for a quick look
+    for vn, d, *near in [v for v in views if only == [""] or v[0] in only]:                                 # (name, direction[, centre mm, radius mm]) for a close-up
+        at, rad = (Vector(near[0]) / 1000, near[1] / 1000) if near else (c, R)
+        cam.location = at + Vector(d).normalized() * rad * 3.7
+        cam.rotation_euler = (at - cam.location).to_track_quat("-Z", "Y").to_euler()
         s.render.filepath = os.path.join(os.path.abspath(folder), f"{name}-{vn}.png")
         bpy.ops.render.render(write_still=True)

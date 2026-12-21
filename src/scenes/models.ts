@@ -29,6 +29,21 @@ export const STILL_CAMERA: ModelDef = {
   ],
 };
 
+/** 35 mm film camera: rear magazine, short viewfinder, prime lens, matte box. The lens points along +z. */
+export const CINEMA_CAMERA: ModelDef = {
+  name: 'cinema camera',
+  url: '/models/objects/cinema-camera.glb',
+  colliders: [
+    box(-0.133, 0.046, 0, 0.18, -0.14, 0.067),
+    box(-0.062, 0.05, -0.046, 0, -0.158, 0.15), // sliding base plate
+    box(-0.1, 0.035, -0.045, 0.278, -0.378, -0.16), // magazine
+    box(-0.034, -0.006, 0.18, 0.214, -0.11, 0.003), // handle
+    { kind: 'cyl', r: 0.05, halfH: 0.06, pos: [0, 0.088, 0.127], axis: 'z' }, // lens
+    box(-0.105, 0.105, 0.006, 0.17, 0.186, 0.27), // matte box
+    box(0.057, 0.172, 0.14, 0.25, 0, 0.19), // viewfinder
+  ],
+};
+
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
   scene.updateMatrixWorld(true);
