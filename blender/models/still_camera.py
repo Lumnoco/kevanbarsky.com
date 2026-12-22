@@ -1,4 +1,4 @@
-"""Medium-format SLR after the Mamiya 645 Pro/Super with AE prism finder. No brand marks.
+"""Medium-format SLR after the Mamiya 645 Pro with the AE prism finder FE401. No brand marks.
 
   blender -b -P blender/models/still_camera.py -- --out OUT.glb [--renders DIR]
 Dimensions (mm) measured off side/front/top photos, scaled by the lens's 70 mm diameter.
@@ -22,6 +22,7 @@ BLUE = mat("blue", "33508f", rough=0.42)
 
 GREY = mat("grey", "8d9094", rough=0.55)
 GOLD = mat("gold", "d9b45a", metal=1, rough=0.25)
+STEEL = mat("steel", "9da0a4", metal=1, rough=0.38)
 RED = mat("red", "a8231c", rough=0.3)
 GREEN = mat("green", "3f9d57", rough=0.6)
 FONT = "blender/fonts/Barlow-Medium.ttf"
@@ -54,27 +55,38 @@ cut(body, scoop("+x", (48.5, -48.6, 34), stadium(12.2, 6.9), 0.9, BODY, slope=0.
 back = hull([(x, y, z) for x, y in ((-48.5, 6.2), (48.5, 6.2), (48.5, 62), (-43, 62), (-48.5, 53)) for z in (0.5, 88)], BODY, 4.5, 4)
 cut(back, scoop("+x", (48.5, 28.5, 61.5), dshape(31, 19), 2.6, BODY), scoop("-x", (-48.5, 27, 62), dshape(31, 19, -1), 2.6, BODY))
 box(-46.5, 46.5, 4, 8, 2, 86, RUBBER, 0)                      # the seam between them
-box(-46, 46, 60, 65, 6, 80, PRISM, 1.6)                       # film back door
+door = box(-46, 46, 60, 65, 6, 80, PRISM, 1.6)                  # film back door, with the memo clip in its sunken panel
+cut(door, scoop("+y", (0, 65, 43), rrect(62, 46, 4), 1.4, PRISM, slope=0.96))
+for u, v, w, h in ((-15.5, 0, 3, 31), (0, -14, 28, 3), (0, 14, 28, 3), (15.5, 0, 3, 31)): prism("+y", (u, 63.4, 43 + v), rrect(w, h, 0.8), 1.3, PRISM, 0.3)
+prism("+y", (0, 63.4, 43), rrect(28, 25, 1), 0.35, GRIP, 0.1)
 for i in range(7): box(48.2, 48.75, 12 + i * 6.6, 15.1 + i * 6.6, 2.7, 3.2, GREY, 0)
 
 # ---- prism finder
 CX = 2                                                         # the finder sits a little to one side
-# The first row is the front plate's own outline, so the two run together with only a thin seam. The foot sinks into the body: no gap.
-#               y   foot half-width, crown half-width, shoulder z, crown z, foot z, crown corner size
-shape = curve([(-54, 37.5, 36.2, 101, 109.6, 86.5, 4), (-44, 37.5, 34.2, 102, 114, 86.5, 7), (-18, 37.5, 28.5, 104, 123.3, 86.5, 11), (-7, 37.3, 26, 105, 127, 86.5, 11),
-               (1, 33, 24.5, 106, 129.6, 87, 11), (9, 28.2, 23, 108, 131, 89.2, 11), (19, 27, 22.5, 109, 131.3, 89.2, 11), (30, 27, 22.5, 109, 130.6, 89.2, 11),
-               (45, 27, 22.5, 108, 128.2, 89.2, 11), (62, 26.5, 22, 106, 122.6, 89.2, 11)])
+# After photos of the FE401: an upright skirt, side faces leaning in to a crisp crease that climbs from the front corners to the neck,
+# and a gently arched top. The first row is the front plate's own outline, so the two run together with only a thin seam.
+#               y    skirt half-width, crease half-width, seam z, crease z, crown z, foot z, crease softness
+shape = curve([(-54, 37.5, 36.3, 100.5, 106.6, 109, 86.5, 1.2), (-48, 37.5, 35.4, 100.5, 108.4, 112.4, 86.5, 1.3), (-30, 37.5, 32.4, 100.5, 113.2, 120.4, 86.5, 1.7),
+               (-12, 37.5, 28.9, 100.5, 118.4, 127, 86.5, 2.4), (0, 37.5, 26.9, 100.5, 121.6, 129.8, 86.5, 3), (2, 37.2, 26.6, 100.4, 122, 130.1, 86.6, 3.2),
+               (4.5, 34, 26.3, 100.3, 122.5, 130.5, 87.6, 3.4), (7, 30, 26, 100.2, 123, 130.8, 88.8, 4.5), (10, 27.9, 25.8, 100, 123.4, 131, 89.2, 4.5), (14, 27.2, 25.7, 99.8, 123.8, 131.2, 89.2, 4.5),
+               (24, 27, 25.6, 99.5, 123.4, 131.2, 89.2, 4.5), (34, 27, 25.5, 99.5, 121.6, 130.6, 89.2, 4.5), (47, 27, 25.4, 99.5, 118.3, 127.6, 89.2, 4.5), (62, 26.8, 25.2, 99.5, 116.2, 122.6, 89.2, 4.5)])
+MODE, EV = (13.7, 34.2), (-11.7, 35)                           # the two dials on top
 def finder_ring(y, inset=0):
-    wb, wt, zs, zt, z0, soft = shape(y); wb -= inset; wt -= inset; zt -= inset; z0 += inset
-    P = [(0, z0), (wb, z0), (wb, zs), (wt, zt), (0, zt)]; half = [(0, z0)]
-    for k, d in ((1, 1.5), (2, 7), (3, soft)):                   # round each corner with a small curve
+    wb, wc, zs, zc, zt, z0, soft = shape(y); wb -= inset; wc -= inset; zc -= inset; zt -= inset; z0 += inset
+    arch = lambda x: zt - (zt - zc) * (x / wc) ** 2.2
+    P = [(0, z0), (wb, z0), (wb, zs), (wc, zc), (wc - soft, arch(wc - soft))]; half = [(0, z0)]
+    for k, d, n in ((1, 1.2, 2), (2, 0.8, 2), (3, soft, 6)):    # round each corner with a small curve
         A, C, D = Vector(P[k - 1]), Vector(P[k]), Vector(P[k + 1])
-        a = C + (A - C).normalized() * min(d, (A - C).length * 0.49); b = C + (D - C).normalized() * min(d, (D - C).length * 0.49)
-        n = 2 if k == 1 else 6
+        a = C + (A - C).normalized() * min(d, (A - C).length * 0.49); b = D if k == 3 else C + (D - C).normalized() * min(d, (D - C).length * 0.49)
         for i in range(n + 1): t = i / n; half.append(tuple(a * (1 - t) ** 2 + C * 2 * t * (1 - t) + b * t * t))
-    half += [(6, zt), (0, zt)]
-    half = [(x, z + (1.2 * (1 - (x / wt) ** 2) if z > zs and x < wt else 0)) for x, z in half]
-    return [(CX + x, y, z) for x, z in half] + [(CX - x, y, z) for x, z in half[-2:0:-1]]
+    half += [((wc - soft) * (1 - i / 11), arch((wc - soft) * (1 - i / 11))) for i in range(1, 12)]
+    out = [(CX + x, y, z) for x, z in half] + [(CX - x, y, z) for x, z in half[-2:0:-1]]
+    def dish(q):                                               # the crown swells under the ribbed dial and dips to seat the lower one
+        r = math.hypot(q[0] - EV[0], y - EV[1]); t = min(max((16 - r) / 6, 0), 1); t = t * t * (3 - 2 * t)
+        if q[2] > 118: q = (q[0], y, q[2] + (max(q[2], 130) - q[2]) * t)
+        r = math.hypot(q[0] - MODE[0], y - MODE[1]); t = min(max((17 - r) / 6.5, 0), 1); t = t * t * (3 - 2 * t)
+        return (q[0], y, q[2] + (min(q[2], 127.3) - q[2]) * t) if q[2] > 118 else q
+    return [dish(q) for q in out]
 def visor_ring(inset, y=None, k=1.0):
     """Front plate: the finder's first outline carried forward. y None = on its nearly flat face, which rolls back a little at the top."""
     out = []
@@ -84,38 +96,41 @@ def visor_ring(inset, y=None, k=1.0):
     return out
 def edge(a): return [(x, y + 2 * (1 - math.sin(a)), z) for x, y, z in visor_ring(2 * (1 - math.cos(a)))]
 loft([visor_ring(2, None, k) for k in (0.05, 0.35, 0.7)] + [edge(math.radians(90 - 18 * i)) for i in range(6)] + [visor_ring(0, -54.6), visor_ring(0.5, -54.3), visor_ring(0.5, -53)], PRISM)
-finder = loft([finder_ring(-54, 0.5)] + [finder_ring(-53.7 + 114.7 * i / 42) for i in range(43)] + [finder_ring(62, 1)], PRISM)
-from mathutils.bvhtree import BVHTree
-_bm = bmesh.new(); _bm.from_mesh(finder.data); _skin = BVHTree.FromBMesh(_bm)
-def on_finder(s, size, x, y):
-    """Lettering laid on the finder's curved top, read from behind the camera."""
-    def place(u, v):
-        hit = _skin.ray_cast(Vector((x - u, y - v, 200)), Vector((0, 0, -1)))[0]; return (x - u, y - v, hit.z + 0.12)
-    text(s, size, WHITE, place, (0, 0, 1), font=FONT, bold=0.05)
-T = 130.3                                                      # where the two dials' faces start
-box(-24.5, 28.5, 60.5, 75, 89.5, 122.5, RUBBER, 5, 4)                   # eyecup
-prism("+y", (2, 74.6, 106), rrect(28, 18, 4), 0.6, GLASS, 0.2)
-for x in (17.4, -9):
-    knurl("+z", (x, 41, T), 10.5, 0.8, 34, 0, 4.2, GRIP)
-    lathe("+z", (x, 41, T), [(9.8, -6), (9.8, 0.6)], GRIP, 40)   # collar down into the dome
-    lathe("+z", (x, 41, T), [(9, 4), (8.8, 4.7), (0, 4.7)], GRIP, 48)
+steps = [-53.7 + 5.37 * i for i in range(10)] + [0, 1.5, 2.6, 3.6, 4.6, 5.6, 6.8, 8.2, 10, 12] + [14 + 1.8 * i for i in range(21)] + [53, 57, 61]
+loft([finder_ring(-54, 0.5)] + [finder_ring(y) for y in steps] + [finder_ring(62, 1)], PRISM)
+# eyecup: the window sits low, in a notch open at the bottom
+cup = box(-24, 28, 62.8, 75.5, 88.6, 123, RUBBER, 6, 5)
+cut(cup, scoop("+y", (2, 75.5, 95.6), rrect(27, 24, 4), 8, RUBBER, slope=0.97))
+prism("+y", (2, 67.4, 97.8), rrect(24.5, 17.6, 2.5), 2.2, GRIP, 0.6)
+prism("+y", (2, 69.5, 97.2), rrect(17, 13.6, 0.8), 0.35, GLASS, 0.1)
+# exposure compensation dial: tall and ribbed. Metering dial: a smooth low disc with a raised pointer.
+T = 130.3                                                      # where the ribbed dial starts
+knurl("+z", (*EV, T), 10.8, 0.8, 34, 0, 4.4, GRIP)
+lathe("+z", (*EV, T), [(9.8, -8), (9.8, 0.6)], GRIP, 40)          # collar down into the dome
+lathe("+z", (*EV, T), [(9.2, 4), (8.9, 4.7), (0, 4.7)], GRIP, 48)
+M = 127.6
+lathe("+z", (*MODE, M), [(7.6, -5), (7.6, 0.4), (8.7, 0.5), (9.3, 1), (9.3, 2.7), (8.8, 3.2), (0, 3.2)], GRIP, 56)
+hull([(MODE[0] + sx * w, MODE[1] + y, M + z) for sx in (-1, 1) for y, w, z in ((2.2, 0.9, 3), (2.6, 0.8, 4.2), (12.2, 1.5, 4.9), (12.6, 1.6, 1.4), (9, 1.6, 1.4))], GRIP, 0.4, 2)
 top = lambda s, size, m, x, y, z, turn=0.0: label(s, size, m, "+z", (x, y, z), math.pi + turn, font=FONT, bold=0.04)
-Z1 = T + 4.76
-top("AUTO A-S", 2.5, WHITE, 16.6, 41, Z1); top("AV", 2.5, WHITE, 13.2, 36.2, Z1, -0.7); top("SP", 2.5, WHITE, 13.2, 46, Z1, 0.7)
+Z1, Z2 = T + 4.76, M + 3.26
+top("AUTO A-S", 2.4, WHITE, MODE[0] - 0.9, MODE[1] - 0.2, Z2); top("AV", 2.4, WHITE, MODE[0] - 4.4, MODE[1] - 5, Z2, -0.7); top("SP", 2.4, WHITE, MODE[0] - 4.6, MODE[1] + 4.6, Z2, 0.7)
 # exposure compensation, measured off the top photo: each number reads in toward the button, third-stop dots and +/- marks outside
 for k in range(-9, 10):
-    a = k * 0.352 / 3; at = lambda r: (-9 + r * math.cos(a), 41 + r * math.sin(a), Z1)
+    a = k * 0.352 / 3; at = lambda r: (EV[0] + r * math.cos(a), EV[1] + r * math.sin(a), Z1)
     if k % 3 == 0:
         label(str(abs(k) // 3), 2.3, WHITE, "+z", at(6.1), math.pi - a, font="blender/fonts/Barlow-Medium.ttf", bold=0.04)
     if k % 3 or k == 0: disc("+z", at(7.8), 0.13, 0.04, WHITE, 0, 8)
     else: label("+" if k < 0 else "-", 1.7, WHITE, "+z", at(7.6), math.pi - a, font="blender/fonts/Barlow-Medium.ttf", bold=0.04)
-lathe("+z", (-9, 41, T + 4.6), [(4, 0), (4, 1.6), (3.4, 2.2), (1.8, 1.9), (0, 1.8)], GRIP, 36)
-box(2.6, 6.2, 40.4, 41.7, T - 1.5, T + 0.25, WHITE, 0)
-on_finder("AE PRISM FINDER", 2.7, 4.1, 25)
+lathe("+z", (*EV, T + 4.6), [(4, 0), (4, 1.6), (3.4, 2.2), (1.8, 1.9), (0, 1.8)], GRIP, 36)
+def crown(x, y):                                               # height of the finder's top at a point
+    r = sorted((q for q in finder_ring(y) if q[2] > 110)); k = next(k for k in range(1, len(r)) if r[k][0] >= x); a, b = r[k - 1], r[k]
+    return a[2] + (b[2] - a[2]) * (x - a[0]) / max(b[0] - a[0], 1e-6)
+text("I", 3, WHITE, lambda u, v: (1.9 + v, 34.3 + u * 1.6, crown(1.9 + v, 34.3 + u * 1.6) + 0.14), (0, 0, 1), font=FONT, bold=0.05)      # index between the dials
+prism("+z", (2, 57, 123.6), stadium(8.6, 3.2), 1.1, GRIP, 0.3); prism("+z", (3.4, 57, 124.4), stadium(2.6, 2.2), 1.5, GRIP, 0.4)   # small slide switch behind them
 for x, a in ((39.5, "+x"), (-35.5, "-x")):                    # finder release catches: ribbed sliders
     sx = 1 if a == "+x" else -1
-    prism(a, (x - sx * 0.8, -13, 94.5), rrect(9.5, 9, 2), 2, PRISM, 0.5)
-    ribs(a, (x + sx * 1.1, -13, 94.5), 6, 7.4, 5, "v", GRIP, 0.8)
+    prism(a, (x - sx * 2, -0.8, 92.6), rrect(8.6, 9.4, 2), 2.6, PRISM, 0.5)
+    ribs(a, (x + sx * 0.5, -0.8, 92.6), 7, 7.6, 4, "u", GRIP, 1.1)
 
 # ---- shutter speed dial on its round pedestal, and the film speed dial
 lathe("+z", (-47, -20, 72), [(0, 0), (7, 0), (11.6, 4), (11.6, 16), (8, 16)], BODY, 48)
@@ -197,8 +212,16 @@ prism("+x", (D - 1, -37, 14.8), rrect(6.6, 13.4, 0.8), 1.35, PRISM, 0.25)
 prism("+x", (D - 1, -30.4, 14.8), rrect(6.2, 14.4, 0.8), 1.6, PRISM, 0.25); ribs("+x", (D + 0.5, -30.4, 14.8), 5, 12, 9, "v", GRIP, 0.5)
 for z in (9.5, 17.5): prism("-x", (-48, -43, z), stadium(32, 5), 1.5, BODY, 0.7, 3)   # two finger ridges low on the other side
 
-box(47.5, 50.8, 6.3, 9.1, 13, 76, BLUE, 0.7)                   # dark slide handle
-box(50.6, 50.95, 6.5, 8.9, 30, 30.5, GREY, 0); box(50.6, 50.95, 6.5, 8.9, 60, 60.5, GREY, 0)
+# dark slide, in its shooting place (manual p. 17): drawn, and parked in the storage slot at the back edge of the film holder.
+# The slot it came out of stands empty behind the body, marked by white lines.
+box(48.2, 48.56, 6.5, 7.9, 13, 76, WELL, 0)
+for y in (6.1, 8.1): box(48.2, 48.58, y, y + 0.26, 13, 76, WHITE, 0)
+SY = 56.6
+for y in (SY - 1.5, SY + 0.7): box(48, 49.3, y, y + 0.8, 8.5, 75.5, PRISM, 0.25)      # the slot's two lips
+box(48.2, 48.8, SY - 0.8, SY + 0.8, 8.5, 75.5, WELL, 0)
+box(48.3, 51, SY - 0.25, SY + 0.25, 11.5, 72.5, STEEL, 0)       # the slide itself, showing between slot and handle
+grip = [(1.4, 0), (1.4, 64), (-4.2, 64), (-4.6, 63), (-4.6, 50), (-4.1, 48), (-2.4, 45.4), (-2, 43.5), (-2, 20.5), (-2.4, 18.6), (-4.1, 16), (-4.6, 14), (-4.6, 1), (-4.2, 0)]
+prism("+x", (50.6, SY, 10), grip, 2.8, BLUE, 0.8, 3)            # handle: wide ends, slim waist
 
 for y0, z1, side in ((19.6, 87, 1), (45.6, 84.8, -1)):         # film back latches: gridded button over a ribbed slide
     prism("+x", (X - 0.3, y0, z1 - 2.5), rrect(9.4, 5, 1.2), 1.7, GRIP, 0.5)
@@ -235,13 +258,21 @@ Q = (37.6, F, 11.6)                                             # battery check 
 lathe("-y", Q, [(4.3, -3), (4.3, 0.5), (3.9, 0.8), (3.3, 0.8), (3.1, 0.2)], PRISM, 40)
 lathe("-y", Q, [(2.9, 0), (2.9, 1.2), (2.5, 1.6), (0, 1.35)], GRIP, 36)
 label("B.C.", 2.6, ORANGE, "-y", (38.2, F - 0.08, 18.6), font=FONT, bold=0.05)
-hull([(19, -68, 84.5), (22.5, -68, 86.6), (23.4, -68, 85.2), (20, -68, 83), (19, -59, 84.5), (22.5, -59, 86.6), (23.4, -59, 85.2), (20, -59, 83)], CHROME, 0.3, 1)  # aperture coupling pin
+# f-stop linkage: a silver arm hangs from the finder's front plate and ends in a pin; the fork on the lens's aperture ring carries it round.
+LX, LZ, TURN = 4, 47.4, 0.245                                  # lens centre, and how far round the ring the fork sits
+def on_ring(u, v): r = 35 + v; return (LX + r * math.sin(TURN) + u * math.cos(TURN), LZ + r * math.cos(TURN) - u * math.sin(TURN))
+fork = [(-7.5, -1.6), (-4, 1.6), (-3, 3.9), (-1.7, 3.9), (-1.35, 2.4)] + [(1.35 * math.cos(a), 2.4 + 1.35 * math.sin(a)) for a in (math.radians(180 + 30 * i) for i in range(1, 6))] + [(1.35, 2.4), (1.7, 3.9), (3, 3.9), (4, 1.6), (7.5, -1.6)]
+prism("-y", (0, -63.2, 0), [on_ring(u, v) for u, v in fork], 1.7, LENS, 0.2)
+px, pz = on_ring(0, 2.5)
+lathe("-y", (px, -62.8, pz), [(1.15, 0), (1.15, 4.7), (0.9, 5), (0.35, 5), (0.3, 4.8), (0, 4.8)], CHROME, 24)
+prism("-y", (0, -65.1, 0), [(px - 3.4, 88.6), (px - 1.45, pz + 0.2)] + [(px + 1.45 * math.cos(a), pz + 1.45 * math.sin(a)) for a in (math.radians(200 + 28 * i) for i in range(6))] + [(px + 1.45, pz + 0.3), (px + 2, 88.6)], 0.9, CHROME, 0.15)
+box(px - 12, px + 12, -64.9, -62.6, 86.3, 87.2, WELL, 0)        # the track it travels in, under the plate
 
 # ---- 80 mm lens. w runs from the body face (y = -62) toward the front.
 L = (4, -62, 47.4)
-lathe("-y", L, [(41.2, -4), (41.2, 1.2), (40.4, 2), (37, 2)], PRISM, 80)       # lens mount collar on the pinched front
-knurl("-y", L, 40, 0.8, 90, 1.5, 5, LENS)
-lathe("-y", L, [(38, 4), (37, 7), (33.5, 7.5), (33.5, 13)], LENS, 72)
+lathe("-y", L, [(37, -4), (37, 0.9), (36.4, 1.5), (33, 1.5)], PRISM, 80)       # lens mount collar on the pinched front
+knurl("-y", L, 35.4, 0.8, 80, 1.5, 5, LENS)
+lathe("-y", L, [(34.4, 4), (34.2, 6.6), (33.5, 7), (33.5, 13)], LENS, 72)
 knurl("-y", L, 35.2, 1.1, 60, 7, 13, GRIP)
 lathe("-y", L, [(34, 13), (32.6, 13.4), (32.6, 18.4), (33.5, 18.8), (33.5, 25.5)], LENS, 72)
 knurl("-y", L, 35, 1.2, 72, 25, 37, GRIP)
@@ -290,4 +321,6 @@ def round_text(s, r, a0, size, m):
 round_text("80 mm   1:2.8", 26.6, 0.0, 3.4, WHITE)
 round_text("LENS  MADE  IN  JAPAN", 26.6, math.pi, 3.0, WHITE)
 
-finish("still-camera", arg("--out"), arg("--renders"), cull=True)
+finish("still-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3)),
+    ("shop", (0.62, -0.75, 0.42), (2, 8, 110), 72), ("profile", (1, 0, 0.02), (2, 8, 110), 72), ("rear", (0.35, 1, 0.35), (2, 40, 95), 75), ("slide", (1, 0.75, 0.3), (40, 40, 48), 62),
+    ("back", (0.4, 1, 0.25)), ("dials", (0.15, 0.7, 1), (2, 38, 128), 30), ("link", (0.35, -1, 0.12), (12, -66, 84), 16), ("linktop", (0.1, -0.8, 0.5), (8, -68, 84), 28)))
