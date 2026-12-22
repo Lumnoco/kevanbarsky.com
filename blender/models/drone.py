@@ -410,6 +410,6 @@ if arg("--tally"):
     t = collections.Counter()
     for o in PARTS: t[(o.data.materials[0].name, len(o.data.polygons))] += sum(len(p.vertices) - 2 for p in o.data.polygons)
     for k, n in t.most_common(28): print("MODEL part", k, n)
-finish("drone", arg("--out"), arg("--renders"), views=(
+finish("drone", arg("--out"), arg("--renders"), cull=True, views=(
     ("site", (0.0, -0.62, 0.78)), ("front", (0.18, -1, 0.3)), ("top", (0, -0.001, 1)), ("back", (-0.6, 0.8, 0.45)), ("side", (1, -0.02, 0.06)), ("belly", (0.3, -0.5, -0.9)),
     ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-led", (1, -0.75, 0.15), (155, -80, 50), 48), ("near-rled", (0.75, 0.9, 0.1), (125, 160, 28), 42), ("near-vent", (0.25, -1, 0.75), (0, -84, 97), 27), ("near-vtop", (0.001, -0.05, 1), (0, -84, 97), 34), ("near-reye", (-0.2, 1, 1.5), (0, 80, 91), 27), ("near-deye", (0.3, -0.4, -1), (0, 40, 22), 34), ("near-eye", (0.75, -0.8, 0.12), (34, -96, 81), 20), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))

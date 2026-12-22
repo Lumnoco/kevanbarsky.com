@@ -244,11 +244,13 @@ def drop_hidden(o, dirs=80, shots=3000000):
     """Delete faces no outside viewer can see, from any angle (parts buried in other parts).
     1. From points across each face, look outward: if every line of sight is blocked, it is a candidate.
     2. Independent check: fire rays inward from all round, and keep any candidate one of them lands on.
-    Surfaces are one-sided on the site, so only a face turned toward the viewer blocks the view. Units: mm."""
+    Surfaces are one-sided on the site, so only a face turned toward the viewer blocks the view, and clear glass never does. Units: mm."""
     import random
     from mathutils.bvhtree import BVHTree
     me = o.data; V = [v.co.copy() for v in me.vertices]; F = [tuple(p.vertices) for p in me.polygons]
     tree, rnd, golden = BVHTree.FromPolygons(V, F), random.Random(1), math.pi * (3 - 5 ** 0.5)
+    glassy = [any(n.type == "BSDF_PRINCIPLED" and n.inputs["Alpha"].default_value < 1 for n in m.node_tree.nodes) for m in me.materials]
+    clear = [glassy[p.material_index] for p in me.polygons]
     def sphere(n):
         for i in range(n):
             z = 1 - (2 * i + 1) / n; s = math.sqrt(1 - z * z); yield Vector((s * math.cos(golden * i), s * math.sin(golden * i), z))
@@ -258,9 +260,9 @@ def drop_hidden(o, dirs=80, shots=3000000):
             if d.dot(n) <= 0.01: continue
             p = q
             for _ in range(80):
-                hit, hn, _i, _d = tree.ray_cast(p, d)
+                hit, hn, k, _d = tree.ray_cast(p, d)
                 if hit is None: return True
-                if hn.dot(d) > 0: break
+                if hn.dot(d) > 0 and not clear[k]: break
                 p = hit + d * 0.002
             else: return True
         return False
@@ -284,7 +286,7 @@ def drop_hidden(o, dirs=80, shots=3000000):
             if hit is None: break
             if hn.dot(d) < 0:
                 if k in hidden: back.add(k)
-                break
+                if not clear[k]: break
             p = hit + d * 0.002
     hidden -= back
     # Rebuild from the kept faces, carrying the exact shading over.
