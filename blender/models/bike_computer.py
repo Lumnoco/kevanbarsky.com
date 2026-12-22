@@ -5,8 +5,8 @@ import sys, os, math, json; sys.path.insert(0, os.path.dirname(os.path.abspath(_
 from kit import *
 from kit import _obj
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts"); BOLD, MED = f"{F}/Barlow-Bold.ttf", f"{F}/Barlow-Medium.ttf"
-TOPC = mat("satin", "24262c", rough=0.42); LOWC = mat("lens", "1b1c1f", rough=0.6); BRONZE = mat("bronze", "6b5a45", metal=1.0, rough=0.27)
-GLASSB = mat("bezel", "08080a", rough=0.35); SOLAR = mat("solar", "3a1c12", rough=0.4); GAP = mat("well", "050506", rough=0.8)
+TOPC = mat("satin", "24262c", rough=0.42); LOWC = mat("lens", "1b1c1f", rough=0.6); SILVER = mat("silver", "c2c4c8", metal=1.0, rough=0.27)   # buttons and port door: silver, like Kevan's own unit (review photos look bronze)
+GLASSB = mat("bezel", "08080a", rough=0.35); SOLAR = mat("solar", "43200f", metal=0.55, rough=0.3); CELL = mat("solarcell", "2a120a", metal=0.4, rough=0.35); GAP = mat("well", "050506", rough=0.8)
 RED = mat("red", "b3202a", rough=0.45); ICON = mat("icon", "17130e", rough=0.6); STEEL = mat("steel", "aeb1b6", metal=1.0, rough=0.35); RUBBER = mat("rubber", "191a1c", rough=0.85)
 COVER = mat("frontglass", "0a0a0a", rough=0.32); next(n for n in COVER.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.05; next(n for n in COVER.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.12
 W, H = 29.65, 117.6; YC = H / 2
@@ -49,6 +49,10 @@ flat([edge(p, 2.4) for p in PH], ZG - 0.05, GLASSB)
 # ---- screen: 48 x 79 mm lit area with the solar strips above and below it
 SX, SY0, SY1 = 24.0, 21.4, 100.4
 flat([(-SX, 17.8), (-SX + 0.35, 16.0), (-SX + 1.3, 14.6), (-SX + 2.8, 13.8), (-SX + 4.6, 13.5), (-10, 12.95), (0, 12.8), (10, 12.95), (SX - 4.6, 13.5), (SX - 2.8, 13.8), (SX - 1.3, 14.6), (SX - 0.35, 16.0), (SX, 17.8), (SX, 103.5)] + [(SX * math.cos(a), 103.5 + 4.2 * math.sin(a)) for a in (math.pi * i / 16 for i in range(17))], ZG + 0.0, SOLAR)
+# the bands above and below the display are the dense part of the solar panel: copper brown, with fine upright collector lines
+for i in range(-26, 27):
+    x = i * 0.9; hi_, lo_ = 103.5 + 4.2 * math.sqrt(max(0, 1 - (x / SX) ** 2)) - 0.12, 12.95 + (0.55 * ((abs(x) - 10) / 9.4) if abs(x) > 10 else -0.12 * (1 - (x / 10) ** 2)) + (max(0, abs(x) - 19.6) ** 2) * 0.16 + 0.15
+    for y0, y1 in ((lo_, 21.35), (100.45, hi_)): flat([(x - 0.09, y0), (x + 0.09, y0), (x + 0.09, y1), (x - 0.09, y1)], ZG + 0.1, CELL)
 lit = lambda n, h: mat(n, h, rough=0.6, glow=0.04)
 PAPER, INK, GREEN, WATER, ROAD, PARK, ROUTE, MUTED, RULE, AMBER, LAND, TURN, LANE = (lit("s" + n, h) for n, h in (("paper", "a9aba8"), ("ink", "15171a"), ("green", "1f8a42"), ("water", "5387a8"), ("road", "c2c1b8"), ("park", "6f9460"), ("route", "6f16c8"), ("muted", "41464c"), ("rule", "8f9498"), ("amber", "f39a1e"), ("land", "8f8c7a"), ("turn", "2b6fe0"), ("lane", "a9a796")))
 U = lambda px: -SX + px / 246 * 48; V = lambda py: SY1 - py / 405 * 79        # the app's 246-wide panel, stretched to this taller screen
@@ -98,12 +102,12 @@ def band(a0, a1, prof, m, n=26):
     return loft(rings, m, 40)
 btn = [(-3.2, 4.85), (-0.5, 4.85), (-0.15, 5.2), (0.0, 7.4), (-0.15, 9.6), (-0.7, 10.75), (-3.2, 10.85)]      # they stand on the lip and stop just under the top half
 XB = 13.2; B0, B1 = at_x(-XB), at_x(XB)
-band(END0 + 0.7, B0 - 0.5, btn, BRONZE); band(B1 + 0.5, END1 - 0.7, btn, BRONZE)
+band(END0 + 0.7, B0 - 0.5, btn, SILVER); band(B1 + 0.5, END1 - 0.7, btn, SILVER)
 door = []                                                        # port door: a rounded upper half, a crease, then a hollow down to the lip
 for i in range(41):
     p = math.radians(B0 + 0.3 + (B1 - B0 - 0.6) * i / 40); x, y = edge(p); c, s_ = math.cos(p), math.sin(p); z = lip(p) + 1.5
     door.append([(x + c * o, y + s_ * o, h) for o, h in ((-3.2, z), (-0.35, z), (-0.45, z + 0.35), (-0.95, max(z + 0.6, 7.6)), (-0.75, max(z + 0.8, 8.5)), (-0.05, max(z + 1.1, 9.3)), (0.0, 11.0), (-0.1, 12.5), (-0.7, 13.25), (-3.2, 13.35))])
-loft(door, BRONZE, 28)
+loft(door, SILVER, 28)
 def on_band(a, dx, dz, o):
     p = math.radians(a); x, y = edge(p); c, s = math.cos(p), math.sin(p); return (x + c * o - s * dx, y + s * o + c * dx, Z0 + 7.7 + dz)
 def icon(a, pts):
