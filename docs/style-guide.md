@@ -51,7 +51,9 @@ else against, so the page stays neutral and the objects and words do the talking
 - Main button: solid red, white text. One per group.
 - Second button: ink outline. It fills red on hover.
 - 48px tall, 5px corners, 2px border.
-- Links in the menu: a thick underline. Ink marks the page you're on, red the one you're pointing at.
+- Links: a 2px underline on hover, in red. The words stay in ink, because red words nearly
+  disappear on the dark gray. In the menu, an ink underline marks the page you're on. The huge
+  Projects titles get a line in proportion.
 - Buttons say what happens ("Download PDF"), with no arrows. Links that open a new tab get a small
   drawn arrow automatically.
 
