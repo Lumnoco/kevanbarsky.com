@@ -200,11 +200,11 @@ def ribs(axis, c, w, h, n, along, m, height=0.5, duty=0.55):
         rect = [(o - t / 2, -h / 2), (o + t / 2, -h / 2), (o + t / 2, h / 2), (o - t / 2, h / 2)] if along == "v" else [(-w / 2, o - t / 2), (w / 2, o - t / 2), (w / 2, o + t / 2), (-w / 2, o + t / 2)]
         prism(axis, c, rect, height, m, 0.18, 1)
 
-def label(s, size, m, axis, c, turn=0.0, res=2, align="CENTER", bold=0.0):
+def label(s, size, m, axis, c, turn=0.0, res=2, align="CENTER", bold=0.0, font=None):
     """Flat lettering on a face, reading upright from outside; turn is clockwise radians."""
     f = frame(axis, c); ct, st = math.cos(turn), math.sin(turn)
     n = f(0, 0, 1) - f(0, 0, 0)
-    return text(s, size, m, lambda u, v: f(u * ct + v * st, -u * st + v * ct, 0), n, align, res, bold=bold)
+    return text(s, size, m, lambda u, v: f(u * ct + v * st, -u * st + v * ct, 0), n, align, res, font, bold)
 
 def tube(pts, r, m, seg=10, n=28):
     """A cable: a round tube along a smooth curve through the four Bezier points."""

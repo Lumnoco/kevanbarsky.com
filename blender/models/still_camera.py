@@ -14,7 +14,11 @@ GRIP = mat("grip", "17181a", rough=0.55)                        # dials, buttons
 LENS = mat("lens", "242528", rough=0.4)                         # lens barrel: next to no texture (see grain.ts)
 CHROME = mat("chrome", "d5d7da", metal=1, rough=0.2)
 GLASS = mat("glass", "0a0713", rough=0.04, coat=1.0)
-COATING = mat("coating", "4a2a78", metal=0.85, rough=0.08, coat=1.0)
+OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.07, coat=1.0)  # coated glass inside the lens, coloured point by point below
+_n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
+_n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+CLEAR = mat("cover", "14181c", rough=0.03, coat=1.0)            # clear front element
+next(n for n in CLEAR.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.16
 WHITE = mat("white", "e9e9e6", rough=0.6)
 ORANGE = mat("orange", "e8a33a", rough=0.6)
 BLUE = mat("blue", "33508f", rough=0.42)
@@ -63,10 +67,14 @@ for x in (17.4, -9):
 top = lambda s, size, m, x, y, z, turn=0.0: label(s, size, m, "+z", (x, y, z), math.pi + turn)
 Z1 = T + 4.76
 top("AUTO A-S", 2.5, WHITE, 16.6, 41, Z1); top("AV", 2.5, WHITE, 13.2, 36.2, Z1, -0.7); top("SP", 2.5, WHITE, 13.2, 46, Z1, 0.7)
-for i, d in enumerate("3210123"):
-    a = (i - 3) * 0.42
-    top(d, 1.9, WHITE, -9 + 6.7 * math.cos(a), 41 + 6.7 * math.sin(a), Z1, a)
-lathe("+z", (-9, 41, T + 4.6), [(4.4, 0), (4.4, 1.6), (3.8, 2.2), (2, 1.9), (0, 1.8)], GRIP, 36)
+# exposure compensation, measured off the top photo: each number reads in toward the button, third-stop dots and +/- marks outside
+for k in range(-9, 10):
+    a = k * 0.352 / 3; at = lambda r: (-9 + r * math.cos(a), 41 + r * math.sin(a), Z1)
+    if k % 3 == 0:
+        label(str(abs(k) // 3), 2.3, WHITE, "+z", at(6.1), math.pi - a, font="blender/fonts/Barlow-Medium.ttf", bold=0.04)
+    if k % 3 or k == 0: disc("+z", at(7.8), 0.13, 0.04, WHITE, 0, 8)
+    else: label("+" if k < 0 else "-", 1.7, WHITE, "+z", at(7.6), math.pi - a, font="blender/fonts/Barlow-Medium.ttf", bold=0.04)
+lathe("+z", (-9, 41, T + 4.6), [(4, 0), (4, 1.6), (3.4, 2.2), (1.8, 1.9), (0, 1.8)], GRIP, 36)
 box(2.6, 6.2, 40.4, 41.7, T, T + 0.15, WHITE, 0)
 top("AE PRISM FINDER", 2.7, WHITE, 4.1, 26, T + 0.06)
 for x, a in ((40, "+x"), (-36, "-x")):                        # finder release catches: ribbed sliders with an arrow dot
@@ -191,8 +199,17 @@ knurl("-y", L, 35, 1.2, 72, 25, 37, GRIP)
 lathe("-y", L, [(33.6, 37), (35, 37.3), (35, 41.4), (34.4, 42), (32.2, 42), (31.8, 40.5), (30.6, 40.5)], LENS, 72)
 lathe("-y", L, [(30.7, 40.5), (30.6, 37.6), (22.5, 36.6)], LENS, 72)
 lathe("-y", L, [(22.6, 36.6), (22, 35), (20.6, 35), (20.2, 32.5), (19, 32.5), (18.6, 31)], LENS, 64)
-lathe("-y", L, [(18.8, 30.6), (16, 32.6), (11, 34.6), (5.5, 35.6), (0, 35.9)], GLASS, 56, angle=60)
-lathe("-y", L, [(10.5, 34.86), (8, 35.35), (4, 35.85), (0, 36)], COATING, 40, angle=60)
+lathe("-y", L, [(18.8, 30.6), (16, 32.6), (11, 34.6), (5.5, 35.6), (0, 35.9)], CLEAR, 48, angle=60)
+lathe("-y", L, [(18.7, 31), (17.6, 28.6), (17.2, 28.6), (16.6, 25), (16.2, 25), (15.8, 21)], WELL, 48)          # dark stepped tube behind it
+glass = lathe("-y", L, [(16 * math.cos(i / 14 * math.pi / 2) if i < 14 else 0, 21.2 + 3.2 * math.sin(i / 14 * math.pi / 2)) for i in range(15)], OPTIC, 56, angle=60)
+def coated(p):
+    """Soft reflections as in the front photo: violet toward the top, pale grey-green below. (centre x, z, size, colour)"""
+    out = Vector((0.006, 0.005, 0.010)); x, z = p.x - L[0], p.z - L[2]
+    for cx, cz, sx, sz, col in ((1, 8.5, 7.5, 3.6, (0.11, 0.045, 0.17)), (-1, -2, 7, 5, (0.05, 0.075, 0.07)), (2, -9, 6, 3, (0.03, 0.08, 0.09)), (-7, 4, 4, 5, (0.05, 0.02, 0.09))):
+        out += Vector(col) * math.exp(-((x - cx) / sx) ** 2 - ((z - cz) / sz) ** 2)
+    return out * (1 - (math.hypot(x, z) / 16) ** 6)
+_c = glass.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+for v in glass.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
 
 def barrel(w, r):
     return lambda u, v: (L[0] - r * math.sin(u / r), L[1] - w - v, L[2] + r * math.cos(u / r))
