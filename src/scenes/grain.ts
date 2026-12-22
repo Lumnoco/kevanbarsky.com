@@ -176,6 +176,7 @@ export function addHexMesh(mesh: THREE.Mesh, matrix: THREE.Matrix4) {
   mesh.geometry.computeBoundingBox();
   const box = mesh.geometry.boundingBox!.clone().applyMatrix4(toMetres), c = box.getCenter(new THREE.Vector3());
   const radius = (box.max.x - box.min.x) / 2, around = Math.round((2 * Math.PI * radius) / HEX_PITCH); // whole holes, so the pattern joins up
+  mesh.renderOrder = 3; // after the glass bulb inside it
   mesh.castShadow = false; // the shadow would be a solid tube's
   material.side = THREE.DoubleSide;
   material.transparent = true;

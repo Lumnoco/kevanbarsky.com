@@ -22,8 +22,10 @@ STEEL = mat("steel", "b9bcc0", metal=1, rough=0.26)
 MESH = mat("mesh", "e6e8e8", metal=0.3, rough=0.4)
 HEX = mat("hexmesh", "f0f1f0", metal=0.2, rough=0.4); HEX.use_backface_culling = False      # seen from both sides
 next(n for n in HEX.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.3
-CERAMIC = mat("ceramic", "dcd9d2", rough=0.55)
-ELEMENT = mat("element", "c8492a", rough=0.3, coat=1.0)
+PLATE = mat("plate", "a9b3ab", metal=1, rough=0.12)
+QUARTZ = mat("sightglass", "2b2c2c", rough=0.06, coat=1.0)       # clear glass: models.ts keeps its reflections at full strength
+next(n for n in QUARTZ.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.14
+ELEMENT = mat("element", "b81f18", rough=0.3, coat=1.0)
 WHITE = mat("white", "eceded", rough=0.55)
 BARE = mat("bare", "7f8284", metal=0.55, rough=0.45)            # aluminium where the black has worn through
 SCUFF = mat("scuff", "3b3d3f", rough=0.6)                       # and where it is only rubbed grey
@@ -214,11 +216,22 @@ lathe("-y", C, [(36.4, 5), (37.5, 5), (37.5, 8), (36.4, 8), (36.4, 5)], MESH, 64
 box(-37.6, -36.8, -100.6, -5, AX - 0.9, AX + 0.9, MESH, 0.2, 1)                                  # the seam where the sheet meets itself
 lathe("-y", C, [(41, -4), (41, 5), (40, 6), (30, 6), (29, 9), (0, 9)], TRIM, 48)         # lamp socket, with teeth round its edge
 for i in range(16): spin(box(39, 43.4, -(4), 3, AX - 3, AX + 3, TRIM, 0.4, 1), i * 22.5)
-lathe("-y", C, [(16, 9), (16, 30), (14, 33), (6, 34), (5, 40)], CERAMIC, 32)
-lathe("-y", C, [(5, 40), (6.4, 44), (6.8, 50), (5.6, 56), (3, 59.5), (0, 60.5)], RIM, 24, angle=60)       # the bulb itself: thumb-sized
-lathe("-y", C, [(3.2, 60), (3.4, 62), (2, 64), (0, 64.4)], ELEMENT, 16, angle=60)
-for i in range(3):                                              # rods that carry the screen
-    t = TAU * i / 3 + 0.5; lathe("-y", (31 * math.cos(t), 0, AX + 31 * math.sin(t)), [(1.2, 8), (1.2, 100), (0, 100.2)], STEEL, 6)
+lathe("-y", C, [(29.6, 9.4), (0, 9.4)], PLATE, 48)                # shiny plate at the foot; nothing stands on it
+# The bulb has no socket or wires: radio waves light it. A 29 mm quartz ball hangs in the middle of the screen on three clear
+# quartz rods clamped to the mesh (Kevan, who worked on it, and Hive's photo hv220.jpg).
+BULB, BR = 60, 14.5
+for q in (BR, BR - 1.3):                                         # outer and inner wall, for the double edge real glass shows
+    lathe("-y", C, [(q * math.sin(math.pi * i / 20), BULB - q * math.cos(math.pi * i / 20)) for i in range(21)], QUARTZ, 40, angle=180)
+for deg in (12, 132, 252):
+    t = math.radians(deg); d = Vector((math.cos(t), 0, math.sin(t))); mid = Vector((0, -BULB, AX))
+    for q in (2.4, 1.5): tube([mid + d * x for x in (BR - 0.4, 21, 29, 36.6)], q, QUARTZ, 12, 1)
+    a, b = Vector((0, 1, 0)), d.cross(Vector((0, 1, 0)))        # the clamp, a small capped barrel through the mesh
+    hull([mid + d * x + (a * math.cos(TAU * j / 12) + b * math.sin(TAU * j / 12)) * 2.9 for x in (35.6, 38.6) for j in range(12)], STEEL, 0.3, 1)
+salt = random.Random(4); bm = bmesh.new()                       # the red fill, dried in blotches on the inside of the glass
+for i in range(16):
+    n = Vector((-0.75 + salt.gauss(0, 0.2), -0.45 + salt.gauss(0, 0.25), 0.05 + salt.gauss(0, 0.2))).normalized(); r = salt.uniform(0.9, 2.3)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r, matrix=Matrix.Translation(Vector((0, -BULB, AX)) + n * (BR - 1.9)) @ n.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((1, salt.uniform(0.6, 1), 0.22, 1)))
+_obj(bm, ELEMENT, angle=60)
 
 # ---- accessory ring: flat on top, a squared ear with a slot on each side
 F0, F1 = 151.0, 157.5
