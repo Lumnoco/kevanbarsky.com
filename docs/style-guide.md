@@ -1,0 +1,91 @@
+# Style guide
+
+How kevanbarsky.com looks, and why. Chosen by Kevan in December 2026 (KEV-554). The values live in
+`src/styles/global.css`; change them there and here together.
+
+## The idea
+
+A gray card, one heavy typeface, and real gear. Photographers use a gray card to judge everything
+else against, so the page stays neutral and the objects and words do the talking.
+
+## Color
+
+| Name | Light | Dark | Use |
+| --- | --- | --- | --- |
+| Page | `#c4c5c3` | `#3a3b3a` | The background, everywhere |
+| Panel | `#dedfdd` | `#4a4b4a` | Menus and thumbnails only |
+| Ink | `#121212` | `#f4f4f2` | Titles, text, rules, outlines |
+| Ink, softer | `#2f302f` | `#dcdddb` | Long paragraphs |
+| Ink, small print | `#434443` | `#c6c7c5` | The privacy line |
+| Red | `#b3211a` | `#b3211a` | The main button, and every hover |
+| Red, pressed | `#8c150f` | `#8c150f` | Hovering the main button |
+| Red, thin lines | `#b3211a` | `#ff7a6c` | The hovered drawing on the home page |
+
+- Red is the only accent. It means "press this" or "you're pointing at this", nothing else.
+- Never set small text in red. It is too weak on either gray.
+- Color inside the 3D scenes and the dogs' games is theirs. It doesn't spread to the page.
+
+## Type
+
+- **Titles:** Special Gothic Expanded. One weight, tight spacing, sentence case.
+- **Everything else:** Atkinson Hyperlegible Next, including buttons, menus, and dates. Its zeros
+  have a slash; we like that.
+- Two families, no third.
+- Body text is 18px. Nothing a visitor needs to read goes below 16px, small print aside.
+- Lines of text stop at about 40em wide.
+- One loud title per page. The home page's is huge; the rest are normal size.
+
+## The home page
+
+- Exactly one screen: header, hero, footer. Only very short windows scroll.
+- The name is the title, on two lines, at 15% of the window's width (18% on phones). On short
+  windows it shrinks so the buttons stay in view.
+- Behind it, live 3D objects drawn as lines, in 45° rows that slide in alternating directions.
+- The objects have no motion of their own. The cursor bends the grid like a planet bends space:
+  objects near it lean in, ease back, and the one under it turns red.
+- No labels on the objects. Every object is gear Kevan has really used or built.
+- Settings are at the top of `src/scenes/hero-grid.ts`.
+
+## Buttons and links
+
+- Main button: solid red, white text. One per group.
+- Second button: ink outline. It fills red on hover.
+- 48px tall, 5px corners, 2px border.
+- Links in the menu: a thick underline. Ink marks the page you're on, red the one you're pointing at.
+- Buttons say what happens ("Download PDF"), with no arrows. Links that open a new tab get a small
+  drawn arrow automatically.
+
+## Layout
+
+- Rules, not boxes. A 1.5px ink line separates things; space does the rest.
+- Label on the left, content on the right (resume, case studies, film). One column on phones.
+- Projects is three wide rows with huge titles. The whole row is the link.
+- Corners are 5px everywhere.
+- Everything lines up on the same left edge.
+
+## Motion
+
+- Things move only on the home grid, in the 3D scenes, and in the dogs' games.
+- Whatever moves eases in and out. Nothing snaps.
+- People who ask their device for less motion get still pictures.
+
+## Leave these out
+
+They are what makes a site look generated:
+
+- Small all-caps labels with wide spacing
+- Cards with a colored stripe on one edge
+- Pill shapes, chips, and numbers in circles
+- Floating, blurred header bars
+- Soft drop shadows, and cards that lift on hover
+- Gradients as decoration
+- Big-number stat callouts
+- Tape, paper, or other fake materials
+
+## Checking a change
+
+- Light and dark, at 1280×800 and 390×844. Nothing scrolls sideways.
+- Text contrast is at least 4.5:1.
+- If it touches the resume, the printed version is still two pages with the same words
+  (`npm run build && npm run pdf`).
+- If it touches the home page, remake the link preview (`npm run build && npm run card`).
