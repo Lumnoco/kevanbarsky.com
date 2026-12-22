@@ -1,5 +1,6 @@
 // The realistic objects (KEV-553): modelled in Blender (blender/models/*.py), built and compressed by
-// scripts/build-models.sh. One mesh per object, one draw call per material. Units are metres, the
+// scripts/build-models.sh. One mesh per object, one draw call per material
+// (the scanner's moving parts are separate meshes, for KEV-557). Units are metres, the
 // front faces +z, up is +y. Colliders are simple boxes and cylinders in the same units.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -196,8 +197,18 @@ export const MONITOR: ModelDef = {
 /** Clipboard lying flat, clip at the back. */
 export const CLIPBOARD: ModelDef = { name: 'clipboard', url: '/models/objects/clipboard.glb', finish: { kraft: 'hardboard' }, colliders: [box(-0.1145, 0.1145, 0, 0.012, -0.165, 0.159)] };
 
-/** Open booklet lying flat. */
-export const BOOKLET: ModelDef = { name: 'booklet', url: '/models/objects/booklet.glb', colliders: [box(-0.151, 0.151, 0, 0.011, -0.1075, 0.1075)] };
+/** Tripod laser scanner standing on its base. Its nodes stay separate so they can move: `base`, `housing` (turns about y),
+ *  and inside the housing `drum` (the mirror, turns about x). Each node's origin is its pivot. */
+export const SCANNER: ModelDef = {
+  name: 'laser scanner',
+  url: '/models/objects/scanner.glb',
+  finish: { body: 'shell' },
+  colliders: [
+    box(-0.1025, 0.107, 0, 0.057, -0.065, 0.071), // base
+    box(-0.1905, 0.1905, 0.057, 0.219, -0.061, 0.061), // housing
+    box(0.04, 0.06, 0.219, 0.258, -0.045, 0.045), // handle
+  ],
+};
 
 /** Phone lying face up. */
 export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb', colliders: [box(-0.036, 0.036, 0, 0.0117, -0.075, 0.075)] };

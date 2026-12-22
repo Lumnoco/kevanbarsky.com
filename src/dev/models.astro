@@ -33,7 +33,7 @@
       import * as THREE from 'three';
       import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-      import { BIKE_COMPUTER, BOOKLET, CINEMA_CAMERA, CLIPBOARD, DRONE, HEADSET, MONITOR, PHONE, PI_BOARD, PLASMA_LIGHT, PORTAFILTER, SEWING_MACHINE, SHEARS, SLATE, SPEAKER, STILL_CAMERA, TELEPHOTO, TERMINAL, loadModel } from '../scenes/models';
+      import { BIKE_COMPUTER, CINEMA_CAMERA, CLIPBOARD, DRONE, HEADSET, MONITOR, PHONE, PI_BOARD, PLASMA_LIGHT, PORTAFILTER, SCANNER, SEWING_MACHINE, SHEARS, SLATE, SPEAKER, STILL_CAMERA, TELEPHOTO, TERMINAL, loadModel } from '../scenes/models';
 
       // One row per card: [id, label, model, size on the card, place in the group view (x, z), turn]
       const LIST = [
@@ -43,7 +43,7 @@
         ['speaker', 'Speaker', SPEAKER, 4.3, -1.75, -0.78, 0], ['sewing', 'Sewing machine', SEWING_MACHINE, 4.3, 0, -0.78, 0], ['bike', 'Bike computer', BIKE_COMPUTER, 9.6, 1.75, -0.22, 0],
         ['portafilter', 'Portafilter', PORTAFILTER, 6.4, -2.25, 1.38, 0], ['pi', 'Pi 5', PI_BOARD, 14, -0.55, 1.77, 0], ['shears', 'Shears', SHEARS, 5.4, 1.78, 1.38, 0],
         ['terminal', 'Terminal', TERMINAL, 3.5, -1.85, -1, 0.15], ['headset', 'Headset', HEADSET, 6.1, 0.05, -1, 0], ['monitor', 'Monitor', MONITOR, 2.6, 1.9, -1, -0.15],
-        ['clipboard', 'Clipboard', CLIPBOARD, 3.5, -1.85, 1.4, 0.1], ['booklet', 'Booklet', BOOKLET, 4.6, 0.05, 1.4, 0], ['phone', 'Phone', PHONE, 8.1, 1.9, 1.4, -0.15],
+        ['clipboard', 'Clipboard', CLIPBOARD, 3.5, -1.85, 1.4, 0.1], ['scanner', 'Laser scanner', SCANNER, 3.3, 0.05, 1.4, 0], ['phone', 'Phone', PHONE, 8.1, 1.9, 1.4, -0.15],
       ] as const;
       const CARDS = [['film', 'Film', 0, 6], ['tinker', 'Tinker', 6, 12], ['build', 'Build', 12, 18]] as const; // the rows each card holds
 

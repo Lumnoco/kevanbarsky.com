@@ -368,30 +368,45 @@ def keep_colors(path, only=("optic", "innerglass", "picture", "visorinner")):
     j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); rest = d[20 + n:]
     open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(j) + len(rest)) + struct.pack("<I4s", len(j), b"JSON") + j + rest)
 
-def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False):
+def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False, groups=None):
+    """Join, trim, scale to metres, and export. groups keeps moving parts apart, for animation:
+    {name: (parts, pivot in mm, parent name or None)}, parents first. Each becomes a named node whose origin is its pivot,
+    and each is trimmed on its own, so nothing another part was hiding goes missing once it moves."""
+    made = {}
+    for part, (objs, pivot, parent) in (groups or {name: (list(PARTS), (0, 0, 0), None)}).items():
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs: o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+        o.name = o.data.name = part
+        if cull and arg("--draft") is None: drop_hidden(o)
+        o.scale = (0.001,) * 3
+        bpy.ops.object.transform_apply(scale=True)
+        # Merge duplicate material slots, so each material is one draw call.
+        bpy.ops.object.material_slot_remove_unused()
+        made[part] = o
+    all_ = list(made.values()); pts = [v.co for o in all_ for v in o.data.vertices]
+    tris = sum(len(p.vertices) - 2 for o in all_ for p in o.data.polygons); mats = {m.name: m for o in all_ for m in o.data.materials}
+    lo = [min(p[i] for p in pts) for i in range(3)]; hi = [max(p[i] for p in pts) for i in range(3)]
+    print(f"MODEL {name}: {tris} tris, {len(mats)} materials, min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")
+    for part, (_, pivot, parent) in (groups or {}).items():
+        o = made[part]; at = Vector(pivot) / 1000; up = Vector(groups[parent][1]) / 1000 if parent else Vector()
+        for v in o.data.vertices: v.co -= at
+        o.location = at - up
+        if parent: o.parent = made[parent]
+    bpy.context.view_layer.update()
     bpy.ops.object.select_all(action="DESELECT")
-    for o in PARTS: o.select_set(True)
-    bpy.context.view_layer.objects.active = PARTS[0]
-    bpy.ops.object.join()
-    o = bpy.context.view_layer.objects.active
-    o.name = o.data.name = name
-    if cull and arg("--draft") is None: drop_hidden(o)
-    o.scale = (0.001,) * 3
-    bpy.ops.object.transform_apply(scale=True)
-    # Merge duplicate material slots, so each material is one draw call.
-    bpy.ops.object.material_slot_remove_unused()
-    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-    lo = [min(v.co[i] for v in o.data.vertices) for i in range(3)]; hi = [max(v.co[i] for v in o.data.vertices) for i in range(3)]
-    print(f"MODEL {name}: {tris} tris, {len(o.data.materials)} materials, min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")
+    for o in all_: o.select_set(True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True, export_texcoords=False)
     keep_colors(out)
-    if renders: preview(o, lo, hi, renders, name, views, samples)
+    if renders: preview(mats.values(), lo, hi, renders, name, views, samples)
 
-def preview(o, lo, hi, folder, name, views, samples):
+def preview(mats, lo, hi, folder, name, views, samples):
     s = bpy.context.scene
     os.makedirs(folder, exist_ok=True)
-    for m in o.data.materials:                             # the site draws only the front of each face, so do the same here
+    for m in mats:                                         # the site draws only the front of each face, so do the same here
         nt = m.node_tree; out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"); src = out.inputs["Surface"].links[0].from_socket
         mix, geo, clear = (nt.nodes.new(k) for k in ("ShaderNodeMixShader", "ShaderNodeNewGeometry", "ShaderNodeBsdfTransparent"))
         nt.links.new(geo.outputs["Backfacing"], mix.inputs[0]); nt.links.new(src, mix.inputs[1]); nt.links.new(clear.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs["Surface"])
