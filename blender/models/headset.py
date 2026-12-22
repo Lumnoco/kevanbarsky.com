@@ -43,15 +43,15 @@ UNDER = dull(mat("visorinner", "ffffff", rough=0.5)); t = UNDER.node_tree; a = t
 BRIGHT = 16        # such dark colours would be rounded into visible bands, so they are stored brighter; models.ts darkens them again (previews here look too bright)
 loft(g, VISOR, 35, (False, True))
 # behind it: a dark layer, smoky brown towards the bottom and faintly violet where the outer display sits, then the front sensors
-def tint(x, z):
-    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, t))); low = ease((36 - z) / 30); c = [0.0022 + 0.022 * low, 0.0026 + 0.012 * low, 0.005 + 0.002 * low]
-    for s in (-1, 1): h = math.exp(-((x - s * 31) / 21) ** 2 - ((z - 60) / 14) ** 2); k = math.exp(-((x - s * 22) / 9) ** 2 - ((z - 60) / 13) ** 2); c = [c[0] + 0.006 * h + 0.007 * k, c[1] + 0.004 * h + 0.001 * k, c[2] + 0.03 * h + 0.004 * k]
-    return c
+def tint(x, z, s):
+    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, t))); low = ease((35 + 0.0036 * x * x - z) / 9); c = [0.002 + 0.0115 * low, 0.0024 + 0.0088 * low, 0.0045 + 0.0042 * low]      # the outer display ends in a wave above the nose
+    for t in (-1, 1): h = math.exp(-((x - t * 31) / 21) ** 2 - ((z - 62) / 13) ** 2); k = math.exp(-((x - t * 22) / 9) ** 2 - ((z - 62) / 12) ** 2); c = [c[0] + 0.006 * h + 0.007 * k, c[1] + 0.004 * h + 0.001 * k, c[2] + 0.03 * h + 0.004 * k]
+    edge = ease((s - 0.93) / 0.025) * ease((50 - z) / 12); return [q + (0.0012 - q) * edge for q in c]      # black border along the lower edge
 E1 = []
 for q in OUT: d = q - C; E1.append(C + d / math.sqrt((d.x / 87.77) ** 2 + (d.y / (47 if d.y > 0 else 40)) ** 2))
-V, F = [], []
+V, F, SV = [], [], []
 for i in range(19):
-    s = math.sin(math.pi / 2 * (1 - i / 18)); dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7
+    s = math.sin(math.pi / 2 * (1 - i / 18)); SV += [s] * N; dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7
     for q, e in zip(OUT, E1): w = C + (e.lerp(q, k) - C) * s * 0.982; V.append((w.x, 32 * (abs(w.x) / 87.77) ** 2.1 + dome + 0.4 + 2.0 * (1 - s ** 4), w.y))
 F = [(i * N + j, i * N + (j + 1) % N, (i + 1) * N + (j + 1) % N, (i + 1) * N + j) for i in range(17) for j in range(N)]; V = V[:18 * N] + [V[18 * N]]; F += [(17 * N + j, 17 * N + (j + 1) % N, 18 * N) for j in range(N)]
 def facing(V, F):
@@ -59,18 +59,35 @@ def facing(V, F):
     out = []
     for f in F: a, b, c = (Vector(V[i]) for i in f[:3]); n = (b - a).cross(c - a); m = sum((Vector(V[i]) for i in f), Vector()) / len(f) - Vector((0, 60, 52)); out.append(f if n.dot(m) > 0 else f[::-1])
     return out
-F = facing(V, F); picture(V, F, [[BRIGHT * q for q in tint(v[0], v[2])] for v in V], [UNDER])
+F = facing(V, F); picture(V, F, [[BRIGHT * c for c in tint(v[0], v[2], q)] for v, q in zip(V, SV)], [UNDER])
 from mathutils.bvhtree import BVHTree
 INNER_SKIN = BVHTree.FromPolygons([Vector(v) for v in V], F)
-def sensor(x, z, r):
-    """A camera behind the glass: a dim barrel, a black ring and a deep blue lens, painted on a disc that hugs the dark layer."""
-    n = 28; prof = [(0, (0.006, 0.009, 0.026)), (0.24, (0.003, 0.0045, 0.012)), (0.42, (0.001, 0.001, 0.002)), (0.6, (0.001, 0.001, 0.002)), (0.64, (0.022, 0.02, 0.019)), (0.72, (0.015, 0.013, 0.012)), (0.76, (0.004, 0.004, 0.005)), (0.92, (0.004, 0.004, 0.005)), (0.95, (0.015, 0.012, 0.01)), (1.0, (0.011, 0.008, 0.006))]; V, F, K = [], [], []
-    for k, c in prof:
-        for j in range(n if k else 1):
-            u, v = x + r * k * math.cos(TAU * j / n), z + r * k * math.sin(TAU * j / n); hit = INNER_SKIN.ray_cast(Vector((u, -50, v)), Vector((0, 1, 0)))[0]; V.append((u, hit.y - 0.35, v)); K.append(c)
-    F = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)] + [(1 + i * n + j, 1 + i * n + (j + 1) % n, 1 + (i + 1) * n + (j + 1) % n, 1 + (i + 1) * n + j) for i in range(len(prof) - 2) for j in range(n)]
+def oval(ra, rb, n=28): return [(ra * math.cos(TAU * i / n), rb * math.sin(TAU * i / n)) for i in range(n)]
+def under(x, z, outline, steps, lift=0.3, side=False):
+    """Something behind the glass, painted on a patch that hugs the dark layer: steps = (scale, colour) from the middle out, None = no fill inside."""
+    aim = Vector((0, 1, 0)); c = Vector((x, -50, z)); U, W = Vector((1, 0, 0)), Vector((0, 0, 1))
+    if side: h = INNER_SKIN.ray_cast(c, aim); aim = -h[1]; U = aim.cross(W).normalized(); W = U.cross(aim).normalized(); c = h[0] - aim * 8
+    def at(u, v): o = c + U * u + W * v; h = INNER_SKIN.ray_cast(o, aim); h = h if h[0] else INNER_SKIN.find_nearest(Vector((o.x, rim(o.x) + 8, o.z))); return tuple(h[0] - aim * lift)
+    dense = []                                                 # long straight edges would cut through the curve, so add points along them
+    for a, b in zip(outline, outline[1:] + outline[:1]): k = max(1, math.ceil(math.dist(a, b) / 1.6)); dense += [(a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(k)]
+    outline = dense; n = len(outline); V, F, K = [], [], []; solid = steps[0][0] == 0
+    if solid: V, K = [at(0, 0)], [steps[0][1]]; F = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)]
+    b = len(V); rest = steps[1:] if solid else steps
+    for k, q in rest: V += [at(u * k, v * k) for u, v in outline]; K += [q] * n
+    F += [(b + i * n + j, b + i * n + (j + 1) % n, b + (i + 1) * n + (j + 1) % n, b + (i + 1) * n + j) for i in range(len(rest) - 1) for j in range(n)]
     picture(V, facing(V, F), [[BRIGHT * q for q in c] for c in K], [UNDER])
-for s in (-1, 1): sensor(s * 23.5, 28, 5.6); sensor(s * 41, 21, 5.6); sensor(s * 68, 31, 3.6)
+# Layout measured from a straight-on photo and iFixit's glass-off teardown. All black on black: seen close up, not from afar.
+K0, K1, K2, RIM = (0.0012, 0.0012, 0.0014), (0.0035, 0.0036, 0.004), (0.0065, 0.0066, 0.007), (0.013, 0.013, 0.0135)
+def pill(w, h, turn, n=9): c, d = math.cos(turn), math.sin(turn); return [(u * c - v * d, u * d + v * c) for u, v in rrect(w, h, min(w, h) / 2 - 0.01, n)]
+def lens(x, z, r, side=False, lift=0.5, core=0.17):
+    under(x, z, oval(r, r, 32), [(0, (0.017, 0.018, 0.021)), (core * 0.6, (0.008, 0.0085, 0.0105)), (core, K0), (core + 0.2, K1), (core + 0.23, RIM), (core + 0.27, K1), (0.72, K0), (0.88, K0), (0.93, RIM), (0.97, K2), (1, K0)], lift, side)
+for s in (-1, 1):
+    under(s * 44.6, 13.0, pill(28.6, 14.2, -s * 0.25), [(0, K1), (0.3, K1), (0.6, K1), (0.9, K1), (0.96, K0), (1, K2)], 0.25)      # plate holding the pair
+    lens(s * 38, 14.7, 5.9); lens(s * 51.6, 11.2, 4.7, core=0.24)                                                                    # colour camera, then the smaller tracking camera
+    lens(s * 80.5, 32.4, 4.6, True, core=0.3)                                                                                      # side camera, round the corner
+    under(s * 23.6, 22.4, oval(6.1, 6.1, 40), [(0.955, K0), (1, K0)], 0.25)                                                      # face camera and its projector: just an outline
+    under(s * 63, 8.6, pill(10.5, 7.6, s * 0.55), [(0, K0), (0.5, K0), (1, K0)], 0.2)                                              # dark tab at the corner
+under(0, 32.2, rrect(9, 13, 4.45, 10), [(0.945, K0), (1, K0)], 0.25)                                                               # depth scanner above the nose
 loft([ring(1.1, 0.4), ring(1.1, 3.0)], LINE, 40, (False, False))
 # ---- aluminium frame: a solid ring, so the vents and speaker holes are really cut into it
 PR = [(1.6, 1.4), (0.5, 1.5), (0.1, 2.0), (0.1, 4.5), (0.7, 9), (2.1, 13.5), (4.4, 17), (6.4, 18.6), (8.5, 19)]
@@ -98,24 +115,24 @@ def slot_rows(a0, a1, dy, half, n):
 def spot(a, dy, outline, lifts, m):
     """A small piece lying on the frame, its outline (along, back) shrinking as it rises: lifts = (height, shrink)."""
     return loft([[skin(a + u * k, dy + v * k, h)[0] for u, v in outline] for h, k in lifts], m, 35, (False, True))
-def oval(ra, rb, n=28): return [(ra * math.cos(TAU * i / n), rb * math.sin(TAU * i / n)) for i in range(n)]
 from mathutils import Matrix
 def seat(p, n):
     z = n.normalized(); x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix.Translation(p) @ Matrix((x, z.cross(x), z)).transposed().to_4x4()
 def turned(profile, m, M, seg=40, angle=30):
     o = lathe("+z", (0, 0, 0), profile, m, seg, angle); o.data.transform(M); return o
+def fluted(r, depth, n, w0, w1, m, M):
+    o = knurl("+z", (0, 0, 0), r, depth, n, w0, w1, m, 0.6); o.data.transform(M)
 VENTS = [(s * 4, s * 51) for s in (-1, 1)]; cutters = []
 for a0, a1 in VENTS:
     lo, hi = min(a0, a1), max(a0, a1)
     cutters.append(loft([[skin(q, 8.8 + v, h)[0] for v, h in ((-w, 1.5), (w, 1.5), (w, -4), (-w, -4))] for q, w in slot_rows(lo, hi, 8.8, 2.7, 14)], ALU, 30))
-CAM = arc(33, True); FAR = arc(72, True); NEAR = arc(46, True); bores = []
-for s in (-1, 1):                                              # speaker holes under each side: three staggered rows
-    for r, dy in enumerate((5.2, 8.0, 10.8)):
-        k = 9 - r; bores += [(s * (FAR + (r + 2 * i) * 0.5 * (NEAR - FAR) / 8.5), dy) for i in range(k)]
+CAM = arc(40, True); NEAR = arc(53, True); bores = []
+for s in (-1, 1):                                              # speaker holes under each side: four staggered rows, running up round the corner
+    for r, dy in enumerate((3.8, 7.0, 10.2, 13.2)): bores += [(s * (NEAR - 3.9 * (i + (0.5, 0, 0.5, 0)[r])), dy) for i in range((0 if r else 1), 9)]
 bm = bmesh.new()
 for a, dy in bores:
-    lo, hi = ([bm.verts.new(skin(a + u, dy + v, h)[0]) for u, v in oval(1.0, 1.0, 10)] for h in (-2.2, 1.2)); bm.faces.new(lo); bm.faces.new(hi)
-    for i in range(10): bm.faces.new((lo[i], lo[(i + 1) % 10], hi[(i + 1) % 10], hi[i]))
+    lo, hi = ([bm.verts.new(skin(a + u, dy + v, h)[0]) for u, v in oval(1.42, 1.42, 12)] for h in (-2.2, 1.2)); bm.faces.new(lo); bm.faces.new(hi)
+    for i in range(12): bm.faces.new((lo[i], lo[(i + 1) % 12], hi[(i + 1) % 12], hi[i]))
 cutters.append(_obj(bm, ALU))
 p, n = skin(-arc(63), 9.0); CROWN = seat(p, Vector((n.x, 0.2, n.z))); cutters.append(turned([(0, -1.5), (5.7, -1.5), (5.7, 3), (0, 3)], ALU, CROWN, 56))      # pockets for the crown and the top button
 B = arc(63); cutters.append(loft([[skin(q, 9.0 + v, h)[0] for v, h in ((-w, 1.5), (w, 1.5), (w, -0.9), (-w, -0.9))] for q, w in slot_rows(B - 7.4, B + 7.4, 9.0, 3.05, 8)], ALU, 30))
@@ -130,14 +147,13 @@ def floor_of(rows, m):
 for a0, a1 in VENTS: floor_of([[(q, 8.8 - w, -3.2), (q, 8.8 + w, -3.2)] for q, w in slot_rows(min(a0, a1), max(a0, a1), 8.8, 2.72, 14)], VENT)
 bm = bmesh.new()
 for a, dy in bores:
-    f = bm.faces.new([bm.verts.new(skin(a + u, dy + v, -1.6)[0]) for u, v in oval(1.02, 1.02, 10)]); f.normal_update()
+    f = bm.faces.new([bm.verts.new(skin(a + u, dy + v, -1.6)[0]) for u, v in oval(1.44, 1.44, 12)]); f.normal_update()
     if f.normal.dot(skin(a, dy)[1]) < 0: f.normal_flip()
 _obj(bm, VENT, recalc=False)
-for s in (-1, 1):                                              # downward cameras, each with two pinholes
-    spot(s * CAM, 8.4, oval(4.7, 3.7), ((-0.3, 1), (0.12, 1)), LINE); spot(s * CAM, 8.4, oval(4.3, 3.3), ((0, 1), (0.3, 0.97), (0.45, 0.7), (0.5, 0.35)), GLASS)
-    for u, dy in ((6.6, 7.2), (6.6, 9.6)): spot(s * (CAM - u), dy, oval(0.45, 0.45, 8), ((-0.2, 1), (0.1, 1)), LINE)
-def fluted(r, depth, n, w0, w1, m, M):
-    o = knurl("+z", (0, 0, 0), r, depth, n, w0, w1, m, 0.6); o.data.transform(M)
+for s in (-1, 1):                                              # downward cameras: dark round windows with a lens inside, and three pinholes
+    spot(s * CAM, 8.4, oval(6.1, 5.6, 40), ((-0.3, 1), (0.1, 1)), LINE); spot(s * CAM, 8.4, oval(5.8, 5.3, 40), ((0, 1), (0.22, 0.98), (0.26, 0.9), (0.28, 0.6), (0.28, 0.3)), GLASS)
+    spot(s * CAM, 8.4, oval(3.3, 3.1, 28), ((0.2, 1), (0.36, 1), (0.36, 0.5)), VENT); spot(s * CAM, 8.4, oval(2.2, 2.1, 24), ((0.3, 1), (0.46, 1), (0.56, 0.6), (0.58, 0.3)), GLASS)
+    for a, dy in ((CAM - 9, 9.5), (CAM + 8.6, 6.6), (CAM + 9.6, 10.6)): spot(s * a, dy, oval(0.7, 0.7, 10), ((-0.2, 1), (0.1, 1)), LINE)
 turned([(5.75, -1.35), (0, -1.35)], LINE, CROWN, 56)           # digital crown: low, with a fluted, sloping edge round a wide flat face
 bm = bmesh.new(); T = 60; V = [[bm.verts.new((r * math.cos(TAU * (i + f) / T), r * math.sin(TAU * (i + f) / T), w)) for i in range(T) for f, r in ((0.05, a), (0.45, a), (0.6, b), (0.9, b))] for a, b, w in ((5.5, 5.2, -1.4), (5.5, 5.2, 1.15), (5.3, 5.0, 1.5), (4.55, 4.4, 1.95))]
 for a, b in zip(V, V[1:]):
