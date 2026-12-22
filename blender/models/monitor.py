@@ -67,10 +67,7 @@ for px in PORTS:
     box(px - 0.4, px + 0.4, BY - 6, BY - 1.2, PZ - 3.3, PZ + 3.3, LINER, 0.25, 1)            # the tongue
 lathe("+y", (PORTS[-1], BY, PZ - 8.4), [(0.75, -0.2), (0.7, 0.12), (0, 0.12)], DEEP, 16)
 lathe("+y", (0, BY, BOT + H - 9), [(0.7, -0.2), (0.65, 0.12), (0, 0.12)], DEEP, 12)          # microphone pinhole
-# power: a round recess in the middle of the back with the black plug seated in it
-PWZ = BOT + 27.0                                                              # drawing: 143 off the desk
-cut(body, lathe("+y", (0, BY, PWZ), [(0, -4), (15.6, -4), (15.6, 2), (0, 2)], ALU, 64))
-lathe("+y", (0, BY, PWZ), [(14.6, -4.0), (14.6, 2.2), (13.8, 3.6), (12.4, 4.2), (6.6, 4.4), (6.0, 3.6), (5.4, 3.6), (5.0, 7.0), (4.2, 7.6), (0, 7.6)], PLUG, 64)
+# no power plug or recess: a plug with no cord looked wrong through the stand's cable hole, so the back is left flat there (Kevan, 2026-12-22)
 # hinge tongue into the back
 box(-58, 58, BY - 0.8, BY + 3.0, HZ - 6, HZ + 6, ALU, 1.0)
 # front camera in the middle of the top border, with its tiny green-light window beside it
