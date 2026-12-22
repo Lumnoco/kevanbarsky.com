@@ -1,7 +1,7 @@
 """Garmin Edge 1040 Solar (KEV-553), lying on its back, screen up: x across, +Y is the top edge, z up. 59.3 x 117.6 x 20 mm.
 Shape measured from review photos (one straight-on). Name left off. The screen shows Kevan's own ride app, laid out after
-its RideView: radar ribbon, turn banner, map, then speed as the one big number. Guess: the back, beyond a metal quarter-turn mount."""
-import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+its RideView: radar ribbon, turn banner, map (the real Fremont Bridge), then speed as the one big number. Guess: the back, beyond a metal quarter-turn mount."""
+import sys, os, math, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts"); BOLD, MED = f"{F}/Barlow-Bold.ttf", f"{F}/Barlow-Medium.ttf"
@@ -32,15 +32,21 @@ flat([edge(p, 2.4) for p in PH], ZG - 0.05, GLASSB)
 SX, SY0, SY1 = 24.0, 21.4, 100.4
 flat([(-SX, 17.8), (-SX + 0.35, 16.0), (-SX + 1.3, 14.6), (-SX + 2.8, 13.8), (-SX + 4.6, 13.5), (-10, 12.95), (0, 12.8), (10, 12.95), (SX - 4.6, 13.5), (SX - 2.8, 13.8), (SX - 1.3, 14.6), (SX - 0.35, 16.0), (SX, 17.8), (SX, 103.5)] + [(SX * math.cos(a), 103.5 + 4.2 * math.sin(a)) for a in (math.pi * i / 16 for i in range(17))], ZG + 0.0, SOLAR)
 lit = lambda n, h: mat(n, h, rough=0.6, glow=0.04)
-PAPER, INK, GREEN, WATER, ROAD, PARK, ROUTE, MUTED, RULE, AMBER, LAND, TURN = (lit("s" + n, h) for n, h in (("paper", "a9aba8"), ("ink", "15171a"), ("green", "1f8a42"), ("water", "5387a8"), ("road", "c2c1b8"), ("park", "6f9460"), ("route", "6f16c8"), ("muted", "41464c"), ("rule", "8f9498"), ("amber", "f39a1e"), ("land", "8f8c7a"), ("turn", "2b6fe0")))
+PAPER, INK, GREEN, WATER, ROAD, PARK, ROUTE, MUTED, RULE, AMBER, LAND, TURN, LANE = (lit("s" + n, h) for n, h in (("paper", "a9aba8"), ("ink", "15171a"), ("green", "1f8a42"), ("water", "5387a8"), ("road", "c2c1b8"), ("park", "6f9460"), ("route", "6f16c8"), ("muted", "41464c"), ("rule", "8f9498"), ("amber", "f39a1e"), ("land", "8f8c7a"), ("turn", "2b6fe0"), ("lane", "a9a796")))
 U = lambda px: -SX + px / 246 * 48; V = lambda py: SY1 - py / 405 * 79        # the app's 246-wide panel, stretched to this taller screen
 L = 0.1
 def rect(x0, y0, x1, y1, m, k=1): return flat([(U(x0), V(y1)), (U(x1), V(y1)), (U(x1), V(y0)), (U(x0), V(y0))], ZG + L * k, m)
 def say(s, px, x, y, m, k=3, align="CENTER", font=BOLD): label(s, px / 246 * 48, m, "+z", (U(x), V(y), ZG + L * k), align=align, font=font)
 rect(0, 0, 246, 405, LAND)
-# map, clipped by hand to y 78-268
-flat([(U(x), V(y)) for x, y in ((0, 150), (30, 162), (52, 190), (78, 206), (92, 236), (88, 268), (0, 268))], ZG + L * 2, WATER)
-flat([(U(x), V(y)) for x, y in ((168, 78), (246, 78), (246, 132), (205, 140), (172, 118))], ZG + L * 2, PARK)
+# map: the real streets, water and park round the Fremont Bridge, from US Census data (blender/maps/fremont.py); the route is made up
+MAP = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../maps/fremont.json")))
+def layer(name, m, k):
+    bm = bmesh.new(); V_ = [bm.verts.new((U(x), V(y), ZG + L * k)) for x, y in MAP[name]["v"]]
+    for t in MAP[name]["t"]:
+        f = bm.faces.new([V_[i] for i in t]); f.normal_update()
+        if f.normal.z < 0: f.normal_flip()
+    return _obj(bm, m, recalc=False)
+for name, m, k in (("water", WATER, 2), ("park", PARK, 2), ("small", LANE, 3), ("big", ROAD, 4), ("route", ROUTE, 5)): layer(name, m, k)
 def stroke(pts, w, m, k):
     for _ in range(2 if len(pts) > 4 or k == 3 else 0):          # round the bends off
         pts = [pts[0]] + [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(pts, pts[1:]) for t in (0.25, 0.75)] + [pts[-1]]
@@ -50,14 +56,15 @@ def stroke(pts, w, m, k):
         n = sum((Vector((-e.y, e.x, 0)) for e in d), Vector()).normalized(); s = w / 2 / max(0.5, n.dot(Vector((-d[0].y, d[0].x, 0)))); up = Vector((0, 0, ZG + L * k)); L_.append(bm.verts.new(q + n * s + up)); R_.append(bm.verts.new(q - n * s + up))
     for i in range(len(P) - 1): bm.faces.new((R_[i], R_[i + 1], L_[i + 1], L_[i]))
     return _obj(bm, m, recalc=False)
-for pts, w in ((((0, 128), (60, 140), (120, 128), (180, 150), (243.5, 144)), 1.0), (((60, 78), (72, 130), (112, 186), (128, 268)), 1.2), (((150, 78), (146, 130), (160, 190), (243.5, 213)), 1.0), (((112, 186), (160, 190)), 0.8), (((186, 152), (196, 268)), 0.8), (((0, 100), (60, 96), (100, 78)), 0.7), (((132, 240), (243.5, 250)), 0.7), (((210, 78), (214, 145), (246, 180)), 0.7)): stroke(pts, w, ROAD, 3)
-stroke(((104, 268), (118, 226), (112, 186), (132, 160), (146, 130), (168, 112), (196, 106), (214, 122), (228, 146), (243, 151)), 1.7, ROUTE, 4)
-flat([(U(x), V(y)) for x, y in ((115, 190), (103, 222), (115, 214), (127, 222))], ZG + L * 6, PAPER); flat([(U(x), V(y)) for x, y in ((115, 196), (107, 217), (115, 211), (123, 217))], ZG + L * 7, TURN)
+def arrow(pts, k, m):                                          # where the rider is, pointing along the route
+    a = math.radians(MAP["heading"] + 90); (rx, ry), c, s = MAP["rider"], math.cos(a), math.sin(a)
+    flat([(U(rx + x * c - y * s), V(ry + x * s + y * c)) for x, y in pts], ZG + L * k, m)
+arrow(((0, -16), (-12, 16), (0, 8), (12, 16)), 6, PAPER); arrow(((0, -10), (-8, 11), (0, 5), (8, 11)), 7, TURN)
 # radar ribbon: clear road, one car well back; then the turn banner
 rect(0, 0, 246, 12, GREEN, 2); rect(58, 0, 84, 12, AMBER, 3)
 rect(0, 12, 246, 78, PAPER, 5)
 stroke(((22, 68), (22, 44), (28, 38), (40, 38)), 1.3, ROUTE, 6); flat([(U(x), V(y)) for x, y in ((38, 28), (38, 48), (54, 38))], ZG + L * 6, ROUTE)
-say("NEXT TURN", 11, 64, 24, MUTED, 6, "LEFT"); say("350", 40, 62, 52, INK, 6, "LEFT"); say("m", 18, 118, 59, MUTED, 6, "LEFT", MED); say("Fremont Br", 17, 240, 38, INK, 6, "RIGHT", MED); say("THEN 1.2 km", 11, 240, 60, MUTED, 6, "RIGHT", MED)
+say("NEXT TURN", 11, 64, 24, MUTED, 6, "LEFT"); say("350", 40, 62, 52, INK, 6, "LEFT"); say("m", 18, 118, 59, MUTED, 6, "LEFT", MED); say("Fremont Br", 17, 240, 38, INK, 6, "RIGHT", MED); say("THEN 350 m", 11, 240, 60, MUTED, 6, "RIGHT", MED)
 rect(0, 77, 246, 79, RULE, 6)
 # strip: one hero number, heart-rate zone bar, gear, and the reference rail
 rect(0, 268, 246, 405, PAPER, 5); rect(0, 267, 246, 270, INK, 6)
@@ -94,4 +101,4 @@ lathe("-z", c, [(16.5, 0), (16.5, 0.5), (15.6, 1.1), (11.5, 1.1)], STEEL, 56); l
 for s in (-1, 1): prism("-z", (0, 56, Z0 + 0.4 - 1.5), [(r * math.cos(a), r * math.sin(a)) for r, q in ((14, range(-6, 7)), (11.2, range(6, -7, -1))) for a in (math.radians(90 * s + 4.5 * i) for i in q)], 1.4, STEEL, 0.25)
 for x, y in ((-20, 24), (20, 24), (-20, 94), (20, 94)): lathe("-z", (x, y, Z0 + 0.9), [(2.1, 0), (2.1, 1.0), (1.2, 1.0), (1.2, 0.2), (0, 0.2)], STEEL, 20)
 prism("-z", (0, 14, Z0 + 0.35), rrect(11, 3, 1.4), 0.5, GAP, 0.1)
-finish("bike-computer", arg("--out"), arg("--renders"), cull=True)
+finish("bike-computer", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42)))
