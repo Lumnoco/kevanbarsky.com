@@ -11,15 +11,33 @@ RED = mat("red", "b3202a", rough=0.45); ICON = mat("icon", "17130e", rough=0.6);
 COVER = mat("frontglass", "0a0a0a", rough=0.32); next(n for n in COVER.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.05; next(n for n in COVER.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.12
 W, H = 29.65, 117.6; YC = H / 2
 # ---- outline: straight sides, gently arched top and bottom, round corners. Every ring has the same points, so rings can be skinned.
-R = 8.0; BASE = [(s * (W - R), y) for s in (-1, 1) for y in (R + 5.4, H - R - 5.4)] + [(x, y) for i in range(41) for x in [(i / 20 - 1) * (W - R)] for y in (H - R - 5.4 * (x / (W - R)) ** 2, R + 5.4 * (x / (W - R)) ** 2)]
-def edge(phi, g=0.0):
-    c, s = math.cos(phi), math.sin(phi); b = max(BASE, key=lambda p: p[0] * c + p[1] * s); return (b[0] + (R - g) * c, b[1] + (R - g) * s)
+R = 8.0; A = W - R
+def edge(phi, g=0.0):                                            # the point whose outward direction is phi: a true curve, so the metal reflects without bands
+    c, s = math.cos(phi), math.sin(phi); up = 1 if s > 0 else -1
+    x = max(-A, min(A, c / max(1e-6, abs(s)) * A * A / 10.8)); y = R + 5.4 * (x / A) ** 2
+    return (x + (R - g) * c, (H - y if up > 0 else y) + (R - g) * s)
 PH = [TAU * i / 128 for i in range(128)]
 def ring(g, z): return [(*edge(p, g), z) for p in PH]
 Z0 = 2.5
-loft([ring(g, Z0 + z) for g, z in ((9, 0), (6.5, 0.3), (3.6, 1.6), (1.7, 3.6), (0.8, 6), (0.55, 8.3), (0.9, 8.7))], LOWC, 50)
-loft([ring(g, Z0 + z) for g, z in ((1.7, 8.2), (1.7, 9.4))], GAP)
-loft([ring(g, Z0 + z) for g, z in ((0.8, 9.1), (0.1, 9.5), (0, 12), (0.2, 14.6), (0.9, 16.4), (1.6, 17.1), (2.2, 17.2), (2.5, 16.9))], TOPC, 50)
+def smooth(a, b, x): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+def at_x(x):                                                     # the angle on the bottom edge where the outline reaches this x
+    a, b = 226.0, 314.0
+    for _ in range(40): m = (a + b) / 2; a, b = (m, b) if edge(math.radians(m))[0] < x else (a, m)
+    return (a + b) / 2
+def lip(p):                                                      # underside of the lip: one line round the case that dips in an S under the port door
+    x, y = edge(p); return 5.8 - (3.6 * (1 - smooth(8.2, 13.6, abs(x))) if y < 20 else 0)
+END0, END1, SEAM = 211.0, 329.0, 13.5                            # the recess for the buttons and door; where the two halves of the case meet
+PL = sorted({i * 360 / 128 for i in range(128) if not END0 - 1 < i * 360 / 128 < END1 + 1} | {END0 - 0.4, END0, END1, END1 + 0.4} | {END0 + i for i in range(1, 118)})
+def low(k):
+    out = []
+    for d in PL:
+        p = math.radians(d); z = lip(p); g_in = 3.4 if END0 <= d <= END1 else 0.7
+        g, zz = ((7.6, 2.5), (5.4, 2.5 + (z - 2.5) * 0.06), (3.0, 2.5 + (z - 2.5) * 0.34), (1.3, 2.5 + (z - 2.5) * 0.7), (0.45, z), (0.2, z + 0.3), (0.2, z + 1.15), (0.4, z + 1.4), (g_in, z + 1.45), (g_in, SEAM - 0.1), (g_in + 1.5, SEAM - 0.1))[k]
+        out.append((*edge(p, g), zz))
+    return out
+loft([low(k) for k in range(11)], LOWC, 32)
+loft([ring(1.5, SEAM - 0.5), ring(1.5, SEAM + 0.6)], GAP)
+loft([ring(g, z) for g, z in ((1.7, SEAM + 0.15), (0.5, SEAM + 0.15), (0.1, SEAM + 0.5), (0, SEAM + 1.7), (0.2, SEAM + 3.8), (0.45, SEAM + 4.2), (1.9, 20.2), (2.2, 20.4), (2.45, 20.3), (2.5, 19.3))], TOPC, 24)     # upright side, crease, then a flat slope up to the glass
 ZG = Z0 + 17.0
 def flat(pts, z, m): return _obj(_poly(pts, z), m, recalc=False)
 def _poly(pts, z):
@@ -78,22 +96,25 @@ def band(a0, a1, prof, m, n=26):
     """A strip following the outline between two angles; prof = closed (outward, z) section."""
     rings = [[(x + c * o, y + s * o, Z0 + z) for o, z in prof] for p in (math.radians(a0 + (a1 - a0) * i / n) for i in range(n + 1)) for x, y, c, s in [(*edge(p), math.cos(p), math.sin(p))]]
     return loft(rings, m, 40)
-btn = [(-3, 3.6), (-0.9, 3.7), (0.15, 4.6), (0.45, 6.2), (0.3, 7.9), (-0.5, 8.5), (-3, 8.5)]
-band(212, 247, btn, BRONZE); band(293, 328, btn, BRONZE)
-band(248.2, 291.8, [(-3, 0.4), (-1.6, 0.4), (-0.1, 1.6), (0.9, 4), (0.8, 6.6), (0.2, 8.2), (-0.6, 8.6), (-3, 8.6)], BRONZE)
-band(244, 296, [(-5, -0.4), (-1.6, -0.5), (-0.6, 0.0), (0.1, 1.0), (-0.3, 1.5), (-1.4, 0.7), (-5, 0.7)], LOWC)
-band(209, 331, [(-3, 2.6), (-0.9, 2.6), (0.0, 3.3), (0.1, 3.9), (-0.8, 3.8), (-3, 3.8)], LOWC, 40)
-for a in (247.6, 292.4, 211.4, 328.6): band(a - 0.5, a + 0.5, [(-3, 1.6), (-0.4, 1.6), (0.0, 5), (-0.3, 8.6), (-3, 8.6)], GAP, 2)
+btn = [(-3.2, 4.85), (-0.5, 4.85), (-0.15, 5.2), (0.0, 7.4), (-0.15, 9.6), (-0.7, 10.75), (-3.2, 10.85)]      # they stand on the lip and stop just under the top half
+XB = 13.2; B0, B1 = at_x(-XB), at_x(XB)
+band(END0 + 0.7, B0 - 0.5, btn, BRONZE); band(B1 + 0.5, END1 - 0.7, btn, BRONZE)
+door = []                                                        # port door: a rounded upper half, a crease, then a hollow down to the lip
+for i in range(41):
+    p = math.radians(B0 + 0.3 + (B1 - B0 - 0.6) * i / 40); x, y = edge(p); c, s_ = math.cos(p), math.sin(p); z = lip(p) + 1.5
+    door.append([(x + c * o, y + s_ * o, h) for o, h in ((-3.2, z), (-0.35, z), (-0.45, z + 0.35), (-0.95, max(z + 0.6, 7.6)), (-0.75, max(z + 0.8, 8.5)), (-0.05, max(z + 1.1, 9.3)), (0.0, 11.0), (-0.1, 12.5), (-0.7, 13.25), (-3.2, 13.35))])
+loft(door, BRONZE, 28)
 def on_band(a, dx, dz, o):
-    p = math.radians(a); x, y = edge(p); c, s = math.cos(p), math.sin(p); return (x + c * o - s * dx, y + s * o + c * dx, Z0 + 6.1 + dz)
+    p = math.radians(a); x, y = edge(p); c, s = math.cos(p), math.sin(p); return (x + c * o - s * dx, y + s * o + c * dx, Z0 + 7.7 + dz)
 def icon(a, pts):
-    bm = bmesh.new(); f = bm.faces.new([bm.verts.new(on_band(a, u, v, 0.56)) for u, v in pts]); bm.normal_update(); p = math.radians(a)
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new(on_band(a, u, v, 0.06)) for u, v in pts]); bm.normal_update(); p = math.radians(a)
     if f.normal.dot(Vector((math.cos(p), math.sin(p), 0))) < 0: bmesh.ops.reverse_faces(bm, faces=[f])
     _obj(bm, ICON, recalc=False)
 icon(306, [(-0.2, -0.85), (1.3, 0), (-0.2, 0.85)]); icon(306, [(-1.2, -0.85), (-0.7, -0.85), (-0.7, 0.85), (-1.2, 0.85)])
 t = [(1.3 * math.cos(q), 0.7 * math.sin(q)) for q in (math.radians(20 + 320 * i / 18) for i in range(19))]; icon(233, t + [(u * 0.62, v * 0.5) for u, v in reversed(t)])
+icon(at_x(11.4), [(-0.45, 0.55), (0.45, 0.55), (0, -0.25)])                    # the door's small pull mark
 # power button on the left side, in a recess with a red edge
-prism("-x", (W - 0.75 - 2 * W + 0.0 + 0.55, 78, Z0 + 5.6), rrect(12.5, 5.2, 2.5), 0.45, GAP, 0.1); prism("-x", (-W + 0.15, 78, Z0 + 5.6), rrect(11.4, 4.1, 2.0), 0.35, RED, 0.1); prism("-x", (-W + 0.0, 78, Z0 + 5.6), rrect(10.2, 3.0, 1.45), 0.75, LOWC, 0.35, 3)
+prism("-x", (-28.6, 78, 10.4), rrect(12.5, 5.0, 2.45), 0.45, GAP, 0.1); prism("-x", (-28.6, 78, 10.4), rrect(11.5, 4.1, 2.0), 0.7, RED, 0.12); prism("-x", (-28.6, 78, 10.4), rrect(10.3, 3.0, 1.45), 1.0, LOWC, 0.3, 3)
 
 # ---- back: metal quarter-turn mount, screws, lanyard slot
 c = (0, 56, Z0 + 0.4)
@@ -101,4 +122,4 @@ lathe("-z", c, [(16.5, 0), (16.5, 0.5), (15.6, 1.1), (11.5, 1.1)], STEEL, 56); l
 for s in (-1, 1): prism("-z", (0, 56, Z0 + 0.4 - 1.5), [(r * math.cos(a), r * math.sin(a)) for r, q in ((14, range(-6, 7)), (11.2, range(6, -7, -1))) for a in (math.radians(90 * s + 4.5 * i) for i in q)], 1.4, STEEL, 0.25)
 for x, y in ((-20, 24), (20, 24), (-20, 94), (20, 94)): lathe("-z", (x, y, Z0 + 0.9), [(2.1, 0), (2.1, 1.0), (1.2, 1.0), (1.2, 0.2), (0, 0.2)], STEEL, 20)
 prism("-z", (0, 14, Z0 + 0.35), rrect(11, 3, 1.4), 0.5, GAP, 0.1)
-finish("bike-computer", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42)))
+finish("bike-computer", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42), ("foot", (0.25, -1, 0.25), (0, 4, 9), 32), ("corner", (0.9, -0.8, 0.3), (24, 10, 9), 20), ("side", (-1, -0.15, 0.2), (-28, 60, 10), 62), ("end", (0.3, 1, 0.3), (0, 112, 9), 34), ("bottom", (0.15, -0.3, -1))))

@@ -36,7 +36,7 @@ turn = route.project(Point(min((p for p, q in zip(path, path[1:]) if p != q and 
 at = route.interpolate(turn - 350 / M); ahead = route.interpolate(turn - 300 / M); print("next leg:", round((route.project(Point(C)) - turn) * M), "m"); print("350 m before the turn onto the bridge:", at, "turn at", route.interpolate(turn))
 line = lambda ls, w: unary_union([l.buffer(w / 2, quad_segs=2) for l in ls]) if ls else Point(-99, -99).buffer(1)
 W = 246 / 48                                                                  # screen pixels in a millimetre
-layers = dict(water=water.simplify(0.35), park=park.simplify(0.35), small=line(roads["small"], 0.42 * W), big=line(roads["big"], 0.85 * W), trail=line(roads["trail"], 0.35 * W), route=line([route.simplify(1.8)], 1.5 * W))
+layers = dict(water=water.simplify(0.35), park=park.simplify(0.35), small=line(roads["small"], 0.42 * W), big=line(roads["big"], 0.85 * W), trail=line(roads["trail"], 0.35 * W), route=line([route.simplify(4)], 1.5 * W))
 out = dict(rider=[at.x, at.y], heading=math.degrees(math.atan2(ahead.y - at.y, ahead.x - at.x)))
 for k, g in layers.items():
     V, T = {}, []
