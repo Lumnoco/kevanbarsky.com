@@ -87,6 +87,19 @@ export const TELEPHOTO: ModelDef = {
   ],
 };
 
+/** Timecode slate lying face up, sticks shut and away from us. */
+export const SLATE: ModelDef = {
+  name: 'slate',
+  url: '/models/objects/slate.glb',
+  colliders: [
+    box(-0.1395, 0.1395, 0, 0.033, -0.175, 0), // board
+    box(-0.146, 0.141, 0.004, 0.0385, -0.247, -0.175), // sticks
+  ],
+};
+
+/** Cutting mat the Film pieces sit on: scenery, so no colliders of its own. */
+export const CUTTING_MAT: ModelDef = { name: 'cutting mat', url: '/models/objects/cutting-mat.glb', colliders: [] };
+
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
   scene.updateMatrixWorld(true);

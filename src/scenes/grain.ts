@@ -13,6 +13,7 @@ const GRAINED: Record<string, [number, number, number, number]> = {
   body: [0.5, 0.4, 1, 0], prism: [0.18, 0.3, 1, 0], rubber: [0.8, 0.35, 1, 0],
   satin: [0.02, 0.15, 1, 0], satin2: [0.02, 0.15, 1, 0], // the still camera's smooth satin paint
   lens: [0.03, 0.12, 1, 0], // lens barrels are nearly smooth; grip rings, dials, and buttons ("grip") get nothing
+  matte: [0.12, 0.25, 2.2, 0.06], // cutting mat
   crinkle: [0.35, 0.3, 1.8, 0.18], // the cinema camera's cream paint: fine, only noticeable up close
 };
 
@@ -56,6 +57,7 @@ function grainTexture() {
 
 /** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates. */
 export function addGrain(material: THREE.Material, unit: number) {
+  if (material.name.startsWith('wood') && material instanceof THREE.MeshStandardMaterial) return addWood(material, unit);
   const amount = GRAINED[material.name];
   if (!amount || !(material instanceof THREE.MeshStandardMaterial)) return;
   material.onBeforeCompile = (shader) => {
@@ -94,4 +96,26 @@ if (grainAmount.w > 0.0) {
 }`);
   };
   material.customProgramCacheKey = () => 'grain';
+}
+
+/** Wood figure for materials named wood*: growth streaks and fine dark pores running along the model's x axis. */
+function addWood(material: THREE.MeshStandardMaterial, unit: number) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.grainMap = { value: grainTexture() };
+    shader.uniforms.grainUnit = { value: unit };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nvarying vec3 vGrainPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D grainMap;\nvarying vec3 vGrainPos;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 p = vGrainPos;
+  float across = p.y * 0.83 + p.z * 0.56 + 0.0022 * sin(p.x * 31.0) + 0.0012 * sin(p.x * 73.0 + p.y * 200.0);
+  float streak = texture2D(grainMap, vec2(p.x / 0.9, across / 0.034)).b, fine = texture2D(grainMap, vec2(p.x / 0.5 + 0.37, across / 0.011)).b;
+  float pore = texture2D(grainMap, vec2(p.x / 0.12, across / 0.0065)).a;
+  diffuseColor.rgb *= mix(vec3(0.5, 0.44, 0.4), vec3(1.42, 1.4, 1.34), smoothstep(0.24, 0.76, streak * 0.6 + fine * 0.4)) * (1.0 - 0.38 * pore);
+}`);
+  };
+  material.customProgramCacheKey = () => 'wood';
 }

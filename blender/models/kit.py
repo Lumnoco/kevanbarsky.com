@@ -268,7 +268,7 @@ def wear(p0, p1, n1, n2, r, m, seed, size=1.0, gap=9.0):
     while at < L - 2:
         ln = min(rnd.choice((2, 3, 4, 7, 14)) * size * rnd.uniform(0.7, 1.3), L - at); k = max(3, int(ln / 1.2)); prev = None
         for i in range(k + 1):
-            f = math.sin(math.pi * i / k) ** 0.6; mid = math.pi / 4 + rnd.uniform(-0.12, 0.12); half = 0.03 + f * rnd.uniform(0.14, 0.42)
+            f = max(0, math.sin(math.pi * i / k)) ** 0.6; mid = math.pi / 4 + rnd.uniform(-0.12, 0.12); half = 0.03 + f * rnd.uniform(0.14, 0.42)
             row = [bm.verts.new(p0 + d * (at + ln * i / k) - (n1 + n2) * r + (n1 * math.cos(mid + half * s) + n2 * math.sin(mid + half * s)) * (r + 0.14)) for s in (-1, -0.33, 0.33, 1)]
             if prev:
                 for a in range(3): bm.faces.new((prev[a], prev[a + 1], row[a + 1], row[a]))
@@ -359,7 +359,7 @@ def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quart
     bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active
     o.name = o.data.name = name
-    if cull: drop_hidden(o)
+    if cull and arg("--draft") is None: drop_hidden(o)
     o.scale = (0.001,) * 3
     bpy.ops.object.transform_apply(scale=True)
     # Merge duplicate material slots, so each material is one draw call.

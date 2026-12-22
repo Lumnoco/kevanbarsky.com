@@ -30,12 +30,13 @@
       import * as THREE from 'three';
       import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-      import { CINEMA_CAMERA, DRONE, PLASMA_LIGHT, STILL_CAMERA, TELEPHOTO, loadModel } from '../scenes/models';
+      import { CINEMA_CAMERA, DRONE, PLASMA_LIGHT, SLATE, STILL_CAMERA, TELEPHOTO, loadModel } from '../scenes/models';
 
       // [id, label, model, size on the Film card, place in the group view (x, z), turn]
       const LIST = [
-        ['still', 'Still camera', STILL_CAMERA, 6.4, 1.75, -0.95, 0], ['cinema', 'Cinema camera', CINEMA_CAMERA, 2.75, -1.1, 1.3, Math.PI / 2],
-        ['drone', 'Drone', DRONE, 4.1, 0, -0.95, 0], ['plasma', 'Plasma light', PLASMA_LIGHT, 3.0, -1.75, -0.95, 0], ['telephoto', 'Telephoto', TELEPHOTO, 6.4, 1.1, 1.3, -Math.PI / 2],
+        ['still', 'Still camera', STILL_CAMERA, 6.4, 1.75, -0.95, 0], ['cinema', 'Cinema camera', CINEMA_CAMERA, 2.75, -1.75, 1.65, Math.PI / 2],
+        ['drone', 'Drone', DRONE, 4.1, 0, -0.95, 0], ['plasma', 'Plasma light', PLASMA_LIGHT, 3.0, -1.75, -0.95, 0], ['telephoto', 'Telephoto', TELEPHOTO, 6.4, 1.75, 1.65, -Math.PI / 2],
+        ['slate', 'Slate', SLATE, 4.4, 0, 1.9, 0],
       ] as const;
 
       const canvas = document.querySelector('canvas')!, title = document.querySelector('h1')!, nav = document.querySelector('nav')!;
@@ -67,7 +68,9 @@
       Object.assign(controls, { enableDamping: true, autoRotate: !matchMedia('(prefers-reduced-motion: reduce)').matches, autoRotateSpeed: 1.2, minDistance: 0.35, maxDistance: 26 });
       controls.addEventListener('start', () => (controls.autoRotate = false));
 
-      const groups = await Promise.all(LIST.map(async ([, , def]) => { const g = new THREE.Group(); g.add(await loadModel(def)); scene.add(g); return g; }));
+      const groups = LIST.map(() => { const g = new THREE.Group(); g.visible = false; scene.add(g); return g; });
+      const loading: Promise<void>[] = []; // each model loads the first time it is shown
+      const need = (k: number) => (loading[k] ??= loadModel(LIST[k][2]).then((m) => { groups[k].add(m); }));
       const names = ['all', ...LIST.map((l) => l[0])] as string[];
       let current = 0;
       function fit() {
@@ -76,8 +79,11 @@
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
       }
-      function show(i: number) {
+      async function show(i: number) {
         current = (i + names.length) % names.length;
+        const mine = current;
+        await Promise.allSettled(LIST.map((_, k) => (mine === 0 || mine === k + 1 ? need(k) : null)));
+        if (mine !== current) return;
         const box = new THREE.Box3();
         groups.forEach((g, k) => {
           const [, , def, size, x, z, yaw] = LIST[k], alone = current === k + 1;
@@ -111,7 +117,7 @@
       addEventListener('hashchange', () => show(Math.max(0, names.indexOf(location.hash.slice(1)))));
       Object.assign(window, { __models: { THREE, camera, controls, renderer, scene, sun } }); // for close-ups and flicker checks
       fit();
-      show(Math.max(0, names.indexOf(location.hash.slice(1))));
+      await show(Math.max(0, names.indexOf(location.hash.slice(1))));
       renderer.setAnimationLoop((() => { let last = performance.now(); return () => { const t = performance.now(); controls.update((t - last) / 1000); last = t; renderer.render(scene, camera); canvas.classList.add('ready'); }; })());
     </script>
   </body>

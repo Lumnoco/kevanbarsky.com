@@ -75,6 +75,8 @@ export interface BuildCtx {
   scene: THREE.Scene;
   /** A fixed (non-physics) piece of scenery, e.g. the board itself. */
   bakeStatic(kind: Kind, choose?: Record<string, number>): THREE.Group;
+  /** A fixed piece of scenery made in Blender, with its underside on the desk. */
+  addScenery(model: ModelDef, scale: number, x: number, z: number): void;
   /** A fixed physics box (world units, centre p). */
   solid(hx: number, hy: number, hz: number, p: THREE.Vector3): void;
   /** A piece whose home is world (x, baseY, z), resting on its lowest point, turned by yaw. */
@@ -214,6 +216,13 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     solid,
     add,
     addModel,
+    addScenery(model, scale, x, z) {
+      const g = loaded[def.models!.indexOf(model)];
+      g.scale.setScalar(scale);
+      g.position.set(x, 0, z);
+      g.traverse((m) => { m.castShadow = false; }); // flat on the desk: it only catches shadows
+      scene.add(g);
+    },
   });
 
   // KEV-535: invisible walls at the edge of what the camera frames (widened only where a piece's
