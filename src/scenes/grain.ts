@@ -21,7 +21,7 @@ const GRAINED: Record<string, [number, number, number, number]> = {
   matte: [0.12, 0.25, 2.2, 0.06], // cutting mat
   enamel: [0.24, 0.15, 2.6, 0], // the sewing machine's thick, glossy, slightly pebbled paint
   tape: [0.4, 0.25, 0.8, 0.22], // the cinema camera's red cloth tape: a fine matte tooth
-  crinkle: [0.35, 0.3, 1.8, 0.18], // the cinema camera's cream paint: fine, only noticeable up close
+  crinkle: [0.3, 0.3, 1.1, 0.2], // the cinema camera's cream paint: small flecks, sized from Panavision's photo
   // Finishes a model picks for one of its materials (ModelDef.finish), checked against close-up photos
   shell: [0.26, 0.25, 0.7, 0], // the drone's grey plastic: a fine moulded tooth
   powder: [0.1, 0.25, 0.7, 0], // the plasma light's smooth satin powder coat
