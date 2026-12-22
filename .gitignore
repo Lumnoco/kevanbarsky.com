@@ -21,3 +21,6 @@ __pycache__/
 
 # Personal voice samples: local only, repo is public (KEV-548)
 docs/voice/
+
+# third-party 3D models, reference only: never publish
+/source models/
