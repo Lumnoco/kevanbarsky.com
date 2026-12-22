@@ -4,8 +4,8 @@ Front faces -Y, x to the viewer's right, z up. The digital crown and the fit dia
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
-GLASS = mat("glass", "07070b", rough=0.05, coat=1.0); ALU = mat("satin", "c3c5c8", metal=0.9, rough=0.36); LINE = mat("well", "0a0a0c", rough=0.7); VENT = mat("vent", "08080a", rough=0.8)
-SEAL = mat("fabric", "a9a8a6", rough=0.9); CUSHION = mat("fabric2", "5c5b5c", rough=0.95); WHITE = mat("strap", "dcdcdb", rough=0.5); POD = mat("pod", "e4e4e3", rough=0.45); KNIT = mat("fabric3", "b9b8b6", rough=0.95)
+GLASS = mat("glass", "05080f", rough=0.04); ALU = mat("satin", "c3c5c8", metal=0.9, rough=0.36); LINE = mat("well", "0a0a0c", rough=0.7); VENT = mat("vent", "08080a", rough=0.8)
+SEAL = mat("fabric", "a9a8a6", rough=0.9); CUSHION = mat("fabric2", "5c5b5c", rough=0.95); WHITE = mat("strap", "dcdcdb", rough=0.5); POD = mat("pod", "e4e4e3", rough=0.45); KNIT = mat("fabric3", "b9b8b6", rough=0.95); DARK = mat("fabric4", "4a4a4c", rough=0.95); FLAP = mat("fabric5", "1d1d1f", rough=0.95)
 INNER = mat("inner", "0c0c0e", rough=0.7); LENSM = mat("lensglass", "0b0c14", rough=0.05, coat=1.0); BEZ = mat("rubber", "18181a", rough=0.7); ORANGE = mat("orange", "e2571c", rough=0.6); STEEL = mat("steel", "c9cbce", metal=1.0, rough=0.25)
 HALF = [(0, 100.5), (18, 100.4), (36, 99.4), (52, 96.6), (65, 91.2), (75.5, 82.6), (83, 70.5), (87, 57), (87.77, 46), (86, 33), (80.5, 20.5), (71.5, 9.8), (59.5, 2.6), (46.5, 0.05), (35, 2), (25, 7.4), (16, 14.4), (8, 19.9), (0, 21.6)]
 def smooth(pts, n):
@@ -22,7 +22,7 @@ def smooth(pts, n):
         while j < len(L) - 2 and L[j + 1] < s: j += 1
         res.append(out[j].lerp(out[j + 1], (s - L[j]) / max(1e-6, L[j + 1] - L[j])))
     return res
-R = smooth(HALF, 44); OUT = R + [Vector((-p.x, p.y)) for p in R[-2:0:-1]]; C = Vector((0, 56)); N = len(OUT)
+R = smooth(HALF, 66); OUT = R + [Vector((-p.x, p.y)) for p in R[-2:0:-1]]; C = Vector((0, 56)); N = len(OUT)
 NRM = []
 for i in range(N): d = OUT[(i + 1) % N] - OUT[i - 1]; q = Vector((d.y, -d.x)).normalized(); NRM.append(q if q.dot(OUT[i] - C) > 0 or OUT[i].y < 25 and q.y < 0 else -q)
 def rim(x): return 17 + 32 * (abs(x) / 87.77) ** 2.1
@@ -33,99 +33,168 @@ def ring(inset, dy, s=1.0, f=None):
         q = C + (p - n * inset - C) * s; out.append((q.x, (f(q.x) if f else rim(q.x)) + dy, q.y))
     return out
 # ---- cover glass: one piece, curved both ways, wrapping back to the metal
-ELL = []                                                       # the nose notch fades out towards the middle of the glass
-for p in OUT: d = p - C; ELL.append(C + d / math.sqrt((d.x / 87.77) ** 2 + (d.y / 47) ** 2))
-g = []
-for i in range(23):
-    s = math.sin(math.pi / 2 * (1 - i / 22.4)); dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7; q = [C + (e.lerp(p, k) - C) * s for p, e in zip(OUT, ELL)]; g.append([(p.x, 32 * (abs(p.x) / 87.77) ** 2.1 + dome, p.y) for p in q])
-loft([ring(1.0, 1.2)] + g, GLASS, 60, (False, True))
+R2 = smooth(HALF, 88); G = R2 + [Vector((-p.x, p.y)) for p in R2[-2:0:-1]]; ELL = []      # twice as fine as the rest, for clean reflections; the nose notch fades out towards the middle
+for p in G: d = p - C; ELL.append(C + d / math.sqrt((d.x / 87.77) ** 2 + (d.y / (47 if d.y > 0 else 40)) ** 2))
+g = [[(q.x, rim(q.x) + 1.2, q.y) for q in (C + (p - C) * 0.985 for p in G)]]
+for i in range(21):
+    s = math.sin(math.pi / 2 * (1 - i / 20.4)); dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7; q = [C + (e.lerp(p, k) - C) * s for p, e in zip(G, ELL)]; g.append([(p.x, 32 * (abs(p.x) / 87.77) ** 2.1 + dome, p.y) for p in q])
+loft(g, GLASS, 60, (False, True))
 loft([ring(1.1, 0.4), ring(1.1, 3.0)], LINE, 40, (False, False))
-# ---- aluminium frame
+# ---- aluminium frame: a solid ring, so the vents and speaker holes are really cut into it
 PR = [(1.6, 1.4), (0.5, 1.5), (0.1, 2.0), (0.1, 4.5), (0.7, 9), (2.1, 13.5), (4.4, 17), (6.4, 18.6), (8.5, 19)]
-frame = loft([ring(a, b) for a, b in PR], ALU, 45, (False, False))
-def on_top(x, dy):
-    """Point and outward normal on the frame's top edge at x, dy behind the glass edge."""
-    i = next(k for k in range(-20, 20) if OUT[k].x <= x <= OUT[k + 1].x); t = (x - OUT[i].x) / (OUT[i + 1].x - OUT[i].x); p, n = OUT[i].lerp(OUT[i + 1], t), NRM[i].lerp(NRM[i + 1], t)
-    j = next(k for k in range(len(PR) - 1) if PR[k + 1][1] >= dy); (a0, b0), (a1, b1) = PR[j], PR[j + 1]; inset = a0 + (a1 - a0) * (dy - b0) / (b1 - b0); return Vector((x, rim(x) + dy, p.y - n.y * inset)), Vector((n.x, 0.12, n.y)).normalized()
-def patch(xs, dy0, dy1, lift, m, bottom=False):
-    """A strip lying on the frame between two depths, following its curve."""
-    bm = bmesh.new(); rows = []
-    for k, x in enumerate(xs):
-        e = min(k, len(xs) - 1 - k); w = (dy1 - dy0) / 2 * min(1, math.sqrt(max(0.05, 1 - (1 - min(1, abs(xs[e] - xs[0]) / ((dy1 - dy0) / 2))) ** 2))); mid = (dy0 + dy1) / 2; r = []
-        for t in (-1, -0.6, -0.2, 0.2, 0.6, 1): p, n = on_top(x, mid + w * t); r.append(bm.verts.new(p + n * lift))
-        rows.append(r)
-    for a, b in zip(rows, rows[1:]):
-        for j in range(5): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
-    bm.normal_update(); fl = [f for f in bm.faces if f.normal.z < 0]
-    if fl: bmesh.ops.reverse_faces(bm, faces=fl)
-    for v in bmesh.ops.extrude_edge_only(bm, edges=[e for e in bm.edges if e.is_boundary])["geom"]:
-        if isinstance(v, bmesh.types.BMVert): v.co.z -= 0.8
+def band_loop(rings, m, angle):
+    """Skin through closed rings that also joins the last ring back to the first."""
+    bm = bmesh.new(); V = [[bm.verts.new(q) for q in r] for r in rings]; n = len(V[0])
+    for a, b in zip(V, V[1:] + V[:1]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    return _obj(bm, m, angle=angle)
+frame = band_loop([ring(a, b) for a, b in PR + [(9.5, 17.5), (9.5, 4), (3, 2.2)]], ALU, 45)
+ARC = [0]
+for a, b in zip(R, R[1:]): ARC.append(ARC[-1] + (b - a).length)
+def skin(a, dy, lift=0.0):
+    """Point and outward normal on the frame, `a` mm round its edge from the top middle (right is +), dy behind the glass edge."""
+    s = 1 if a >= 0 else -1; a = min(abs(a), ARC[-1] - 1e-4); i = next(k for k in range(66) if ARC[k + 1] >= a); t = (a - ARC[i]) / (ARC[i + 1] - ARC[i]); p, n = OUT[i].lerp(OUT[i + 1], t), NRM[i].lerp(NRM[i + 1], t)
+    j = next(k for k in range(len(PR) - 1) if PR[k + 1][1] >= dy); (a0, b0), (a1, b1) = PR[j], PR[j + 1]; q = p - n * (a0 + (a1 - a0) * (dy - b0) / (b1 - b0)); nn = Vector((s * n.x, 0.12, n.y)).normalized()
+    return Vector((s * q.x, rim(q.x) + dy, q.y)) + nn * lift, nn
+def arc(x, bottom=False):
+    """Distance round the edge to the point at x, on the top or the bottom."""
+    k = next(i for i in (range(65, 0, -1) if bottom else range(66)) if (OUT[i].x >= x if bottom else OUT[i + 1].x >= x)); lo, hi = OUT[k].x, OUT[k + 1].x; return ARC[k] + (x - lo) / (hi - lo) * (ARC[k + 1] - ARC[k])
+def slot_rows(a0, a1, dy, half, n):
+    """Stations along a round-ended slot: (position, half width)."""
+    c = [a0 + half * (1 - math.cos(math.pi / 2 * i / 6)) for i in range(7)]; w = [half * max(0.06, math.sin(math.pi / 2 * i / 6)) for i in range(7)]
+    mid = [a0 + half + (a1 - a0 - 2 * half) * i / n for i in range(1, n)]; return list(zip(c, w)) + [(q, half) for q in mid] + [(a0 + a1 - q, h) for q, h in reversed(list(zip(c, w)))]
+def spot(a, dy, outline, lifts, m):
+    """A small piece lying on the frame, its outline (along, back) shrinking as it rises: lifts = (height, shrink)."""
+    return loft([[skin(a + u * k, dy + v * k, h)[0] for u, v in outline] for h, k in lifts], m, 35, (False, True))
+def oval(ra, rb, n=28): return [(ra * math.cos(TAU * i / n), rb * math.sin(TAU * i / n)) for i in range(n)]
+VENTS = [(s * 4, s * 51) for s in (-1, 1)]; cutters = []
+for a0, a1 in VENTS:
+    lo, hi = min(a0, a1), max(a0, a1)
+    cutters.append(loft([[skin(q, 8.8 + v, h)[0] for v, h in ((-w, 1.5), (w, 1.5), (w, -4), (-w, -4))] for q, w in slot_rows(lo, hi, 8.8, 2.7, 14)], ALU, 30))
+CAM = arc(33, True); FAR = arc(72, True); NEAR = arc(46, True); bores = []
+for s in (-1, 1):                                              # speaker holes under each side: three staggered rows
+    for r, dy in enumerate((5.2, 8.0, 10.8)):
+        k = 9 - r; bores += [(s * (FAR + (r + 2 * i) * 0.5 * (NEAR - FAR) / 8.5), dy) for i in range(k)]
+bm = bmesh.new()
+for a, dy in bores:
+    lo, hi = ([bm.verts.new(skin(a + u, dy + v, h)[0]) for u, v in oval(1.0, 1.0, 10)] for h in (-2.2, 1.2)); bm.faces.new(lo); bm.faces.new(hi)
+    for i in range(10): bm.faces.new((lo[i], lo[(i + 1) % 10], hi[(i + 1) % 10], hi[i]))
+cutters.append(_obj(bm, ALU)); cut(frame, *cutters)
+def floor_of(rows, m):
+    bm = bmesh.new(); V = [[bm.verts.new(skin(q, dy, h)[0]) for q, dy, h in r] for r in rows]; n0 = skin(rows[0][0][0], rows[0][0][1])[1]
+    for a, b in zip(V, V[1:]):
+        for i in range(len(a) - 1): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bm.normal_update()
+    if sum(f.normal.dot(n0) for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     return _obj(bm, m, angle=60, recalc=False)
-for s in (-1, 1): patch([s * (4 + 46 * i / 26) for i in range(27)], 6.2, 11.4, 0.4, VENT)
+for a0, a1 in VENTS: floor_of([[(q, 8.8 - w, -3.2), (q, 8.8 + w, -3.2)] for q, w in slot_rows(min(a0, a1), max(a0, a1), 8.8, 2.72, 14)], VENT)
+bm = bmesh.new()
+for a, dy in bores:
+    f = bm.faces.new([bm.verts.new(skin(a + u, dy + v, -1.6)[0]) for u, v in oval(1.02, 1.02, 10)]); f.normal_update()
+    if f.normal.dot(skin(a, dy)[1]) < 0: f.normal_flip()
+_obj(bm, VENT, recalc=False)
+for s in (-1, 1):                                              # downward cameras, each with two pinholes
+    spot(s * CAM, 8.4, oval(4.7, 3.7), ((-0.3, 1), (0.12, 1)), LINE); spot(s * CAM, 8.4, oval(4.3, 3.3), ((0, 1), (0.3, 0.97), (0.45, 0.7), (0.5, 0.35)), GLASS)
+    for u, dy in ((6.6, 7.2), (6.6, 9.6)): spot(s * (CAM - u), dy, oval(0.45, 0.45, 8), ((-0.2, 1), (0.1, 1)), LINE)
 from mathutils import Matrix
 def seat(p, n):
     z = n.normalized(); x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix.Translation(p) @ Matrix((x, z.cross(x), z)).transposed().to_4x4()
 def turned(profile, m, M, seg=40, angle=30):
     o = lathe("+z", (0, 0, 0), profile, m, seg, angle); o.data.transform(M); return o
-p, n = on_top(-63, 9.5); M = seat(p, n)
-turned([(5.2, -1), (5.2, 0.5), (0, 0.5)], LINE, M); turned([(4.6, 0.2), (4.6, 2.6), (4.2, 3.3), (0, 3.5)], ALU, M)       # digital crown
-bm = bmesh.new()
-for i in range(44):                                            # its fine teeth
-    a = TAU * i / 44; r0, r1 = 4.5, 4.95; q = [(r0 * math.cos(a - 0.05), r0 * math.sin(a - 0.05)), (r1 * math.cos(a), r1 * math.sin(a)), (r0 * math.cos(a + 0.05), r0 * math.sin(a + 0.05))]
-    lo = [bm.verts.new((x, y, 0.6)) for x, y in q]; hi = [bm.verts.new((x, y, 2.5)) for x, y in q]; bm.faces.new(hi)
-    for j in range(2): bm.faces.new((lo[j], lo[j + 1], hi[j + 1], hi[j]))
-o = _obj(bm, ALU, angle=20); o.data.transform(M)
-p, n = on_top(63, 9.5); M = seat(p, n); o = prism("+z", (0, 0, -0.6), rrect(15, 6.6, 3.3, 8), 1.2, LINE, 0); o.data.transform(M); o = prism("+z", (0, 0, -0.5), rrect(13.8, 5.4, 2.7, 8), 2.2, ALU, 0.6, 2); o.data.transform(M)
+def fluted(r, depth, n, w0, w1, m, M):
+    o = knurl("+z", (0, 0, 0), r, depth, n, w0, w1, m, 0.6); o.data.transform(M)
+p, n = skin(-arc(63), 9.5); M = seat(p, n)                     # digital crown
+spot(-arc(63), 9.5, oval(5.2, 5.2), ((-0.3, 1), (0.18, 1)), LINE); turned([(4.5, -0.5), (4.5, 2.4), (4.0, 3.0), (3.5, 3.1), (0, 3.2)], ALU, M); fluted(5.0, 0.35, 44, -0.7, 2.5, ALU, M)
+B = arc(63); spot(B, 9.2, rrect(15.2, 6.6, 3.3, 8), ((-0.4, 1), (0.1, 1)), LINE); spot(B, 9.2, rrect(14.4, 5.8, 2.9, 8), ((-0.2, 1), (0.35, 1), (0.6, 0.95), (0.7, 0.8), (0.7, 0.4)), ALU)      # top button, almost flush
 # ---- light seal: knit shell, soft cushion round the face, dark inside with the two lenses
 back = lambda x: 62 + 46 * (min(1.05, abs(x) / 70)) ** 2.1
 def mix(t, s, inset): return [tuple(Vector(a).lerp(Vector(b), t)) for a, b in zip(ring(6.5, 17.5), ring(inset, 0, s, back))]
 S0 = 0.86
 loft([ring(7.2, 16.5), ring(6.6, 18.2)] + [mix(t, S0, 2) for t in (0.2, 0.45, 0.7, 0.88, 1.0)] + [ring(5, 1.0, S0, back)], SEAL, 60, (False, False))
-loft([ring(3.2, -4, S0, back), ring(1.0, -1.5, S0, back), ring(0.2, 2.5, S0, back), ring(0.6, 6.5, S0, back), ring(3, 10, S0, back), ring(6.5, 11.3, S0, back), ring(10, 10.2, S0, back), ring(12.5, 7, S0, back), ring(13.2, 2, S0, back), ring(13, -6, S0, back), ring(12, -14, S0, back)], CUSHION, 60, (False, False))
+CP = [(3.2, -4), (1.0, -1.5), (0.2, 2.5), (0.6, 6.5), (3, 10), (6.5, 11.3), (10, 10.2), (12.5, 7), (13.2, 2), (13, -6), (12, -14)]
+CR = [[Vector(q) for q in ring(a, b, S0, back)] for a, b in CP]; END = 53.4
+def across(i): k = math.floor(i); t = i - k; return [r[k % N].lerp(r[(k + 1) % N], t) for r in CR]
+rows = []
+for i in [-END + 2.85 * (1 - math.cos(math.pi / 2 * j / 6)) for j in range(6)] + list(range(-50, 51)) + [END - 2.85 * (1 - math.cos(math.pi / 2 * j / 6)) for j in range(5, -1, -1)]:
+    e = max(0, 1 - (END - abs(i)) / 2.85); k = max(0.05, math.sqrt(max(0, 1 - e * e))); sec = across(i); mid = sum(sec, Vector()) / len(sec); rows.append([mid + (q - mid) * k for q in sec])
+loft(rows, CUSHION, 60)
+loft([ring(5, 0.9, S0, back), ring(9, 1.6, S0, back), ring(12, 0.4, S0, back), ring(12.2, -6, S0, back), ring(12.9, -12, S0, back)], FLAP, 50, (False, False))      # the seal's back edge, bare at the nose
+bm = bmesh.new(); V = []                                       # dark stretch panel over the nose
+for t, tuck in ((0.34, 1.2), (0.34, 0), (0.5, 0), (0.7, 0), (0.88, 0), (1.0, 0), (1.0, 3)):
+    a, w = ring(6.0 + tuck, 17.5), 6.3 + 5.4 * t; b = ring(1.5 + tuck, 0.3 * tuck, S0, back); q = [Vector(x).lerp(Vector(y), t) for x, y in zip(a, b)]; r = []
+    for j in range(25): i = 66 - w + 2 * w * j / 24; k = math.floor(i); r.append(bm.verts.new(q[k % N].lerp(q[(k + 1) % N], i - k)))
+    V.append(r)
+for a, b in zip(V, V[1:]):
+    for j in range(24): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+bm.normal_update()
+if sum(f.normal.z for f in bm.faces) > 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+_obj(bm, FLAP, angle=60, recalc=False)
 deep = lambda d: (lambda x: rim(x) + d)
 loft([ring(7, 0, S0, deep(19.6)), ring(7, -12, S0, back), ring(12.9, -12, S0, back), ring(12.9, 0, S0, deep(21.5))] + [ring(12.9, 0, S0 * k, deep(21.5)) for k in (0.8, 0.6, 0.4, 0.2, 0.05)], INNER, 40, (False, True))
 for s in (-1, 1):
-    c = (s * 31, 46.5, 54); lathe("+y", c, [(25, -6), (25, 0.5), (23.6, 1.6), (22.4, 1.2), (21.6, -0.6)], BEZ, 56, 40); lathe("+y", c, [(21.8, -0.4)] + [(21.8 * math.cos(a), -0.4 + 4.2 * math.sin(a)) for a in (math.pi / 2 * i / 8 for i in range(1, 9))], LENSM, 56, 60)
-# ---- audio straps: slim arm with the speaker pod
+    c = (s * 31, 46.5, 54); lathe("+y", c, [(29, -13), (28.4, -8), (27.4, -6.6), (26, -6.4), (25.4, -5.6), (25, 0.5), (23.6, 1.6), (22.4, 1.2), (21.6, -0.6)], BEZ, 56, 40); lathe("+y", c, [(21.8, -0.4)] + [(21.8 * math.cos(a), -0.4 + 4.2 * math.sin(a)) for a in (math.pi / 2 * i / 8 for i in range(1, 9))], LENSM, 56, 60)
+# ---- audio straps: slim arm with a square front end let into the frame, a round back end and the speaker pod
+SIDE = sorted((p.y, p.x) for p in R[21:48]); side_x = curve(SIDE)
 def arm(s):
-    top = curve([(44, 70), (66, 68.4), (88, 70.5), (112, 73.5), (137, 76), (150, 79)]); bot = curve([(44, 47), (66, 47.6), (80, 41), (92, 37), (112, 36.2), (128, 39.5), (140, 49), (150, 52)]); xo = curve([(44, 81.5), (66, 84.2), (90, 86.1), (137, 86.0), (152, 84.6), (166, 82.4)]); rows = []
-    for i in range(41):
-        y = 44 + 121.4 * i / 40; e = max(0, (y - 150) / 15.5); k = math.sqrt(max(0, 1 - e * e)); mid = 65.5; t, b = (top(y)[0], bot(y)[0]) if y < 150 else (mid + 13.5 * k, mid - 13.5 * k); x = xo(y)[0]; h = (t - b) / 2; m = (t + b) / 2; sec = []
-        for j in range(20): a = TAU * j / 20; u, v = math.cos(a), math.sin(a); sec.append((s * (x - 2.4 + 2.4 * math.copysign(abs(u) ** 0.6, u)), y, m + max(0.3, h) * math.copysign(abs(v) ** 0.62, v)))
+    top = curve([(57, 70.4), (70, 70.9), (100, 74.3), (143, 79.2), (152.4, 79.4)]); bot = curve([(57, 46.6), (76, 46.4), (86, 42.5), (95, 38), (112, 36.4), (127, 38.5), (138, 47), (146, 51.2), (152.4, 51.6)]); xo = curve([(57, 87.5), (70, 86.7), (90, 86.1), (137, 86.0), (152, 85.6), (166.4, 84.6)]); rows = []
+    for y in [57.4 + 95 * i / 36 for i in range(37)] + [152.4 + 13.9 * math.sin(math.pi / 2 * i / 10) for i in range(1, 11)]:
+        e = max(0, (y - 152.4) / 13.9); k = math.sqrt(max(0.0004, 1 - e * e)); t, b = top(min(y, 152.4))[0], bot(min(y, 152.4))[0]; m = (t + b) / 2; h = (t - b) / 2 * k; x = xo(y)[0]; th = 2.4 * min(1, k ** 0.5 + 0.02); hug = max(0, 1 - (y - 57.4) / 24) ** 1.5; sec = []
+        for j in range(24):
+            a = TAU * (j + 0.5) / 24; u, v = math.cos(a), math.sin(a); z = m + h * math.copysign(abs(v) ** 0.5, v); sec.append((s * (x - 2.4 + th * math.copysign(abs(u) ** 0.5, u) - hug * (87.77 - side_x(z)[0])), y, z))
         rows.append(sec)
     loft(rows, WHITE, 50)
-    # the pod itself: a soft raised pebble on the outside
-    pod = []
-    for lift, k in ((-1.5, 1.0), (1.2, 1.0), (2.4, 0.965), (3.2, 0.9), (3.6, 0.8), (3.7, 0.6)):
-        pod.append([(s * (xo(113 + u * k)[0] + lift), 113 + u * k, 55.2 + 0.09 * u * k + v * k) for u, v in rrect(47, 31, 15, 8)])
-    loft(pod, POD, 60)
+    P = rrect(47.4, 34, 16.8, 10); face = lambda u, v, k, lift: (s * (xo(113 + u * k)[0] + lift), 113 + u * k, 55.0 + 0.09 * u * k + v * k)
+    loft([[face(u, v, k, lift) for u, v in P] for lift, k in ((-1.5, 1.0), (1.4, 1.0), (2.5, 0.97), (3.2, 0.9), (3.48, 0.78), (3.5, 0.55))], POD, 60)      # the pod: a soft raised pebble outside
+    bm = bmesh.new(); r = []
+    for i in range(9):                                         # sound slot at the pod's lower back corner
+        a = math.radians(-12 - 62 * i / 8); u, v = 6.9 + 16.95 * math.cos(a), 16.95 * math.sin(a) - 0.2; w = 0.75 * math.sqrt(max(0.05, 1 - ((i - 4) / 4) ** 2)); r.append([bm.verts.new(face(u, v, 1.004 - 0.027 * (0.5 + q * w / 1.5), 1.55 + 1.0 * (0.5 + q * w / 1.5) - 0.0)) for q in (-1, 1)])
+    for a, b in zip(r, r[1:]): bm.faces.new((a[0], a[1], b[1], b[0]))
+    bm.normal_update()
+    if sum(f.normal.dot(Vector((0, 1, -1))) for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    _obj(bm, VENT, angle=60, recalc=False)
+    ins = lambda u, v, k, lift: (s * (xo(110 + u * k)[0] - 4.8 - lift), 110 + u * k, 56.5 + 0.09 * u * k + v * k); Q = rrect(40, 25, 12.4, 9)      # speaker pad on the inside
+    loft([[ins(u, v, k, lift) for u, v in Q] for lift, k in ((-0.6, 1.0), (0.12, 1.0), (0.12, 0.6))], LINE, 40, (False, True)); loft([[ins(u, v, k, lift) for u, v in Q] for lift, k in ((-0.4, 0.96), (0.5, 0.96), (0.8, 0.92), (0.85, 0.6))], POD, 40, (False, True))
 for s in (-1, 1): arm(s)
-o = turned([(6.6, -0.5), (6.6, 1.2), (6, 1.8), (4.4, 1.8), (4.2, 1.2), (0, 1.2)], STEEL, seat(Vector((85.4, 146, 66)), Vector((1, 0.06, 0))))                              # power socket, wearer's left
-box(-81, -78.9, 149, 157, 60, 72, ORANGE, 0.5)
-# ---- solo knit band: smooth sides flowing into a ribbed back
-TOP = curve([(143, 78.4), (148.25, 79.03), (163.69, 82.5), (178.62, 87.41), (191.29, 95), (201.59, 103.18), (207.84, 109.03), (212.4, 113.5), (222, 115.0)]); BOT = curve([(143, 52), (151.53, 51.52), (167.6, 51.73), (183.52, 50.24), (198.09, 45.78), (209.96, 41.04), (217.04, 36.72), (222, 32.6)])
-path = []; m = 400
-for i in range(m + 1):
-    a = math.pi * i / m; c, s = math.cos(a), math.sin(a); path.append(Vector((81.5 * math.copysign(abs(c) ** 0.74, c), 146 + 76 * s ** 0.74)))
-L = [0]
+turned([(7.4, -0.5), (7.4, 0.5), (6.8, 1.0), (5.6, 1.0), (5.2, 0.3), (0, 0.3)], STEEL, seat(Vector((85.35, 153, 65.6)), Vector((1, 0.06, 0)))); turned([(1.6, 0), (1.6, 0.6), (0, 0.6)], LINE, seat(Vector((85.35, 153, 65.6)), Vector((1, 0.06, 0))), 16)      # power socket, wearer's left
+# ---- solo knit band: cloth sides, a rolled edge all round, and separate knitted ribs across the back
+TOP = curve([(139, 78.4), (148.25, 79.03), (163.69, 82.5), (178.62, 87.41), (191.29, 95), (201.59, 103.18), (207.84, 109.03), (212.4, 113.0), (222, 114.0)]); BOT = curve([(139, 52), (151.53, 51.52), (167.6, 51.73), (183.52, 50.24), (198.09, 45.78), (209.96, 41.04), (217.04, 36.72), (222, 33.4)])
+path = [Vector((79.6, 139 + 7 * i / 20)) for i in range(20)]; m = 600
+for i in range(m + 1): a = math.pi * i / m; c, s = math.cos(a), math.sin(a); path.append(Vector((79.6 * math.copysign(abs(c) ** 0.74, c), 146 + 76 * s ** 0.74)))
+path += [Vector((-79.6, 146 - 7 * i / 20)) for i in range(1, 21)]; L = [0]
 for a, b in zip(path, path[1:]): L.append(L[-1] + (b - a).length)
-tot = L[-1]; K = 250; RIB = 5.0; rows = []; j = 0
-for i in range(K + 1):
-    d = tot * i / K
-    while j < m - 1 and L[j + 1] < d: j += 1
-    p = path[j].lerp(path[j + 1], (d - L[j]) / max(1e-6, L[j + 1] - L[j])); t = (path[min(m, j + 2)] - path[max(0, j - 1)]).normalized(); out = Vector((t.y, -t.x)); out = out if out.dot(p - Vector((0, 146))) > 0 else -out
-    side = min(d, tot - d); rib = min(1, max(0, (side - 62) / 14)); y = p.y; hi, lo = TOP(y)[0], BOT(y)[0]
-    if side < 13: k = math.sqrt(max(0.02, 1 - (1 - side / 13) ** 2)); md = 65.5; hi, lo = md + (hi - md) * k, md - (md - lo) * k
-    bump = abs(math.sin(math.pi * (d - tot / 2) / RIB + math.pi / 2)) ** 0.7; h = 1.5 + rib * (1.4 + 2.7 * bump); inn = 1.5 + rib * (0.4 + 1.5 * bump); sec = []
-    for u, v in ((1, 0.06), (1, 0.3), (1, 0.7), (1, 0.94), (0.55, 0.99), (-0.55, 0.99), (-1, 0.94), (-1, 0.7), (-1, 0.3), (-1, 0.06), (-0.55, 0.01), (0.55, 0.01)):
-        z = lo + (hi - lo) * v; off = u * (h if u > 0 else inn) + 1.6 * rib * math.sin(math.pi * v); lean = (0.5 - v) * 9 * rib; q = p + out * (off + lean); sec.append((q.x, q.y, z))
-    rows.append(sec)
-loft(rows, KNIT, 38)
-# ---- fit dial
-i = min(range(len(path)), key=lambda k: abs(path[k].y - 190) + (0 if path[k].x < 0 else 999)); t = (path[i + 1] - path[i - 1]).normalized(); out = Vector((t.y, -t.x)); out = out if out.x < 0 else -out
-M = seat(Vector((path[i].x, path[i].y, 71)) + Vector((out.x, out.y, 0)) * 1.0, Vector((out.x, out.y, 0)))
-turned([(12.6, -1.5), (12.6, 1.2), (0, 1.2)], WHITE, M, 48); turned([(10.2, 1), (10.2, 5.4), (9.4, 6.4), (7.6, 6.6), (7.2, 6.0), (0, 5.8)], WHITE, M, 48)
-o = knurl("+z", (0, 0, 1.4), 11.2, 0.9, 40, 0.6, 3.9, WHITE); o.data.transform(M)
+tot = L[-1]
+import bisect
+def way(d):
+    j = min(max(bisect.bisect_right(L, d) - 1, 0), len(L) - 2); return path[j].lerp(path[j + 1], (d - L[j]) / max(1e-6, L[j + 1] - L[j]))
+def edge(f, d):
+    """Band height at d, averaged along it so the top and bottom edges sweep round the back without a corner."""
+    w = min(20, d, tot - d); return sum(f(way(d + w * k / 6).y)[0] * (7 - abs(k)) for k in range(-6, 7)) / 49
+def cloth(d, v, off):
+    """Point on the band: d along it, v from bottom edge to top, off outward. The back leans in at the top and bows out in the middle."""
+    d = min(max(d, 0), tot); p = way(d); t = (way(min(tot, d + 2)) - way(max(0, d - 2))).normalized(); o = Vector((t.y, -t.x)); hi, lo = edge(TOP, d), edge(BOT, d); side = min(d, tot - d)
+    if side < 13.4: k = math.sqrt(max(0.0004, 1 - (1 - side / 13.4) ** 2)); md = (hi + lo) / 2; hi, lo = md + (hi - md) * k, md - (md - lo) * k
+    w = max(0, o.y); q = p + o * (off + w * (-10 * v + 6.5 * math.sin(math.pi * v))); return Vector((q.x, q.y, lo + (hi - lo) * v))
+RIB0 = 67.0; NR = round((tot - 2 * RIB0) / 5.4); PITCH = (tot - 2 * RIB0) / NR
+def sheet(ds, m, h):
+    loft([[cloth(d, v, o) for v, o in [(v, h) for v in (0.01, 0.2, 0.4, 0.6, 0.8, 0.99)] + [(v, -h) for v in (0.99, 0.8, 0.6, 0.4, 0.2, 0.01)]] for d in ds], m, 50)
+ends = [13.4 * (1 - math.cos(math.pi / 2 * i / 8)) for i in range(8)] + [13.4 + (RIB0 - 13.4) * i / 14 for i in range(15)]
+sheet(ends, KNIT, 1.1); sheet([tot - d for d in reversed(ends)], KNIT, 1.1); sheet([RIB0 - 0.5 + (tot - 2 * RIB0 + 1) * i / 60 for i in range(61)], DARK, 0.7)
+run = [13.4 * (1 - math.cos(math.pi / 2 * i / 8)) for i in range(8)] + [13.4 + (tot - 26.8) * i / 96 for i in range(97)] + [tot - 13.4 * (1 - math.cos(math.pi / 2 * i / 8)) for i in range(7, -1, -1)]
+loop = [cloth(d, 0, 0) for d in run] + [cloth(d, 1, 0) for d in reversed(run)]; loop = [q for i, q in enumerate(loop) if (q - loop[i - 1]).length > 0.3]; rings = []
+for i, q in enumerate(loop):                                   # the rolled edge
+    t = (loop[(i + 1) % len(loop)] - loop[i - 1]).normalized(); flat = Vector((q.x, q.y - 146 if q.y > 146 else 0, 0)).normalized(); o = (flat - t * flat.dot(t)).normalized(); u = t.cross(o); rings.append([q + o * 1.75 * math.cos(TAU * j / 8) + u * 1.75 * math.sin(TAU * j / 8) for j in range(8)])
+band_loop(rings, KNIT, 80)
+VS = [0.0, 0.006, 0.02, 0.045] + [0.045 + 0.91 * i / 9 for i in range(1, 9)] + [0.955, 0.98, 0.994, 1.0]; FULL = [0.12, 0.5, 0.82, 1] + [1] * 8 + [1, 0.82, 0.5, 0.12]
+def rib(d, half, deep, off, v0, m, n):
+    loft([[cloth(d + half * k * math.cos(TAU * j / n), v0 + (1 - 2 * v0) * v, off + deep * k * math.sin(TAU * j / n)) for j in range(n)] for v, k in zip(VS, FULL)], m, 70)
+for i in range(NR + 1): rib(RIB0 + PITCH * i, 2.05, 2.8, 2.4, 0.03, KNIT, 8)
+for i in range(NR): rib(RIB0 + PITCH * (i + 0.5), 1.95, 1.7, -1.2, 0.035, DARK, 6)
+for s in (-1, 1):                                              # catch and orange pull tab inside each end
+    f = lambda u, v, h: (s * (78.45 - h), 151 + u, 65.4 + v); O = rrect(7, 13, 3.4, 6); band_loop([[f(u * k, v * (1 - (1 - k) * 0.55), h) for u, v in O] for k, h in ((1, 0), (1, 0.6), (0.86, 0.8), (0.7, 0.6), (0.7, 0))], STEEL, 40)
+    loft([[(s * (78.4 - h - w), y, z) for w, z in ((0, 60.6), (0.9, 60.6), (0.9, 70.2), (0, 70.2))] for y, h in ((156, 0), (157.5, 0.9), (160, 1.5), (163.5, 1.5), (166, 0.9), (167, 0.1))], ORANGE, 40)
+# ---- fit dial: fluted edge, flat cap with a fine ring
+d = next(d for d in range(int(tot / 2), int(tot)) if way(d).y < 192); t = (way(d + 2) - way(d - 2)).normalized(); out = Vector((t.y, -t.x, 0)); q = cloth(d, 0.5, 0.6); M = seat(q, out)
+fluted(12.6, 0.7, 54, -1.2, 6.2, WHITE, M); turned([(11.7, 3), (11.7, 6.5), (11.1, 7.1), (10.2, 7.1), (10.0, 6.7), (9.6, 6.7), (9.4, 7.1), (0, 7.2)], WHITE, M, 48)
 # ---- set it down: glass and band both touch the desk
 tilt = Matrix.Rotation(-math.atan2(32.0, 194.0), 4, "X")
 import kit
