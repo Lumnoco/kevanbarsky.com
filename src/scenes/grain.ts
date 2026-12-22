@@ -20,7 +20,7 @@ const GRAINED: Record<string, [number, number, number, number]> = {
   coffee: [1.5, 0.2, 0.55, 0.9], // tamped grounds
   matte: [0.12, 0.25, 2.2, 0.06], // cutting mat
   enamel: [0.24, 0.15, 2.6, 0], // the sewing machine's thick, glossy, slightly pebbled paint
-  tape: [0.6, 0.3, 1.3, 0.45], // the cinema camera's red cloth tape: a fine matte tooth
+  tape: [0.4, 0.25, 0.8, 0.22], // the cinema camera's red cloth tape: a fine matte tooth
   crinkle: [0.35, 0.3, 1.8, 0.18], // the cinema camera's cream paint: fine, only noticeable up close
 };
 
