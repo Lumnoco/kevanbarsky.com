@@ -75,6 +75,29 @@ def frame(axis, c):
     U, V, W = Vector(U), Vector(V), Vector(W)
     return lambda u, v, w: c + U * u + V * v + W * w
 
+def curve(keys):
+    """Smooth curve through (t, value, value...) rows; returns t -> list of values."""
+    def at(t):
+        t = min(max(t, keys[0][0]), keys[-1][0])
+        i = next(k for k in range(len(keys) - 1) if t <= keys[k + 1][0]); a, b = keys[i], keys[i + 1]
+        h = b[0] - a[0]; s = (t - a[0]) / h; res = []
+        for j in range(1, len(a)):
+            def slope(k):                                      # flat at turning points, so the curve never overshoots
+                if k in (0, len(keys) - 1): return (b[j] - a[j]) / h
+                l = (keys[k][j] - keys[k - 1][j]) / (keys[k][0] - keys[k - 1][0]); r = (keys[k + 1][j] - keys[k][j]) / (keys[k + 1][0] - keys[k][0])
+                return 0 if l * r <= 0 else 2 * l * r / (l + r)
+            res.append(a[j] * (1 + 2 * s) * (1 - s) ** 2 + slope(i) * h * s * (1 - s) ** 2 + b[j] * s * s * (3 - 2 * s) + slope(i + 1) * h * s * s * (s - 1))
+        return res
+    return at
+
+def loft(rings, m, angle=40):
+    """A closed skin through matching rings of points, capped at both ends."""
+    bm = bmesh.new(); R = [[bm.verts.new(q) for q in r] for r in rings]; n = len(R[0])
+    for a, b in zip(R, R[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(R[0]); bm.faces.new(R[-1])
+    return _obj(bm, m, angle=angle)
+
 def lathe(axis, c, profile, m, seg=64, angle=30):
     """Spin (radius, w) points round the axis; w grows outward. Radius 0 closes an end."""
     f, bm = frame(axis, c), bmesh.new()
