@@ -9,7 +9,7 @@ Lens axis at x = 0; the film door's front edge is y = 0; the camera's own base i
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-from kit import knurl_lean as knurl                            # 30-odd gripped rings: they were half the file
+from kit import _obj, knurl_lean as knurl                      # 30-odd gripped rings: they were half the file
 from mathutils import Matrix
 
 BODY = mat("crinkle", "a09a8b", rough=0.5)                        # cream crinkle paint, greyed because the site light is warm
@@ -61,12 +61,17 @@ def bore(axis, c, r, h, m):
 # ---- body
 box(-84, 37, -2, 138, 12, 171, BODY, 3, 3)
 box(-60, 37, -3, 73, 0, 16, BODY, 1.5)                         # the foot it stands on
-nose = hull([(x, y, z) for x, y in ((-84, 2), (-84, -64), (-58, -67), (36, -41), (36, 2)) for z in (30, 168)] +
-     [(x, y, 10) for x, y in ((-84, 2), (-84, -48), (-58, -50), (36, -41), (36, 2))], BODY, 3, 3)       # nose
+def nose_():
+    """The front: flat round the lens mount, then a straight 45 degree step forward on the assistant's side (top photo and front photo)."""
+    bm = bmesh.new()
+    R = [[bm.verts.new((x, y, z)) for x, y in ((36, 2), (36, -41), (-53, -41), (-53 - (f - 41), -f), (-84, -f), (-84, 2))] for z, f in ((10, 48), (30, 65), (168, 65))]
+    for a, b in zip(R, R[1:]):
+        for k in range(6): bm.faces.new((a[k], a[(k + 1) % 6], b[(k + 1) % 6], b[k]))
+    bm.faces.new(R[0]); bm.faces.new(R[2])
+    return _obj(bm, BODY, 3, 3)
+nose_()
 hull([(x, y, z) for x, y in ((-80, -27), (-124, -27), (-129, -20), (-129, 118), (-80, 128)) for z in (22, 162)] +
      [(x, y, z) for x, y in ((-80, -27), (-120, -27), (-122, -20), (-122, 114), (-80, 128)) for z in (12, 169)], BODY, 2.5, 3)
-
-cut(nose, bore("-y", (0, -41, AX), 55, 40, BODY))          # round pocket: the lens mount and its lugs stand clear of the slanted nose
 
 # ---- film door, operator's side: a full panel with a thicker, slanted front half
 D = 36.5
@@ -529,16 +534,25 @@ def coated(p):
     return out * 0.3 * (1 - e ** 6)                              # faint, so you look through it
 _c = front.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
 for v in front.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
-def scale(labels, w, r, size, m, step, mid):
-    """A row of figures round the barrel, centred on angle `mid` from the top."""
-    for i, s in enumerate(labels):
-        a0 = mid + (i - (len(labels) - 1) / 2) * step
-        text(s, size, m, lambda u, v: (-r * math.sin(a0 + u / r), L[1] - w - v, L[2] + r * math.cos(a0 + u / r)), lambda p: Vector((p.x, 0, p.z - L[2])), res=1)
+MED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
+def barrel(r, a, w, h=0.0): return (-(r + h) * math.sin(a), L[1] - w, L[2] + (r + h) * math.cos(a))
+def figure(s, size, m, w, r, a0, bold=0.0):
+    """Lettering painted on the barrel, centred at angle a0 from the top, read from behind the camera."""
+    text(s, size, m, lambda u, v: barrel(r, a0 + u / r, w + v), lambda p: Vector((p.x, 0, p.z - L[2])), res=4, font=MED, bold=bold)
+def ticks(rows, m, r):
+    """Index lines along the barrel, each a clean thin strip: (angle, from w, to w, width)."""
+    bm = bmesh.new()
+    for a, w0, w1, t in rows: bm.faces.new([bm.verts.new(barrel(r, a + d / r, w)) for d, w in ((-t / 2, w0), (t / 2, w0), (t / 2, w1), (-t / 2, w1))])
+    bm.normal_update()
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.dot(Vector((f.calc_center_median().x, 0, f.calc_center_median().z - L[2]))) < 0])
+    _obj(bm, m, recalc=False)
+IRIS, FEET = ["1.9", "2.8", "4", "5.6", "8", "11", "16", "22"], ["2", "2.5", "3", "4", "5", "7", "12", "\u221e"]
 for mid in (0, math.pi / 2):                                   # the operator side is left bare: the finder hides it
-    scale(["1.9", "2.8", "4", "5.6", "8", "11", "16", "22"], 53, 43.12, 4.6, WHITE, 0.19, mid)
-    scale(["2'", "2'6", "3'", "4'", "5'", "7'", "12'", "∞"], 96, 46.12, 5.2, YELLOW, 0.19, mid)
-    scale(["|"] * 24, 85, 46.12, 5, WHITE, 0.063, mid)
-scale(["50 mm  T1.9"], 136, 51.12, 6, WHITE, 0, 0)
+    at_ = [mid + (i - 3.5) * 0.19 for i in range(8)]
+    for a, i_, f_ in zip(at_, IRIS, FEET): figure(i_, 4.4, WHITE, 52, 43.12, a); figure(f_, 6 if f_ == "\u221e" else 5.4, YELLOW, 97, 46.12, a)
+    ticks([(a, 56, 60.5, 0.45) for a in at_] + [(a + 0.095, 58.2, 60.5, 0.35) for a in at_[:-1]], WHITE, 43.12)
+    ticks([(a, 84, 91.5, 0.5) for a in at_] + [(a + 0.0475 * k, 84, 89 if k == 2 else 87, 0.35) for a in at_[:-1] for k in (1, 2, 3)], WHITE, 46.12)
+figure("50 mm   T1.9", 5.6, WHITE, 136, 51.12, 0)
 
 # ---- iris rod bracket, rods and lens clamp, on the assistant's side
 RX = -102
