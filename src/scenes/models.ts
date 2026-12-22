@@ -97,6 +97,96 @@ export const SLATE: ModelDef = {
   ],
 };
 
+/** Raspberry Pi 5 lying flat, ports to the right and toward us. */
+export const PI_BOARD: ModelDef = {
+  name: 'pi board',
+  url: '/models/objects/pi-board.glb',
+  colliders: [
+    box(-0.002, 0.085, 0, 0.0065, -0.056, 0.002), // board
+    box(0.0668, 0.0885, 0.0065, 0.019, -0.054, -0.002), // USB and Ethernet
+    box(0.007, 0.058, 0.0065, 0.012, -0.055, -0.05), // pins
+  ],
+};
+
+/** Bike computer lying on its back, screen up. */
+export const BIKE_COMPUTER: ModelDef = {
+  name: 'bike computer',
+  url: '/models/objects/bike-computer.glb',
+  colliders: [box(-0.0297, 0.0297, 0, 0.02, -0.1176, 0)],
+};
+
+/** Bottomless portafilter with a full basket, handle along +x. */
+export const PORTAFILTER: ModelDef = {
+  name: 'portafilter',
+  url: '/models/objects/portafilter.glb',
+  colliders: [
+    { kind: 'cyl', r: 0.0355, halfH: 0.0151, pos: [0, 0.0151, 0], axis: 'y' }, // basket
+    { kind: 'cyl', r: 0.0155, halfH: 0.08, pos: [0.112, 0.0205, 0], axis: 'x' }, // handle
+  ],
+};
+
+/** Two-way studio monitor speaker. */
+export const SPEAKER: ModelDef = {
+  name: 'speaker',
+  url: '/models/objects/speaker.glb',
+  colliders: [box(-0.0925, 0.0925, 0, 0.288, -0.12, 0.111)],
+};
+
+/** Tailor's shears lying closed, blades along +x, pivot at the origin. */
+export const SHEARS: ModelDef = {
+  name: 'shears',
+  url: '/models/objects/shears.glb',
+  colliders: [
+    box(-0.026, 0.13, 0, 0.012, -0.013, 0.013), // blades
+    box(-0.145, -0.03, 0, 0.015, -0.05, 0.048), // bows
+  ],
+};
+
+/** Zip pouch standing up, pocket toward us. */
+export const BAG: ModelDef = {
+  name: 'bag',
+  url: '/models/objects/bag.glb',
+  colliders: [box(-0.118, 0.118, 0, 0.11, -0.046, 0.048), box(-0.115, 0.115, 0.11, 0.155, -0.028, 0.028)],
+};
+
+/** Kraft sewing pattern the Tinker pieces sit on: scenery, so no colliders of its own. */
+export const PATTERN_SHEET: ModelDef = { name: 'pattern sheet', url: '/models/objects/pattern-sheet.glb', colliders: [] };
+
+/** Mixed-reality headset resting on its glass and band. Boxes leave the head space open. */
+export const HEADSET: ModelDef = {
+  name: 'headset',
+  url: '/models/objects/headset.glb',
+  colliders: [
+    box(-0.088, 0.088, 0, 0.12, -0.02, 0.115), // glass, frame and seal
+    box(-0.09, -0.077, 0.03, 0.08, -0.07, -0.02), // arms
+    box(0.077, 0.09, 0.03, 0.08, -0.07, -0.02),
+    box(-0.065, 0.065, 0, 0.085, -0.122, -0.09), // band
+  ],
+};
+
+/** 1980s desk terminal with its keyboard in front. */
+export const TERMINAL: ModelDef = {
+  name: 'terminal',
+  url: '/models/objects/terminal.glb',
+  colliders: [box(-0.151, 0.151, 0, 0.29, -0.24, 0.025), box(-0.165, 0.165, 0, 0.033, 0.049, 0.187)],
+};
+
+/** Desk monitor showing the demo: blocky video on the left, the crisp model on the right. */
+export const MONITOR: ModelDef = {
+  name: 'monitor',
+  url: '/models/objects/monitor.glb',
+  colliders: [box(-0.307, 0.307, 0.08, 0.445, -0.07, 0.03), box(-0.125, 0.125, 0, 0.08, -0.125, 0.065)],
+};
+
+/** Clipboard lying flat, clip at the back. */
+export const CLIPBOARD: ModelDef = { name: 'clipboard', url: '/models/objects/clipboard.glb', colliders: [box(-0.1145, 0.1145, 0, 0.012, -0.165, 0.159)] };
+
+/** Open booklet lying flat. */
+export const BOOKLET: ModelDef = { name: 'booklet', url: '/models/objects/booklet.glb', colliders: [box(-0.151, 0.151, 0, 0.011, -0.1075, 0.1075)] };
+
+/** Phone lying face up. */
+export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb', colliders: [box(-0.036, 0.036, 0, 0.0117, -0.075, 0.075)] };
+
 /** Cutting mat the Film pieces sit on: scenery, so no colliders of its own. */
 export const CUTTING_MAT: ModelDef = { name: 'cutting mat', url: '/models/objects/cutting-mat.glb', colliders: [] };
 

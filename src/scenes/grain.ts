@@ -13,6 +13,9 @@ const GRAINED: Record<string, [number, number, number, number]> = {
   body: [0.5, 0.4, 1, 0], prism: [0.18, 0.3, 1, 0], rubber: [0.8, 0.35, 1, 0],
   satin: [0.02, 0.15, 1, 0], satin2: [0.02, 0.15, 1, 0], // the still camera's smooth satin paint
   lens: [0.03, 0.12, 1, 0], // lens barrels are nearly smooth; grip rings, dials, and buttons ("grip") get nothing
+  kraft: [0.16, 0.2, 1.6, 0.16], // pattern paper
+  vinyl: [0.3, 0.08, 1.3, 0], // speaker cabinet
+  coffee: [1.5, 0.2, 0.55, 0.9], // tamped grounds
   matte: [0.12, 0.25, 2.2, 0.06], // cutting mat
   crinkle: [0.35, 0.3, 1.8, 0.18], // the cinema camera's cream paint: fine, only noticeable up close
 };
@@ -57,6 +60,7 @@ function grainTexture() {
 
 /** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates. */
 export function addGrain(material: THREE.Material, unit: number) {
+  if (material.name.startsWith('fabric') && material instanceof THREE.MeshStandardMaterial) return addWeave(material, unit);
   if (material.name.startsWith('wood') && material instanceof THREE.MeshStandardMaterial) return addWood(material, unit);
   const amount = GRAINED[material.name];
   if (!amount || !(material instanceof THREE.MeshStandardMaterial)) return;
@@ -96,6 +100,47 @@ if (grainAmount.w > 0.0) {
 }`);
   };
   material.customProgramCacheKey = () => 'grain';
+}
+
+/** Woven cloth for materials named fabric*: over-and-under threads; fabricgrid also gets a heavier ripstop thread every few millimetres. */
+function addWeave(material: THREE.MeshStandardMaterial, unit: number) {
+  const grid = material.name.startsWith('fabricgrid');
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.grainMap = { value: grainTexture() };
+    shader.uniforms.grainUnit = { value: unit };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nvarying vec3 vGrainPos;\nvarying vec3 vGrainNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit;\nvGrainNormal = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D grainMap;
+uniform mat3 normalMatrix;
+varying vec3 vGrainPos;
+varying vec3 vGrainNormal;
+vec2 weaveUv() { vec3 n = abs(vGrainNormal); return n.x > n.y && n.x > n.z ? vGrainPos.zy : n.y > n.z ? vGrainPos.xz : vGrainPos.xy; }
+// x, y: slope of the threads; z: shade; all fade out before the threads get smaller than a pixel
+vec3 weave(vec2 p) {
+  vec2 q = p / 0.00085, c = fract(q) - 0.5; float over = mod(floor(q.x) + floor(q.y), 2.0);
+  float fade = 1.0 - smoothstep(0.35, 1.0, max(fwidth(q.x), fwidth(q.y)));
+  vec2 slope = over > 0.5 ? vec2(c.x * 0.7, c.y * 1.7) : vec2(c.x * 1.7, c.y * 0.7);
+  float edge = over > 0.5 ? abs(c.y) : abs(c.x);
+  return vec3(slope, -0.34 * smoothstep(0.2, 0.5, edge) + 0.05 * over) * fade;
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 p = weaveUv();
+  diffuseColor.rgb *= 1.0 + weave(p).z + (texture2D(grainMap, p / 0.05).b - 0.5) * 0.22;
+${grid ? `  vec2 g = abs(fract(p / 0.0085) - 0.5) * 0.0085; float w = max(fwidth(p.x), fwidth(p.y));
+  diffuseColor.rgb *= 1.0 + 0.32 * (1.0 - smoothstep(0.00025, 0.00025 + w, 0.00425 - max(g.x, g.y)));` : ''}
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  vec3 n = abs(vGrainNormal); vec2 s = weave(weaveUv()).xy * 0.55;
+  vec3 bump = n.x > n.y && n.x > n.z ? vec3(0.0, s.y, s.x) : n.y > n.z ? vec3(s.x, 0.0, s.y) : vec3(s, 0.0);
+  normal = normalize(normal + normalMatrix * bump);
+}`);
+  };
+  material.customProgramCacheKey = () => (grid ? 'weave-grid' : 'weave');
 }
 
 /** Wood figure for materials named wood*: growth streaks and fine dark pores running along the model's x axis. */

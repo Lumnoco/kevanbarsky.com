@@ -5,9 +5,9 @@
 // and VR headset. Motion and drawing live in diorama.ts.
 import * as THREE from 'three';
 import {
-  BLACK, BLUE, CORAL, MUSTARD, TEAL, builder, bunny, clipboard, docsBooklet, indexCard, marker,
-  phone, splitMonitor, stickyNote, terminal, vrHeadset, type Kind,
+  BLACK, BLUE, CORAL, MUSTARD, TEAL, builder, bunny, indexCard, marker, stickyNote, type Kind,
 } from './pile';
+import { BOOKLET, CLIPBOARD, HEADSET, MONITOR, PHONE, TERMINAL } from './models';
 import { T_WORLD, startDiorama, type Diorama, type DioramaDef } from './diorama';
 
 // The kanban board, laid out in its own units (top at y = 0, +z toward the viewer), then
@@ -63,7 +63,13 @@ function makeHub(L: Layout): DioramaDef {
     desk: L.desk,
     look: new THREE.Vector3(0, 0, 0.1),
     frame: [-L.fx, L.fx].flatMap((x) => [0, 0.9].flatMap((y) => [L.fz0, L.fz1].map((z) => new THREE.Vector3(x, y, z)))),
-    build({ bakeStatic, solid, add }) {
+    models: [TERMINAL, HEADSET, MONITOR, CLIPBOARD, BOOKLET, PHONE],
+    build({ scene, bakeStatic, solid, add, addModel }) {
+      // The tools stand on the bare desk, which is only the card's background: catch their shadows.
+      const desk = new THREE.Mesh(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.28 }));
+      desk.position.y = 0.002;
+      desk.receiveShadow = true;
+      scene.add(desk);
       const boardGroup = bakeStatic(board(T_WORLD / BS));
       boardGroup.scale.setScalar(BS);
       boardGroup.position.y = LIFT;
@@ -93,12 +99,12 @@ function makeHub(L: Layout): DioramaDef {
       // The team's tools (world units).
       const T = L.tools;
       const k = L.ts ?? 1;
-      add(terminal, 1.4 * k, T.terminal[0], T.terminal[1], { shell: 0xb9bcc4 }, 0, T.terminal[2]); // engineering
-      add(vrHeadset, 1.3 * k, T.vr[0], T.vr[1], { shell: 0xefe6d8, strap: 0x45474f }, 0, T.vr[2]);
-      add(clipboard, 1.4 * k, T.clipboard[0], T.clipboard[1], { board: 0xb07a45 }, 0, T.clipboard[2]); // QA
-      add(splitMonitor, 1.4 * k, T.monitor[0], T.monitor[1], {}, 0, T.monitor[2]); // sales demo
-      add(docsBooklet, 1.4 * k, T.docs[0], T.docs[1], { cover: BLUE }, 0, T.docs[2]); // docs
-      add(phone, 1.9 * k, T.phone[0], T.phone[1], { body: BLACK }, 0, T.phone[2]);
+      addModel(TERMINAL, 2.6 * k, T.terminal[0], T.terminal[1], 0, T.terminal[2]); // engineering
+      addModel(HEADSET, 4.5 * k, T.vr[0], T.vr[1], 0, T.vr[2]);
+      addModel(CLIPBOARD, 2.6 * k, T.clipboard[0], T.clipboard[1], 0, T.clipboard[2]); // QA
+      addModel(MONITOR, 1.95 * k, T.monitor[0], T.monitor[1], 0, T.monitor[2]); // sales demo
+      addModel(BOOKLET, 3.4 * k, T.docs[0], T.docs[1], 0, T.docs[2]); // docs
+      addModel(PHONE, 6.0 * k, T.phone[0], T.phone[1], 0, T.phone[2]);
     },
   };
 }

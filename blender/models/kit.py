@@ -90,12 +90,13 @@ def curve(keys):
         return res
     return at
 
-def loft(rings, m, angle=40):
-    """A closed skin through matching rings of points, capped at both ends."""
+def loft(rings, m, angle=40, caps=(True, True)):
+    """A closed skin through matching rings of points, capped at both ends (or only where caps says)."""
     bm = bmesh.new(); R = [[bm.verts.new(q) for q in r] for r in rings]; n = len(R[0])
     for a, b in zip(R, R[1:]):
         for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
-    bm.faces.new(R[0]); bm.faces.new(R[-1])
+    if caps[0]: bm.faces.new(R[0])
+    if caps[1]: bm.faces.new(R[-1])
     return _obj(bm, m, angle=angle)
 
 def lathe(axis, c, profile, m, seg=64, angle=30):
@@ -123,6 +124,21 @@ def lens_glass():
     t = coated.node_tree; a = t.nodes.new("ShaderNodeVertexColor"); a.layer_name = "Col"
     t.links.new(a.outputs["Color"], next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
     return clear, coated
+
+def dull(m, spec=0.15):
+    """Cut a material's mirror-like shine, for screens that must stay readable under the lights."""
+    next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = spec; return m
+
+def picture(verts, faces, colors, m=[]):
+    """A flat image made of coloured points (linear RGB), blended between them. All pictures share one material."""
+    if not m:
+        p = dull(mat("picture", "ffffff", rough=0.5)); t = p.node_tree; a = t.nodes.new("ShaderNodeVertexColor"); a.layer_name = "Col"
+        t.links.new(a.outputs["Color"], next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]); m.append(p)
+    bm = bmesh.new(); V = [bm.verts.new(v) for v in verts]
+    for f in faces: bm.faces.new([V[i] for i in f])
+    o = _obj(bm, m[0], recalc=False); c = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    for i, q in enumerate(colors): c.data[i].color = (*q, 1)
+    return o
 
 def dome(axis, c, r, w, bulge, m, seg=40, n=7):
     """A lens element: edge radius r at depth w, bowed outward by bulge."""
@@ -341,7 +357,7 @@ def drop_hidden(o, dirs=80, shots=3000000):
     out.normals_split_custom_set(nm); o.data = out
     print(f"MODEL hidden: removed {len(hidden)} of {len(F)} faces, {len(back)} put back by the outside check")
 
-def keep_colors(path, only=("optic", "innerglass")):
+def keep_colors(path, only=("optic", "innerglass", "picture")):
     """Blender writes per-point colours for every material once one part has them; drop the empty ones
     (they add size and would turn the other parts black). The compress step removes the leftover data."""
     import json, struct
