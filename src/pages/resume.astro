@@ -194,7 +194,7 @@ const education = [
     @page { size: Letter; margin: 0.6in 0.7in; }
     /* A standard font, no web-font features or tracking: ATS text extraction stays whole. */
     :global(html), :global(body), :global(h1), :global(h2), :global(h3) {
-      font-family: Helvetica, Arial, sans-serif !important; letter-spacing: normal !important; font-feature-settings: normal !important;
+      font-family: Helvetica, Arial, sans-serif !important; letter-spacing: normal !important; font-feature-settings: normal !important; /* style-ok: the printed resume, for scanners */
     }
     :global(body) { font-size: 10pt; line-height: 1.42; }
     .resume { max-width: none; }

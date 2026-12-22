@@ -31,7 +31,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - **Everything else:** Atkinson Hyperlegible Next, including buttons, menus, and dates. Its zeros
   have a slash; we like that.
 - Two families, no third.
-- Body text is 18px. Nothing a visitor needs to read goes below 16px, small print aside.
+- Body text is 18px. Nothing goes below 16px except the footer's one line of small print.
 - Lines of text stop at about 40em wide.
 - One loud title per page. The home page's is huge; the rest are normal size.
 
@@ -84,10 +84,17 @@ They are what makes a site look generated:
 - Big-number stat callouts
 - Tape, paper, or other fake materials
 
-## Checking a change
+## How this is enforced
+
+`scripts/check-style.mjs` runs before every `npm run build` and stops the build if a page breaks
+the guide. It checks colors, contrast, fonts, text size, corners, shadows, gradients, all-caps,
+edge stripes, and red text. It also checks that the color table above matches `global.css`.
+
+If a rule has to be broken, say why on the same line: `/* style-ok: reason */`.
+
+It can't judge layout, motion, or taste. Those still need a look:
 
 - Light and dark, at 1280×800 and 390×844. Nothing scrolls sideways.
-- Text contrast is at least 4.5:1.
 - If it touches the resume, the printed version is still two pages with the same words
   (`npm run build && npm run pdf`).
 - If it touches the home page, remake the link preview (`npm run build && npm run card`).

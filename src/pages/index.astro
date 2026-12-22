@@ -31,7 +31,7 @@ import Base from '../layouts/Base.astro';
   /* The drawings thin out behind the words. */
   .hero::before {
     content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 44%, transparent 74%);
+    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 44%, transparent 74%); /* style-ok: thins the drawings behind the words */
   }
   /* The words let the pointer through to the drawings; the buttons don't. */
   .hero .wrap { position: relative; z-index: 2; padding-block: 20px 36px; pointer-events: none; }
@@ -47,7 +47,7 @@ import Base from '../layouts/Base.astro';
     /* Phones: the text sits at the bottom, so the fade rises from there. */
     .hero { align-items: flex-end; }
     .hero .wrap { padding-bottom: 60px; }
-    .hero::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 42%, transparent 70%); }
+    .hero::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 42%, transparent 70%); } /* style-ok: same, for phones */
     h1 { font-size: 18vw; }
   }
 

@@ -16,7 +16,7 @@ npm run dev
 Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 `npx astro dev stop` stops it, `npx astro dev logs` shows its output.
 
-`npm run build` writes the static site to `dist/`; `npm run preview` serves that build.
+`npm run build` checks the CSS against `docs/style-guide.md`, then writes the static site to `dist/`; `npm run preview` serves that build.
 
 ## What's where
 
@@ -28,6 +28,7 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 | `src/content/blog/` | Blog posts in Markdown (see below) |
 | `public/apps/bag-designer/` | Static copy of the Bag Designer app, embedded on its project page |
 | `public/apps/exact-extract/` | The Exact Extract web demo (its home is this repo), embedded on its project page |
+| `scripts/check-style.mjs` | The style guide check that runs before every build (tests in `tests/style/`) |
 | `tests/exact-extract/` | Node tests for that demo |
 | `docs/hero-concepts.md` | Old hero scene ideas (history; the ball pit and bike scenes were removed in KEV-546) |
 | `docs/style-guide.md` | How the site looks and why: colors, type, buttons, layout, motion |
