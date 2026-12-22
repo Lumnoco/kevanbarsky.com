@@ -9,6 +9,7 @@ Lens axis at x = 0; the film door's front edge is y = 0; the camera's own base i
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+from kit import knurl_lean as knurl                            # 30-odd gripped rings: they were half the file
 from mathutils import Matrix
 
 BODY = mat("crinkle", "a09a8b", rough=0.5)                        # cream crinkle paint, greyed because the site light is warm
@@ -36,13 +37,13 @@ def turned(start, pivot, deg):
     m = p @ Matrix.Rotation(math.radians(deg), 4, "X") @ p.inverted()
     for o in PARTS[start:]: o.data.transform(m)
 def screw(axis, c, r=2.2, m=STEEL):
-    lathe(axis, c, [(r, 0), (r, 0.5), (r - 0.4, 0.8), (0, 0.8)], m, 20)
+    lathe(axis, c, [(r, 0), (r, 0.5), (r - 0.4, 0.8), (0, 0.8)], m, 20 if r > 2.5 else 14)
     prism(axis, frame(axis, c)(0, 0, 0.75), rrect(r * 1.5, r * 0.32, 0.1, 1), 0.12, INK, 0)
 def socket(axis, c, r, pins=5):
-    lathe(axis, c, [(r + 1.4, 0), (r + 1.4, 1.5), (r + 0.8, 2.2), (r, 2.2), (r - 0.3, 0.6), (0, 0.6)], STEEL, 32)
-    lathe(axis, frame(axis, c)(0, 0, 0.7), [(r - 0.5, 0), (r - 0.5, 0.4), (0, 0.4)], INK, 28)
+    lathe(axis, c, [(r + 1.4, 0), (r + 1.4, 1.5), (r + 0.8, 2.2), (r, 2.2), (r - 0.3, 0.6), (0, 0.6)], STEEL, 32 if r > 6 else 24)
+    lathe(axis, frame(axis, c)(0, 0, 0.7), [(r - 0.5, 0), (r - 0.5, 0.4), (0, 0.4)], INK, 28 if r > 6 else 20)
     for i in range(pins):
-        a = TAU * i / pins; disc(axis, frame(axis, c)(r * 0.5 * math.cos(a), r * 0.5 * math.sin(a), 1), r * 0.12, 0.8, STEEL, 0.1, 8)
+        a = TAU * i / pins; disc(axis, frame(axis, c)(r * 0.5 * math.cos(a), r * 0.5 * math.sin(a), 1), r * 0.12, 0.8, STEEL, 0.1, 6)
 
 # ---- body
 box(-84, 37, -2, 138, 12, 171, BODY, 3, 3)
@@ -62,7 +63,7 @@ def latch(axis, c, r):
     """Flush round latch: a steel dish with a fold-out half-moon handle and thumb ridges."""
     lathe(axis, c, [(r + 1.1, 0), (r + 1.1, 0.25), (r, 0.25)], INK, 64)            # shadow gap round the dish
     lathe(axis, c, [(r, 0), (r, 0.6), (r - 0.7, 1.1), (r * 0.955, 1.1), (r * 0.95, 0.85), (r * 0.935, 0.85), (r * 0.93, 1.15), (r * 0.5, 1.5), (0, 1.6)], STEEL, 64)
-    for sx in (-1, 1): lathe("+x" if axis == "+x" else axis, frame(axis, c)(sx * r * 0.52, r * 0.1, 1.5), [(r * 0.05, 0), (r * 0.05, 0.6), (0, 0.75)], STEEL, 16)    # hinge pins
+    for sx in (-1, 1): lathe("+x" if axis == "+x" else axis, frame(axis, c)(sx * r * 0.52, r * 0.1, 1.5), [(r * 0.05, 0), (r * 0.05, 0.6), (0, 0.75)], STEEL, 12)    # hinge pins
     g = frame(axis, c)
     prism(axis, g(0, 0, 1.0), half(r * 0.945, 180, 360), 0.75, INK, 0)       # the gap round the handle
     prism(axis, g(0, r * 0.14, 1.0), half(r * 0.5, 0, 180), 0.9, INK, 0)
@@ -78,7 +79,7 @@ latch("+x", (D + 6.6, 51, 109), 20.5)
 label("35 MM", 5.5, INK, "+x", (D + 4.55, 103, 36)); label("SYNC SOUND", 2.6, INK, "+x", (D + 4.55, 103, 30.5))
 for z0, z1 in ((8, 23), (98, 118), (158, 173)):                # hinges: three knuckles on a pin, and a screwed leaf
     k = (z1 - z0) / 3
-    for i in range(3): lathe("+z", (D + 1, 129.5, z0 + i * k + 0.25), [(0, 0), (3.3, 0), (3.8, 0.5), (3.8, k - 1), (3.3, k - 0.5), (0, k - 0.5)], STEEL, 24)
+    for i in range(3): lathe("+z", (D + 1, 129.5, z0 + i * k + 0.25), [(0, 0), (3.3, 0), (3.8, 0.5), (3.8, k - 1), (3.3, k - 0.5), (0, k - 0.5)], STEEL, 18)
     lathe("+z", (D + 1, 129.5, z0 - 0.8), [(0, 0), (1.7, 0), (2, 0.4), (2, z1 - z0 + 1.2), (1.7, z1 - z0 + 1.6), (0, z1 - z0 + 1.6)], BLACK, 16)
     box(D + 4.2, D + 4.9, 114, 127.5, z0 + 1, z1 - 1, STEEL, 0.25, 1) if z0 > 24 else None
     for z in ((z0 + 4, z1 - 4) if z0 > 24 else ()): screw("+x", (D + 4.8, 118.5, z), 1.7)
@@ -205,6 +206,7 @@ def grip(z):
     knurl("-x", c, 44.2, 1.1, 64, 18, 33, BODY)
     lathe("-x", c, [(42.2, 33), (42, 36), (39, 39), (30, 39.6), (28, 38.6), (27.4, 28)], BODY, 72)
     knurl("-x", c, 26, 1.1, 40, 26, 36, BODY)                 # inching knob: a ring with three spokes
+    lathe("-x", c, [(22.9, 36), (22.9, 27)], BODY, 40)        # the ring's inside wall
     lathe("-x", c, [(26, 27), (0, 27)], INK, 48)
     lathe("-x", c, [(8, 26), (8, 34), (7, 35.4), (0, 35.6)], STEEL, 32)
     g = frame("-x", c)
@@ -337,7 +339,7 @@ for z in (AX + 66, AX - 10): lathe("-x", (RX - 10.8, -166, z), [(4, 0), (4, 4), 
 
 # ---- focus and iris motors, geared to the lens and clamped to the rods, each with a short lead
 def motor(cx, cz, gy, gr, y0_, y1_, rod, plug):
-    knurl("-y", (cx, gy, cz), gr, 1.8, round(gr * 2.3), 0, 9, STEEL, 0.5); lathe("-y", (cx, gy, cz), [(gr - 2.5, 0), (gr - 2.5, 9.6), (5, 9.8), (4, 11), (0, 11)], BLACK, 40)
+    knurl("-y", (cx, gy, cz), gr, 1.8, round(gr * 2.3), 0, 9, STEEL, 0.5); lathe("-y", (cx, gy, cz), [(0, 0.1), (gr - 1.8, 0.1)], STEEL, 40); lathe("-y", (cx, gy, cz), [(gr - 2.5, 0), (gr - 2.5, 9.6), (5, 9.8), (4, 11), (0, 11)], BLACK, 40)
     lathe("-y", (cx, y0_, cz), [(0, 0), (12.4, 0), (13.6, 1.2), (13.6, y0_ - y1_ - 9), (13, y0_ - y1_ - 8), (13, y0_ - y1_ - 7), (13.6, y0_ - y1_ - 6), (13.6, y0_ - y1_ - 1.2), (12.4, y0_ - y1_), (0, y0_ - y1_)], BLACK, 48)
     ym = (y0_ + y1_) / 2
     hull([(x, y, z) for y in (ym - 7, ym + 7) for x, z in ((cx - 7, cz - 8), (cx - 7, cz + 8), (RX + 2, rod - 9), (RX + 2, rod + 9))], BLACK, 1.4)
@@ -409,11 +411,12 @@ hull([(x, y, z) for x, z in ((-62, B), (44, B), (44, B + 14), (34, -18), (-52, -
 for y in (-130, 128): 
     for x in (-40, 22): screw("+z", (x, y, -18.4 if y < -118 else 0.2), 3)
 knurl("+x", (34, 96, -9), 8, 0.8, 24, 0, 14, RUBBER); knurl("-x", (-52, 96, -9), 8, 0.8, 24, 0, 14, RUBBER)
+for a, x in (("+x", 34), ("-x", -52)): lathe(a, (x, 96, -9), [(5.3, 14), (5, 13.4), (0, 13.4)], BLACK, 20)       # their end caps
 hull([(44, 20, B + 6), (44, 28, B + 6), (44, 20, B + 12), (44, 28, B + 12), (64, 2, B + 7), (64, 8, B + 7), (64, 2, B + 12), (64, 8, B + 12)], STEEL, 1)
 for y in range(-140, 150, 20): box(-62.3, -61.9, y - 0.4, y + 0.4, B + 3, B + 10, WHITE, 0)
 
 if arg("--tally"):                                             # which parts cost the most triangles
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
-finish("cinema-camera", arg("--out"), arg("--renders"), views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
+finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
-    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))
+    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))

@@ -86,7 +86,7 @@ def lathe(axis, c, profile, m, seg=64, angle=30):
         for i in range(seg):
             j = (i + 1) % seg
             if len(a) == 1 and len(b) == 1: continue
-            if len(a) == 1: bm.faces.new((a[0], b[i], b[j]))
+            if len(a) == 1: bm.faces.new((a[0], b[j], b[i]))
             elif len(b) == 1: bm.faces.new((a[i], a[j], b[0]))
             else: bm.faces.new((a[i], a[j], b[j], b[i]))
     # Profiles are drawn from the back outward, so this winding already faces out.
@@ -128,6 +128,22 @@ def knurl(axis, c, r, depth, n, w0, w1, m, duty=0.55):
         for i in range(k): bm.faces.new((a[i], a[(i + 1) % k], b[(i + 1) % k], b[i]))
     inner = [bm.verts.new(f((r - depth - 2) * math.cos(TAU * i / k), (r - depth - 2) * math.sin(TAU * i / k), w1)) for i in range(k)]
     for i in range(k): bm.faces.new((rings[-1][i], rings[-1][(i + 1) % k], inner[(i + 1) % k], inner[i]))
+    return _obj(bm, m, angle=20, recalc=False)
+
+def knurl_lean(axis, c, r, depth, n, w0, w1, m, duty=0.55):
+    """knurl() with a third fewer points: only the rib tops keep their end chamfers, not the grooves between."""
+    f, bm, e = frame(axis, c), bmesh.new(), 0.5
+    def at(i, frac, rr, w): a = TAU * (i + frac) / n; return bm.verts.new(f(rr * math.cos(a), rr * math.sin(a), w))
+    tops = [[[at(i, k, rr, w) for rr, w in ((r - e, w0), (r, w0 + e), (r, w1 - e), (r - e, w1))] for k in (0.06, duty - 0.06)] for i in range(n)]
+    lows = [[[at(i, k, r - depth, w) for w in (w0, w1)] for k in (duty + 0.06, 0.94)] for i in range(n)]
+    inner = [at(i, 0.06, r - depth - 2, w1) for i in range(n)]
+    for i in range(n):
+        (a, b), (c0, d), nxt = tops[i], lows[i], tops[(i + 1) % n][0]
+        for k in range(3): bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+        bm.faces.new((b[0], c0[0], c0[1], b[3], b[2], b[1]))
+        bm.faces.new((c0[0], d[0], d[1], c0[1]))
+        bm.faces.new((d[0], *nxt, d[1]))
+        bm.faces.new((a[3], b[3], c0[1], d[1], nxt[3], inner[(i + 1) % n], inner[i]))
     return _obj(bm, m, angle=20, recalc=False)
 
 def text(s, size, m, place, normal, align="CENTER", res=2, font=None):
@@ -223,6 +239,66 @@ def wear(p0, p1, n1, n2, r, m, seed, size=1.0, gap=9.0):
     if flip: bmesh.ops.reverse_faces(bm, faces=flip)
     return _obj(bm, m, recalc=False)
 
+def drop_hidden(o, dirs=80, shots=3000000):
+    """Delete faces no outside viewer can see, from any angle (parts buried in other parts).
+    1. From points across each face, look outward: if every line of sight is blocked, it is a candidate.
+    2. Independent check: fire rays inward from all round, and keep any candidate one of them lands on.
+    Surfaces are one-sided on the site, so only a face turned toward the viewer blocks the view. Units: mm."""
+    import random
+    from mathutils.bvhtree import BVHTree
+    me = o.data; V = [v.co.copy() for v in me.vertices]; F = [tuple(p.vertices) for p in me.polygons]
+    tree, rnd, golden = BVHTree.FromPolygons(V, F), random.Random(1), math.pi * (3 - 5 ** 0.5)
+    def sphere(n):
+        for i in range(n):
+            z = 1 - (2 * i + 1) / n; s = math.sqrt(1 - z * z); yield Vector((s * math.cos(golden * i), s * math.sin(golden * i), z))
+    D = list(sphere(dirs)); rnd.shuffle(D)
+    def seen(q, n):
+        for d in D:
+            if d.dot(n) <= 0.01: continue
+            p = q
+            for _ in range(80):
+                hit, hn, _i, _d = tree.ray_cast(p, d)
+                if hit is None: return True
+                if hn.dot(d) > 0: break
+                p = hit + d * 0.002
+            else: return True
+        return False
+    hidden = set()
+    for k, f in enumerate(F):
+        pts = [V[i] for i in f]; c = sum(pts, Vector()) / len(pts); n = me.polygons[k].normal
+        if n.length < 0.5: continue
+        spots = [c]
+        for a, b in zip(pts, pts[1:] + pts[:1]):               # a spot about every 5 mm, and close to each corner and edge
+            spots += [c.lerp(a, 0.95), c.lerp((a + b) / 2, 0.95)]
+            m = min(6, int(max((a - c).length, (b - a).length) / 5))
+            spots += [c + (a - c) * (i / (m + 1)) + (b - a) * (j / (m + 1)) for i in range(1, m + 1) for j in range(i)]
+        if len(f) > 4: spots = [q for q in spots if (tree.find_nearest(q, 0.01)[0] is not None)]     # odd outlines: stay on the face
+        if not any(seen(q + n * 0.01, n) for q in spots): hidden.add(k)
+    lo = Vector([min(v[i] for v in V) for i in range(3)]); hi = Vector([max(v[i] for v in V) for i in range(3)]); mid, R = (lo + hi) / 2, (hi - lo).length / 2
+    back = set()
+    for d in sphere(shots):
+        aim = Vector([rnd.uniform(lo[i], hi[i]) for i in range(3)]); p = aim - d * R * 2.2
+        for _ in range(80):
+            hit, hn, k, _d = tree.ray_cast(p, d)
+            if hit is None: break
+            if hn.dot(d) < 0:
+                if k in hidden: back.add(k)
+                break
+            p = hit + d * 0.002
+    hidden -= back
+    # Rebuild from the kept faces, carrying the exact shading over.
+    keep = [k for k in range(len(F)) if k not in hidden]; used = sorted({i for k in keep for i in F[k]}); new = {i: j for j, i in enumerate(used)}
+    nm = [me.corner_normals[l].vector.copy() for k in keep for l in me.polygons[k].loop_indices]
+    out = bpy.data.meshes.new(me.name); out.from_pydata([V[i] for i in used], [], [[new[i] for i in F[k]] for k in keep])
+    for x in me.materials: out.materials.append(x)
+    for q, k in zip(out.polygons, keep): q.material_index, q.use_smooth = me.polygons[k].material_index, True
+    for ca in me.color_attributes:
+        assert ca.domain == "POINT"
+        cb = out.color_attributes.new(ca.name, ca.data_type, "POINT")
+        for j, i in enumerate(used): cb.data[j].color = ca.data[i].color
+    out.normals_split_custom_set(nm); o.data = out
+    print(f"MODEL hidden: removed {len(hidden)} of {len(F)} faces, {len(back)} put back by the outside check")
+
 def keep_colors(path, only=("optic",)):
     """Blender writes per-point colours for every material once one part has them; drop the empty ones
     (they add size and would turn the other parts black). The compress step removes the leftover data."""
@@ -234,13 +310,14 @@ def keep_colors(path, only=("optic",)):
     j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); rest = d[20 + n:]
     open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(j) + len(rest)) + struct.pack("<I4s", len(j), b"JSON") + j + rest)
 
-def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16"))):
+def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False):
     bpy.ops.object.select_all(action="DESELECT")
     for o in PARTS: o.select_set(True)
     bpy.context.view_layer.objects.active = PARTS[0]
     bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active
     o.name = o.data.name = name
+    if cull: drop_hidden(o)
     o.scale = (0.001,) * 3
     bpy.ops.object.transform_apply(scale=True)
     # Merge duplicate material slots, so each material is one draw call.
@@ -256,6 +333,10 @@ def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quart
 def preview(o, lo, hi, folder, name, views, samples):
     s = bpy.context.scene
     os.makedirs(folder, exist_ok=True)
+    for m in o.data.materials:                             # the site draws only the front of each face, so do the same here
+        nt = m.node_tree; out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"); src = out.inputs["Surface"].links[0].from_socket
+        mix, geo, clear = (nt.nodes.new(k) for k in ("ShaderNodeMixShader", "ShaderNodeNewGeometry", "ShaderNodeBsdfTransparent"))
+        nt.links.new(geo.outputs["Backfacing"], mix.inputs[0]); nt.links.new(src, mix.inputs[1]); nt.links.new(clear.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs["Surface"])
     s.render.engine = "CYCLES"
     s.cycles.samples, s.cycles.use_denoising = samples, True
     try:
