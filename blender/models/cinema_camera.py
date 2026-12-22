@@ -23,6 +23,8 @@ CLEAR, OPTIC = lens_glass()
 SLEEVE = mat("sleeve", "25272a", rough=0.6)                      # paler ring edges down inside the lens
 WELL = mat("well", "060607", rough=0.85)
 TAPE = mat("tape", "c22a22", rough=0.75)
+CABLE = mat("cable", "17181a", rough=0.34)                         # smooth plastic: no grain on the site
+POLISHED = mat("polished", "d0d2d4", metal=1, rough=0.12)          # the support rods
 BARE = mat("bare", "8f8e8a", metal=0.9, rough=0.45)            # metal showing where paint has rubbed off
 WHITE = mat("white", "e9e9e6", rough=0.6)
 GREY = mat("grey", "a3a5a6", rough=0.5)
@@ -468,6 +470,16 @@ hull([(x, y, z) for x in (-27, 25) for y, z in ((128, 46), (128, 138), (152, 46)
 for y in (143, 147): box(-27.4, 25.4, y, y + 0.7, 45.6, 138.4, INK, 0)
 turned(T0, (0, 137, 92), 6)
 
+MED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
+def coat(o, at):
+    """Overlapping soft reflections, as in multi-coated glass, painted on a lens element. at(p) -> (across, up), 1 at the rim."""
+    c = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    for v in o.data.vertices:
+        px, pz = (k * 37 for k in at(v.co)); out = Vector((0.004, 0.005, 0.010))
+        for cx, cz, s, col in ((-7, 9, 15, (0.05, 0.11, 0.42)), (9, -8, 11, (0.22, 0.04, 0.26)), (-13, 16, 7, (0.05, 0.30, 0.30)), (12, 13, 5, (0.30, 0.16, 0.03)), (0, 0, 28, (0.02, 0.02, 0.07))):
+            out += Vector(col) * math.exp(-((px - cx) ** 2 + (pz - cz) ** 2) / (s * s))
+        c.data[v.index].color = (*(out * 0.3 * (1 - (math.hypot(px, pz) / 37) ** 6)), 1)      # faint, so you look through it
+
 # ---- viewfinder: arm forward, turning ring, knuckle, eyepiece tipped up
 V = (0, -150, 172)
 hull([(x, y, z) for x, y in ((57, 2), (104, 2), (104, -118), (100, -128), (57, -96)) for z in (140, 181)], BLACK, 2.6, 3)
@@ -496,11 +508,16 @@ knurl("+y", E, 36.6, 0.8, 90, 40, 66, GRIP)
 lathe("+y", E, [(36, 65.5), (37.4, 66.5), (37.4, 79), (36.4, 80)], GREY, 72)
 lathe("+y", E, [(36, 79.5), (36, 88), (33, 97), (25, 104), (24, 108)], LENS, 72)
 lathe("+y", E, [(24, 106), (25, 109), (30, 113), (25.5, 118), (25.5, 121), (31.5, 127), (28, 130), (30, 135), (35, 142), (34, 142.6), (26, 134), (20, 128), (19, 110)], RUBBER, 64)
-lathe("+y", E, [(19.4, 111), (12, 113), (0, 114)], GLASS, 48, angle=60)
+# the eyepiece glass, built like the taking lens: a coated front element, then stepped dark sleeves down to deeper glass
+lathe("+y", E, [(20.5, 113.5), (20.5, 114.6), (19.6, 115), (18.7, 114), (18.4, 110)], LENS, 64)       # retaining ring
+eye = dome("+y", E, 18.5, 110.4, 4.2, OPTIC, 56, 14); coat(eye, lambda p: ((E[0] - p.x) / 18.5, (p.z - E[2]) / 18.5))
+lathe("+y", E, [(18.5, 110.6), (17, 97)], WELL, 48); lathe("+y", E, [(17.1, 97), (15.2, 96.2), (15, 93)], SLEEVE, 48); lathe("+y", E, [(15.1, 93), (13.8, 80)], WELL, 48)
+dome("+y", E, 13.9, 80, 3, CLEAR, 40)
+lathe("+y", E, [(13.9, 80), (12.2, 66)], WELL, 40); lathe("+y", E, [(12.3, 66), (10.4, 65.2), (10.2, 62)], SLEEVE, 40); lathe("+y", E, [(10.3, 62), (9, 50), (0, 50)], WELL, 40)
 lathe("-z", (EX + 14, E[1] + 90, E[2] - 26), [(4, 0), (4, 22), (5, 22), (5, 26), (0, 26.6)], BLACK, 24)            # leveller stud
 box(EX + 26, EX + 32, E[1] + 7.5, E[1] + 19.5, E[2] - 6, E[2] + 6, BLACK, 1); disc("+x", (EX + 31.8, E[1] + 13.5, E[2]), 3, 0.3, RED, 0.1, 20); disc("+x", (EX + 31.8, E[1] + 13.5, E[2]), 2, 1.4, STEEL, 0.4, 20)
 def wrap(s, size, m, w, r, a0):                                # lettering round the eyepiece's lock ring
-    text(s, size, m, lambda u, v: (EX + r * math.cos(a0 + u / r), E[1] + w - v, E[2] + r * math.sin(a0 + u / r)), lambda p: Vector((p.x - EX, 0, p.z - E[2])))
+    text(s, size, m, lambda u, v: (EX + r * math.cos(a0 + u / r), E[1] + w - v, E[2] + r * math.sin(a0 + u / r)), lambda p: Vector((p.x - EX, 0, p.z - E[2])), res=4, font=MED)
 wrap("OPEN", 5, YELLOW, 13.5, 29.8, 0.62); wrap("LOCK", 5, RED, 13.5, 29.8, -0.62)
 turned(E0, (0, V[1], V[2]), 22)
 
@@ -525,16 +542,7 @@ front = dome("-y", L, 31.4, 106, 5, OPTIC, 56, 14)              # the coated ele
 lathe("-y", L, [(31.3, 106), (28.6, 82)], WELL, 48); lathe("-y", L, [(28.7, 82), (25.4, 81), (25.1, 77)], SLEEVE, 48); lathe("-y", L, [(25.2, 77), (22.8, 54)], WELL, 48)
 dome("-y", L, 23, 54, 4, CLEAR, 40)
 lathe("-y", L, [(22.9, 54), (20.5, 36)], WELL, 40); lathe("-y", L, [(20.6, 36), (17.6, 35), (17.4, 32)], SLEEVE, 40); lathe("-y", L, [(17.5, 32), (16, 24), (0, 24)], WELL, 40)
-def coated(p):
-    """Overlapping soft reflections, as in multi-coated glass: (centre x, z, size, colour)."""
-    out = Vector((0.004, 0.005, 0.010)); k = 37 / 31.4; px, pz = p.x * k, (p.z - AX) * k
-    for cx, cz, s, col in ((-7, 9, 15, (0.05, 0.11, 0.42)), (9, -8, 11, (0.22, 0.04, 0.26)), (-13, 16, 7, (0.05, 0.30, 0.30)), (12, 13, 5, (0.30, 0.16, 0.03)), (0, 0, 28, (0.02, 0.02, 0.07))):
-        out += Vector(col) * math.exp(-((px - cx) ** 2 + (pz - cz) ** 2) / (s * s))
-    e = math.hypot(px, pz) / 37
-    return out * 0.3 * (1 - e ** 6)                              # faint, so you look through it
-_c = front.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-for v in front.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
-MED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
+coat(front, lambda p: (p.x / 31.4, (p.z - AX) / 31.4))
 def barrel(r, a, w, h=0.0): return (-(r + h) * math.sin(a), L[1] - w, L[2] + (r + h) * math.cos(a))
 def figure(s, size, m, w, r, a0, bold=0.0):
     """Lettering painted on the barrel, centred at angle a0 from the top, read from behind the camera."""
@@ -559,7 +567,7 @@ RX = -102
 box(RX - 13, RX + 13, -48, -26, 60, 176, BLACK, 2.4, 3)
 box(-92, -80, -46, -28, 100, 140, BLACK, 1)
 for z in (AX + 66, AX - 10):
-    lathe("-y", (RX, -44, z), [(8, 0), (8, 200), (7, 201.4), (0, 201.4)], BLACK, 36)
+    lathe("-y", (RX, -44, z), [(8, 0), (8, 200), (7, 201.4), (0, 201.4)], POLISHED, 48)
     lathe("-y", (RX, -47, z), [(11, 0), (11, 7), (10, 8), (8, 8)], BLACK, 36)
     disc("-x", (RX - 12.6, -37, z), 6, 5, STEEL, 1, 28)
 hull([(RX + x, y, z) for x in (-11, 11) for y in (-172, -160) for z in (AX - 24, AX + 80)], BLACK, 2.4, 3)
@@ -569,11 +577,9 @@ for z in (AX + 66, AX - 10): lathe("-x", (RX - 10.8, -166, z), [(4, 0), (4, 4), 
 
 # ---- focus and iris motors, geared to the lens and clamped to the rods, each with a short lead
 def relief(axis, c, w0, n, r0, r1):
-    """Ribbed rubber bend relief, n rings tapering from r0 to r1."""
-    P = [(r0, w0)]
-    for i in range(n):
-        r_ = r0 + (r1 - r0) * (i + 1) / n; w_ = w0 + i * 2.1; P += [(r_ + 0.1, w_ + 0.1), (r_, w_ + 1.35), (r_ - 0.75, w_ + 1.5), (r_ - 0.75, w_ + 2.1)]
-    lathe(axis, c, P + [(r1 - 0.4, w0 + n * 2.1 + 1), (0, w0 + n * 2.1 + 1)], RUBBER, 18, 40)
+    """Smooth moulded bend relief: a plain sleeve tapering from r0 to r1, with a rounded lip where the cable leaves."""
+    w1 = w0 + n * 2.1 + 1
+    lathe(axis, c, [(r0, w0), (r0, w0 + 1.5), (r1 + 0.15, w1 - 0.9), (r1 - 0.05, w1 - 0.3), (r1 - 0.4, w1), (0, w1)], CABLE, 32, 40)
 def nut_(axis, c, w):
     """The plug's back nut: a steel collar with two spanner flats' worth of facets."""
     lathe(axis, c, [(4.9, w), (4.9, w + 1), (4.6, w + 1.3), (4.6, w + 1.8)], STEEL, 32)
@@ -600,11 +606,11 @@ def motor(cx, cz, gy, gr, y0_, y1_, rod, path, up):
     lathe("+y", (RX, ym - 8, rod), [(8, 0), (12, 0), (12.6, 0.6), (12.6, 15.4), (12, 16), (8, 16)], BLACK, 40)
     knurl("-x", (RX - 12, ym, rod), 5, 0.6, 18, 0, 8, RUBBER); lathe("-x", (RX - 12, ym, rod), [(4.2, 7.8), (4, 8.4), (0, 8.4)], STEEL, 20)
     elbow_((cx - 13.4, path[0][1], cz), up)
-    e = Vector((0, 0, 4 if up else -4)); a, b = Vector(path[0]), Vector(path[3])
-    tube((a - e, a - e * 0.5, a, a + e * 0.2), 2.1, RUBBER, 12, 2); tube(path, 2.1, RUBBER, 12, 40); plug_((RX, -48, b.z))
-# cable routes: worked out to stay clear of the rods, arms, motors, lens, and each other
-motor(-49, 129, -103.5, 17.5, -116, -157, AX + 66, ((-71.6, -150, 106), (-71.6, -150, 66), (-111.1, -98.6, 126.1), (-102, -87, 132)), False)      # focus
-motor(-64, 80, -76.5, 21.2, -88, -148, AX - 10, ((-86.6, -141.5, 103), (-86.6, -141.5, 125.7), (-115.6, -117.2, 110.7), (-102, -87, 106)), True)      # iris
+    e = Vector((0, 0, 4 if up else -4)); a, b = Vector(path[0]), Vector(path[-1])
+    tube((a - e, a - e * 0.5, a, a + e * 0.2), 2.1, CABLE, 20, 2); tube(path[:4], 2.1, CABLE, 20, 20); tube(path[3:], 2.1, CABLE, 20, 24); tube((b, b + Vector((0, 1, 0)), b + Vector((0, 2, 0)), b + Vector((0, 3, 0))), 2.1, CABLE, 20, 2); plug_((RX, -48, b.z))
+# cable routes: dead straight out of both glands (the inner points sit on each plug's own axis), and worked out to stay clear of the rods, arms, motors, lens, and each other
+motor(-49, 129, -103.5, 17.5, -116, -157, AX + 66, ((-71.6, -150, 105.5), (-71.6, -150, 95.5), (-78.3, -140.6, 86.8), (-86, -127.5, 96.6), (-90, -120.6, 101.7), (-102, -108.7, 132), (-102, -88.6, 132)), False)      # focus
+motor(-64, 80, -76.5, 21.2, -88, -148, AX - 10, ((-86.6, -141.5, 103.5), (-86.6, -141.5, 113.5), (-86.6, -131, 119.7), (-85.8, -122, 115.4), (-84.6, -106.9, 108.1), (-102, -108.7, 106), (-102, -88.6, 106)), True)      # iris
 
 # ---- light wear on the edges hands and gear rub
 X, Yy, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1); nX, nY = (-1, 0, 0), (0, -1, 0)
@@ -685,4 +691,4 @@ if arg("--tally"):                                             # which parts cos
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
 finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
-    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("his", (-0.72, 0.68, 0.16), (-100, 100, 100), 105), ("side", (-1, 0, 0), (-110, 48, 100), 110), ("strip", (-1, 0.15, 0.12), (-130, 73, 32), 52), ("sock", (-1, 0.3, 0.25), (-133, 88, 31), 24), ("low", (-0.8, 0.6, 0.1), (-60, 140, 46), 46), ("op", (1, 0, 0), (41, 50, 88), 118), ("hing", (0.9, 0.5, 0.2), (40, 128, 66), 52), ("lev", (0.85, -0.3, 0.45), (50, 14, -38), 42), ("mounta", (-0.6, -0.55, 0.3), (-20, -52, 95), 62), ("mounto", (0.75, -0.6, -0.1), (30, -50, 88), 62), ("dlatch", (1, 0.1, 0.35), (43, 51, 109), 36), ("mlatch", (1, 0.15, 0.35), (32, 265, 118), 74), ("cables", (-0.85, -0.45, 0.35), (-85, -110, 112), 82), ("cables2", (-0.8, 0.1, -0.3), (-85, -110, 112), 82), ("lock", (0.45, -0.5, 0.75), (-4, 8, 180), 42), ("topdown", (-0.05, -0.02, 1), (-45, 35, 180), 100), ("va", (-0.8, 0.75, 0.55), (-85, 60, 180), 72), ("panel", (0, 1, 0), (-57, 140, 88), 74), ("assist", (-1, 0.1, 0.25), (-75, 28, 182), 30), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
+    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("eye", (0.22, 1, 0.5), (146, 0, 233), 55), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("his", (-0.72, 0.68, 0.16), (-100, 100, 100), 105), ("side", (-1, 0, 0), (-110, 48, 100), 110), ("strip", (-1, 0.15, 0.12), (-130, 73, 32), 52), ("sock", (-1, 0.3, 0.25), (-133, 88, 31), 24), ("low", (-0.8, 0.6, 0.1), (-60, 140, 46), 46), ("op", (1, 0, 0), (41, 50, 88), 118), ("hing", (0.9, 0.5, 0.2), (40, 128, 66), 52), ("lev", (0.85, -0.3, 0.45), (50, 14, -38), 42), ("mounta", (-0.6, -0.55, 0.3), (-20, -52, 95), 62), ("mounto", (0.75, -0.6, -0.1), (30, -50, 88), 62), ("dlatch", (1, 0.1, 0.35), (43, 51, 109), 36), ("mlatch", (1, 0.15, 0.35), (32, 265, 118), 74), ("cables", (-0.85, -0.45, 0.35), (-85, -110, 112), 82), ("cables2", (-0.8, 0.1, -0.3), (-85, -110, 112), 82), ("lock", (0.45, -0.5, 0.75), (-4, 8, 180), 42), ("topdown", (-0.05, -0.02, 1), (-45, 35, 180), 100), ("va", (-0.8, 0.75, 0.55), (-85, 60, 180), 72), ("panel", (0, 1, 0), (-57, 140, 88), 74), ("assist", (-1, 0.1, 0.25), (-75, 28, 182), 30), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
