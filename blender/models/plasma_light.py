@@ -67,7 +67,7 @@ def rub(p0, p1, n1, n2, w, seed, size=1.0, gap=22.0, m=BARE, creep=0.7):
     else:
         A, B = Vector(p0), Vector(p1); L = (B - A).length; P = lambda s: A + (B - A) * (s / L)
     N = [n if callable(n) else (lambda s, n=Vector(n).normalized(): n) for n in (n1, n2)]
-    bm, at = bmesh.new(), 0 if rnd.random() < 0.6 else rnd.uniform(0, gap); lift = 0.13      # corners get knocked most
+    bm, at = bmesh.new(), 0 if rnd.random() < 0.6 else rnd.uniform(0, gap); lift = 0.3      # corners get knocked most
     while at < L - 1.5:
         ln = min((rnd.uniform(6, 11) if at == 0 else rnd.choice((1.5, 1.5, 2, 3, 5, 14))) * size * rnd.uniform(0.7, 1.3), L - at); slim = min(1, 0.3 + ln / 9); k = max(3, min(9, int(ln / 1.3))); prev = None
         for i in range(k + 1):

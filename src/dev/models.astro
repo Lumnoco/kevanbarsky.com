@@ -62,7 +62,7 @@
       floor.receiveShadow = true;
       scene.add(floor);
 
-      const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 60);
+      const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
       const controls = new OrbitControls(camera, canvas);
       Object.assign(controls, { enableDamping: true, autoRotate: !matchMedia('(prefers-reduced-motion: reduce)').matches, autoRotateSpeed: 1.2, minDistance: 0.35, maxDistance: 26 });
       controls.addEventListener('start', () => (controls.autoRotate = false));
@@ -109,7 +109,7 @@
       });
       addEventListener('resize', fit);
       addEventListener('hashchange', () => show(Math.max(0, names.indexOf(location.hash.slice(1)))));
-      Object.assign(window, { __models: { camera, controls } }); // for close-up screenshots
+      Object.assign(window, { __models: { THREE, camera, controls, renderer, scene, sun } }); // for close-ups and flicker checks
       fit();
       show(Math.max(0, names.indexOf(location.hash.slice(1))));
       renderer.setAnimationLoop((() => { let last = performance.now(); return () => { const t = performance.now(); controls.update((t - last) / 1000); last = t; renderer.render(scene, camera); canvas.classList.add('ready'); }; })());

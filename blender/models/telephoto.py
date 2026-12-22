@@ -20,15 +20,10 @@ GOLD = mat("gold", "d9b45a", metal=1, rough=0.25)
 GLASS = mat("glass", "07080c", rough=0.04, coat=1.0)
 SCREEN = mat("screen", "08070c", rough=0.1, coat=1.0)            # switched off: nearly black, faintly purple
 SLEEVE = mat("sleeve", "25272a", rough=0.6)                       # grey tube seen through the front glass
-CLEAR = mat("frontglass", "0a100e", rough=0.04, coat=0.4)                 # clear front element; models.ts keeps its reflections at full strength
-next(n for n in CLEAR.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.16
+CLEAR, OPTIC = lens_glass()
 WHITE = mat("white", "e9e9e6", rough=0.55)
 SCUFF = mat("scuff", "3f4143", rough=0.6)
 BARE = mat("bare", "85878a", metal=0.6, rough=0.45)
-OPTIC = mat("innerglass", "ffffff", metal=0.75, rough=0.05, coat=0.2)  # coated front glass, coloured point by point below
-next(n for n in OPTIC.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.1     # see into the barrel behind it
-_n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
-_n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
 
 K = 0.14                                                        # mm per picture pixel
@@ -69,7 +64,7 @@ def ribbed(u0, u1, r, depth, n, m, end=0.7, duty=0.5, soft=False):
 
 # ---- barrel, from the mount forward
 BR = R(74)                                                      # main barrel, 82.6 mm across
-barrel([(1622, 0), (1622, 33.2), (1617, R(122)), (1492, R(122)), (1491.5, 34.1)], SATIN)                   # rear barrel with the switches
+barrel([(1622, 26.4), (1622, 33.2), (1617, R(122)), (1492, R(122)), (1491.5, 34.1)], SATIN)                   # rear barrel with the switches
 barrel([(1492, R(122) - 0.25), (1488.5, R(122) - 0.25)], WHITE)                             # thin silver line
 barrel([(1488.5, 34.0), (1488.5, R(120)), (1485, R(120)), (1485, 33.4)], SATIN)
 ribbed(1420, 1485, R(117), 0.75, 124, RUBBER, 0.5, soft=True)                                         # control ring
@@ -82,7 +77,7 @@ ribbed(786, 938, R(68.6), 1.0, 128, RUBBER, 1.1)                                
 barrel([(787, 40.8), (782, R(72)), (770, R(72)), (769, BR - 0.5), (766.5, BR - 0.5), (766, R(73)), (623, R(73)), (621, BR - 0.7), (618.5, BR - 0.7), (618, R(73)), (590, R(62)), (584, R(61.5)), (583, 42.5)], BODY)
 ribbed(290, 588, R(55.4), 1.1, 124, RUBBER, 2.0)                                           # zoom ring
 barrel([(292.5, 42.3), (291, R(60)), (254, R(60)), (253, R(60) - 0.6), (251, R(60) - 0.6), (250, R(60)), (224, R(60)), (219, R(57)), (218, 42.8)], BODY)
-barrel([(183, 43.11), (177.5, 43.11)], WELL)                                               # floor of the slot between the two rows
+barrel([(183, 43.3), (177.5, 43.3)], WELL)                                               # floor of the slot between the two rows
 ribbed(180.6, 219, R(55.6), 0.75, 144, RUBBER, 0.35, 0.6); ribbed(131, 179.4, R(55.6), 0.75, 144, RUBBER, 0.35, 0.6)     # fine two-row grip
 barrel([(132, 42.6), (131, R(56)), (104, R(56)), (99, R(58.5)), (98, R(68)), (76, R(69)), (72, R(72)), (60, R(74)), (52, R(82)), (49, R(88)), (48.5, R(91))], SATIN)
 
@@ -100,7 +95,12 @@ barrel([(288, 28.3), (290, 26.2), (302, 25.9)], SLEEVE, 48)
 barrel([(302, 26), (372, 24)], WELL, 48)
 barrel([(372, 24.1), (374, 21.4), (384, 21.1)], SLEEVE, 48)
 barrel([(384, 21.2), (452, 18.6)], WELL, 48)
-lathe("-y", C, [(18.8 * math.cos(i / 7 * math.pi / 2) if i < 7 else 0, W(450) + 4 * math.sin(i / 7 * math.pi / 2)) for i in range(8)], GLASS, 40, angle=60)
+dome("-y", C, 18.8, W(450), 4, CLEAR)
+barrel([(452, 18.7), (524, 17)], WELL, 40)
+barrel([(524, 17.1), (526, 14.8), (535, 14.6)], SLEEVE, 40)
+barrel([(535, 14.7), (610, 13)], WELL, 40)
+dome("-y", C, 13.2, W(608), 2.6, CLEAR, 32, 6)
+barrel([(610, 13.1), (690, 11.5)], WELL, 32); lathe("-y", C, [(11.6, W(690)), (0, W(690))], WELL, 32)
 g0, bulge = W(222), 4.6
 front = lathe("-y", C, [(30.0 * math.cos(i / 11 * math.pi / 2) if i < 11 else 0, g0 + bulge * math.sin(i / 11 * math.pi / 2)) for i in range(12)], OPTIC, 56, angle=60)
 def coated(p):
@@ -191,11 +191,14 @@ prism("+x", (RB + 0.1, Y(1560), AX), rrect(11.6, 9.4, 0.4, 2), 0.12, GLASS, 0)
 text("S", 6.4, WHITE, lambda a, b: (RB + 0.26, Y(1560) + a, AX + b), (1, 0, 0), res=2, font=FONT)
 
 # ---- rear mount
-lathe("+y", C, [(33.2, Y(1622)), (26.4, Y(1622)), (26.4, Y(1628))], SATIN, 64)
+lathe("+y", C, [(26.4, Y(1622)), (26.4, Y(1628))], SATIN, 64)
 lathe("+y", C, [(27.6, Y(1621)), (27.6, Y(1627)), (27.2, Y(1629)), (25.9, Y(1629)), (25.9, Y(1649)), (25.5, Y(1652)), (24.2, Y(1652)), (24.0, Y(1640))], CHROME, 56)
 for a0, a1 in ((-14, 38), (76, 128), (166, 218), (256, 308)): arc_bar(25, 27.0, 1639, 1651, a0, a1, CHROME, 6)
 lathe("+y", C, [(24.1, Y(1650)), (22.6, Y(1649)), (22.0, Y(1625)), (17.5, Y(1618)), (17, Y(1600))], WELL, 32)
-lathe("+y", C, [(17.2, Y(1600)), (12, Y(1609)), (6, Y(1613)), (0, Y(1614))], GLASS, 28, angle=60)
+dome("+y", C, 17.2, Y(1600), 2, CLEAR, 36)
+lathe("+y", C, [(17.1, Y(1600)), (16, Y(1540))], WELL, 32); lathe("+y", C, [(16.1, Y(1540)), (13.8, Y(1538)), (13.6, Y(1529))], SLEEVE, 32)
+lathe("+y", C, [(13.7, Y(1529)), (12.6, Y(1465))], WELL, 32); dome("+y", C, 12.8, Y(1467), 1.8, CLEAR, 32, 6)
+lathe("+y", C, [(12.7, Y(1465)), (11.4, Y(1395)), (0, Y(1395))], WELL, 32)
 arc_bar(20.6, 23.2, 1630, 1653, 238, 302, RUBBER, 8)
 for i in range(11): t = math.radians(243 + 5.4 * i); lathe("+y", (21.9 * math.cos(t), Y(1652.5), AX + 21.9 * math.sin(t)), [(0.62, 0), (0.62, 0.35), (0, 0.6)], GOLD, 6)
 for a in (55, 145, 235, 325): t = math.radians(a); lathe("+y", (26.7 * math.cos(t), Y(1628.6), AX + 26.7 * math.sin(t)), [(0.8, 0), (0.7, 0.2), (0, 0.2)], SCUFF, 8)
@@ -218,7 +221,7 @@ cut(foot, *corners)
 for u in (852, 1066):                                            # notches in the edge, and the two screw holes they mark
     for sx in (1, -1): prism("+x" if sx > 0 else "-x", (sx * 14.95, Y(u), Z(875)), [(-0.45, -2.6), (0.45, -2.6), (0.45, 2.2), (-0.45, 2.2)], 0.1, WELL, 0)
     zt = Z(837 - 11 * (u - 752) / 316)
-    lathe("+z", (0, Y(u), zt - 0.05), [(2.9, 0.06), (2.6, 0.12), (0, 0.12)], WELL, 24)
+    lathe("+z", (0, Y(u), zt - 0.05), [(2.9, 0.1), (2.6, 0.22), (0, 0.22)], WELL, 24)
     lathe("-z", (0, Y(u), 0), [(4.9, -0.1), (4.9, 0.12), (3.4, 0.12), (3.2, -1.2)], CHROME, 18); disc("-z", (0, Y(u), 0.4), 3.4, 0.5, WELL, 0.05, 18)
 for x0, x1 in ((-12.5, -5.6), (5.6, 12.5)): box(x0, x1, Y(770), Y(1180), -0.35, 0.6, RUBBER, 0.25, 1)
 # release catch in the crook of the foot, and the locking knob on the far side

@@ -96,7 +96,7 @@ export async function loadModel(def: ModelDef): Promise<THREE.Group> {
     m.castShadow = m.receiveShadow = true;
     // Compression stores positions in its own units; the mesh's scale turns them back into metres.
     if (m.material.name === 'frontglass' || m.material.name === 'innerglass') {
-      // The telephoto's two big front elements: normal blending fades its reflections along with it, so the glass vanishes.
+      // See-through lens glass: normal blending fades its reflections along with it, so the glass vanishes.
       // This keeps reflections at full strength while what is behind still shows through.
       m.material.blending = THREE.CustomBlending;
       m.material.blendSrc = THREE.OneFactor;

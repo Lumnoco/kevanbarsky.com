@@ -19,9 +19,9 @@ GRIP = mat("grip", "141517", rough=0.58)                        # the lens's gri
 LENS = mat("lens", "1f2023", rough=0.38)                        # lens barrel: next to no texture (see grain.ts)
 STEEL = mat("steel", "c3c5c8", metal=1, rough=0.32)
 GLASS = mat("glass", "070a12", rough=0.04, coat=1.0)
-OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.07, coat=1.0)  # coated front glass, coloured point by point below
-_n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
-_n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+CLEAR, OPTIC = lens_glass()
+SLEEVE = mat("sleeve", "25272a", rough=0.6)                      # paler ring edges down inside the lens
+WELL = mat("well", "060607", rough=0.85)
 TAPE = mat("tape", "c22a22", rough=0.75)
 BARE = mat("bare", "8f8e8a", metal=0.9, rough=0.45)            # metal showing where paint has rubbed off
 WHITE = mat("white", "e9e9e6", rough=0.6)
@@ -63,7 +63,7 @@ prism("+x", (D + 0.5, 0, 0), [(0.5, 7), (69, 7), (72, 10), (76, 27), (90, 91), (
 def half(r, a0, a1, n=24): return [(r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 def latch(axis, c, r):
     """Flush round latch: a steel dish with a fold-out half-moon handle and thumb ridges."""
-    lathe(axis, c, [(r + 1.1, 0), (r + 1.1, 0.25), (r, 0.25)], INK, 64)            # shadow gap round the dish
+    lathe(axis, c, [(r + 1.1, 0), (r + 1.1, 0.4), (r, 0.4)], INK, 64)            # shadow gap round the dish
     lathe(axis, c, [(r, 0), (r, 0.6), (r - 0.7, 1.1), (r * 0.955, 1.1), (r * 0.95, 0.85), (r * 0.935, 0.85), (r * 0.93, 1.15), (r * 0.5, 1.5), (0, 1.6)], STEEL, 64)
     for sx in (-1, 1): lathe("+x" if axis == "+x" else axis, frame(axis, c)(sx * r * 0.52, r * 0.1, 1.5), [(r * 0.05, 0), (r * 0.05, 0.6), (0, 0.75)], STEEL, 12)    # hinge pins
     g = frame(axis, c)
@@ -72,8 +72,8 @@ def latch(axis, c, r):
     prism(axis, g(0, 0, 1.0), half(r * 0.9, 180, 360), 1.0, STEEL, 0.25)
     prism(axis, g(0, 0, 1.0), rrect(r * 0.86, r * 0.62, r * 0.1), 1.1, STEEL, 0.25)
     prism(axis, g(0, r * 0.14, 1.2), half(r * 0.46, 0, 180), 1.0, STEEL, 0.2)
-    for sx in (-1, 1): prism(axis, g(sx * r * 0.68, r * 0.015, 1.95), rrect(r * 0.46, r * 0.03, 0.05, 1), 0.12, INK, 0)
-    prism(axis, g(0, -r * 0.1, 2.0), rrect(r * 0.8, r * 0.03, 0.05, 1), 0.12, INK, 0)
+    for sx in (-1, 1): prism(axis, g(sx * r * 0.68, r * 0.015, 2.06), rrect(r * 0.46, r * 0.03, 0.05, 1), 0.12, INK, 0)
+    prism(axis, g(0, -r * 0.1, 2.1), rrect(r * 0.8, r * 0.03, 0.05, 1), 0.12, INK, 0)
     for i in range(7):
         w = r * (0.95 - i * 0.07)
         prism(axis, g(0, -r * (0.34 + i * 0.065), 1.9), rrect(w, r * 0.028, 0.05, 1), 0.35, GREY, 0)
@@ -85,7 +85,7 @@ for z0, z1 in ((8, 23), (98, 118), (158, 173)):                # hinges: three k
     lathe("+z", (D + 1, 129.5, z0 - 0.8), [(0, 0), (1.7, 0), (2, 0.4), (2, z1 - z0 + 1.2), (1.7, z1 - z0 + 1.6), (0, z1 - z0 + 1.6)], BLACK, 16)
     box(D + 4.2, D + 4.9, 114, 127.5, z0 + 1, z1 - 1, STEEL, 0.25, 1) if z0 > 24 else None
     for z in ((z0 + 4, z1 - 4) if z0 > 24 else ()): screw("+x", (D + 4.8, 118.5, z), 1.7)
-prism("+x", (D - 0.4, 0, 0), [(-0.8, 5.6), (70, 5.6), (74, 9), (77.5, 22.4), (119, 22.4), (126.6, 29), (126.6, 113), (123.6, 143), (118.4, 175.4), (-0.8, 175.4)], 0.9, INK, 0)       # dark seal showing round the door
+prism("+x", (D - 0.4, 0, 0), [(-0.8, 5.6), (70, 5.6), (74, 9), (77.5, 22.4), (119, 22.4), (126.6, 29), (126.6, 113), (123.6, 143), (118.4, 175.4), (-0.8, 175.4)], 1.2, INK, 0)       # dark seal showing round the door
 for y, z in ((6, 13), (64, 13), (6, 168), (74, 168)): screw("+x", (D + 6.9, y, z), 1.6)
 box(D - 3, D + 1, 125, 133, 48, 88, STEEL, 0.6); box(D + 0.5, D + 4, 126.5, 131.5, 56, 68, BLACK, 0.8)
 for z in (52, 73): screw("+x", (D + 1, 129, z))
@@ -111,7 +111,7 @@ box(-52, 62, -27, 2, 166, 180, BLACK, 1.2)
 label("FOCUS ADJUST", 3, mat("blue", "4f8fd0", rough=0.6), "+z", (38, -20, 180.06), math.pi)
 screw("+z", (28, -38, 175.8), 5)
 box(-67, -44, -26, -4, 178, 185, BLACK, 1); prism("+z", (-55, -15, 184.8), rrect(17, 17, 1), 1, STEEL, 0.3)      # hot shoe
-prism("+z", (-55, -15, 185.7), rrect(8, 8, 0.5), 0.15, INK, 0)
+prism("+z", (-55, -15, 185.7), rrect(8, 8, 0.5), 0.28, INK, 0)
 for x in (-61, -49):
     for y in (-21, -9): disc("+z", (x, y, 185.7), 1.1, 0.4, BLACK, 0.1, 12)
 hull([(x, y, z) for x, y in ((-76, -2), (-46, -2), (-46, 56), (-52, 61), (-76, 50)) for z in (170, 190)] + [(-70, 4, 195), (-52, 4, 195), (-52, 48, 195), (-70, 42, 195)], BLACK, 2, 3)
@@ -127,7 +127,30 @@ for x in (-31, -7):
 lathe("+z", (20, 12, 170), [(12, 0), (12, 3), (9.5, 7), (0, 8)], STEEL, 40)          # magazine port lock
 hull([(18, 9, 177), (22, 15, 177), (-6, -9, 180), (-4, -13, 180), (18, 9, 180), (22, 15, 180), (-6, -9, 183), (-4, -13, 183)], STEEL, 0.8)
 bar = hull([(x, y, z) for x in (-31, -8) for y, z in ((-2, 206), (2, 214), (104, 214), (110, 206), (110, 203), (-2, 203))], BLACK, 3, 3)
-cut(bar, *[disc("+z", (-19.5, y, 200), r, 20, BLACK, 0.4, 28) for y, r in ((11, 7), (31, 6.4), (50, 5.6), (67, 4.6), (82, 3.6))])
+THREAD = mat("thread", "26272a", metal=0.6, rough=0.5)          # the dark grooves of a tapped hole; the crests are bare metal
+def threaded(c, major, pitch, depth, seg=24):
+    """Lining for a tapped hole: a true right-hand helix from the chamfer at c down through `depth`. major and pitch in mm."""
+    from kit import _obj as raw
+    r1, r0 = major / 2, major / 2 - 0.54 * pitch; f = frame("+z", c)
+    prof = ((0, r0), (0.24, r0), (0.62, r1))                   # crest flat, then down one flank to the root; the next crest closes the other
+    rows = [[f(r * math.cos(TAU * i / seg), r * math.sin(TAU * i / seg), -min(max((t + u - i / seg) * pitch, 0), depth)) for i in range(seg + 1)]
+            for t in range(int(depth / pitch) + 2) for u, r in prof]
+    for m, pick in ((BARE, lambda k: k % 3 == 0), (THREAD, lambda k: k % 3)):
+        bm = bmesh.new()
+        for k, (a, b) in enumerate(zip(rows, rows[1:])):
+            if not pick(k): continue
+            for i in range(seg):
+                q = []
+                for v in (a[i], b[i], b[i + 1], a[i + 1]):
+                    if all((v - w).length > 1e-5 for w in q): q.append(v)
+                if len(q) > 2: bm.faces.new([bm.verts.new(v) for v in q])
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.normal_update()
+        flip = [q for q in bm.faces if q.normal.dot(q.calc_center_median() - Vector((c[0], c[1], q.calc_center_median().z))) > 0]
+        if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+        raw(bm, m, angle=30, recalc=False)
+TAPS = [(12 + 19 * i, *((9.525, 25.4 / 16) if i % 2 == 0 else (6.35, 25.4 / 20))) for i in range(5)]      # 3/8"-16 and 1/4"-20, alternating
+cut(bar, *[lathe("+z", (-19.5, y, 214), [(0, -20), (d / 2, -20), (d / 2, -0.7), (d / 2 + 0.8, 0.1), (d / 2 + 0.8, 3), (0, 3)], BLACK, 32) for y, d, _ in TAPS])
+for y, d, p in TAPS: threaded((-19.5, y, 213.3), d, p, 10.2)
 box(-29, -10, -2, 10, 171, 206, BLACK, 2.4, 3); hull([(x, y, z) for x in (-29, -10) for y, z in ((98, 206), (110, 206), (112, 171), (102, 171))], BLACK, 2.4, 3)
 
 # ---- assistant's side: cover panel, connector strip, soft pad on top
@@ -197,7 +220,7 @@ loft("+x", (-44, y0, z0), [(magline(-7), 0), (magline(-2.2), 1.6), (magline(-0.5
      (magline(), 67), (magline(-0.5), 70.8), (magline(-2.2), 73.4), (magline(-7), 75), (magline(-15), 75), (magline(-16.5), 73.8), (magline(-18), 73.6)], BODY)   # two shells, seam, raised rim
 MX = 29.6
 lathe("+x", (MX - 0.4, y0, z0), [(47, 0), (47, 1), (45.5, 2.4), (30, 4.4), (0, 5)], STEEL, 80)
-latch("+x", (MX + 3.4, y0, z0), 31)
+latch("+x", (MX + 4.1, y0, z0), 31)
 label("400 FT", 19, INK, "+x", (MX + 0.12, y0 + 63, z0), math.pi / 2); label("35 MM FILM", 7, INK, "+x", (MX + 0.12, y0 - 62, z0), math.pi / 2)
 for z in (-60, 50): screw("-y", (-6, y0 - 99.6, z0 + z), 2.2)
 hump = -44
@@ -239,7 +262,7 @@ def outward(p): return Vector((0, p.y - y0, p.z - z0))
 bm = bmesh.new(); N = 150; span = arc[-1] + 26                 # overlaps itself by an inch, torn end on top
 rows = []
 for i in range(N + 1):
-    u = 96 - span * i / N; lift = 0.3 + 0.35 * max(0, 1 - i / 8)       # the starting end lies over the finish
+    u = 96 - span * i / N; lift = 0.5 + 0.25 * max(0, 1 - i / 8)       # the starting end lies over the finish
     rows.append([bm.verts.new(on_edge(u + ((0.9 if k % 2 else -0.9) if i in (0, N) else 0), SEAM - TW / 2 + TW * k / 5, lift)) for k in range(6)])
 for a, b in zip(rows, rows[1:]):
     for k in range(5): bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
@@ -247,7 +270,7 @@ bm.normal_update()
 flip = [f for f in bm.faces if f.normal.dot(outward(f.calc_center_median())) < 0]
 if flip: bmesh.ops.reverse_faces(bm, faces=flip)
 _kit_obj(bm, TAPE, angle=60, recalc=False)
-text("Zo\u00eb goes on an adventure", 14.5, INK, lambda u, v: on_edge(u, SEAM + v, 0.85), outward, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/PermanentMarker-Regular.ttf"))
+text("Zo\u00eb goes on an adventure", 14.5, INK, lambda u, v: on_edge(u, SEAM + v, 0.95), outward, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/PermanentMarker-Regular.ttf"))
 turned(M0, MC, 10)
 T0 = len(PARTS)                                                # throat: stepped plates down to the camera's port
 hull([(x, y, z) for x in (-30, 28) for y, z in ((150, 44), (150, 142), (200, 28), (180, 154))], BODY, 1.4)   # runs on into the tipped magazine, so no gap
@@ -259,12 +282,12 @@ turned(T0, (0, 137, 92), 6)
 V = (0, -150, 172)
 hull([(x, y, z) for x, y in ((57, 2), (104, 2), (104, -118), (100, -128), (57, -96)) for z in (140, 181)], BLACK, 2.6, 3)
 box(43, 60, -46, 2, 140, 179, BLACK, 1.6); box(58, 100, 1, 6, 144, 177, BLACK, 1)
-hull([(x, y, z) for x, y in ((74, -92), (104, -92), (104, -186), (92, -186)) for z in (146, 198)], BLACK, 5, 3)
+hull([(x, y, z) for x, y in ((74, -92), (104.4, -92), (104.4, -186), (92, -186)) for z in (146, 198)], BLACK, 5, 3)
 lathe("+z", (80, -58, 180.6), [(13.5, 0), (13.5, 1.6), (12.6, 2.4), (0, 2.4)], BLACK, 48); prism("+z", (80, -58, 182.8), stadium(24, 5.4), 2.4, BLACK, 0.8)
 label("LOCK", 3.2, RED, "+z", (80, -49, 183.06), math.pi)
 prism("+x", (103.6, -36, 160), rrect(8, 6, 0.3, 1), 0.4, GREY, 0); prism("+x", (103.9, -36, 160), rrect(6.6, 4.6, 0.2, 1), 0.2, BLACK, 0)
 P = (103, V[1], V[2])
-lathe("+x", P, [(0, 0), (34, 0), (34, 6), (44, 7), (46, 9)], BLACK, 72); knurl("+x", P, 47, 1, 84, 8, 16, BLACK); lathe("+x", P, [(45, 15.5), (44, 20), (38, 21), (0, 21)], BLACK, 72)
+lathe("+x", P, [(0, 0), (34, 0), (34, 6), (44, 7), (46, 9)], LENS, 72); knurl("+x", P, 47, 1, 84, 8, 16, GRIP); lathe("+x", P, [(45, 15.5), (44, 20), (38, 21), (0, 21)], LENS, 72)
 for a in (1.75, 4.9):                                          # the ring's two little levers
     o = Vector((P[0] + 12, P[1] + 46 * math.cos(a), P[2] + 46 * math.sin(a))); n0 = len(PARTS)
     lathe("+z", (o.x, o.y, o.z), [(1.5, -2), (1.5, 4), (3, 12), (2.6, 14), (0, 15)], STEEL, 16); turned(n0, o, math.degrees(a) - 90)
@@ -275,12 +298,13 @@ prism("+x", (168.6, V[1] + 8, V[2]), rrect(24, 26, 2), 1.6, BLACK, 0.4)
 for v in (-9, 9): screw("+x", (170, V[1] + 8, V[2] + v), 1.4, BLACK)
 prism("+x", (168.4, V[1] + 27, V[2]), stadium(6, 24), 2.2, RUBBER, 0.8)
 E = (EX, V[1] + 30, V[2])
-lathe("+y", E, [(24, -4), (25, 4), (25, 8)], BLACK, 64)
-knurl("+y", E, 29.5, 0.9, 72, 7, 20, BLACK)
-lathe("+y", E, [(27, 19), (27, 24), (33, 34), (35.5, 40)], BLACK, 72)
-knurl("+y", E, 36.6, 0.8, 90, 40, 66, BLACK)
+lathe("+y", E, [(23, -3), (24.4, 7), (27.6, 7.6), (27.6, 19.5), (26.6, 24), (32.5, 34), (35, 40), (35, 66), (35.5, 66.6), (35.5, 88), (32.5, 97), (24.4, 104), (23.5, 107)], WELL, 48)   # dark core: no seam shows daylight
+lathe("+y", E, [(24, -4), (25, 4), (25, 8)], LENS, 64)
+knurl("+y", E, 29.5, 0.9, 72, 7, 20, GRIP)
+lathe("+y", E, [(27, 19), (27, 24), (33, 34), (35.5, 40)], LENS, 72)
+knurl("+y", E, 36.6, 0.8, 90, 40, 66, GRIP)
 lathe("+y", E, [(36, 65.5), (37.4, 66.5), (37.4, 79), (36.4, 80)], GREY, 72)
-lathe("+y", E, [(36, 79.5), (36, 88), (33, 97), (25, 104), (24, 108)], BLACK, 72)
+lathe("+y", E, [(36, 79.5), (36, 88), (33, 97), (25, 104), (24, 108)], LENS, 72)
 lathe("+y", E, [(24, 106), (25, 109), (30, 113), (25.5, 118), (25.5, 121), (31.5, 127), (28, 130), (30, 135), (35, 142), (34, 142.6), (26, 134), (20, 128), (19, 110)], RUBBER, 64)
 lathe("+y", E, [(19.4, 111), (12, 113), (0, 114)], GLASS, 48, angle=60)
 lathe("-z", (EX + 14, E[1] + 90, E[2] - 26), [(4, 0), (4, 22), (5, 22), (5, 26), (0, 26.6)], BLACK, 24)            # leveller stud
@@ -292,7 +316,8 @@ turned(E0, (0, V[1], V[2]), 22)
 
 # ---- lens mount and a prime lens. w runs forward from y = -41.
 L = (0, -41, AX)
-lathe("-y", L, [(46, 0), (46, 5), (44, 7), (39, 7), (39, 12)], STEEL, 80)
+lathe("-y", L, [(36, 0), (36, 27), (41.4, 30), (41.6, 45), (42.4, 62), (44.8, 63), (45, 108), (46.4, 109), (46.4, 124)], WELL, 56)   # dark core, as in the finder
+lathe("-y", L, [(38, 0), (46, 0), (46, 5), (44, 7), (39, 7), (39, 12)], STEEL, 80)
 lathe("-y", L, [(39, 11), (45, 12), (45, 20), (43.6, 21), (36, 21)], STEEL, 80)
 for a in (0.5, 2.1, 3.7, 5.3):                                 # the mount ring's grab lugs
     g = frame("-y", L); d, e = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
@@ -304,14 +329,19 @@ knurl("-y", L, 47.4, 2, 110, 62, 74, LENS, 0.5)               # geared focus rin
 lathe("-y", L, [(45.4, 74), (46, 75), (46, 108), (47, 109)], LENS, 80)
 knurl("-y", L, 48.4, 1, 72, 108, 122, GRIP)
 lathe("-y", L, [(47, 122), (51, 126), (51, 146), (50, 147.4), (47, 147.4), (46, 142), (38, 134), (36, 134)], LENS, 88)
-front = lathe("-y", L, [(37 * math.cos(i / 22 * math.pi / 2) if i < 22 else 0, 132 + 11.6 * math.sin(i / 22 * math.pi / 2)) for i in range(23)], OPTIC, 72, angle=60)
+dome("-y", L, 37, 132, 11.6, CLEAR, 72, 16)
+lathe("-y", L, [(37, 132.2), (35.4, 119)], WELL, 56); lathe("-y", L, [(35.5, 119), (32.6, 118), (32.3, 114)], SLEEVE, 56); lathe("-y", L, [(32.4, 114), (31.2, 106)], WELL, 56)
+front = dome("-y", L, 31.4, 106, 5, OPTIC, 56, 14)              # the coated element; below it the tube steps down to a deeper one
+lathe("-y", L, [(31.3, 106), (28.6, 82)], WELL, 48); lathe("-y", L, [(28.7, 82), (25.4, 81), (25.1, 77)], SLEEVE, 48); lathe("-y", L, [(25.2, 77), (22.8, 54)], WELL, 48)
+dome("-y", L, 23, 54, 4, CLEAR, 40)
+lathe("-y", L, [(22.9, 54), (20.5, 36)], WELL, 40); lathe("-y", L, [(20.6, 36), (17.6, 35), (17.4, 32)], SLEEVE, 40); lathe("-y", L, [(17.5, 32), (16, 24), (0, 24)], WELL, 40)
 def coated(p):
     """Overlapping soft reflections, as in multi-coated glass: (centre x, z, size, colour)."""
-    out = Vector((0.004, 0.005, 0.010))
+    out = Vector((0.004, 0.005, 0.010)); k = 37 / 31.4; px, pz = p.x * k, (p.z - AX) * k
     for cx, cz, s, col in ((-7, 9, 15, (0.05, 0.11, 0.42)), (9, -8, 11, (0.22, 0.04, 0.26)), (-13, 16, 7, (0.05, 0.30, 0.30)), (12, 13, 5, (0.30, 0.16, 0.03)), (0, 0, 28, (0.02, 0.02, 0.07))):
-        out += Vector(col) * math.exp(-((p.x - cx) ** 2 + (p.z - AX - cz) ** 2) / (s * s))
-    e = math.hypot(p.x, p.z - AX) / 37
-    return out * (1 - e ** 6)
+        out += Vector(col) * math.exp(-((px - cx) ** 2 + (pz - cz) ** 2) / (s * s))
+    e = math.hypot(px, pz) / 37
+    return out * 0.3 * (1 - e ** 6)                              # faint, so you look through it
 _c = front.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
 for v in front.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
 def scale(labels, w, r, size, m, step, mid):
@@ -377,13 +407,13 @@ G = (31, -80, 22)
 lathe("+x", G, [(12, 0), (12, 14), (9, 15), (9, 44), (14, 45), (14, 52)], BLACK, 48)
 lathe("+x", G, [(14, 51), (40, 52), (41, 53), (41, 57)], BLACK, 80)
 lathe("+x", G, [(41, 56.5), (41, 59), (40.4, 59.6), (28, 59.6)], WHITE, 80)
-lathe("+x", G, [(28.4, 59.4), (20, 60), (20, 66)], BLACK, 64); knurl("+x", G, 29, 2.2, 22, 65, 79, RUBBER, 0.6); lathe("+x", G, [(26, 78.6), (24, 81), (6, 82), (5, 81), (0, 81)], BLACK, 64)
+lathe("+x", G, [(28.8, 59.1), (20, 60), (20, 66)], BLACK, 64); knurl("+x", G, 29, 2.2, 22, 65, 79, RUBBER, 0.6); lathe("+x", G, [(26, 78.6), (24, 81), (6, 82), (5, 81), (0, 81)], BLACK, 64)
 hull([(G[0] + x, G[1] + y, G[2] + z) for x in (52, 61) for y, z in ((-3, 38), (3, 38), (3, 47), (-3, 47))], STEEL, 0.8)   # index pointer
 for i in range(5): a = 0.5 + i * 0.42; prism("+x", (G[0] + 59.6, G[1] + 34.5 * math.cos(a), G[2] + 34.5 * math.sin(a)), rrect(1.2, 6, 0.2, 1), 0.15, INK, 0)
 
 # ---- matte box: ring, two filter trays, open hood with a top flag
 Y = -186
-lathe("-y", (0, Y + 10, AX), [(52, 0), (62, 0), (62, 10), (52, 10)], BLACK, 80)
+lathe("-y", (0, Y + 10, AX), [(52, 0), (62, 0), (62, 10), (52, 10), (52, 0)], BLACK, 80)
 def shell(y0, y1, w0, h0, w1, h1, t, m, r=5):
     """An open rectangular tube from y0 to y1, outside then back down the inside."""
     f = lambda w, h, y: [(u, v, y) for u, v in rrect(w, h, r, 4)]
@@ -399,7 +429,7 @@ for k in range(2):
     y = Y - 5 - k * 14
     shell(y, y - 13, 172, 144, 172, 144, 17, BLACK, 4)
     box(-40, 40, y - 11, y - 2, AX + 71, AX + 77, BLACK, 1); box(-14, 14, y - 9.5, y - 3.5, AX + 76, AX + 82, RUBBER, 1)        # filter tray tab
-    for sx in (-1, 1): knurl("+x" if sx > 0 else "-x", (sx * 85.6, y - 6.5, AX + 40), 6, 0.6, 20, 0, 8, BLACK)
+    for sx in (-1, 1): knurl("+x" if sx > 0 else "-x", (sx * 85.6, y - 6.5, AX + 40), 6, 0.6, 20, 0, 8, BLACK); disc("+x" if sx > 0 else "-x", (sx * 85.6, y - 6.5, AX + 40), 4.4, 7.8, BLACK, 0.3, 20)
 shell(Y - 33, Y - 84, 164, 136, 206, 160, 3, BLACK, 6)
 shell(Y - 80, Y - 85, 210, 164, 210, 164, 5, RUBBER, 7)
 flag = hull([(x, y, z) for x, y, z in ((-92, Y - 76, AX + 82), (92, Y - 76, AX + 82), (-98, Y - 128, AX + 100), (98, Y - 128, AX + 100), (-92, Y - 76, AX + 84.4), (92, Y - 76, AX + 84.4), (-98, Y - 128, AX + 102.4), (98, Y - 128, AX + 102.4))], BLACK, 0.8)

@@ -130,7 +130,7 @@ for sx in (1, -1):
     eye((sx * 35.5, -95.7, 81), 0.0, sx * 0.92, 6.9)                                  # forward vision sensors
     for i in range(2):                                                                  # side vents, by the back
         y = 46 - i * 9
-        hull([(sx * (x + dx), y + dy, z) for x, z, dy in ((31.6 + (46 - y) * 0.09, 87.5, 0), (34.6 + (46 - y) * 0.075, 72, 3)) for dx in (-2.5, 0.35) for dy in (dy, dy + 4.6)], WELL, 0.2, 1)
+        hull([(sx * (x + dx), y + dy, z) for x, z, dy in ((31.6 + (46 - y) * 0.09, 87.5, 0), (34.6 + (46 - y) * 0.075, 72, 3)) for dx in (-2.5, 0.5) for dy in (dy, dy + 4.6)], WELL, 0.2, 1)
 
 # ---- lower body, battery bay and the dark bay the camera hangs in
 loft([

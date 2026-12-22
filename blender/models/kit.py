@@ -115,6 +115,19 @@ def lathe(axis, c, profile, m, seg=64, angle=30):
     # Profiles are drawn from the back outward, so this winding already faces out.
     return _obj(bm, m, angle=angle, recalc=False)
 
+def lens_glass():
+    """(clear, coated): see-through lens glass. models.ts keeps the reflections of both at full strength; coated takes its faint
+    tint from a per-point colour called Col. Put dark steps and a deeper element behind them, or the lens looks like a lid."""
+    clear = mat("frontglass", "0a100e", rough=0.04, coat=0.4); coated = mat("innerglass", "ffffff", metal=0.75, rough=0.05, coat=0.2)
+    for m, alpha in ((clear, 0.16), (coated, 0.1)): next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = alpha
+    t = coated.node_tree; a = t.nodes.new("ShaderNodeVertexColor"); a.layer_name = "Col"
+    t.links.new(a.outputs["Color"], next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+    return clear, coated
+
+def dome(axis, c, r, w, bulge, m, seg=40, n=7):
+    """A lens element: edge radius r at depth w, bowed outward by bulge."""
+    return lathe(axis, c, [(r * math.cos(i / n * math.pi / 2) if i < n else 0, w + bulge * math.sin(i / n * math.pi / 2)) for i in range(n + 1)], m, seg, angle=60)
+
 def disc(axis, c, r, h, m, ch=0.4, seg=40):
     return lathe(axis, c, [(r, 0), (r, h - ch), (r - ch, h), (0, h)], m, seg)
 
@@ -151,6 +164,8 @@ def knurl(axis, c, r, depth, n, w0, w1, m, duty=0.55):
         for i in range(k): bm.faces.new((a[i], a[(i + 1) % k], b[(i + 1) % k], b[i]))
     inner = [bm.verts.new(f((r - depth - 2) * math.cos(TAU * i / k), (r - depth - 2) * math.sin(TAU * i / k), w1)) for i in range(k)]
     for i in range(k): bm.faces.new((rings[-1][i], rings[-1][(i + 1) % k], inner[(i + 1) % k], inner[i]))
+    back = [bm.verts.new(f((r - depth - 2) * math.cos(TAU * i / k), (r - depth - 2) * math.sin(TAU * i / k), w0)) for i in range(k)]
+    for i in range(k): bm.faces.new((rings[0][(i + 1) % k], rings[0][i], back[i], back[(i + 1) % k]))      # close both ends: an open one is a see-through slit on the site
     return _obj(bm, m, angle=20, recalc=False)
 
 def knurl_lean(axis, c, r, depth, n, w0, w1, m, duty=0.55):
@@ -159,7 +174,7 @@ def knurl_lean(axis, c, r, depth, n, w0, w1, m, duty=0.55):
     def at(i, frac, rr, w): a = TAU * (i + frac) / n; return bm.verts.new(f(rr * math.cos(a), rr * math.sin(a), w))
     tops = [[[at(i, k, rr, w) for rr, w in ((r - e, w0), (r, w0 + e), (r, w1 - e), (r - e, w1))] for k in (0.06, duty - 0.06)] for i in range(n)]
     lows = [[[at(i, k, r - depth, w) for w in (w0, w1)] for k in (duty + 0.06, 0.94)] for i in range(n)]
-    inner = [at(i, 0.06, r - depth - 2, w1) for i in range(n)]
+    inner = [at(i, 0.06, r - depth - 2, w1) for i in range(n)]; back = [at(i, 0.06, r - depth - 2, w0) for i in range(n)]
     for i in range(n):
         (a, b), (c0, d), nxt = tops[i], lows[i], tops[(i + 1) % n][0]
         for k in range(3): bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
@@ -167,6 +182,7 @@ def knurl_lean(axis, c, r, depth, n, w0, w1, m, duty=0.55):
         bm.faces.new((c0[0], d[0], d[1], c0[1]))
         bm.faces.new((d[0], *nxt, d[1]))
         bm.faces.new((a[3], b[3], c0[1], d[1], nxt[3], inner[(i + 1) % n], inner[i]))
+        bm.faces.new((b[0], a[0], back[i], back[(i + 1) % n], nxt[0], d[0], c0[0]))
     return _obj(bm, m, angle=20, recalc=False)
 
 def text(s, size, m, place, normal, align="CENTER", res=2, font=None, bold=0.0):

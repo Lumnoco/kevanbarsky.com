@@ -14,11 +14,8 @@ GRIP = mat("grip", "17181a", rough=0.55)                        # dials, buttons
 LENS = mat("lens", "242528", rough=0.4)                         # lens barrel: next to no texture (see grain.ts)
 CHROME = mat("chrome", "d5d7da", metal=1, rough=0.2)
 GLASS = mat("glass", "0a0713", rough=0.04, coat=1.0)
-OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.07, coat=1.0)  # coated glass inside the lens, coloured point by point below
-_n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
-_n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
-CLEAR = mat("cover", "14181c", rough=0.03, coat=1.0)            # clear front element
-next(n for n in CLEAR.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.16
+CLEAR, OPTIC = lens_glass()
+SLEEVE = mat("sleeve", "25272a", rough=0.6)                      # paler ring edges down inside the lens
 WHITE = mat("white", "e9e9e6", rough=0.6)
 ORANGE = mat("orange", "e8a33a", rough=0.6)
 BLUE = mat("blue", "33508f", rough=0.42)
@@ -121,7 +118,7 @@ for x, a in ((39.5, "+x"), (-35.5, "-x")):                    # finder release c
     ribs(a, (x + sx * 1.1, -13, 94.5), 6, 7.4, 5, "v", GRIP, 0.8)
 
 # ---- shutter speed dial on its round pedestal, and the film speed dial
-lathe("+z", (-47, -20, 72), [(7, 0), (11.6, 4), (11.6, 16)], BODY, 48)
+lathe("+z", (-47, -20, 72), [(0, 0), (7, 0), (11.6, 4), (11.6, 16), (8, 16)], BODY, 48)
 knurl("+z", (-47, -20, 88), 12.4, 0.9, 40, 0.4, 7.4, GRIP)
 lathe("+z", (-47, -20, 88), [(11, 7), (10.6, 8), (4.4, 8), (4, 7.5), (0, 7.5)], GRIP, 56)
 for i, s in enumerate(["1000", "500", "250", "125", "60", "30", "15", "8", "4", "2", "1", "B"]):
@@ -253,13 +250,16 @@ lathe("-y", L, [(30.7, 40.5), (30.6, 37.6), (22.5, 36.6)], LENS, 72)
 lathe("-y", L, [(22.6, 36.6), (22, 35), (20.6, 35), (20.2, 32.5), (19, 32.5), (18.6, 31)], LENS, 64)
 lathe("-y", L, [(18.8, 30.6), (16, 32.6), (11, 34.6), (5.5, 35.6), (0, 35.9)], CLEAR, 48, angle=60)
 lathe("-y", L, [(18.7, 31), (17.6, 28.6), (17.2, 28.6), (16.6, 25), (16.2, 25), (15.8, 21)], WELL, 48)          # dark stepped tube behind it
+lathe("-y", L, [(15.9, 21.2), (15, 15)], WELL, 40); lathe("-y", L, [(15.1, 15), (12.9, 14.4), (12.7, 12.4)], SLEEVE, 40)          # and on past the coated element
+lathe("-y", L, [(12.8, 12.4), (12, 8.5)], WELL, 40); dome("-y", L, 12.2, 8.5, 2, CLEAR, 36, 6)
+lathe("-y", L, [(12.1, 8.5), (11, 3)], WELL, 36); lathe("-y", L, [(11.1, 3), (9, 2.6), (8.8, 1.4)], SLEEVE, 36); lathe("-y", L, [(8.9, 1.4), (8.6, 0.4), (0, 0.4)], WELL, 32)
 glass = lathe("-y", L, [(16 * math.cos(i / 14 * math.pi / 2) if i < 14 else 0, 21.2 + 3.2 * math.sin(i / 14 * math.pi / 2)) for i in range(15)], OPTIC, 56, angle=60)
 def coated(p):
     """Soft reflections as in the front photo: violet toward the top, pale grey-green below. (centre x, z, size, colour)"""
     out = Vector((0.006, 0.005, 0.010)); x, z = p.x - L[0], p.z - L[2]
     for cx, cz, sx, sz, col in ((1, 8.5, 7.5, 3.6, (0.11, 0.045, 0.17)), (-1, -2, 7, 5, (0.05, 0.075, 0.07)), (2, -9, 6, 3, (0.03, 0.08, 0.09)), (-7, 4, 4, 5, (0.05, 0.02, 0.09))):
         out += Vector(col) * math.exp(-((x - cx) / sx) ** 2 - ((z - cz) / sz) ** 2)
-    return out * (1 - (math.hypot(x, z) / 16) ** 6)
+    return out * 0.5 * (1 - (math.hypot(x, z) / 16) ** 6)
 _c = glass.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
 for v in glass.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
 
