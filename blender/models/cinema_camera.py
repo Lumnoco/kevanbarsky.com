@@ -4,7 +4,7 @@
 Dimensions (mm) come from the drawings in the 2000 Millennium manual (magazine 321 long, lens centre
 83 up) and from Panavision's side and top photos, which agree at 0.705 mm per pixel.
 Lens axis at x = 0; the film door's front edge is y = 0; the camera's own base is z = 0.
-+x is the operator's side (film door, viewfinder), -x the assistant's.
++x is the operator's side (film door, viewfinder), -x the assistant's. The assistant's side and rear panel follow the manual's own photos (p.14, p.84, p.86).
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -117,8 +117,12 @@ for x in (-61, -49):
 hull([(x, y, z) for x, y in ((-76, -2), (-46, -2), (-46, 56), (-52, 61), (-76, 50)) for z in (170, 190)] + [(-70, 4, 195), (-52, 4, 195), (-52, 48, 195), (-70, 42, 195)], BLACK, 2, 3)
 prism("+z", (-62, 78, 170), rrect(12, 52, 3), 6, BLACK, 0.8)
 for y in (80, 97): screw("+z", (-62, y, 176), 2.2, BLACK)
-for i in range(4): disc("-x", (-75.6, 6 + i * 10, 181), 2.4, 3, STEEL, 0.6, 20)      # video assist switches
-box(-77, -75.5, 46, 47, 177, 185, WHITE, 0)
+# video assist controls (manual p.14): four toggle switches, with the white window at the front end
+box(-76.5, -75, 0, 55, 173.5, 188.5, RUBBER, 0.4, 1)
+for y in (18, 27.5, 37, 46.5):
+    prism("-x", (-76.4, y, 180), [(2.7 * math.cos(TAU * i / 6), 2.7 * math.sin(TAU * i / 6)) for i in range(6)], 1.0, STEEL, 0.25, 1)
+    tube([(-76.8, y, 180), (-78.3, y, 181.2), (-79.8, y, 182.4), (-81.3, y, 183.6)], 0.85, STEEL, 8, 1); disc("-x", (-80.8, y, 183.6), 1.35, 1.5, STEEL, 0.6, 12)
+box(-77.1, -76.2, 3.5, 11, 177.6, 183, WHITE, 0.3, 1)
 box(-33, 30, 30, 112, 170, 172.5, RUBBER, 0.6)                 # soft pad and heater plate
 box(-6, 28, 52, 94, 172, 179, BLACK, 1.4); socket("+z", (20, 83, 178.6), 4, 0); label("HEATER", 3.4, WHITE, "+z", (11, 101, 172.56), math.pi)
 box(-34, -4, -4, 28, 170, 172.2, BODY, 0.5)
@@ -154,38 +158,144 @@ for y, d, p in TAPS: threaded((-19.5, y, 213.3), d, p, 10.2)
 box(-29, -10, -2, 10, 171, 206, BLACK, 2.4, 3); hull([(x, y, z) for x in (-29, -10) for y, z in ((98, 206), (110, 206), (112, 171), (102, 171))], BLACK, 2.4, 3)
 
 # ---- assistant's side: cover panel, connector strip, soft pad on top
+# Followed from the manual's own photos: side view p.14, connector panel close-up p.84, rear panel p.86.
 S = -129
-prism("-x", (S + 0.4, 48, 98), [(-66, -54), (18, -54), (30, -84 + 36), (68, -48), (68, 58), (-66, 58)], 1.6, BODY, 0.7)
-for y, z in ((-14, 150), (108, 150), (-14, 50), (108, 56)): screw("-x", (S - 1.1, y, z), 2, BLACK)
-label("35 MM  SYNC SOUND", 5.6, INK, "-x", (S - 1.25, 78, 142))
-box(-131, -88, 4, 118, 167.6, 171, RUBBER, 1)
-hull([(x, y, z) for x in (-133, -118) for y, z in ((28, 16), (114, 16), (114, 44), (36, 44))], BLACK, 1.4)
-for y, r in ((101, 6.6), (81, 8), (63, 5), (49.5, 5), (37.5, 4)): socket("-x", (-132.9, y, 30), r)
-for i, y in enumerate((101, 81, 63, 49.5)): box(-133.2, -132.9, y - 3, y + 3, 40.5, 41.3, WHITE if i else RED, 0)
-box(-132.5, -128, -22, -5, 90, 122, BLACK, 1)                  # remote hot shoe
-for z in (96, 103, 110, 117): box(-133.2, -132.3, -18, -9, z - 1, z + 1, STEEL, 0.2, 1)
-lathe("-x", (S, -16, 34), [(3, 0), (3, 2), (1.6, 3), (1.6, 6), (3, 7), (3, 8), (0, 8.6)], STEEL, 24)  # tape hook on the film plane
-lathe("-x", (S - 0.1, -4, 68), [(4.2, 0), (4.2, 0.3), (3.6, 0.3), (3.6, 0.1)], INK, 32)          # film plane mark
-box(S - 0.5, S - 0.1, -4.3, -3.7, 61, 75, INK, 0)
+INSUL = mat("insul", "77797d", rough=0.6)                        # the grey insulator that carries a connector's contacts
+CAP = mat("grey", "a3a5a6", rough=0.5)
+def ngon(r, n, a0=0): return [(r * math.cos(TAU * i / n + a0), r * math.sin(TAU * i / n + a0)) for i in range(n)]
+def words(s, size, axis, c, m=WHITE): return label(s, size, m, axis, c, res=2)
+def csk(c, r=2.4, axis="-x"):
+    """Black socket-head screw sunk in a plate: countersink ring and hex socket."""
+    lathe(axis, c, [(r, -0.3), (r, 0.3), (r * 0.76, 0.3), (r * 0.55, 0.15), (0, 0.15)], BLACK, 20)
+    prism(axis, frame(axis, c)(0, 0, 0.3), ngon(r * 0.4, 6), 0.1, WELL, 0)
+def shell_(axis, c, r, seg=40):
+    """A push-pull receptacle: bright nut with a stepped face, dark bore and the insulator down inside."""
+    g = frame(axis, c)
+    lathe(axis, c, [(r, -0.3), (r, 1.0), (r - 0.45, 1.5), (r * 0.8, 1.5), (r * 0.78, 2.3), (r * 0.66, 2.3), (r * 0.63, 0.5), (0, 0.5)], STEEL, seg)
+    lathe(axis, g(0, 0, 0.66), [(r * 0.63, 0), (r * 0.6, 0.12), (0, 0.12)], WELL, seg)
+    disc(axis, g(0, 0, 0.9), r * 0.5, 0.6, INSUL, 0.15, 24)
+    prism(axis, g(0, r * 0.55, 0.9), rrect(r * 0.16, r * 0.2, 0.1, 1), 0.9, STEEL, 0)     # keyway, at the top
+def fischer(axis, c, r, pins=(), holes=()):
+    """Contacts as fractions of the radius: pins stand up bright, sockets are dark holes in a bright eye."""
+    shell_(axis, c, r, 44 if r > 6 else 32); g = frame(axis, c)
+    for u, v in pins: disc(axis, g(u * r, v * r, 1.5), r * 0.07, 0.8, STEEL, 0.15, 8)
+    for u, v in holes:
+        disc(axis, g(u * r, v * r, 1.4), r * 0.14, 0.3, STEEL, 0.1, 12); disc(axis, g(u * r, v * r, 1.85), r * 0.09, 0.1, WELL, 0, 10)
+QUAD = [(u, v) for u in (-0.18, 0.18) for v in (-0.18, 0.18)]
+def bnc(axis, c, r):
+    """Bulkhead BNC: hex nut, barrel with its two bayonet studs, white insulator and centre socket."""
+    g = frame(axis, c)
+    prism(axis, g(0, 0, -0.3), ngon(r, 6), 1.8, STEEL, 0.35, 1)
+    lathe(axis, c, [(r * 0.72, 1.5), (r * 0.72, 2.2), (r * 0.64, 2.2), (r * 0.64, 6.2), (r * 0.58, 6.8), (r * 0.48, 6.8), (r * 0.46, 2.6), (0, 2.6)], STEEL, 32)
+    disc(axis, g(0, 0, 2.75), r * 0.34, 3.0, WHITE, 0.2, 20); disc(axis, g(0, 0, 5.9), r * 0.1, 0.1, WELL, 0, 10)
+    for k in (-1, 1): hull([g(k * u, v, w) for u in (r * 0.6, r * 0.9) for v, w in ((-0.7, 4.6), (0, 3.9), (0.7, 4.6), (0, 5.3))], STEEL, 0.15, 1)
+
+# cover: thin plates proud of the body, a shallow crease running down to the connector strip, and a parting line near the front
+F = S - 1.2                                                     # the cover's face
+prism("-x", (S + 0.4, 0, 0), [(-115, 46), (-1.4, 46), (-1.4, 158), (-112, 158), (-115, 155)], 1.6, BODY, 0.7)
+hull([(x, y, z) for x, pts in ((F + 0.4, ((60, 157), (1.4, 157), (1.4, 47), (39, 47))), (F - 1.1, ((55, 156.4), (2, 156.4), (2, 47.6), (34, 47.6)))) for y, z in pts], BODY, 0.5)
+prism("-x", (S + 0.4, 0, 0), [(-0.4, 46), (19, 46), (19, 158), (-0.4, 158)], 1.6, BODY, 0.7)
+for x, y, z in ((F, 96, 149), (F - 1.1, 9, 152), (F, 101, 68), (F - 1.1, 6, 54)): csk((x, y, z))
+words("35 MM  SYNC SOUND", 4.4, "-x", (F - 0.16, 82, 142), INK)        # where the real one has its badge
+# remote hot shoe, in the front strip: a black block with a square socket and two contacts
+box(F - 2.4, F + 0.3, -17, -3, 97, 121, BLACK, 0.9)
+for y0_, y1_, z0_, z1_ in ((-15.5, -4.5, 115, 119.5), (-15.5, -4.5, 98.5, 103), (-15.5, -13, 103.2, 114.8), (-7, -4.5, 103.2, 114.8)):
+    box(F - 3.8, F - 2.2, y0_, y1_, z0_, z1_, BLACK, 0.5, 1)
+box(F - 2.7, F - 2.4, -12.8, -7.2, 103.4, 114.6, WELL, 0)
+for z in (106, 112): disc("-x", (F - 2.65, -10, z), 1.3, 0.9, STEEL, 0.25, 12)
+for z in (100.8, 117.2): csk((F - 3.8, -10, z), 1.4)
+# tape hook (a wire loop) and the film plane mark
+tube([(F + 0.3, 5 - 4, 60), (F - 7, 5 - 4, 60), (F - 7, -10, 60), (F + 0.3, -10, 60)], 0.9, STEEL, 8, 14)
+for y in (1, -10): disc("-x", (F + 0.1, y, 60), 2, 1.1, STEEL, 0.3, 14)
+lathe("-x", (F, -5, 78), [(4.2, 0), (4.2, 0.2), (3.5, 0.2), (3.5, 0)], INK, 32)
+box(F - 0.42, F + 0.1, -5.35, -4.65, 71.5, 84.5, INK, 0)
+
+# connector strip: black plate with a slanted front end; five sockets, heater lamp, radio/cable switch
+X = -133
+hull([(x, y, z) for x in (X, -118) for y, z in ((115, 16), (29, 16), (37.5, 44), (115, 44))], BLACK, 1.4)
+TEN = [(0.29 * math.cos(TAU * i / 7 + 1.57), 0.29 * math.sin(TAU * i / 7 + 1.57)) for i in range(7)] + [(0.11 * math.cos(TAU * i / 3), 0.11 * math.sin(TAU * i / 3)) for i in range(3)]
+fischer("-x", (X, 104, 29), 7, pins=TEN)                        # accessory, 10 pin
+fischer("-x", (X, 84, 29), 8.4, holes=((0, 0.24), (-0.22, -0.16), (0.22, -0.16)))      # 24 V power, 3 contacts
+fischer("-x", (X, 66, 29), 5.6, holes=((0, 0.22), (0, -0.22)))  # 24 V heater, 2
+bnc("-x", (X, 52, 29), 5.5)                                     # FTZSAC / smart shutter
+fischer("-x", (X, 39, 29), 5.3, holes=QUAD)                     # RS232, 4
+for s_, y in (("ACC", 104), ("PWR", 84), ("HTR", 66), ("FTZSAC", 52), ("RS232", 39)): words(s_, 2.7, "-x", (X - 0.16, y, 18.8))
+lathe("-x", (X, 70, 40.5), [(2.3, -0.2), (2.3, 0.7), (1.7, 0.9), (1.4, 0.9)], STEEL, 16); disc("-x", (X, 70, 40.5), 1.6, 1.3, RED, 0.6, 16)
+words("HTR ON", 2.5, "-x", (X - 0.16, 78, 40.5))
+box(X - 0.5, X + 0.2, 45.5, 53.5, 38, 42.4, STEEL, 0.3, 1); box(X - 0.75, X - 0.4, 46.4, 52.6, 38.9, 41.5, WELL, 0)
+box(X - 2.6, X - 0.6, 46.8, 49.6, 39.2, 41.2, BLACK, 0.4, 1)
+words("RF", 2.5, "-x", (X - 0.16, 56.5, 40.2)); words("CABLE", 2.3, "-x", (X - 0.16, 41.6, 40.2))
+box(-131, -88, 4, 118, 167.6, 171, RUBBER, 1)                   # soft pad on top
 
 # ---- back panel: display, buttons, thumbwheels, connectors
+# Manual p.86: it lies on the flat rear face beside the magazine port, with the rounded cheek and its eyeglass
+# holder outboard. u runs from the port side (0) to the assistant's side, v down from the top.
 R = 126
-prism("+y", (-104, 119, 92), rrect(38, 132, 3), 5.5, BLACK, 0.8)
-prism("+y", (-104, 124.4, 142), rrect(31, 22, 1.5), 0.8, GLASS, 0.2)
-label("24.00", 8.4, LED, "+y", (-104, 125.3, 145.5)); label("0400 FT", 4.6, LED, "+y", (-104, 125.3, 136.5))
-for i in range(4): disc("+y", (-116 + i * 8, 124.4, 122), 2.7, 2, STEEL, 0.6, 20)
-for z, n in ((104, 4), (88, 6)):
-    prism("+y", (-104, 124.4, z), rrect(n * 4.4 + 3, 10, 1), 0.6, RUBBER, 0.1)
-    for i in range(n): box(-104 + (i - (n - 1) / 2) * 4.4 - 1.6, -104 + (i - (n - 1) / 2) * 4.4 + 1.6, 124.8, 126.2, z - 3.6, z + 3.6, WHITE, 0.4, 1)
-for z in (72, 62): disc("+y", (-113, 124.4, z), 2.5, 2, STEEL, 0.6, 20)
-box(-101, -92, 124.4, 130, 62, 72, RED, 1)                     # run switch
-for x, z in ((-114, 40), (-98, 40)):
-    socket("+y", (x, 124.4, z), 4.6, 1); lathe("+y", (x, 126, z), [(3.6, 0), (3.6, 8), (3, 9), (2.4, 9), (2.2, 5)], STEEL, 24)
-box(-78, -46, 136, 141, 24, 160, BLACK, 1)
-for z in (148, 40): screw("+y", (-62, 140.8, z), 2.4)
-for i in range(5): box(-74, -50, 140.8, 141.4, 66 + i * 12, 69 + i * 12, STEEL, 0.1, 1)
-for z in (20, 27, 34): hull([(x, y, z + k) for x in (10, 34) for y, k in ((137, 0), (137, 3), (148, 2), (148, 4))], RUBBER, 0.4, 1)     # cable fins
-knurl("+y", (24, 138, 150), 11, 0.8, 30, 0, 9, RUBBER); lathe("+y", (24, 138, 150), [(9.4, 8.8), (9, 9.6), (0, 9.6)], BLACK, 40)
+Y = 139.8                                                       # the panel's face, proud of the body's rear (y 138)
+def at(u, v, lift=0.0): return (-34 - 47 * u, Y + lift, 156 - 104 * v)
+box(-81, -34, 137, Y, 52, 156, BLACK, 0.8)
+def rule(u0, v0, u1, v1, w=0.35):
+    a, b = Vector(at(u0, v0)), Vector(at(u1, v1))
+    box(min(a.x, b.x) - w / 2, max(a.x, b.x) + w / 2, Y - 0.2, Y + 0.18, min(a.z, b.z) - w / 2, max(a.z, b.z) + w / 2, CAP, 0)
+def frame_(u0, v0, u1, v1, w=0.35):
+    rule(u0, v0 , u1, v0, w); rule(u0, v1, u1, v1, w)
+    rule(u0, v0 + 0.006, u0, v1 - 0.006, w); rule(u1, v0 + 0.006, u1, v1 - 0.006, w)
+frame_(0.035, 0.018, 0.965, 0.982)
+box(-72.6, -42.4, Y - 0.3, Y + 0.25, 129.2, 149, GLASS, 0.15)
+frame_(0.175, 0.064, 0.825, 0.262, 0.6)
+words("24.000 FPS", 4.6, "+y", (-57.5, Y + 0.42, 143), LED); words("0400 FT", 4.2, "+y", (-57.5, Y + 0.42, 135), LED)
+def button(c, r=3):
+    lathe("+y", c, [(r, -0.3), (r, 0.7), (r * 0.82, 1.1), (r * 0.78, 0.4)], STEEL, 24)
+    lathe("+y", c, [(r * 0.7, 0), (r * 0.7, 2.0), (r * 0.5, 2.7), (0, 2.9)], CAP, 24)
+def tri(c, up, w=1.3):
+    """Arrow legend: a solid little triangle."""
+    prism("+y", (c[0], Y, c[2]), [(-w, -w * 0.8 * up), (w, -w * 0.8 * up), (0, w * 0.9 * up)], 0.18, WHITE, 0)
+for u in (0.17, 0.39, 0.61, 0.84): button(at(u, 0.348))
+words("R", 2.8, "+y", at(0.17, 0.30, 0.16)); words("M", 2.8, "+y", at(0.84, 0.30, 0.16))
+tri(at(0.39, 0.30), -1); tri(at(0.61, 0.30), 1)
+def wheels(u0, v, digits):
+    """A bank of push-button thumbwheel switches: digit window with a push button above and below it."""
+    x0, z = at(u0, v)[0], at(u0, v)[2]
+    box(x0 - 4.7 * len(digits) - 0.7, x0 + 0.7, Y - 0.4, Y + 0.7, z - 7, z + 7, RUBBER, 0.3, 1)
+    for i, d in enumerate(digits):
+        x = x0 - 4.7 * i - 2.35
+        box(x - 2.05, x + 2.05, Y + 0.4, Y + 1.3, z - 6.4, z + 6.4, BLACK, 0.35, 1)
+        box(x - 1.6, x + 1.6, Y + 1.1, Y + 1.5, z - 2.9, z + 2.9, WELL, 0)
+        words(d, 4.4, "+y", (x, Y + 1.66, z))
+        for k in (-1, 1):
+            hull([(x + a, Y + b, z + k * c) for a in (-1.5, 1.5) for b, c in ((1.1, 3.4), (2.9, 3.8), (2.3, 5.9), (1.1, 6.2))], RUBBER, 0.3, 1)
+wheels(0.175, 0.505, "1800")                                    # shutter angle: 180.0
+wheels(0.175, 0.70, "24000")                                    # speed: 24.000 frames a second
+for a, b in (((0.055, 0.505), (0.115, 0.47)), ((0.055, 0.505), (0.115, 0.54)), ((0.115, 0.47), (0.115, 0.54))):      # the shutter's wedge sign
+    p, q = Vector(at(*a, 0.0)), Vector(at(*b, 0.0)); n = (q - p).cross(Vector((0, 1, 0))).normalized() * 0.22
+    hull([v + Vector((0, k, 0)) for v in (p - n, p + n, q + n, q - n) for k in (-0.2, 0.18)], WHITE, 0)
+words("FPS", 2.2, "+y", at(0.092, 0.70, 0.16))
+for v in (0.635, 0.75): button(at(0.855, v), 2.9)
+tri(at(0.855, 0.58), 1); tri(at(0.855, 0.805), -1)
+words("PHASE", 2.2, "+y", at(0.855, 0.682, 0.16)); rule(0.79, 0.706, 0.92, 0.706, 0.25)
+fischer("+y", at(0.29, 0.865), 6.2, holes=QUAD)                 # RS232
+fischer("+y", at(0.71, 0.865), 5.0, holes=QUAD)                 # remote (local area control)
+words("RS232", 2.5, "+y", at(0.29, 0.95, 0.16)); words("REMOTE", 2.5, "+y", at(0.71, 0.95, 0.16))
+for u in (0.075, 0.925):
+    for v in (0.12, 0.79): csk(at(u, v), 1.4, "+y")
+# under the panel: forward/reverse slide and the camera's on/off rocker
+box(-78, -37, 137, Y, 19, 46, BLACK, 0.8)
+box(-50, -43, Y - 0.2, Y + 0.6, 26, 39, STEEL, 0.3, 1); box(-48.8, -44.2, Y + 0.3, Y + 0.8, 27.2, 37.8, WELL, 0)
+box(-48.4, -44.6, Y + 0.6, Y + 3, 32.6, 36.8, RUBBER, 0.5, 1)
+words("FWD", 2.4, "+y", (-46.5, Y + 0.16, 42.4)); words("REV", 2.4, "+y", (-46.5, Y + 0.16, 22.6))
+box(-75, -53, Y - 0.3, Y + 0.9, 24.5, 41.5, RUBBER, 0.6, 1)
+hull([(x, Y + y, z) for z in (26, 40) for x, y in ((-73, 0.6), (-73, 3.6), (-64, 1.6), (-55, 3.6), (-55, 0.6))], BLACK, 0.7)
+for x in (-71.6, -69.6, -58.4, -56.4):
+    yy = Y + 1.6 + 2 * abs(x + 64) / 9
+    box(x - 0.45, x + 0.45, yy - 0.5, yy + 0.6, 27.5, 38.5, RUBBER, 0.2, 1)
+words("OFF", 2.3, "+y", (-58, Y + 0.16, 21.7)); words("ON", 2.3, "+y", (-70, Y + 0.16, 21.7))
+# eyeglass holder on the cheek: a bright sprung tab, following the face's slope
+def cheek(x): return 128 + (x + 80) * 10 / 49
+hull([(x, cheek(x) + d, z) for x, zz in ((-123, (133, 139)), (-101, (131.5, 140.5))) for z in zz for d in (-0.5, 2.6)], STEEL, 0.8)
+box(-103, -99, 122, 126, 131, 141, BLACK, 0.8)
+# the film door's safety, on the port's other side
+lathe("+y", (30, 138, 96), [(7, -0.5), (7, 2), (4.6, 2.6), (4.6, 9), (5, 9.5), (5, 15.4), (4.4, 16.2), (0, 16.6)], BLACK, 28)
+knurl("+y", (30, 138, 96), 6.5, 0.7, 24, 9.8, 14.8, RUBBER)
 
 # ---- magazine, on the rear port: modelled upright, then tipped 10 degrees like the real mount
 M0, MC = len(PARTS), (0, 269, 118)
@@ -459,4 +569,4 @@ if arg("--tally"):                                             # which parts cos
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
 finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
-    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
+    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("his", (-0.72, 0.68, 0.16), (-100, 100, 100), 105), ("side", (-1, 0, 0), (-110, 48, 100), 110), ("strip", (-1, 0.15, 0.12), (-130, 73, 32), 52), ("panel", (0, 1, 0), (-57, 140, 88), 74), ("assist", (-1, 0.1, 0.25), (-75, 28, 182), 30), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
