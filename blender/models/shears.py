@@ -79,7 +79,7 @@ def blade(spine, back_run, edge, ridge, up):
             vs = [bm.verts.new((p[0], p[1], back)), bm.verts.new((q[0], q[1], back)), bm.verts.new((q[0], q[1], top(q[0]))), bm.verts.new((p[0], p[1], top(p[0])))]
             f = bm.faces.new(vs); f.normal_update(); n = Vector((q[1] - p[1], p[0] - q[0], 0)) * (1 if area > 0 else -1)
             if f.normal.dot(n) < 0: f.normal_flip()
-        _obj(bm, STEEL, angle=30, recalc=False)
+        _obj(bm, STEEL, angle=60, recalc=False)
     wall(round_ + [ep[0]], face)
     wall(ep, lambda x: face(x) - d * drop(x))
 blade(SPINE_T, BACK_T, EDGE_T, RIDGE_T, True); blade(SPINE_U, BACK_U, EDGE_U, RIDGE_U, False)
@@ -151,19 +151,20 @@ def handle(out_px, hole_px, collar, peak, entry):
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
             o = _obj(bm, LIP if lip else SOFT, angle=50, recalc=False)
             o.data.normals_split_custom_set_from_vertices([normal((v.co.x, v.co.y), s) for v in o.data.vertices])
-    for loop, hole in ((O, False), (H, True)):                             # side walls with the mould's parting line at mid-height
+    for loop, hole in ((O, False), (H, True)):                             # side walls: one soft swell from face to face
         area = sum(a.x * b.y - b.x * a.y for a, b in zip(loop, loop[1:] + loop[:1])); hl = [height(p) for p in loop]; rings = []
         ns = []
         for i in range(len(loop)):
             t = (loop[(i + 1) % len(loop)] - loop[i - 1]).normalized(); ns.append(Vector((t.y, -t.x)) * (1 if area > 0 else -1) * (-1 if hole else 1))   # out of the plastic
-        for zf, inset in ((lambda h: h, 0), (lambda h: 0.16, 0), (lambda h: 0, 0.17), (lambda h: -0.16, 0), (lambda h: -h, 0)):
-            rings.append([(p.x - n.x * inset, p.y - n.y * inset, MID + zf(h)) for p, n, h in zip(loop, ns, hl)])
+        steps = [1, 0.7, 0.35, 0, -0.35, -0.7, -1]; swell = 0.3
+        for t in steps: rings.append([(p.x + n.x * swell * (1 - t * t), p.y + n.y * swell * (1 - t * t), MID + t * h) for p, n, h in zip(loop, ns, hl)])
         bm = bmesh.new(); R = [[bm.verts.new(q) for q in r] for r in rings]
         for a, b in zip(R, R[1:]):
             for i in range(len(loop)):
                 j = (i + 1) % len(loop); face = bm.faces.new((a[i], a[j], b[j], b[i])); face.normal_update()
                 if Vector((face.normal.x, face.normal.y)).dot(ns[i] + ns[j]) < 0: face.normal_flip()
-        _obj(bm, LIP if hole else SOFT, angle=50, recalc=False)
+        o = _obj(bm, LIP if hole else SOFT, angle=180, recalc=False); n = len(loop)
+        o.data.normals_split_custom_set_from_vertices([Vector((ns[k % n].x, ns[k % n].y, 0.4 * steps[k // n])).normalized() for k in range(n * len(steps))])     # meets the faces' own shading at both edges
 handle(THUMB, THUMB_HOLE, 5.2, HALF, [(689, 666), (704, 686), (722, 702), (732, 710)])
 handle(FINGER, FINGER_HOLE, 3.9, HALF - 0.2, [(653, 816), (663, 798), (688, 771), (719, 745)])
 
