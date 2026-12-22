@@ -25,8 +25,8 @@ next(n for n in CLEAR.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Al
 WHITE = mat("white", "e9e9e6", rough=0.55)
 SCUFF = mat("scuff", "3f4143", rough=0.6)
 BARE = mat("bare", "85878a", metal=0.6, rough=0.45)
-OPTIC = mat("innerglass", "ffffff", metal=0.75, rough=0.05, coat=0.5)  # coated front glass, coloured point by point below
-next(n for n in OPTIC.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.3     # see into the barrel behind it
+OPTIC = mat("innerglass", "ffffff", metal=0.75, rough=0.05, coat=0.2)  # coated front glass, coloured point by point below
+next(n for n in OPTIC.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.1     # see into the barrel behind it
 _n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
 _n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
@@ -108,7 +108,7 @@ def coated(p):
     out = Vector((0.004, 0.007, 0.007))
     for cx, cz, s, col in ((-8, 11, 14, (0.012, 0.05, 0.035)), (10, -9, 12, (0.07, 0.015, 0.075)), (-14, 17, 7, (0.02, 0.09, 0.08)), (13, 14, 5, (0.06, 0.05, 0.03)), (0, 0, 27, (0.004, 0.012, 0.015))):
         out += Vector(col) * math.exp(-((p.x - cx) ** 2 + (p.z - AX - cz) ** 2) / (s * s))
-    return out * (1 - (math.hypot(p.x, p.z - AX) / 30.0) ** 6)
+    return out * 0.45 * (1 - (math.hypot(p.x, p.z - AX) / 30.0) ** 6)     # faint: he wants to see through it
 _c = front.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
 for v in front.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
 
