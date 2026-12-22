@@ -132,13 +132,13 @@ export const SPEAKER: ModelDef = {
   colliders: [box(-0.0925, 0.0925, 0, 0.288, -0.12, 0.111)],
 };
 
-/** Tailor's shears lying closed, blades along +x, pivot at the origin. */
+/** Dressmaking shears lying closed, blades along +x, pivot at the origin. */
 export const SHEARS: ModelDef = {
   name: 'shears',
   url: '/models/objects/shears.glb',
   colliders: [
-    box(-0.026, 0.13, 0, 0.012, -0.013, 0.013), // blades
-    box(-0.145, -0.03, 0, 0.015, -0.05, 0.048), // bows
+    box(-0.026, 0.092, 0, 0.012, -0.012, 0.012), // blades
+    box(-0.125, -0.026, 0, 0.012, -0.019, 0.067), // handles
   ],
 };
 

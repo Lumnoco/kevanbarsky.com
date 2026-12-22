@@ -28,7 +28,7 @@ const PROJECTS: DioramaDef = {
     addModel(BIKE_COMPUTER, 9.6, COL[2], BACK + 0.56, y);
     addModel(PORTAFILTER, 6.4, COL[0] - 0.5, FRONT, y);
     addModel(PI_BOARD, 14, COL[1] - 0.55, FRONT + 0.39, y);
-    addModel(SHEARS, 5.4, COL[2] + 0.03, FRONT, y);
+    addModel(SHEARS, 5.4, COL[2] + 0.09, FRONT - 0.13, y);
   },
 };
 
