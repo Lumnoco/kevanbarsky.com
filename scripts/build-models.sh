@@ -12,7 +12,7 @@ for n in "$@"; do
   [ -n "$DRAFT" ] && extra+=(--draft 1)      # quick look: skips the hidden-face trim; never commit a draft
   "$BLENDER" -b --python-exit-code 1 -P blender/models/$n.py -- --out blender/master/$out.glb $extra | grep -E "MODEL|Error|Traceback" || { echo "$n failed"; exit 1; }
   T="npx --yes @gltf-transform/cli@4.5.1"; dest=public/models/objects/$out.glb; opts=(--simplify false --palette false --flatten false)
-  if [[ $n == headset ]]; then      # big mirror-smooth glass: the usual rounding of surface directions makes its reflections jagged
+  if [[ $n == headset || $n == terminal ]]; then      # big mirror-smooth glass: the usual rounding of surface directions makes its reflections jagged
     ${=T} optimize blender/master/$out.glb $dest --compress false $opts > /dev/null && ${=T} meshopt $dest $dest --level medium --quantize-normal 12 > /dev/null
   else
     ${=T} optimize blender/master/$out.glb $dest --compress meshopt $opts > /dev/null

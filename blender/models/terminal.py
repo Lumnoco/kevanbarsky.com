@@ -17,9 +17,10 @@ cut(head, prism("-y", (0, 46, AZ), rrect(AW, AH, 12, 8), 90, SURR, 0))
 loft([R(AW + 0.4, AH + 0.4, 12, 2.4, AZ), R(AW - 1.2, AH - 1.2, 12, 2.2, AZ), R(AW - 8, AH - 8, 13, 9, AZ), R(AW - 24, AH - 22, 16, 21, AZ), R(AW - 25, AH - 23, 16, 30, AZ)], SURR, 40, (False, False))
 TW, TH = AW - 22.0, AH - 20.0
 def bulge(x, z): return 24 - 9.5 * (1 - (abs(x) / (TW / 2)) ** 2.2 * 0.62 - (abs(z) / (TH / 2)) ** 2.2 * 0.38)
-rings = []
-for i in range(11): s = 1 - i / 10.4; rings.append([(x * s, bulge(x * s, z * s), AZ + z * s) for x, z in rrect(TW, TH, 18, 8)])
-loft(rings, TUBE, 70)
+rim = []                                                       # points all the way along the edges: with corners only, the glass was a few big flat facets
+for (a, b), (c, d) in zip(rrect(TW, TH, 18, 8), rrect(TW, TH, 18, 8)[1:] + rrect(TW, TH, 18, 8)[:1]):
+    n = max(1, round(math.hypot(c - a, d - b) / 9)); rim += [(a + (c - a) * k / n, b + (d - b) * k / n) for k in range(n)]
+loft([[(x * s, bulge(x * s, z * s), AZ + z * s) for x, z in rim] for s in [1 - i / 16.3 for i in range(17)]], TUBE, 70)
 lines = ["kevan@desk ~ $ make ship", "", "  build ........ ok", "  tests ........ 142 passed", "  size ......... smaller", "  demo ......... works live", "", "shipped. go outside.", "", "kevan@desk ~ $ "]
 FS = 13.4; AD = FS * 0.54; x0, z0 = -94.0, 58.0
 for r, s in enumerate(lines):
