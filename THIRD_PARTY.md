@@ -10,6 +10,7 @@
 | [vite-plugin-wasm](https://github.com/Menci/vite-plugin-wasm) | 3.6.0 | MIT | Build-time: lets Vite bundle Rapier's `.wasm` |
 | [Inter](https://rsms.me/inter/) via @fontsource-variable/inter | 5.3.0 | SIL OFL 1.1 | Self-hosted, no Google Fonts request |
 | [Permanent Marker](https://github.com/google/fonts/tree/main/apache/permanentmarker) | 1.001 | Apache-2.0 | Handwriting on the cinema camera's tape label, turned into 3D shapes when the model is built (`blender/fonts/`); the font itself is not served |
+| [Barlow](https://github.com/jpt/barlow) Bold | 1.408 | SIL OFL 1.1 | Lettering on the plasma light, turned into 3D shapes when the model is built (`blender/fonts/`); the font itself is not served |
 
 ## 3D models
 

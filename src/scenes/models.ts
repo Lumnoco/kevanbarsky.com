@@ -59,6 +59,21 @@ export const DRONE: ModelDef = {
   ],
 };
 
+/** Plasma film light standing on its skid bars, yoke locked up and leaning back. The lamp faces +z. */
+export const PLASMA_LIGHT: ModelDef = {
+  name: 'plasma light',
+  url: '/models/objects/plasma-light.glb',
+  colliders: [
+    box(-0.09, 0.09, 0, 0.22, -0.265, 0), // body and skid bars
+    box(-0.075, 0.075, 0.22, 0.263, -0.066, 0), // block behind the lamp
+    box(-0.014, 0.014, 0.239, 0.266, -0.166, -0.066), // carry handle
+    { kind: 'cyl', r: 0.105, halfH: 0.045, pos: [0, 0.184, 0.055], axis: 'z' }, // reflector, narrow half
+    { kind: 'cyl', r: 0.15, halfH: 0.025, pos: [0, 0.184, 0.125], axis: 'z' }, // and its wide half
+    { kind: 'cyl', r: 0.176, halfH: 0.004, pos: [0, 0.184, 0.154], axis: 'z' }, // ring
+    box(-0.101, 0.101, 0.36, 0.41, -0.23, -0.19), // yoke crossbar
+  ],
+};
+
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
   scene.updateMatrixWorld(true);
