@@ -12,7 +12,7 @@ FONT = lambda *n: next(f"{F}/{x}" for x in n if os.path.exists(f"{F}/{x}"))
 BOLD, MED = FONT("Barlow-SemiBold.ttf", "Barlow-Bold.ttf"), FONT("Barlow-Regular.ttf", "Barlow-Medium.ttf")
 
 BOARD = mat("kraft", "462b17", rough=0.5); EDGE = mat("edge", "2c1b0e", rough=0.85)
-FIBD = mat("fibre", "2f1c0f", rough=0.6); FIBL = mat("fibrepale", "6a492e", rough=0.55); RUBBED = mat("rubbed", "7a573a", rough=0.75)
+FIBD = mat("fibre", "2f1c0f", rough=0.6); FIBL = mat("fibrepale", "5c3d25", rough=0.55); RUBBED = mat("rubbed", "7a573a", rough=0.75)
 PAPER = mat("paper", "d5d2c8", rough=0.9); UNDER = mat("paperunder", "c6c2b6", rough=0.9)
 INK = mat("ink", "141518", rough=0.6); GREY = mat("grey", "3e4147", rough=0.7); TICK = mat("tick", "07511f", rough=0.45); PEN = mat("pen", "142c7a", rough=0.4)
 NICKEL = mat("nickel", "c4c5c1", metal=1.0, rough=0.2); SCUFF = mat("scuff", "c2c3bf", metal=1.0, rough=0.29); STEEL = mat("steel", "94979a", metal=1.0, rough=0.34)
@@ -39,7 +39,7 @@ def fibres(n, z, up, hidden):
     while n:
         x, y = rnd.uniform(-W / 2 + 2.5, W / 2 - 2.5), rnd.uniform(-D / 2 + 2.5, D / 2 - 2.5)
         if hidden(x, y): continue
-        a = rnd.uniform(0, TAU); l = rnd.uniform(0.35, 1.3) if rnd.random() < 0.93 else rnd.uniform(1.8, 3.2); w = rnd.uniform(0.12, 0.3); c, s = math.cos(a), math.sin(a)
+        a = rnd.uniform(0, TAU); l = rnd.uniform(0.25, 0.8) if rnd.random() < 0.95 else rnd.uniform(0.9, 1.4); w = rnd.uniform(0.08, 0.2); c, s = math.cos(a), math.sin(a)
         out[FIBD if rnd.random() < 0.6 else FIBL].append([(x + c * l, y + s * l, z), (x - s * w, y + c * w, z), (x - c * l, y - s * l, z), (x + s * w, y - c * w, z)]); n -= 1
     for m, f in out.items(): flat(f, m, up)
 fibres(900, T + 0.07, True, lambda x, y: abs(x) < PW / 2 - 2 and abs(y - PY) < PD / 2 - 2)     # only where no paper covers it

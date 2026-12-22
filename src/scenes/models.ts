@@ -11,6 +11,8 @@ export interface ModelDef {
   name: string;
   url: string;
   colliders: ColliderDef[];
+  /** Surface grain for a material when its own name isn't the right row of the table in grain.ts. */
+  finish?: Record<string, string>;
 }
 
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): ColliderDef => ({
@@ -48,6 +50,7 @@ export const CINEMA_CAMERA: ModelDef = {
 export const DRONE: ModelDef = {
   name: 'drone',
   url: '/models/objects/drone.glb',
+  finish: { body: 'shell' },
   colliders: [
     box(-0.043, 0.043, 0.023, 0.1, -0.098, 0.107), // body
     box(-0.038, 0.038, 0.01, 0.062, 0.07, 0.122), // camera
@@ -63,6 +66,7 @@ export const DRONE: ModelDef = {
 export const PLASMA_LIGHT: ModelDef = {
   name: 'plasma light',
   url: '/models/objects/plasma-light.glb',
+  finish: { body: 'powder', rubber: 'softgrip' },
   colliders: [
     box(-0.09, 0.09, 0, 0.22, -0.265, 0), // body and skid bars
     box(-0.075, 0.075, 0.22, 0.263, -0.066, 0), // block behind the lamp
@@ -137,6 +141,7 @@ export const SPEAKER: ModelDef = {
 export const SHEARS: ModelDef = {
   name: 'shears',
   url: '/models/objects/shears.glb',
+  finish: { prism: 'softgrip' },
   colliders: [
     box(-0.026, 0.092, 0, 0.012, -0.012, 0.012), // blades
     box(-0.125, -0.026, 0, 0.012, -0.019, 0.067), // handles
@@ -181,6 +186,7 @@ export const TERMINAL: ModelDef = {
 export const MONITOR: ModelDef = {
   name: 'monitor',
   url: '/models/objects/monitor.glb',
+  finish: { lens: 'none' }, // the webcam's glass
   colliders: [
     box(-0.3115, 0.3115, 0.12, 0.479, -0.054, 0.035), // display
     box(-0.076, 0.076, 0, 0.12, -0.093, 0.075), // stand
@@ -188,7 +194,7 @@ export const MONITOR: ModelDef = {
 };
 
 /** Clipboard lying flat, clip at the back. */
-export const CLIPBOARD: ModelDef = { name: 'clipboard', url: '/models/objects/clipboard.glb', colliders: [box(-0.1145, 0.1145, 0, 0.012, -0.165, 0.159)] };
+export const CLIPBOARD: ModelDef = { name: 'clipboard', url: '/models/objects/clipboard.glb', finish: { kraft: 'hardboard' }, colliders: [box(-0.1145, 0.1145, 0, 0.012, -0.165, 0.159)] };
 
 /** Open booklet lying flat. */
 export const BOOKLET: ModelDef = { name: 'booklet', url: '/models/objects/booklet.glb', colliders: [box(-0.151, 0.151, 0, 0.011, -0.1075, 0.1075)] };
@@ -236,7 +242,7 @@ export async function loadModel(def: ModelDef): Promise<THREE.Group> {
     if (m.material.name === 'visorglass') addCeilingLights(m.material);
     if (m.material.name === 'visorinner') m.material.color.setScalar(1 / 16); // stored brighter than it is, see BRIGHT in headset.py
     if (m.material.name === 'hexmesh') addHexMesh(m, m.matrixWorld);
-    if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis());
+    if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis(), def.finish?.[m.material.name]);
   });
   return scene;
 }

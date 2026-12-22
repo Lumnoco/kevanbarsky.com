@@ -22,6 +22,12 @@ const GRAINED: Record<string, [number, number, number, number]> = {
   enamel: [0.24, 0.15, 2.6, 0], // the sewing machine's thick, glossy, slightly pebbled paint
   tape: [0.4, 0.25, 0.8, 0.22], // the cinema camera's red cloth tape: a fine matte tooth
   crinkle: [0.35, 0.3, 1.8, 0.18], // the cinema camera's cream paint: fine, only noticeable up close
+  // Finishes a model picks for one of its materials (ModelDef.finish), checked against close-up photos
+  shell: [0.26, 0.25, 0.7, 0], // the drone's grey plastic: a fine moulded tooth
+  powder: [0.1, 0.25, 0.7, 0], // the plasma light's smooth satin powder coat
+  softgrip: [0.2, 0.2, 0.6, 0], // moulded handles: the shears, the plasma light's grip
+  hardboard: [0.14, 0.2, 0.5, 0.7], // the clipboard's board: a fine, even mottle
+  none: [0, 0, 1, 0],
 };
 
 /** Smooth noise that tiles: `cells` bumps across. Seeded, so it looks the same on every visit. */
@@ -62,11 +68,11 @@ function grainTexture() {
   return (shared = t);
 }
 
-/** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates. */
-export function addGrain(material: THREE.Material, unit: number) {
+/** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates; `finish` = which row above, when it isn't the material's own name. */
+export function addGrain(material: THREE.Material, unit: number, finish = material.name) {
   if (material.name.startsWith('fabric') && material instanceof THREE.MeshStandardMaterial) return addWeave(material, unit);
   if (material.name.startsWith('wood') && material instanceof THREE.MeshStandardMaterial) return addWood(material, unit);
-  const amount = GRAINED[material.name];
+  const amount = GRAINED[finish];
   if (!amount || !(material instanceof THREE.MeshStandardMaterial)) return;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grainMap = { value: grainTexture() };
