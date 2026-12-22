@@ -48,7 +48,7 @@ const FILM: DioramaDef = {
     const COL = [-1.75, 0, 1.75];
     addModel(PLASMA_LIGHT, 3.0, COL[0], BACK, y);
     addModel(DRONE, 4.1, COL[1], BACK, y);
-    addModel(STILL_CAMERA, 8.4, COL[2], BACK, y);
+    addModel(STILL_CAMERA, 6.4, COL[2], BACK, y); // same scale as the telephoto, so the two are true to life side by side
     addModel(CINEMA_CAMERA, 2.75, COL[0], FRONT, y, Math.PI / 2); // lens to the right, as before
     add(slate, 2.0, COL[1], FRONT, {}, y);
     addModel(TELEPHOTO, 6.4, COL[2], FRONT, y, -Math.PI / 2); // glass to the left, so its switches face us
