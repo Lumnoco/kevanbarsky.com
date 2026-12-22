@@ -191,15 +191,18 @@ loft([ring(7, 0, S0, deep(19.6)), ring(7, -12, S0, back), ring(12.9, -12, S0, ba
 for s in (-1, 1):
     c = (s * 31, 46.5, 54); lathe("+y", c, [(29, -13), (28.4, -8), (27.4, -6.6), (26, -6.4), (25.4, -5.6), (25, 0.5), (23.6, 1.6), (22.4, 1.2), (21.6, -0.6)], BEZ, 56, 40); lathe("+y", c, [(21.8, -0.4)] + [(21.8 * math.cos(a), -0.4 + 4.2 * math.sin(a)) for a in (math.pi / 2 * i / 8 for i in range(1, 9))], LENSM, 56, 60)
 # ---- audio straps: slim arm with a square front end let into the frame, a round back end and the speaker pod
-SIDE = sorted((p.y, p.x) for p in R[21:48]); side_x = curve(SIDE)
-def arm(s):
+front = curve(sorted((lambda q: (q.z, q.x))(skin(ARC[k] + 1e-3, 14.6)[0]) for k in range(66) if OUT[k].x > 60 and 40 < OUT[k].y < 78))      # where the strap's outer face meets the metal, by height
+flat = lambda f: math.asin(f * abs(f)); SEC = [flat(-0.9 + 0.2 * i) for i in range(10)] + [math.acos(c * abs(c)) for c in (0.55, 0.2, -0.2, -0.55)] + [math.pi - flat(f) for f in (0.9, 0.5, 0.15, -0.15, -0.5, -0.9)] + [-math.acos(c * abs(c)) for c in (-0.55, -0.2, 0.2, 0.55)]      # the strap's cross-section, points spread evenly over its faces
+def arm(s, grow=0.0):
+    """One strap. With grow, only its front end, that much fatter: the tool that cuts the strap's slot in the frame."""
     top = curve([(57, 70.4), (70, 70.9), (100, 74.3), (143, 79.2), (152.4, 79.4)]); bot = curve([(57, 46.6), (76, 46.4), (86, 42.5), (95, 38), (112, 36.4), (127, 38.5), (138, 47), (146, 51.2), (152.4, 51.6)]); xo = curve([(57, 87.5), (70, 86.7), (90, 86.1), (137, 86.0), (152, 85.6), (166.4, 84.6)]); rows = []
-    for y in [57.4 + 95 * i / 36 for i in range(37)] + [152.4 + 13.9 * math.sin(math.pi / 2 * i / 10) for i in range(1, 11)]:
-        e = max(0, (y - 152.4) / 13.9); k = math.sqrt(max(0.0004, 1 - e * e)); t, b = top(min(y, 152.4))[0], bot(min(y, 152.4))[0]; m = (t + b) / 2; h = (t - b) / 2 * k; x = xo(y)[0]; th = 2.4 * min(1, k ** 0.5 + 0.02); hug = max(0, 1 - (y - 57.4) / 24) ** 1.5; sec = []
-        for j in range(24):
-            a = TAU * (j + 0.5) / 24; u, v = math.cos(a), math.sin(a); z = m + h * math.copysign(abs(v) ** 0.5, v); sec.append((s * (x - 2.4 + th * math.copysign(abs(u) ** 0.5, u) - hug * (87.77 - side_x(z)[0])), y, z))
+    for y in ([55.0 - grow + 13 * i / 10 for i in range(11)] if grow else [55.4 + 1.4 * i for i in range(5)] + [62 + 90.4 * i / 34 for i in range(35)] + [152.4 + 13.9 * math.sin(math.pi / 2 * i / 10) for i in range(1, 11)]):
+        e = max(0, (y - 152.4) / 13.9); k = math.sqrt(max(0.0004, 1 - e * e)); Y = min(max(y, 57), 152.4); t, b = top(Y)[0] + grow, bot(Y)[0] - grow; m = (t + b) / 2; h = (t - b) / 2 * k; x = xo(max(y, 57))[0]; th = 2.4 * min(1, k ** 0.5 + 0.02) + grow; e2 = min(1, max(0, (y - 62) / 30)); hug = 1 - e2 * e2 * (3 - 2 * e2); sec = []
+        for a in SEC:
+            u, v = math.cos(a), math.sin(a); z = m + h * math.copysign(abs(v) ** 0.5, v); sec.append((s * (x - 2.4 + th * math.copysign(abs(u) ** 0.5, u) - hug * (x - front(z)[0])), y, z))
         rows.append(sec)
-    loft(rows, WHITE, 50)
+    body = loft(rows, WHITE, 50)
+    if grow: return body
     P = rrect(47.4, 34, 16.8, 10); face = lambda u, v, k, lift: (s * (xo(113 + u * k)[0] + lift), 113 + u * k, 55.0 + 0.09 * u * k + v * k)
     loft([[face(u, v, k, lift) for u, v in P] for lift, k in ((-1.5, 1.0), (1.4, 1.0), (2.5, 0.97), (3.2, 0.9), (3.48, 0.78), (3.5, 0.55))], POD, 60)      # the pod: a soft raised pebble outside
     bm = bmesh.new(); r = []
@@ -211,8 +214,29 @@ def arm(s):
     _obj(bm, VENT, angle=60, recalc=False)
     ins = lambda u, v, k, lift: (s * (xo(110 + u * k)[0] - 4.8 - lift), 110 + u * k, 56.5 + 0.09 * u * k + v * k); Q = rrect(40, 25, 12.4, 9)      # speaker pad on the inside
     loft([[ins(u, v, k, lift) for u, v in Q] for lift, k in ((-0.6, 1.0), (0.12, 1.0), (0.12, 0.6))], LINE, 40, (False, True)); loft([[ins(u, v, k, lift) for u, v in Q] for lift, k in ((-0.4, 0.96), (0.5, 0.96), (0.8, 0.92), (0.85, 0.6))], POD, 40, (False, True))
-for s in (-1, 1): arm(s)
-turned([(7.4, -0.5), (7.4, 0.5), (6.8, 1.0), (5.6, 1.0), (5.2, 0.3), (0, 0.3)], STEEL, seat(Vector((85.35, 153, 65.6)), Vector((1, 0.06, 0)))); turned([(1.6, 0), (1.6, 0.6), (0, 0.6)], LINE, seat(Vector((85.35, 153, 65.6)), Vector((1, 0.06, 0))), 16)      # power socket, wearer's left
+    return body
+import kit
+whole = frame.copy(); whole.data = frame.data.copy(); bpy.context.collection.objects.link(whole)      # the metal before the slots, for its smooth shading
+for s in (-1, 1):                                              # the slot each strap slides into: its dark walls show as the thin seam round the strap
+    tool = arm(s, 0.24); tool.data.materials[0] = LINE; frame.select_set(True); bpy.context.view_layer.objects.active = frame
+    m = frame.modifiers.new("slot", "BOOLEAN"); m.operation, m.solver, m.object, m.material_mode = "DIFFERENCE", "EXACT", tool, "TRANSFER"
+    bpy.ops.object.modifier_apply(modifier="slot"); kit.PARTS.remove(tool); bpy.data.objects.remove(tool)
+cut(frame)                                                     # no cutters: just smooths the metal again
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.separate(type="MATERIAL"); bpy.ops.object.mode_set(mode="OBJECT"); kit.PARTS.extend(o for o in bpy.context.selected_objects if o not in kit.PARTS)
+g = frame.vertex_groups.new(name="near"); g.add([v.index for v in frame.data.vertices if abs(v.co.x) > 68 and 36 < v.co.z < 82], 1, "REPLACE"); bpy.context.view_layer.objects.active = frame
+m = frame.modifiers.new("shade", "DATA_TRANSFER"); m.object, m.use_loop_data, m.data_types_loops, m.loop_mapping, m.vertex_group = whole, True, {"CUSTOM_NORMAL"}, "POLYINTERP_NEAREST", "near"
+bpy.ops.object.modifier_apply(modifier="shade"); bpy.data.objects.remove(whole); frame.vertex_groups.clear()
+arm(-1); left = arm(1)
+# power socket, wearer's left: a well with a metal lip, three locking tabs, and a centre post ringed with contacts (worked out from the plug that fits it), plus the two alignment dots
+SOCK = seat(Vector((85.55, 153, 65.6)), Vector((1, 0.05, 0))); cut(left, turned([(0, -2.0), (7.95, -2.0), (7.95, 2), (0, 2)], WHITE, SOCK, 56))
+turned([(7.95, -0.6), (7.95, 0.12), (7.8, 0.26), (7.3, 0.26), (7.1, 0.08), (7.05, -0.3), (7.05, -1.95)], STEEL, SOCK, 56); turned([(7.1, -1.9), (0, -1.9)], LINE, SOCK, 56)
+turned([(3.8, -1.95), (3.8, -0.5), (3.6, -0.32), (0, -0.32)], POD, SOCK, 48)
+def bit(outline, w0, w1, m): o = loft([[(u, v, w) for u, v in outline] for w in (w0, w1)], m, 30); o.data.transform(SOCK)
+wedge = lambda a, da, r0, r1, n=6: [(q * math.cos(a + da * (2 * i / n - 1)), q * math.sin(a + da * (2 * i / n - 1))) for q, seq in ((r0, range(n + 1)), (r1, range(n, -1, -1))) for i in seq]
+for i in range(3): bit(wedge(TAU * i / 3 + 0.5, 0.36, 6.15, 7.07), -0.75, -0.25, STEEL)
+for i in range(8): bit(wedge(TAU * (i + 0.5) / 8, 0.1, 3.7, 4.05, 2), -1.95, -0.62, mat("pins", "d0b27a", rough=0.3, metal=1.0) if i == 0 else bpy.data.materials["pins"])
+dot = lambda u, v, r0, r1, m: turned([(r0, 0.06), (r1, 0.06)], m, SOCK @ Matrix.Translation((u, v, 0)), 20)
+DOT = mat("dot", "9a9b9d", rough=0.6); dot(0, -10.2, 0.62, 0, DOT); dot(8.0, -6.2, 0.68, 0.45, DOT)
 # ---- solo knit band: cloth sides, a rolled edge all round, and separate knitted ribs across the back
 TOP = curve([(139, 78.4), (148.25, 79.03), (163.69, 82.5), (178.62, 87.41), (191.29, 95), (201.59, 103.18), (207.84, 109.03), (212.4, 113.0), (222, 114.0)]); BOT = curve([(139, 52), (151.53, 51.52), (167.6, 51.73), (183.52, 50.24), (198.09, 45.78), (209.96, 41.04), (217.04, 36.72), (222, 33.4)])
 path = [Vector((79.6, 139 + 7 * i / 20)) for i in range(20)]; m = 600
@@ -281,7 +305,6 @@ o = _obj(bm, DIAL, angle=75, recalc=False); o.data.transform(M)
 turned([(10.78, 6.8), (10.7, 7.05), (10.5, 7.15), (10.1, 7.15), (9.95, 7.0), (9.9, 6.4)], POD, M, 72); turned([(9.95, 6.6), (0, 6.6)], DIAL, M, 72); turned([(9.78, 6.3), (9.78, 6.88), (9.68, 6.98), (0, 7.02)], FACE, M, 72)
 # ---- set it down: glass and band both touch the desk
 tilt = Matrix.Rotation(-math.atan2(32.0, 194.0), 4, "X")
-import kit
 for o in kit.PARTS: o.data.transform(tilt)
 low = min(v.co.z for o in kit.PARTS for v in o.data.vertices); mid = 115 * math.cos(math.atan2(32.0, 194.0))
 for o in kit.PARTS: o.data.transform(Matrix.Translation((0, -mid, -low)))
