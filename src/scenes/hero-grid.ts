@@ -3,10 +3,9 @@
 // tone to a texture; the second draws a line wherever those change sharply. So detailed models
 // and simple ones share one line style and one line thickness.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bikeComputer, bunny, docsBooklet, gpu, piBoard, portafilter, splitMonitor, stickyNote, terminal, vrHeadset } from './pile-parts';
+import { plasmaLight } from './film-parts';
+import { bikeComputer, bunny, cinemaCamera, docsBooklet, drone, dslr, gpu, piBoard, portafilter, splitMonitor, stickyNote, terminal, vrHeadset } from './pile-parts';
 
 const CELL = 172; // px between objects
 const CELL_PHONE = 126;
@@ -19,19 +18,18 @@ const DIP = { radius: 440, tilt: 29, spring: 300, damp: 27.5 };
 const DEG = Math.PI / 180;
 
 type Make = typeof gpu;
-/** What to draw, its turn and the angle it's seen from above (degrees), and the page it opens.
- *  Strings are models in public/models/objects/, built by the KEV-553 Blender scripts. */
-const OBJECTS: [source: string | Make, yaw: number, pitch: number, href: string][] = [
-  ['still-camera', -32, 14, '/projects/film/'],
+/** What to draw, its turn and the angle it's seen from above (degrees), and the page it opens. */
+const OBJECTS: [make: Make, yaw: number, pitch: number, href: string][] = [
+  [dslr, -32, 14, '/projects/film/'],
   [portafilter, -35, 38, '/projects/exact-extract/'],
   [stickyNote, -30, 45, '/projects/build/'],
   [piBoard, -32, 45, '/projects/tinker/#home-pi'],
-  ['drone', -30, 32, '/projects/film/'],
+  [drone, -30, 32, '/projects/film/'],
   [splitMonitor, -28, 16, '/projects/build/'],
   [bikeComputer, -28, 55, '/projects/tinker/#garmin-ride'],
-  ['cinema-camera', -38, 14, '/projects/film/'],
+  [cinemaCamera, -38, 14, '/projects/film/'],
   [terminal, -30, 18, '/projects/build/'],
-  ['plasma-light', -35, 14, '/projects/film/'],
+  [plasmaLight, -35, 14, '/projects/film/'],
   [gpu, -30, 40, '/projects/build/'],
   [vrHeadset, -32, 16, '/projects/build/'],
   [docsBooklet, -25, 55, '/projects/build/'],
@@ -57,22 +55,13 @@ function plain(g: THREE.BufferGeometry, m: THREE.Matrix4, tone: number) {
 }
 
 /** One merged geometry per object, centered, with a bounding radius of 1. */
-async function load(source: string | Make, loader: GLTFLoader) {
+function build(make: Make) {
   const parts: THREE.BufferGeometry[] = [];
-  if (typeof source === 'string') {
-    const { scene } = await loader.loadAsync(`/models/objects/${source}.glb`);
-    scene.updateMatrixWorld(true);
-    scene.traverse((o) => {
-      // The light's wire mesh is too fine for lines at this size: it fills in solid.
-      if (o instanceof THREE.Mesh && o.material.name !== 'mesh') parts.push(plain(o.geometry, o.matrixWorld, 0.5));
-    });
-  } else {
-    const kind = source(0);
-    for (const p of kind.parts) {
-      const c = new THREE.Color(typeof p.color === 'string' ? kind.variants[p.color][0] : p.color);
-      parts.push(plain(p.geo, p.matrix, 0.3 + 0.62 * Math.sqrt(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)));
-      p.geo.dispose();
-    }
+  const kind = make(0);
+  for (const p of kind.parts) {
+    const c = new THREE.Color(typeof p.color === 'string' ? kind.variants[p.color][0] : p.color);
+    parts.push(plain(p.geo, p.matrix, 0.3 + 0.62 * Math.sqrt(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)));
+    p.geo.dispose();
   }
   const geo = mergeGeometries(parts)!;
   parts.forEach((g) => g.dispose());
@@ -131,21 +120,10 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
 
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  // A model that fails to load is left out; the grid closes up around it.
-  const loaded = await Promise.all(OBJECTS.map(async ([source, yaw, pitch, href]): Promise<Kind | null> => {
-    try {
-      return {
-        href, yaw: -yaw * DEG, pose: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * DEG, 0, 0)),
-        geo: await load(source, loader), heat: new THREE.InstancedBufferAttribute(new Float32Array(1), 1), max: 0, n: 0,
-      };
-    } catch (err) {
-      console.warn('Hero object unavailable.', err);
-      return null;
-    }
+  const kinds = OBJECTS.map(([make, yaw, pitch, href]): Kind => ({
+    href, yaw: -yaw * DEG, pose: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * DEG, 0, 0)),
+    geo: build(make), heat: new THREE.InstancedBufferAttribute(new Float32Array(1), 1), max: 0, n: 0,
   }));
-  const kinds = loaded.filter((k) => k !== null);
-  if (!kinds.length) throw new Error('No hero objects loaded');
 
   const shape = new THREE.ShaderMaterial({ vertexShader: SHAPE_VERT, fragmentShader: SHAPE_FRAG, side: THREE.DoubleSide, blending: THREE.NoBlending });
   const buffer = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
