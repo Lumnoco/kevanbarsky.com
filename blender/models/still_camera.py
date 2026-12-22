@@ -219,4 +219,4 @@ def round_text(s, r, a0, size, m):
 round_text("80 mm   1:2.8", 26.6, 0.0, 3.4, WHITE)
 round_text("LENS  MADE  IN  JAPAN", 26.6, math.pi, 3.0, WHITE)
 
-finish("still-camera", arg("--out"), arg("--renders"))
+finish("still-camera", arg("--out"), arg("--renders"), cull=True)
