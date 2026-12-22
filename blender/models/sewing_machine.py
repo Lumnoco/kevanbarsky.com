@@ -2,7 +2,8 @@
 
   blender -b -P blender/models/sewing_machine.py -- --out OUT.glb [--renders DIR]
 Sizes (mm): bed 477 x 178 and 255 needle to pillar (dealer spec); everything else is measured from two straight-on photos at
-0.38 mm per pixel, which agree with both. Back and small parts follow Juki's manual and parts list.
+0.38 mm per pixel, which agree with both. The thread mechanism is measured from iFixit's close-ups (reference/juki/ifx, h28 and h29).
+Back and small parts follow Juki's manual and parts list.
 While modelling: needle at x = 0, y = 0; bed top z = 0; the operator sits at -y. Moved to stand on z = 0 at the end.
 Left off because they bolt to the table, not the head: belt cover, bobbin winder, thread stand, oil pan.
 """
@@ -24,6 +25,8 @@ DARK = mat("dark", "08090a", rough=0.9)
 INK = mat("ink", "2a2c2f", rough=0.6)
 GREY = mat("grey", "b9babb", rough=0.5)
 STRIP = mat("strip", "77797b", rough=0.5)
+INLAY = mat("inlay", "b4bcc2", metal=0.3, rough=0.35)
+GLOSS = mat("gloss", "121315", metal=0.5, rough=0.22)            # black-chromed rings and springs
 YELLOW = mat("yellow", "e9b41c", rough=0.5)
 WHITE = mat("white", "f0efea", rough=0.55)
 RED = mat("red", "c23a26", rough=0.5)
@@ -61,6 +64,26 @@ def strip(P, t, m, bevel=0.5):
         a, b = P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]; d = Vector((b[0] - a[0], b[1] - a[1])).normalized(); n = Vector((-d.y, d.x)) * t / 2; e = bevel
         rings.append([(x, y + n.x * s, z + n.y * s) for x, s in ((x0, 1 - 2 * e / t), (x0 + e, 1), (x1 - e, 1), (x1, 1 - 2 * e / t), (x1, 2 * e / t - 1), (x1 - e, -1), (x0 + e, -1), (x0, 2 * e / t - 1))])
     return loft(rings, m, 35)
+def bar_along(P, m, e=0.42, seg=16):
+    """Rounded bar along a path in the y-z plane. P rows: (y, z, x centre, width across x, thickness)."""
+    P = spline(P, 5); rings = []
+    for i, (y, z, x, w, t) in enumerate(P):
+        a, b = P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]; d = Vector((b[0] - a[0], b[1] - a[1])).normalized(); ring = []
+        for k in range(seg):
+            c, q = math.cos(TAU * (k + 0.5) / seg), math.sin(TAU * (k + 0.5) / seg); u = math.copysign(abs(c) ** e, c) * w / 2; v = math.copysign(abs(q) ** e, q) * t / 2
+            ring.append((x + u, y - d.y * v, z + d.x * v))
+        rings.append(ring)
+    return loft(rings, m, 60)
+def ribbon(P, z, h, t, m):
+    """Flat ribbon standing on edge, bent along a path seen from above. P rows: (x, y)."""
+    P = spline(P, 5); rings = []; e = 0.25
+    for i, (x, y) in enumerate(P):
+        a, b = P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]; d = Vector((b[0] - a[0], b[1] - a[1])).normalized()
+        rings.append([(x - d.y * v, y + d.x * v, z + q) for v, q in ((-t / 2, -h / 2 + e), (-t / 2, h / 2 - e), (-t / 2 + e, h / 2), (t / 2 - e, h / 2), (t / 2, h / 2 - e), (t / 2, -h / 2 + e), (t / 2 - e, -h / 2), (-t / 2 + e, -h / 2))])
+    return loft(rings, m, 40)
+def spun(objs, c, deg, axis="Z"):
+    p = Matrix.Translation(Vector(c))
+    for o in objs: o.data.transform(p @ Matrix.Rotation(math.radians(deg), 4, axis) @ p.inverted())
 def stadium(w, h, seg=8):
     P = rrect(w, h, min(w, h) / 2, seg); return [p for p, q in zip(P, P[1:] + P[:1]) if math.dist(p, q) > 1e-4]
 def screw(axis, c, r, m=BLACK, cross=False, turn=0.5, h=1.6):
@@ -72,7 +95,7 @@ def screw(axis, c, r, m=BLACK, cross=False, turn=0.5, h=1.6):
 # ---- the casting: arm, head, and pillar, skinned front to back
 FY, BY, TOP, FOOT = -38.0, 48.0, 216.0, 61.0
 def smooth(t): t = min(max(t, 0), 1); return t * t * (3 - 2 * t)
-def seam(z): return -20 - 15 * (z - FOOT) / (TOP - FOOT)         # where the face plate meets the casting
+def seam(z): return -24 - 11 * (z - FOOT) / (TOP - FOOT)         # where the face plate meets the casting
 def front(z, x=0): return FY + 21 * max(0, (135 - z) / 74) ** 1.5 * (1 - smooth((x - 15) / 35))        # the head narrows toward the needle
 def back(z, x=0): return BY - 12 * max(0, (110 - z) / 49) ** 1.5 * (1 - smooth((x - 15) / 35))
 KEYS = [(8, 61, 8, 61), (18, 63.5, 18, 63.5), (27, 74, 27, 74), (34, 87, 34, 87), (40, 100, 40, 100), (46, 112, 43, 120), (58, 121, 50, 139), (74, 125.5, 64, 153), (92, 126.5, 84, 163),
@@ -110,9 +133,9 @@ for v in bm.verts:
     if v.co.x < 50.01 and v.co.z < 135:
         t = (v.co.y - FY) / (BY - FY); f, b = front(v.co.z, v.co.x), back(v.co.z, v.co.x); v.co.y = f + (b - f) * t
 body = _obj(bm, PAINT, angle=40)
-slot = box(-16.4, -11.6, -60, -14, 147, 230, DARK, 0); spring_slot = box(-4.6, -0.4, -60, -22, 104, 134, DARK, 0)       # take-up lever slot runs over the top edge
+slot = box(-16.4, -11.6, -60, -14, 147, 208.5, DARK, 0); spring_slot = box(-6.4, -2.2, -60, -22, 116, 142.4, DARK, 0)       # take-up lever slot runs over the top edge
 body.data.materials.append(DARK); cut(body, slot, spring_slot); weighted(body)
-box(-16.6, -11.4, -16, -13.6, 146, 212, DARK, 0); box(-4.8, -0.2, -24, -21.6, 103, 135, DARK, 0)
+box(-16.6, -11.4, -16, -13.6, 146, 209.5, DARK, 0); box(-6.6, -2, -24, -21.6, 115, 143.4, DARK, 0)
 
 # ---- face plate, on a dark gasket. Its fittings are built flat at x = 0, then laid onto its slope
 def face_line(g):
@@ -128,8 +151,8 @@ weighted(loft([plate_ring(1.2, 0.5), plate_ring(0, 0.9), plate_ring(0, 5), plate
 start = len(PARTS)
 badge = [(27, 26), (-27, 26), (-30, 22), (-28, -14), (-24, -18), (0, -27), (24, -18), (28, -14), (30, 22)]
 def shield(k): return [(u * k, v * k) for u, v in badge]
-prism("-x", (0.6, 6, 164), shield(1.0), 1.5, CHROME, 0.6); prism("-x", (-0.8, 6, 164), shield(0.9), 0.25, GREY, 0)
-for i in range(5): box(-1.7, -0.8, 6 - 9 + i * 4.5 - 1, 6 - 9 + i * 4.5 + 1, 164 - 21 + abs(i - 2) * 1.8, 164 + 22.4, CHROME, 0.3, 1)
+prism("-x", (0.6, 6, 164), shield(1.0), 2.4, PAINT, 0.9, 3); prism("-x", (-1.75, 6, 164), shield(0.89), 0.25, INK, 0); prism("-x", (-1.9, 6, 164), shield(0.875), 0.25, INLAY, 0)
+for i in range(7): y = (i - 3) * 2.3; box(-2.32, -2.1, 6 + y - 0.3, 6 + y + 0.3, 164 - 22 + abs(y) * 0.33, 164 + 21, INK, 0)
 for y, z in ((10, 113), (-6, 87)):                              # rubber plugs over the needle bar screws
     lathe("-x", (0, y, z), [(8, -0.5), (8, 0.25), (7.2, 0.25)], INK, 40); lathe("-x", (0, y, z), [(7.2, 0), (7.2, 0.6), (6.6, 1.1), (0, 1.3)], RUBBER, 40)
 for y, z in ((25, 73), (-6.5, 71)): lathe("-x", (0, y, z), [(5.6, -0.5), (5.6, 0.2), (4.6, 0.2)], INK, 32); screw("-x", (0.2, y, z), 4.4, BLACK, True, 0.4, 2.2)
@@ -205,37 +228,69 @@ for i in range(6):
     a = TAU * i / 6; c, s = math.cos(a), math.sin(a)
     hull([(OX + c * r - s * t, 5 + s * r + c * t, TOP + z) for r, z in ((13.4, 1.2), (12.9, 4), (8.2, 8.4), (7.8, 6)) for t in (-1.3, 1.3)], CLEAR, 0.4, 1)
 
-# ---- thread path on the operator's side: guides, take-up lever and its guard, tension
-def link(c, l, w, m, up, axis="-y", t=1.6):
-    """Flat guide plate with an eye at each end."""
-    o = prism(axis, c, stadium(w, l) if up else stadium(l, w), t, m, 0.35); e = l / 2 - w / 2; h = w * 0.24
-    return cut(o, *[lathe(axis, frame(axis, c)(0 if up else s * e, s * e if up else 0, -2), [(0, 0), (h, 0), (h, 8), (0, 8)], m, 20) for s in (-1, 1)])
-g = link((15.5, FY - 3.4, 215), 38, 7.4, CHROME, True); g.data.transform(Matrix.Translation((15.5, 0, 200)) @ Matrix.Rotation(-0.14, 4, "Y") @ Matrix.Translation((-15.5, 0, -200)))
-lathe("-y", (15.5, FY, 200), [(3, -2), (3, 3.6)], CHROME, 24); screw("-y", (15.5, FY - 4.8, 200), 3, CHROME, False, 0.8, 1.4)
-prism("-y", (16, FY + 0.4, 138), stadium(33, 11), 2.4, PAINT, 0.7)                 # raised pad for the middle guide
-o = prism("-y", (15, FY - 2, 138), stadium(30, 8), 1.7, CHROME, 0.4); cut(o, prism("-y", (11, FY + 2, 138), stadium(13, 2.8), 9, CHROME, 0))
-screw("-y", (22.5, FY - 3.6, 138), 3.7, BLACK, False, 0.4, 2)
-wire([(3, FY - 3, 138), (-1, FY - 4, 139.5), (-5, FY - 7, 139), (-6.5, FY - 10, 137), (-4.5, FY - 11.5, 135), (-1.5, FY - 9.5, 135.2), (-1.5, FY - 6, 136.4)], 0.95, CHROME, 8, 5)
-prism("-y", (-32, FY - 0.2, 143), stadium(20, 7.4), 1.7, CHROME, 0.4); screw("-y", (-37, FY - 1.7, 143), 3.8, BLACK, False, -0.2, 2.6)
-wire([(-24, FY - 1.4, 143), (-20, FY - 3.5, 143.5), (-17.5, FY - 8, 142), (-15, FY - 9.5, 139.6), (-12.4, FY - 7, 139.6), (-13, FY - 3.6, 141)], 0.95, CHROME, 8, 5)
-lever = strip([(-16, 176, -15.6, -12.4), (-34, 181, -15.6, -12.4), (-43, 186, -15.4, -12.6), (-50, 192, -15.2, -12.8)], 5, CHROME, 0.8)      # take-up lever
-lathe("+x", (-15.8, -51.5, 193.5), [(1.5, 0), (3.6, 0), (4, 0.5), (4, 3.1), (3.6, 3.6), (1.5, 3.6), (1.5, 0)], CHROME, 28)
-strip([(-17, 215.5, -27, -14.5), (-24, 217, -29, -16), (-27, 223, -31, -17.5), (-28, 236, -33, -19.5), (-33, 242, -34, -20.5), (-46, 243.5, -34, -20.5), (-56, 241, -34, -20.5), (-60.5, 233, -34, -20.5), (-62.5, 205, -33, -20.5),
-       (-61, 175, -31, -19), (-57, 148, -28, -17), (-53, 130, -26, -16), (-47, 124, -25, -15), (-40, 126, -25, -15), (-35, 129, -25, -15)], 3.6, PLASTIC, 0.8)        # guard
-screw("+z", (-21, -13, TOP + 0.6), 3.4, CHROME, True, 0.2, 1.8); prism("+z", (-21, -14, TOP - 0.4), rrect(11, 12, 3), 1.6, PLASTIC, 0.4)
-TX, TZ = 20, 113; T0 = front(TZ, TX)
+# ---- thread path on the operator's side, after iFixit's close-ups
+SX, GZ = -14, 143                                              # take-up slot centre; height of the two ribbon guides
+# bump in the casting, with the upright guide: a rod out of a hole, flattened, bent up, two eyes facing sideways
+UX, UZ = 19.5, 207
+rows = []
+for z, k in ((184, -0.6), (188, 0.2), (193, 1.6), (199, 3), (205, 3.6), (211, 3.6), (214.2, 3.1), (215.9, 2.1), (216.6, 0.6)):
+    w = 13.4 - k * 0.95 if z < 206 else 9.4 + k * 0.16; rows.append([(UX + w * math.cos(math.pi * a / 12) , FY + 6 - (6 + k) * math.sin(math.pi * a / 12) ** 0.7, z) for a in range(13)] + [(UX - w, FY + 12, z), (UX + w, FY + 12, z)])
+loft(rows, PAINT, 60)
+lathe("-y", (UX, FY - 3.5, UZ), [(4.4, -1), (4.4, 0.12), (0, 0.12)], DARK, 32)
+bar_along([(FY - 1, UZ, UX, 5.4, 5.4), (FY - 6, UZ - 0.2, UX, 5.2, 5.2), (FY - 10, UZ + 1.4, UX, 4.2, 6), (FY - 11.6, UZ + 5, UX, 3.2, 7.4), (FY - 11.4, UZ + 10, UX, 2.9, 7.8), (FY - 10.6, UZ + 18, UX, 2.9, 7.8), (FY - 10.2, UZ + 22, UX, 2.9, 6.6), (FY - 10.1, UZ + 23.6, UX, 2.4, 3.6)], CHROME, 0.6)
+for z, y in ((UZ + 6.4, FY - 11.6), (UZ + 18.4, FY - 10.6)):
+    for a, q in (("-x", -1.42), ("+x", 1.42)): lathe(a, (UX + q, y, z), [(2.3, -0.2), (2.3, 0.05), (1.9, 0.3), (1.5, 0.12), (1.5, -0.1)], CHROME, 24); lathe(a, (UX + q, y, z), [(1.52, 0), (1.52, 0.09), (0, 0.09)], DARK, 20)
+# ribbon guides: one screwed across the face plate seam, one on a raised pad; each ends in an open hook the thread drops into
+pad = prism("-y", (17, FY + 0.4, GZ), spline([(-9, 7), (6, 7), (22, 7), (26, 6), (28.2, 2.6), (26.8, -1.6), (23, -5.2), (18, -7), (6, -7), (-6, -7), (-10.4, -5.4), (-12.4, -1.6), (-12.6, 3), (-11.4, 6)], 4), 1.4, PAINT, 0.6, 3)
+prism("-y", (-33.4, FY + 0.5, GZ), stadium(20, 11.4), 1.3, PAINT, 0.6, 3)
+g = prism("-y", (-33.4, FY - 0.8, GZ), [(9, 3.6), (6, 4.1), (3, 4.6)] + [(-4.6 + 4.6 * math.cos(a), 4.6 * math.sin(a)) for a in [math.pi / 2 + math.pi * k / 12 for k in range(13)]] + [(2, -4.6), (5, -3.6), (7, -1.6), (9, -0.6)], 1.4, CHROME, 0.3)
+cut(g, lathe("-y", (-29.4, FY, GZ + 0.4), [(0, 0), (2.3, 0), (2.3, 6), (0, 6)], CHROME, 24))
+ribbon([(-26, FY - 1.8), (-22.6, FY - 1.8), (-20.2, FY - 2.6), (-19.2, FY - 5), (-19.8, FY - 7.6), (-22, FY - 8.8), (-25.6, FY - 8.8), (-28.4, FY - 8.2), (-29.6, FY - 7)], GZ + 1, 4.7, 1.3, CHROME)
+screw("-y", (-38, FY - 2.1, GZ), 4.2, BLACK, False, math.pi / 2 - 0.1, 2.8)
+g = prism("-y", (19.4, FY - 0.9, GZ), stadium(22, 9.4), 1.4, CHROME, 0.35); cut(g, prism("-y", (19.4, FY + 1, GZ), stadium(16.6, 4.4), 8, CHROME, 0))
+ribbon([(12.4, FY - 1.95), (8, FY - 1.95), (4.6, FY - 2.4), (2.6, FY - 4.6), (3, FY - 7.4), (5.4, FY - 8.8), (9, FY - 8.8), (12, FY - 8.2), (13.2, FY - 7)], GZ, 4.7, 1.3, CHROME)
+lathe("-y", (20.4, FY - 0.6, GZ), [(2.1, 0), (2.1, 2)], BLACK, 20); screw("-y", (20.4, FY - 2.2, GZ), 4, BLACK, False, math.pi / 2 + 0.25, 2.6)
+# take-up lever: flat steel arm out of the slot, its eye turned part way toward the operator
+bar_along([(-16, 181, SX, 2.6, 7), (-30, 187, SX, 2.6, 6.4), (-41, 193, SX, 2.4, 5.4), (-46, 196, SX, 2.4, 5)], CHROME, 0.5); n1 = len(PARTS)
+lathe("+x", (SX - 1.3, -48.6, 197.4), [(2, 0), (4, 0), (4.5, 0.5), (4.5, 2.1), (4, 2.6), (2, 2.6), (2, 0)], CHROME, 32)
+lathe("+x", (SX - 1.7, -48.6, 197.4), [(1.3, 0), (2.4, 0), (2.7, 0.3), (2.7, 3.1), (2.4, 3.4), (1.3, 3.4), (1.3, 0)], GLOSS, 28)       # hard bushing the thread runs through
+spun(PARTS[n1:], (SX, -45, 197), 42)
+# guard: one thick painted bar, up from the top, over, down in front of the slot, and square back into the casting
+bar_along([(-27, 214, SX, 11.4, 3.6), (-27.4, 224, SX, 11.4, 3.6), (-27.8, 235, SX, 11.6, 3.8), (-30, 241, SX, 12, 4.4), (-36, 243.6, SX, 12.4, 5), (-50, 244, SX, 12.8, 6), (-58, 242, SX, 13, 6.4), (-62.6, 236, SX, 13, 6.6), (-64.6, 222, SX, 13, 6.8),
+    (-65.6, 200, SX, 12.6, 6.8), (-65, 178, SX, 11.4, 6.6), (-63.4, 160, SX, 10, 6.2), (-61.6, 149, SX, 9, 5.8), (-57.6, 142.6, SX, 8.4, 5.2), (-50, 140.6, SX, 8, 4.6), (-42, 140.4, SX, 8, 4.4), (-34, 140.4, SX, 8.4, 4.4)], PAINT, 0.5, 20)
+for sx in (-1, 1): box(SX + sx * 5.2 - 0.9, SX + sx * 5.2 + 0.9, -28.9, -23, 217.6, 237, PAINT, 0.7)             # channel edges on the back leg
+hull([(SX + x, y, z) for x in (-6, 6) for y, z in ((-29, 215.4), (-9, 215.4), (-9, 217.4), (-29, 218.4))], PAINT, 0.8); screw("+z", (SX, -15, 217.2), 3.6, BLACK, True, 0.2, 2)
+lathe("-y", (SX, front(140), 140.4), [(6.4, -1), (6.4, 0.5), (5.6, 1), (0, 1)], PAINT, 32)
+# long shallow rib cast into the head below the first guide
+loft([[(seam(z) + 7.6 + w * k, front(z, 0) - (h if abs(k) < 0.9 else -0.6), z) for k in (-1, -0.72, -0.4, 0.4, 0.72, 1)] + [(seam(z) + 7.6 + w, front(z) + 4, z), (seam(z) + 7.6 - w, front(z) + 4, z)]
+      for z, w, h in ((133.4, 1.2, 0.0), (132, 2.8, 0.5), (129, 3.6, 0.8), (124, 3.9, 0.8), (112, 3.9, 0.8), (100, 3.9, 0.8), (88, 3.9, 0.8), (78, 3.9, 0.8), (72, 3.8, 0.6), (67, 3.6, 0.0))], PAINT, 60)
+# thread hook out of the lower slot: straight out, a tight bend, then down and slightly back
+bar_along([(-26, 121.4, -4.2, 1.7, 5), (-38, 120.8, -3.8, 1.8, 4.6), (-45, 119.4, -3, 2.2, 3.6), (-49, 116, -2.7, 2.8, 2.6), (-49.6, 111, -2.7, 3.1, 2.1), (-47, 103, -2.8, 3.1, 1.9), (-43.6, 95.6, -3, 2.8, 1.8), (-42.6, 93.4, -3, 1.8, 1.2)], CHROME, 0.6, 12)
+# tension: cast boss, black ring, two bright discs, cone spring, fluted knob on a split threaded stud
+TX, TZ = 17, 117; T0 = front(TZ, TX) - 0.4
 def T(w): return (TX, T0 - w, TZ)
-lathe("-y", T(0), [(15, -5), (15, 0.5), (13.6, 2.4), (12, 2.4)], PAINT, 56); lathe("-y", T(0), [(12, 1.5), (12, 6.5), (11.2, 7.2), (0, 7.2)], BLACK, 48)
-for w in (7.6, 10.4): lathe("-y", T(w), [(0, 0), (6, 0), (10.6, 0.3 if w > 9 else 0.9), (11.8, 0 if w > 9 else 1.6), (12, 0.5 if w > 9 else 1.9), (10.6, 1.2 if w > 9 else 1.7), (6, 1.1), (0, 1.1)], CHROME, 56)
-lathe("-y", T(11.6), [(0, 0), (9, 0), (9, 1.1), (8.4, 1.6), (0, 1.6)], BLACK, 40)
-wire([(TX + (8 - 2.6 * k / 30) * math.cos(TAU * k / 8), T0 - 13.6 - 10.5 * k / 30, TZ + (8 - 2.6 * k / 30) * math.sin(TAU * k / 8)) for k in range(31)], 0.75, CHROME, 7, 2)     # cone spring
-lathe("-y", T(8), [(3.2, 0), (3.2, 27), (2.6, 28), (0, 28)], CHROME, 24)
-lathe("-y", T(24.2), [(3, 0), (7.6, 0), (7.6, 1.2), (3, 1.2)], BLACK, 32)
-knurl("-y", T(25.2), 8.9, 0.8, 28, 0.4, 12.5, PLASTIC); lathe("-y", T(25.2), [(7.8, 12.2), (7.2, 13), (4.2, 13), (4, 12), (2.6, 12)], PLASTIC, 36); lathe("-y", T(25.2), [(3, 0.4), (8.4, 0.4)], PLASTIC, 36)
-prism("-y", T(35.9), [(-2.2, -0.35), (2.2, -0.35), (2.2, 0.35), (-2.2, 0.35)], 0.2, DARK, 0)
-wire([(TX - 9, T0 - 5, TZ + 7), (TX - 15, T0 - 7, TZ + 11), (TX - 21, T0 - 7.5, TZ + 11), (TX - 25, T0 - 6.5, TZ + 8), (TX - 25.5, T0 - 5, TZ + 5), (TX - 23, T0 - 4, TZ + 5.4)], 0.6, CHROME, 7, 5)      # thread take-up spring
-strip([(T0 - 2.6, 121, -5, -0.6), (T0 - 4.8, 112, -5, -0.6), (T0 - 7.6, 103, -5.4, -1.4), (T0 - 6.4, 95, -5.2, -2), (T0 - 1.2, 89, -4.6, -2.6)], 1.1, CHROME, 0.3)          # spring guard
-screw("-y", (33, front(107, 33) + 0.4, 107), 2.2, BLACK, False, 0.6, 1.4)
+lathe("-y", T(0), [(16, -6), (16, 0.2), (14.8, 1.6), (12, 1.8)], PAINT, 64)
+lathe("-y", T(0), [(12.6, 1), (12.6, 4.6), (12, 5.4), (10.6, 5.6), (10.4, 5), (0, 5)], GLOSS, 64)
+for w, e in ((5.4, 1), (8.4, -1)): lathe("-y", T(w), [(0, 0), (7, 0), (11, 0.9 - 0.9 * e), (12, 1 - 1 * e), (12.3, 1.4 - 0.9 * e), (12, 1.9 - 0.9 * e), (11, 1.8 - 0.9 * e), (7, 1.0), (0, 1.0)], CHROME if e > 0 else GLOSS, 64)
+lathe("-y", T(9.6), [(0, 0), (9.4, 0), (9.8, 0.4), (9.8, 1.2), (9.2, 1.7), (0, 1.7)], GLOSS, 48)
+wire([(TX + (8.6 - 2.4 * k / 40) * math.cos(TAU * k / 10), T0 - 12 - 8.6 * k / 40, TZ + (8.6 - 2.4 * k / 40) * math.sin(TAU * k / 10)) for k in range(41)], 0.62, GLOSS, 7, 3)
+lathe("-y", T(9), [(3.3, 0), (3.3, 13)], GLOSS, 24)
+K, FL = 20.4, 24                                               # knob: flutes run from the back and die out before the smooth front edge
+rings = []
+for w, rr, d in ((0, 8.6, 0.9), (0.5, 9.3, 1.1), (9.5, 9.4, 1.0), (12, 9.4, 0.35), (13, 9.4, 0), (15, 9.2, 0), (16.3, 8.5, 0), (16.8, 7.6, 0)):
+    rings.append([T(K + w) for _ in ()] or [(TX + (rr - d * q) * math.cos(TAU * (i + f) / FL), T0 - K - w, TZ + (rr - d * q) * math.sin(TAU * (i + f) / FL)) for i in range(FL) for f, q in ((0, 0), (0.62, 0), (0.7, 1), (0.92, 1))])
+weighted(cut(loft(rings, PLASTIC, 32), lathe("-y", T(K + 6), [(0, 0), (4.1, 0), (4.1, 14), (0, 14)], PLASTIC, 40)))
+lathe("-y", T(K + 6.02), [(4.05, 0), (4.05, 0.1), (0, 0.1)], DARK, 32)
+stud = lathe("-y", T(K + 6.4), [(0, 0), (3.3, 0)] + [(3.3 - 0.38 * (k % 2), 0.5 + k * 0.4) for k in range(30)] + [(2.8, 13), (0, 13)], CHROME, 32, 20)
+cut(stud, box(TX - 0.95, TX + 0.95, T0 - K - 30, T0 - K - 8, TZ - 8, TZ + 8, DARK, 0)); spun([stud], T(0), 0)
+# thread take-up spring: black wire, a hairpin off the back ring with one long free end
+wire([(TX + 1, T0 - 4, TZ + 12.4), (TX - 5, T0 - 4.6, TZ + 12.2), (7.8, T0 - 5, 129), (4, T0 - 5.6, 125.4), (2.2, T0 - 5.8, 123.6), (1.4, T0 - 5.8, 124.6), (3, T0 - 5.8, 128.6), (4.7, T0 - 5.6, 130.7), (6.6, T0 - 5.4, 130.2), (9, T0 - 5.2, 131), (12.6, T0 - 5.4, 133.1), (16.6, T0 - 5.6, 135.3)], 0.5, GLOSS, 7, 4)
+prism("-y", (33.4, front(108, 33) + 0.8, 108), stadium(5.4, 3), 0.9, DARK, 0)
+# hand warning beside the slot
+W0 = (-26.4, FY, 191)
+def tri3(k): return [(-7.2 * k, -5.2 * k), (-6.5 * k, -5.9 * k), (6.5 * k, -5.9 * k), (7.2 * k, -5.2 * k), (0.55 * k, 6.6 * k), (-0.55 * k, 6.6 * k)]
+for k, m, w in ((0.94, YELLOW, 0), (0.86, INK, 0.12), (0.67, YELLOW, 0.24)): prism("-y", (W0[0], FY - w, W0[2]), tri3(k), 0.16, m, 0)
+for o in ([(-0.5, 2.4), (0.5, 2.4), (0.5, 1.5), (1.1, 1.5), (0, 0.4), (-1.1, 1.5), (-0.5, 1.5)], [(-2.5, -0.6), (-0.4, -0.3), (0.4, 0.1), (2.2, -0.2), (2.4, -1.9), (0.6, -2.2), (-0.7, -2.1), (-2, -1.8), (-0.8, -1.4), (-2.6, -1.2), (-0.8, -0.95)], [(-0.7, -2.6), (-0.4, -3.2), (-0.1, -2.6), (-0.4, -2.3)], [(0.3, -2.7), (0.6, -3.3), (0.9, -2.7), (0.6, -2.4)]): prism("-y", (W0[0], FY - 0.38, W0[2]), o, 0.14, INK, 0)
 
 # ---- stitch-length dial
 DX, DZ = 370, 122
@@ -257,8 +312,7 @@ lathe("+x", (394, -14, 65), [(11, 0), (11, 5), (10, 6), (0, 6)], PAINT, 40); lat
 arm = [(408, -4), (420, -4), (423, -8), (422, -30), (415, -52), (405, -63), (392, -66), (300, -66), (292, -63), (290, -57), (293, -52), (300, -50), (388, -50), (398, -44), (404, -32), (406, -14)]
 prism("+z", (0, 0, 62), arm, 5.4, PLASTIC, 1.4, 3); lathe("+x", (404, -14, 65), [(8.6, 0), (8.6, 10), (7.6, 11), (0, 11)], PLASTIC, 36); screw("+x", (414.6, -14, 65), 4, BLACK, False, 0.7, 2)
 prism("-y", (338, FY, 23), rrect(61, 31, 1.2, 3), 0.7, GREY, 0.2, 1); prism("-y", (338, FY - 0.7, 16), rrect(58, 13.5, 0.6, 2), 0.12, STRIP, 0)
-label("DDL-8700", 8.6, INK, "-y", (338, FY - 0.78, 31.5), bold=0.12)
-label("1-NEEDLE LOCKSTITCH", 3, WHITE, "-y", (338, FY - 0.9, 18.6)); label("MAX 5500 STI/MIN", 2.6, WHITE, "-y", (338, FY - 0.9, 13.4))
+label("1-NEEDLE LOCKSTITCH", 4.2, INK, "-y", (338, FY - 0.78, 31), bold=0.05); label("MAX SPEED 5500 STI/MIN", 3, WHITE, "-y", (338, FY - 0.9, 16))
 for x in (311.5, 364.5): screw("-y", (x, FY - 0.5, 23), 2, BLACK, False, 0.4, 1.1)
 LX, LZ = 300.5, 124
 prism("-y", (LX, FY, LZ), rrect(43.5, 62, 2, 4), 0.16, INK, 0); prism("-y", (LX, FY - 0.14, LZ), rrect(42.3, 60.8, 1.6, 4), 0.14, YELLOW, 0)
@@ -276,13 +330,19 @@ for v, s in ((-10, "1"), (-24.2, "2")): label(s, 4.4, INK, "-y", (LX - 18.2, FY 
 # ---- handwheel: a V-belt groove next to the casting and a deep open cup outside
 WY, WZ = 5, 156
 lathe("+x", (392, WY, WZ), [(41, 0), (41, 5), (39, 6.5), (0, 6.5)], PAINT, 72); lathe("+x", (396, WY, WZ), [(22, 0), (22, 6), (0, 6)], BLACK, 40)
-lathe("+x", (400.5, WY, WZ), [(0, 0), (40, 0), (43.2, 0.8), (43.8, 2), (43.8, 4), (43, 5), (34.5, 9.4), (34.5, 12), (43, 16.4), (46.4, 17.2), (48.6, 18.4), (49, 20), (49, 41), (48.2, 42.6), (47, 43), (45.6, 42.4), (45, 41),
-      (43.6, 22), (41.5, 19.6), (30, 18.6), (17, 18.6), (14.6, 20), (13.6, 31), (12.6, 32.4), (7.4, 32.4), (7, 31.6), (7, 27), (0, 27)], PLASTIC, 96, 28)
-lathe("+x", (400.5, WY, WZ), [(6.4, 26.5), (6.4, 31), (5.8, 31.8), (3.4, 31.8), (3, 31), (3, 28), (0, 28)], CHROME, 32)
-for i in range(6):                                             # ribs in the floor of the cup
-    a = TAU * (i + 0.5) / 6; c, s = math.cos(a), math.sin(a)
-    hull([(400.5 + x, WY + c * r - s * t, WZ + s * r + c * t) for r, x in ((13, 18), (13, 27), (43, 18.6), (43.2, 21.4)) for t in (-1.5, 1.5)], PLASTIC, 0.5, 1)
-hull([(400.5 + x, WY - 1 + y, WZ + z) for x in (22, 28) for y in (-2, 4) for z in (14, 13)], PLASTIC, 0.3, 1); screw("+z", (425.5, WY, WZ + 13.6), 2.6, BLACK, False, 0.3, 1.4)
+wheel = lathe("+x", (400.5, WY, WZ), [(0, 0), (40, 0), (43.2, 0.8), (43.8, 2), (43.8, 4), (43, 5), (34.5, 9.4), (34.5, 12), (43, 16.4), (46.4, 17.2), (48.6, 18.4), (49, 20), (49, 41), (48.2, 42.6), (47, 43), (45.6, 42.4), (45, 41),
+      (44, 35), (43, 33.6), (40, 32.6), (38.6, 31), (36.4, 22), (34.6, 20), (32.4, 19.4), (15, 19.4), (12.6, 20.4), (11.8, 23), (11.4, 31), (10.4, 32), (7.4, 32), (7.2, 31), (7.2, 14), (0, 14)], PLASTIC, 96, 28)
+def arc_slot(a0, a1, r, w, k=8):
+    """Kidney-shaped hole round the wheel's centre, with round ends. Degrees, mm."""
+    A = [math.radians(a0 + (a1 - a0) * i / k) for i in range(k + 1)]; out = [((r + w / 2) * math.cos(a), (r + w / 2) * math.sin(a)) for a in A]
+    out += [(r * math.cos(A[-1]) + w / 2 * math.cos(A[-1] + math.pi * i / 6), r * math.sin(A[-1]) + w / 2 * math.sin(A[-1] + math.pi * i / 6)) for i in range(1, 6)]
+    out += [((r - w / 2) * math.cos(a), (r - w / 2) * math.sin(a)) for a in A[::-1]]
+    return out + [(r * math.cos(A[0]) - w / 2 * math.cos(A[0] + math.pi * i / 6), r * math.sin(A[0]) - w / 2 * math.sin(A[0] + math.pi * i / 6)) for i in range(1, 6)]
+HOLES = [arc_slot(8, 42, 18.6, 5), arc_slot(138, 172, 18.6, 5)]
+weighted(cut(wheel, *[prism("+x", (400.5 + 12.5, WY, WZ), h, 14, DARK, 0) for h in HOLES]))
+for h in HOLES: prism("+x", (400.5 + 12.6, WY, WZ), h, 0.2, DARK, 0)
+lathe("+x", (400.5, WY, WZ), [(7.1, 14.1), (7.1, 30.6), (6.6, 31.2), (4, 31.2), (3.6, 30.6), (3.6, 16), (0, 16)], CAST, 40)       # steel hub
+prism("+x", (400.5 + 19.2, WY, WZ), [(-8, -18), (-4, -19), (1, -18.6), (6, -16.8), (6.6, -13.8), (13.6, -16), (9.6, -22), (8.4, -19.8), (2, -22), (-3, -22.8), (-8, -22)], 0.6, PLASTIC, 0.25)       # turning-direction arrow, cast in
 
 # ---- back: cover plate, hand lifter, plugs
 cover = [(391, 203), (391, 142), (388, 139), (312, 119), (305, 119), (301, 123), (300, 134), (296, 138), (229, 140), (225, 144), (225, 199), (229, 203)]
@@ -291,8 +351,8 @@ for x, z in ((385, 197), (385, 147), (346, 134.5), (308, 126), (283, 144.5), (23
 prism("+y", (0, BY - 0.6, 0), [(-x, z) for x, z in ((217, 203), (40, 203), (33, 200), (30, 193), (30, 160), (33, 152), (40, 147), (217, 141))], 1.7, PAINT, 1, 3)
 LZ2 = 158; L = 6
 lathe("+y", (L, BY, LZ2), [(11, -2), (11, 1.4), (10, 2.2), (0, 2.2)], PAINT, 40); lathe("+y", (L, BY, LZ2), [(5, 1), (5, 5)], CHROME, 28)
-lathe("+y", (L, BY + 4, LZ2), [(9.2, 0), (9.8, 0.8), (9.8, 9), (9, 10), (0, 10)], CAST, 40); lathe("+y", (L, BY + 4, LZ2), [(0, 0), (9.2, 0)], CAST, 40)
-hull([(L + x, BY + y, z) for x, y, z in ((-7, 5, 154), (7, 5, 154), (-7, 13, 154), (7, 13, 154), (-8.5, 9, 116), (8.5, 9, 116), (-8.5, 15, 116), (8.5, 15, 116), (-6, 10, 111), (6, 10, 111), (-6, 15, 111), (6, 15, 111))], CAST, 1.8, 3)
+lathe("+y", (L, BY + 4, LZ2), [(9.2, 0), (9.8, 0.8), (9.8, 9), (9, 10), (0, 10)], PLASTIC, 40); lathe("+y", (L, BY + 4, LZ2), [(0, 0), (9.2, 0)], PLASTIC, 40)
+hull([(L + x, BY + y, z) for x, y, z in ((-7, 5, 154), (7, 5, 154), (-7, 13, 154), (7, 13, 154), (-8.5, 9, 116), (8.5, 9, 116), (-8.5, 15, 116), (8.5, 15, 116), (-6, 10, 111), (6, 10, 111), (-6, 15, 111), (6, 15, 111))], PLASTIC, 1.8, 3)
 screw("+z", (L, BY + 9, LZ2 + 9.4), 2.8, CHROME, False, 0.3, 1.8); screw("+y", (L, BY + 13.8, LZ2), 3.4, CHROME, False, 0.9, 1)
 for x, z in ((38, 134), (27, 118)): lathe("+y", (x, back(z, x), z), [(7, -1), (7, 0.7), (6.2, 1.4), (0, 1.6)], RUBBER, 36)
 
@@ -315,4 +375,4 @@ _obj(q, GREY, recalc=False)
 for o in PARTS: o.data.transform(Matrix.Translation((-168.5, 3, 45)))
 C = lambda x, y, z: (x - 168.5, y + 3, z + 45)
 finish("sewing-machine", arg("--out"), arg("--renders"), cull=True, views=(("site", (0, -0.62, 0.78)), ("front", (0.02, -1, 0.1)), ("juki", (-0.62, -1, 0.42)), ("above", (0.95, -1, 0.62)), ("rear", (-0.55, 1, 0.5)), ("end", (-1, -0.02, 0.05)),
-    ("head", (-0.55, -1, 0.3), C(-5, -20, 160), 100), ("needle", (-0.62, -0.8, 0.9), C(0, 0, 30), 55), ("foot", (-1, -0.02, 0.12), C(0, 5, 30), 45), ("dial", (0.1, -1, 0.15), C(335, -38, 90), 95), ("wheel", (1, -0.7, 0.4), C(420, 5, 150), 85), ("top", (0.3, -0.7, 1), C(30, 0, 216), 75)))
+    ("head", (-0.62, -1, 0.22), C(-8, -35, 165), 62), ("headfront", (0.03, -1, 0.2), C(0, -40, 165), 68), ("tension", (-0.5, -1, 0.35), C(8, -45, 128), 34), ("needle", (-0.62, -0.8, 0.9), C(0, 0, 30), 55), ("foot", (-1, -0.02, 0.12), C(0, 5, 30), 45), ("dial", (0.1, -1, 0.15), C(335, -38, 90), 95), ("wheel", (1, -0.25, 0.12), C(420, 5, 156), 62), ("top", (0.3, -0.7, 1), C(30, 0, 216), 75)))
