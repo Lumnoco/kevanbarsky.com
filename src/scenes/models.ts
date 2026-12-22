@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { addGrain } from './grain';
+import { addGrain, addHexMesh } from './grain';
 import type { ColliderDef } from './pile-parts';
 
 export interface ModelDef {
@@ -231,6 +231,7 @@ export async function loadModel(def: ModelDef): Promise<THREE.Group> {
     }
     if (m.material.name === 'visorglass') addCeilingLights(m.material);
     if (m.material.name === 'visorinner') m.material.color.setScalar(1 / 16); // stored brighter than it is, see BRIGHT in headset.py
+    if (m.material.name === 'hexmesh') addHexMesh(m, m.matrixWorld);
     if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis());
   });
   return scene;

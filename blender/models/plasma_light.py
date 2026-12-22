@@ -19,7 +19,9 @@ WELL = mat("well", "050506", rough=0.85)
 MIRROR = mat("mirror", "e8ecf0", metal=1, rough=0.07)
 RIM = mat("rim", "aebabd", rough=0.08, coat=1.0)
 STEEL = mat("steel", "b9bcc0", metal=1, rough=0.26)
-MESH = mat("mesh", "d9dcde", metal=0.7, rough=0.35)
+MESH = mat("mesh", "e6e8e8", metal=0.3, rough=0.4)
+HEX = mat("hexmesh", "f0f1f0", metal=0.2, rough=0.4); HEX.use_backface_culling = False      # seen from both sides
+next(n for n in HEX.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.3
 CERAMIC = mat("ceramic", "dcd9d2", rough=0.55)
 ELEMENT = mat("element", "c8492a", rough=0.3, coat=1.0)
 WHITE = mat("white", "eceded", rough=0.55)
@@ -202,35 +204,14 @@ lathe("-y", C, [(para(-20) - 1.8, W0 - 20), (0, W0 - 20)], WELL, 48)
 for a in (15, 75, 105, 165, 195, 255, 285, 345):                # bolts that hold the reflector to the neck
     t = math.radians(a); lathe("-y", (79.5 * math.cos(t), -13.4, AX + 79.5 * math.sin(t)), [(2.9, 0), (2.9, 2), (2.3, 2.6), (0, 2.6)], STEEL, 8)
 
-def perforated(r, w0, w1, n, rows, m, cap=False):
-    """A metal mesh tube with hexagonal holes, seen from both sides (the site draws only the front of a face)."""
-    for inside in (0, 1):
-        bm, f = bmesh.new(), frame("-y", C); pitch = TAU / n; h = (w1 - w0) / rows; seen = {}
-        def v(u, w):
-            k = (round(u * 24) % (n * 24), round(w * 60))
-            if k not in seen: seen[k] = bm.verts.new(f(r * math.cos(u * pitch), r * math.sin(u * pitch), min(max(w0 + w * h, w0), w1)))
-            return seen[k]
-        for j in range(rows):
-            for i in range(n):
-                cu, cw = i + (j % 2) / 2, j + 0.5
-                cell = [(cu, cw + 2 / 3), (cu + 0.5, cw + 1 / 3), (cu + 0.5, cw - 1 / 3), (cu, cw - 2 / 3), (cu - 0.5, cw - 1 / 3), (cu - 0.5, cw + 1 / 3)]
-                A = [v(u, w) for u, w in cell]; B = [bm.verts.new(f(r * math.cos((cu + (u - cu) * 0.74) * pitch), r * math.sin((cu + (u - cu) * 0.74) * pitch), min(max(w0 + (cw + (w - cw) * 0.74) * h, w0), w1))) for u, w in cell]
-                for q in range(6):
-                    try: bm.faces.new((A[q], A[(q + 1) % 6], B[(q + 1) % 6], B[q]))
-                    except ValueError: pass
-        bm.normal_update(); want = -1 if inside else 1
-        back = [x for x in bm.faces if want * (x.normal.x * x.calc_center_median().x + x.normal.z * (x.calc_center_median().z - AX)) < 0]
-        if back: bmesh.ops.reverse_faces(bm, faces=back)
-        _obj(bm, m, recalc=False, angle=60)
-perforated(37, 4, 101, 26, 11, MESH)                            # the lamp's screen: 74 mm across, its front 54 mm inside the mouth
-lathe("-y", C, [(35.4, 99), (37.6, 99), (37.6, 102.4), (35.4, 102.4), (35.4, 99)], MESH, 40)
-bm, f = bmesh.new(), frame("-y", C)                             # and its perforated front, as crossing wires
-for turn in (0, math.pi / 3, 2 * math.pi / 3):
-    c, s = math.cos(turn), math.sin(turn)
-    for i in range(-5, 6):
-        d = i * 6.4; L = math.sqrt(36 ** 2 - d * d)
-        bm.faces.new([bm.verts.new(f(u * c - v * s, u * s + v * c, 101.2 + turn * 0.1)) for u, v in ((-L, d - 0.5), (L, d - 0.5), (L, d + 0.5), (-L, d + 0.5))])
-_obj(bm, MESH, recalc=False)
+# The lamp's screen: 74 mm across, its front 54 mm inside the mouth. Plain surfaces here: the hexagonal holes (2.7 mm apart,
+# counted off Hive's own photo) are drawn by addHexMesh in src/scenes/grain.ts, since real wire this fine would be 50,000+ triangles
+# and shimmer at card size. Blender previews only show a grey veil: judge it on the site.
+lathe("-y", C, [(37, 4), (37, 101)], HEX, 64)
+lathe("-y", C, [(36.6, 101.2), (0, 101.2)], HEX, 64)
+lathe("-y", C, [(36.5, 100.4), (37.4, 100.4), (37.4, 101.8), (36.5, 101.8), (36.5, 100.4)], MESH, 64)    # thin band round the front edge
+lathe("-y", C, [(36.4, 5), (37.5, 5), (37.5, 8), (36.4, 8), (36.4, 5)], MESH, 64)              # and round the foot
+box(-37.6, -36.8, -100.6, -5, AX - 0.9, AX + 0.9, MESH, 0.2, 1)                                  # the seam where the sheet meets itself
 lathe("-y", C, [(41, -4), (41, 5), (40, 6), (30, 6), (29, 9), (0, 9)], TRIM, 48)         # lamp socket, with teeth round its edge
 for i in range(16): spin(box(39, 43.4, -(4), 3, AX - 3, AX + 3, TRIM, 0.4, 1), i * 22.5)
 lathe("-y", C, [(16, 9), (16, 30), (14, 33), (6, 34), (5, 40)], CERAMIC, 32)

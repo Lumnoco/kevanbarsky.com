@@ -7,6 +7,8 @@ import * as THREE from 'three';
 const SIZE = 256;
 const GRAIN_TILE = 0.022; // metres covered by one tile of the fine grain
 const PATCH_TILE = 0.13; // and of the broad patches
+const HEX_PITCH = 0.0027; // metres between holes in the plasma light's lamp screen: 27 across its 74 mm front
+const HEX_WIRE = 0.0004; // and the width of its wire
 
 /** Which materials (by their Blender name) get grain: [bump strength, how much the shine varies, grain size, pale flecks]. */
 const GRAINED: Record<string, [number, number, number, number]> = {
@@ -164,4 +166,53 @@ function addWood(material: THREE.MeshStandardMaterial, unit: number) {
 }`);
   };
   material.customProgramCacheKey = () => 'wood';
+}
+
+/** Fine hexagonal wire screen for the material named hexmesh (the plasma light's lamp cage): a tube along z with a flat front.
+    The wire is thinner than a pixel at card size, so each pixel gets the exact share of wire it covers, and far away that
+    settles into an even veil instead of shimmering. `matrix` takes the mesh's stored positions to metres. */
+export function addHexMesh(mesh: THREE.Mesh, matrix: THREE.Matrix4) {
+  const material = mesh.material as THREE.MeshStandardMaterial, toMetres = matrix.clone(); // copied now: a card enlarges the model later
+  mesh.geometry.computeBoundingBox();
+  const box = mesh.geometry.boundingBox!.clone().applyMatrix4(toMetres), c = box.getCenter(new THREE.Vector3());
+  const radius = (box.max.x - box.min.x) / 2, around = Math.round((2 * Math.PI * radius) / HEX_PITCH); // whole holes, so the pattern joins up
+  mesh.castShadow = false; // the shadow would be a solid tube's
+  material.side = THREE.DoubleSide;
+  material.transparent = true;
+  material.depthWrite = false;
+  material.opacity = 1; // the stored see-through value only serves the Blender previews
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.hexMatrix = { value: toMetres };
+    shader.uniforms.hexTube = { value: new THREE.Vector4(c.x, c.y, around / (2 * Math.PI), HEX_PITCH) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 hexMatrix;\nvarying vec3 vHexPos;\nvarying float vHexFront;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHexPos = (hexMatrix * vec4(position, 1.0)).xyz;\nvHexFront = abs(normal.z);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec4 hexTube;
+varying vec3 vHexPos;
+varying float vHexFront;
+float hexWire(float facing) {
+  vec3 p = vec3(vHexPos.xy - hexTube.xy, vHexPos.z), dx = dFdx(vHexPos), dy = dFdy(vHexPos);
+  vec2 q, qx, qy; // place on the sheet in holes, and how far one pixel steps across it
+  if (vHexFront > 0.5) { q = p.xy / hexTube.w; qx = dx.xy / hexTube.w; qy = dy.xy / hexTube.w; }
+  else {
+    vec2 turn = vec2(-p.y, p.x) / dot(p.xy, p.xy) * hexTube.z; // worked out by hand: atan jumps where the tube closes
+    q = vec2(atan(p.y, p.x) * hexTube.z, p.z / hexTube.w);
+    qx = vec2(dot(turn, dx.xy), dx.z / hexTube.w); qy = vec2(dot(turn, dy.xy), dy.z / hexTube.w);
+  }
+  const vec2 r = vec2(1.0, 1.7320508);
+  vec2 a = mod(q, r) - r * 0.5, b = mod(q - r * 0.5, r) - r * 0.5, g = dot(a, a) < dot(b, b) ? a : b;
+  vec2 slant = vec2(0.5, 0.8660254) * sign(g);
+  vec2 n = abs(g.x) > dot(g, slant) ? vec2(sign(g.x), 0.0) : slant; // towards the nearest wire
+  float d = 0.5 - dot(g, n), w = max(length(vec2(dot(n, qx), dot(n, qy))) * 1.2, 1e-4);
+  float h = ${(HEX_WIRE / HEX_PITCH / 2).toFixed(4)} * (1.0 + 0.7 * (1.0 - facing)); // half the wire; it has depth, so it looks thicker at a slant
+  float cover = clamp((min(d + w * 0.5, h) - max(d - w * 0.5, -h)) / w, 0.0, 1.0);
+  float open = 1.0 - 2.0 * h;
+  return mix(cover, 1.0 - open * open, smoothstep(0.35, 0.8, max(length(qx), length(qy))));
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+diffuseColor.a = hexWire(abs(dot(normal, normalize(vViewPosition))));`);
+  };
+  material.customProgramCacheKey = () => 'hexmesh';
 }
