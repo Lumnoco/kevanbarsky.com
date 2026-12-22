@@ -1,15 +1,14 @@
-"""Bottomless 58 mm portafilter (KEV-553), after Sworks Design's: an open-frame polished stainless head with side windows,
-two flat lugs, a flared black handle with a knurled end cap, and an empty precision basket with its holes drilled through.
+"""Bottomless 58 mm lie-flat portafilter (KEV-553), after Weber Workshops' Buck: a closed polished stainless ring with a flat base, a neck
+whose flat underside is level with that base, and a slim straight black rubber handle, so it rests level on the counter with no stand.
 Four separate, complete objects for later animation: BASKET, HEAD (ring, lugs, neck), SPRING, HANDLE; joined only at export.
-Sizes come from camera fits to the maker's photos (reference/portafilter/sworks), scaled by the 58 mm bore; about +-1.5 mm.
-No logos. The basket's centre is the origin, the handle runs along +x, z is up, it rests on the frame's front and the handle's flared collar. Units mm."""
+Sizes are read off the maker's photos (reference/portafilter/flat/buck), scaled by the 70 mm ring; about +-1.5 mm. No logos.
+The basket's centre is the origin, the handle runs along +x, z is up, and everything rests on z = 0. Units mm."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
-from mathutils import Matrix
 from mathutils.geometry import delaunay_2d_cdt
-STEEL = mat("steel", "cac9c7", metal=1.0, rough=0.11); BRUSH = mat("brushed", "c2c2c1", metal=1.0, rough=0.3); BLACK = mat("grip", "0c0c0d", rough=0.4)
-H = 25.6                                    # rim face of the head above the lowest point of its frame
+STEEL = mat("steel", "cac9c7", metal=1.0, rough=0.11); BRUSH = mat("brushed", "c2c2c1", metal=1.0, rough=0.3); BLACK = mat("grip", "101113", rough=0.55)
+H = 25.6                                    # rim face of the head above its flat base
 
 def lerp(keys, x):
     if x <= keys[0][0]: return keys[0][1]
@@ -24,69 +23,34 @@ def revolve(profile, m, seg=128, angle=35):
         for i in range(seg): bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
     return _obj(bm, m, angle=angle)
 
-# ===== HEAD: the cast ring, one piece with its lugs and neck =====
-# Lower edge of the frame as depth below the rim, by angle from the handle (0) to the front (180); measured off the side photos.
-BOTTOM = [(0, 22.5), (25, 23.6), (50, 24.2), (60, 23.2), (66, 16.5), (72, 13), (90, 12.4), (105, 12.8), (112, 14.2), (119, 18), (126, 24), (131, 25.6), (150, 25.6), (164, 25.2), (180, 23.4)]
-# Upper edge of the front strap: where it is deeper than the band (7), there is a window between them.
-WINDOW = [(121, 7), (126, 10), (131, 16.5), (137, 21), (146, 21.6), (160, 21.6), (172, 19.4), (180, 19)]
-def r_out(d): return 35.0 - max(0, d - 7) * 0.085          # the skirt draws in a little below the band
-def head_ring():
-    ths = sorted({i * 2.0 for i in range(180)} | {s * k % 360 for k, _ in BOTTOM + WINDOW for s in (1, -1)})
-    bm = bmesh.new(); cols = []
-    for t in ths:
-        a = math.radians(t); q = 180 - abs(180 - t); b = lerp(BOTTOM, q); w = lerp(WINDOW, q) if q > 121 else 7.0
-        def V(r, d): return bm.verts.new((r * math.cos(a), r * math.sin(a), H - d))
-        outer = [V(32.6, 0), V(33.0, 0.35), V(33.0, 1.5), V(35.0, 1.7), V(r_out(7), 7)]
-        low = [V(r_out(w), w), V(r_out(b) - 0.1, b - 0.45), V(r_out(b) - 0.6, b)]
-        inlow = [V(31.1, b), V(30.7, b - 0.45), V(30.6, w)]
-        inner = [V(30.6, 10.0), V(31.5, 9.7), V(31.5, 8.3), V(30.6, 8.0), V(30.6, 7), V(30.6, 0.5), V(31.1, 0)]     # spring groove and lead-in
-        if w >= 8.0: inner = inner[4:]
-        elif w > 7: inner = inner[4:]
-        cols.append((w, outer, low, inlow, inner))
-    def face(*v):
-        u = []
-        for x in v:
-            if x not in u and not any((x.co - y.co).length < 1e-4 for y in u): u.append(x)
-        if len(u) > 2: bm.faces.new(u)
-    def strip(a, b):
-        for i in range(len(a) - 1): face(a[i], b[i], b[i + 1], a[i + 1])
-    for (w0, o0, l0, n0, i0), (w1, o1, l1, n1, i1) in zip(cols, cols[1:] + cols[:1]):
-        strip(o0, o1); strip(l0, l1); face(l0[-1], l1[-1], n1[0], n0[0]); strip(n0, n1)
-        g0, g1 = i0[-3:], i1[-3:]; strip(g0, g1)                       # bore above the band's lower edge
-        face(i0[-1], i1[-1], o1[0], o0[0])                              # top face
-        if w0 > 7 or w1 > 7:                                            # window: the band's underside and the strap's top
-            face(o0[-1], i0[-3], i1[-3], o1[-1]); face(l0[0], l1[0], n1[-1], n0[-1])
-        else:                                                           # closed: join band to skirt, groove included
-            a, b = i0[:-2], i1[:-2]
-            a = [n0[-1]] + a if len(i0) > 3 else a; b = [n1[-1]] + b if len(i1) > 3 else b
-            if len(a) == len(b): strip(a, b)
-            else:                                                       # one side of a window corner has no groove points
-                long, short = (a, b) if len(a) > len(b) else (b, a)
-                for i in range(len(long) - 1): face(long[i], long[i + 1], short[-1] if i else short[0])
-                face(long[0], short[0], short[-1])
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3)
-    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=8)
-    return _obj(bm, STEEL, angle=35)
-head_ring()
+# ===== HEAD: ring, lugs, and neck =====
+revolve([(31.1, H), (32.6, H), (33.0, H - 0.35), (33.0, H - 1.5), (35.0, H - 1.7), (35.0, H - 7.0), (34.6, H - 7.4), (34.6, 0.7), (33.9, 0), (31.0, 0), (30.6, 0.4),
+         (30.6, H - 10.0), (31.5, H - 9.7), (31.5, H - 8.3), (30.6, H - 8.0), (30.6, H - 0.5)], STEEL)       # with the spring's groove inside
 
 def arc_pts(r, a0, a1, n=10): return [(r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 for c in (90, 270):                                              # locking lugs: a flat ear under the lip, corners cut back
     out = arc_pts(40.0, c - 13.5, c + 13.5) + arc_pts(38.3, c + 16.5, c + 17, 1) + arc_pts(34.3, c + 17, c - 17) + arc_pts(38.3, c - 17, c - 16.5, 1)
     prism("+z", (0, 0, H - 7.0), out, 5.0, STEEL, 0.9, 3)
 
-# neck: a web up the skirt, then an 18 mm stem with a flat thumb rest on top and an oval cut beneath, and the M10 stud
-NZ = H - 16.0
-web = [(31.5, NZ - 5), (39.8, NZ - 5), (39.8, NZ + 4.6), (39.2, NZ + 5.78), (37.8, NZ + 6.35), (37.0, NZ + 7.2), (36.6, NZ + 8.2), (36.5, NZ + 8.8), (31.5, NZ + 8.8)]
-prism("+y", (0, -7.35, 0), [(-x, z) for x, z in web], 14.7, STEEL, 0.25)      # sweeps down from the ring into the thumb rest, as wide as the rest is
+# neck: sweeps out of the ring, flat underneath right to a point at the handle; on top a thumb scoop, a ridge, then a flat that runs out into the round
+NZ = 11.6                                   # the handle's axis: its own radius above the counter, so it lies flat
 def along_x(profile, z, m, seg=56, angle=35): return lathe("+x", (0, 0, z), profile, m, seg, angle)
-stem = along_x([(0, 32.0), (9.2, 32.0), (9.2, 62), (8.8, 63), (8.8, 74.2), (8.2, 75), (0, 75)], NZ, STEEL)
-wedge = lambda pts: hull([(x, y, z) for x, z in pts for y in (-14, 14)], STEEL, 0)
-cut(stem, wedge([(31, NZ + 5.6), (50.5, NZ + 5.6), (55, NZ + 9.4), (55, NZ + 14), (31, NZ + 14)]),
-          wedge([(40, NZ - 14), (59, NZ - 14), (59, NZ - 10), (51, NZ - 6.4), (43, NZ - 6.4)]))
-bpy.context.view_layer.objects.active = stem; bpy.ops.object.select_all(action="DESELECT"); stem.select_set(True)
-bpy.ops.object.shade_smooth_by_angle(angle=math.radians(12))    # crisp edges where the flats meet the round stem
-thread = [(0, 74.6), (4.9, 74.6)] + [(r, 76 + i * 1.5 + dx) for i in range(5) for r, dx in ((4.2, 0), (5.0, 0.6), (5.0, 0.9), (4.2, 1.5))] + [(3.6, 84.4), (0, 84.4)]
-along_x(thread, NZ, STEEL, 24, 20)
+SIDE = [(30, 18.5), (31.5, 16.8), (33, 15.3), (35, 13.9), (37.5, 12.9), (41, 12.2), (47, 11.9), (54, 11.7), (61, NZ), (66.5, NZ)]      # half-width
+DEEP = [(30, 26), (36, 19), (41, 14), (47, 9.5), (53, 5.6), (59, 2.4), (63, 0.8), (66.5, 0.0)]      # how far the blank hangs below the counter before the flat is milled
+def neck():
+    """Turned and milled like the real one: a solid that swells toward the ring, then one flat cut underneath and one shaped cut on top."""
+    rows = []
+    for x in sorted({k for q in (SIDE, DEEP) for k, _ in q} | {30 + 1.25 * i for i in range(29)}):
+        w, d = lerp(SIDE, x), lerp(DEEP, x)
+        rows.append([(x, w * math.cos(t), NZ + (NZ if math.sin(t) > 0 else NZ + d) * math.sin(t)) for t in (TAU * i / 72 for i in range(72))])
+    blank = loft(rows, STEEL, angle=24)
+    scoop_ = [(34.8 + 10 * i / 14, 18.3 - 3.1 * math.sin(math.pi / 2 * i / 14)) for i in range(15)]                 # thumb scoop, easing down from the ring
+    over = [(28, 18.3)] + scoop_ + [(50.4, 15.2), (50.7, 15.5), (51, 17.4), (51.4, 17.8), (63.4, 23.7), (63.4, 45), (28, 45)]   # then the ridge, and a flat running out into the round
+    return cut(blank, box(20, 80, -40, 40, -60, 0, STEEL, 0), prism("+y", (0, -40, 0), [(-x, z) for x, z in over], 80, STEEL, 0),
+               lathe("+z", (0, 0, -5), [(0, 0), (32.6, 0), (32.6, 50), (0, 50)], STEEL, 128))                  # and trimmed inside the ring's wall
+neck()
+thread = [(0, 66)] + [(r, 66.6 + i * 1.5 + dx) for i in range(6) for r, dx in ((4.2, 0), (5.0, 0.6), (5.0, 0.9), (4.2, 1.5))] + [(3.6, 76.4), (0, 76.4)]
+along_x(thread, NZ, STEEL, 24, 20)                               # M10 stud
 
 # ===== SPRING: the wire clip in the groove that grips the basket, open toward the handle =====
 def spring():
@@ -149,27 +113,11 @@ def floor():
     print("MODEL holes:", len(centres))
 floor()
 
-# ===== HANDLE: black, flared at the collar, waisted, swelling to the butt; knurled cap with a recessed face; screws on the M10 stud =====
-HANDLE = len(PARTS)
-keys = [(70.6, 15.9), (72, 16.5), (74.5, 16.1), (78, 13.6), (83, 11.1), (89, 10.0), (96, 9.9), (108, 10.7), (122, 11.7), (145, 13.0), (170, 14.8), (190, 16.4), (195.5, 16.8)]
-grip = curve(keys); xs = [a[0] + (b[0] - a[0]) * i / 5 for a, b in zip(keys, keys[1:]) for i in range(5)] + [keys[-1][0]]
-along_x([(0, 84.8), (5.3, 84.8), (5.3, 70.0), (14.6, 70.0)] + [(grip(x)[0], x) for x in xs] + [(15.6, 196.0), (15.6, 196.9), (0, 196.9)], NZ, BLACK, 72, 35)
-knurl("+x", (0, 0, NZ), 16.7, 0.3, 72, 196.6, 200.6, BLACK)
-along_x([(16.3, 200.4), (16.3, 201.0), (13.8, 203.0), (11.8, 203.0), (11.2, 202.2), (0, 202.2)], NZ, BLACK, 72, 25)
+# ===== HANDLE: a plain, straight rubber grip, no fatter than its axis is high; screws on the M10 stud =====
+along_x([(0, 77), (5.3, 77), (5.3, 66.8), (10.9, 66.8), (11.5, 67.4), (11.55, 90), (11.55, 175.4), (11.3, 176.3), (10.6, 177), (0, 177)], NZ, BLACK, 80, 35)
+low = [min(v.co.z for v in o.data.vertices) for o in PARTS]; print("MODEL rest: lowest point %.2f mm, handle %.2f mm above the counter" % (min(low), low[-1]))
 
-# ===== rest it as a real one lies: the handle is fatter than the head is deep, so it stands on the collar's flare and the frame's front =====
-def low(a, parts): M = Matrix.Rotation(a, 3, "Y"); return min((M @ v.co).z for o in parts for v in o.data.vertices)
-a0, a1 = -0.2, 0.0
-for _ in range(30):
-    m = (a0 + a1) / 2
-    if low(m, PARTS[HANDLE:]) < low(m, PARTS[:HANDLE]): a1 = m          # turning -Y lifts +x and lets the head down
-    else: a0 = m
-M = Matrix.Rotation(a0, 4, "Y"); T = Matrix.Translation((-(M @ Vector((0, 0, H / 2))).x, 0, -low(a0, PARTS))) @ M     # basket centre back over the origin
-for o in PARTS: o.data.transform(T)
-print("MODEL rest: handle up %.2f deg; basket mid %s mm, handle ends %s %s" % (math.degrees(-a0), [round(c, 1) for c in T @ Vector((0, 0, H / 2))],
-      [round(c, 1) for c in T @ Vector((70, 0, NZ))], [round(c, 1) for c in T @ Vector((203, 0, NZ))]))
-
-VIEWS = (("site", (0.0, -0.62, 0.78)), ("top", (0.0, -0.02, 1), (0, 0, 14), 40), ("under", (-0.25, -0.35, -1), (5, 0, 10), 52), ("side", (0.0, -1, 0.02)),
+VIEWS = (("site", (0.0, -0.62, 0.78)), ("top", (0.0, -0.02, 1), (0, 0, 14), 40), ("under", (-0.25, -0.35, -1), (5, 0, 10), 52), ("side", (0.0, -1, 0.02)), ("level", (0.0, -1, 0.0), (62, 0, 13), 75), ("buck", (0.75, -0.75, 0.6), (42, 0, 12), 42), ("flat", (0.15, -0.12, -1), (62, 0, 10), 75),
          ("joint", (0.25, -0.75, 0.65), (50, 0, 14), 28), ("lug", (-0.45, -0.85, 0.35), (0, -36, 20), 18), ("handle", (0.5, -0.6, 0.8)),
          ("neck", (0.8, -0.45, 0.75), (25, 0, 16), 52), ("below", (0.3, -0.5, -0.8), (40, 0, 10), 40), ("frame", (-0.9, -0.45, -0.2), (0, 0, 14), 42), ("below2", (-0.75, -0.35, -0.55), (5, 0, 12), 48))
 finish("portafilter", arg("--out"), arg("--renders"), views=VIEWS, cull=True)

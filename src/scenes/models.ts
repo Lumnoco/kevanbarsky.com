@@ -116,13 +116,13 @@ export const BIKE_COMPUTER: ModelDef = {
   colliders: [box(-0.0297, 0.0297, 0, 0.02, -0.1176, 0)],
 };
 
-/** Bottomless portafilter with an empty basket, handle along +x. */
+/** Bottomless lie-flat portafilter with an empty basket, handle along +x, level with the base. */
 export const PORTAFILTER: ModelDef = {
   name: 'portafilter',
   url: '/models/objects/portafilter.glb',
   colliders: [
-    { kind: 'cyl', r: 0.0355, halfH: 0.0144, pos: [0, 0.0144, 0], axis: 'y' }, // basket
-    { kind: 'cyl', r: 0.0165, halfH: 0.086, pos: [0.118, 0.021, 0], axis: 'x' }, // handle
+    { kind: 'cyl', r: 0.0355, halfH: 0.0134, pos: [0, 0.0134, 0], axis: 'y' }, // basket
+    { kind: 'cyl', r: 0.0116, halfH: 0.0725, pos: [0.1045, 0.0116, 0], axis: 'x' }, // neck and handle
   ],
 };
 
