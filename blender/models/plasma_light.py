@@ -6,7 +6,7 @@ that makes it 17 in deep, where the sheet says 15.5. Widths come from the B&H th
 No photo of the back was found: only the connector that shows in the side view is modelled there.
 It stands on its own skid bars (z = 0) facing -Y, with the yoke locked up and leaning back (--tilt 0: hanging down, as in the photos).
 """
-import sys, os
+import sys, os, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
@@ -23,6 +23,9 @@ MESH = mat("mesh", "d9dcde", metal=0.7, rough=0.35)
 CERAMIC = mat("ceramic", "dcd9d2", rough=0.55)
 ELEMENT = mat("element", "c8492a", rough=0.3, coat=1.0)
 WHITE = mat("white", "eceded", rough=0.55)
+BARE = mat("bare", "7f8284", metal=0.55, rough=0.45)            # aluminium where the black has worn through
+SCUFF = mat("scuff", "3b3d3f", rough=0.6)                       # and where it is only rubbed grey
+BOARD = mat("board", "2c6b48", rough=0.5)                       # circuit board, glimpsed through the vents
 
 DIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Bold.ttf")
 AX = 184.0                                                      # height of the light's centre line
@@ -50,9 +53,62 @@ def vents(target, axis, c, spots, r=3.2, depth=3.5):
     _obj(bm, WELL, recalc=False)
 
 def screw(axis, c, r=2.6, m=TRIM):
-    """Countersunk cross-head screw."""
-    lathe(axis, c, [(r, 0), (r - 0.4, 0.7), (0, 0.8)], m, 12)
+    """Countersunk cross-head screw. Returns its parts."""
+    k = len(PARTS); lathe(axis, c, [(r, 0), (r - 0.4, 0.7), (0, 0.8)], m, 12)
     for a, b in ((r * 1.05, 0.5), (0.5, r * 1.05)): prism(axis, frame(axis, c)(0, 0, 0.6), [(-a / 2, -b / 2), (a / 2, -b / 2), (a / 2, b / 2), (-a / 2, b / 2)], 0.28, WELL, 0)
+    return PARTS[k:]
+
+def rub(p0, p1, n1, n2, w, seed, size=1.0, gap=22.0, m=BARE, creep=0.7):
+    """Finish worn off along an edge: ragged patches that wrap the bevel and creep onto both faces.
+    p0-p1: the sharp corner line (or p0 = a function of distance in mm and p1 = its length); n1, n2: the faces' outward
+    directions (or functions of distance); w: bevel width; creep: how far patches may spread past the bevel, mm."""
+    rnd = random.Random(seed)
+    if callable(p0): P, L = p0, p1
+    else:
+        A, B = Vector(p0), Vector(p1); L = (B - A).length; P = lambda s: A + (B - A) * (s / L)
+    N = [n if callable(n) else (lambda s, n=Vector(n).normalized(): n) for n in (n1, n2)]
+    bm, at = bmesh.new(), 0 if rnd.random() < 0.6 else rnd.uniform(0, gap); lift = 0.13      # corners get knocked most
+    while at < L - 1.5:
+        ln = min((rnd.uniform(6, 11) if at == 0 else rnd.choice((1.5, 1.5, 2, 3, 5, 14))) * size * rnd.uniform(0.7, 1.3), L - at); slim = min(1, 0.3 + ln / 9); k = max(3, min(9, int(ln / 1.3))); prev = None
+        for i in range(k + 1):
+            s = at + ln * i / k; q, a, b = P(s), N[0](s), N[1](s); fat = math.sin(math.pi * i / k) ** 0.6
+            half = math.acos(max(-1, min(1, a.dot(b)))) / 2; R = w / math.tan(half); mid = (a + b).normalized(); c = q - mid * (R / math.cos(half))
+            ta, tb = (mid - a * mid.dot(a)).normalized(), (mid - b * mid.dot(b)).normalized()
+            ea, eb = fat * rnd.uniform(0.1, 1) * creep, fat * rnd.uniform(0.1, 1) * creep
+            row = [c + a * (R + lift) - ta * ea, c + mid * (R + lift), c + b * (R + lift) - tb * eb]
+            row = [row[1].lerp(x, 0.12 if i in (0, k) and not (i == 0 and at == 0) else slim * rnd.uniform(0.6, 1)) for x in row]
+            row = [bm.verts.new(x) for x in row]
+            if prev:
+                for j in (0, 1): bm.faces.new((prev[j], prev[j + 1], row[j + 1], row[j]))
+            prev = row
+        bm.normal_update(); at += ln + (rnd.uniform(0.8, 3) if rnd.random() < 0.35 else rnd.expovariate(0.75 / gap))
+    for f in bm.faces:
+        s = f.calc_center_median(); d = N[0](0) + N[1](0) if not callable(n1) and not callable(n2) else s - Vector((0, 0, AX)) - Vector((0, 40, 0))
+        if f.normal.dot(d) < 0: f.normal_flip()
+    if not bm.faces: bm.free(); return None
+    return _obj(bm, m, recalc=False, angle=60)
+
+def ribbon(f, pts, width, m, taper=True, lift=0.13):
+    """A thin flat line on a face: a scratch (tapered) or a moulded line."""
+    bm, rows = bmesh.new(), []; Q = [Vector((*q, 0)) for q in pts]
+    for i, q in enumerate(Q):
+        d = (Q[min(i + 1, len(Q) - 1)] - Q[max(i - 1, 0)]).normalized(); w = width / 2 * (0.15 if taper and i in (0, len(Q) - 1) else 1)
+        rows.append([bm.verts.new(f(q.x - d.y * w * e, q.y + d.x * w * e, lift)) for e in (1, -1)])
+    for a, b in zip(rows, rows[1:]): bm.faces.new((a[0], a[1], b[1], b[0]))
+    bm.normal_update(); n = f(0, 0, 1) - f(0, 0, 0)
+    for x in bm.faces:
+        if x.normal.dot(n) < 0: x.normal_flip()
+    return _obj(bm, m, recalc=False)
+def scratches(axis, c, area, n, seed, lean=0.0, length=(6, 40), m=SCUFF, width=(0.16, 0.42)):
+    """n fine scratches inside area (u0, u1, v0, v1), mostly running one way (lean, radians), many in little groups."""
+    rnd, f, k = random.Random(seed), frame(axis, c), 0; u0, u1, v0, v1 = area
+    while k < n:
+        u, v, t = rnd.uniform(u0, u1), rnd.uniform(v0, v1), lean + rnd.gauss(0, 0.5)
+        for j in range(rnd.choice((1, 1, 1, 2))):
+            L, bow = rnd.uniform(*length) * (0.5 if j else 1), rnd.uniform(-0.012, 0.012); du, dv = rnd.uniform(-3, 3), rnd.uniform(1, 2.6) * j
+            pts = [(u + du + L * q * math.cos(t) - (dv + bow * L * 4 * q * (1 - q)) * math.sin(t), v + L * q * math.sin(t) + (dv + bow * L * 4 * q * (1 - q)) * math.cos(t)) for q in (0, 0.33, 0.67, 1)]
+            if all(u0 <= a <= u1 and v0 <= b <= v1 for a, b in pts): ribbon(f, pts, rnd.uniform(*width), m)
+            k += 1
 
 # ---- body: side panels, lid, base pan, and the raised block behind the lamp
 SIDE = 90.0
@@ -69,7 +125,15 @@ for sx, a in ((1, "+x"), (-1, "-x")):
         rows += [(s * (P(505) + 8.4 * k + (4.2 if i % 2 else 0)), Z(632 + i * 17.2)) for k in range(n)]
     vents(main, a, (sx * SIDE, 0, 0), rows)
     x = sx * (SIDE - 0.1)
-    for px, py, m in ((92, 436, STEEL), (92, 462, STEEL), (184, 436, STEEL), (184, 462, STEEL), (440, 436, TRIM), (562, 440, TRIM), (598, 482, TRIM), (628, 482, TRIM)): screw(a, (x, P(px), Z(py)), m=m)
+    inside = random.Random(5 + s)                               # what shows through the vents: board, a red wire, bright metal
+    fi = frame(a, (sx * (SIDE - 3.1), 0, 0))
+    for u, v in rows[8:]:
+        if inside.random() < 0.42:
+            g = inside.uniform(-1.6, 1.6); ribbon(fi, [(u - 2.4, v + g * 0.5), (u + 2.4, v - g * 0.4)], inside.uniform(0.9, 2.2), inside.choice((BOARD, BOARD, BOARD, SCUFF, STEEL, SCUFF, ELEMENT)), False, 0)
+    pair = STEEL if sx > 0 else TRIM                            # bright on one side, black on the other, as photographed
+    if sx < 0:
+        for px, py in ((264, 436), (264, 462), (440, 462)): screw(a, (-SIDE + 0.1, P(px), Z(py)))
+    for px, py, m in ((92, 436, pair), (92, 462, pair), (184, 436, pair), (184, 462, pair), (440, 436, TRIM), (562, 440, TRIM), (598, 482, TRIM), (628, 482, TRIM)): screw(a, (x, P(px), Z(py)), m=m)
     screw(a, (x, P(562), Z(403)), 2.2)
     for px, py in ((194, 534), (194, 655), (422, 560), (422, 690)): lathe(a, (x, P(px), Z(py)), [(3, 0), (3, 0.5), (2.3, 0.7), (1.9, 0.2), (0, 0.2)], WELL, 16)
     # lettering ends at the rear edge on one side and starts there on the other
@@ -89,6 +153,17 @@ for sx, a in ((1, "+x"), (-1, "-x")):
     _obj(bm, TRIM, angle=60)
     for y in (y0, y1): lathe("-z", (k, y, Z(827)), [(5.5, 0), (5.5, 1.6), (4.8, 2.2), (3.2, 2.2)], TRIM, 18)
 vents(main, "-y", (0, 0, 0), [(-66 + 8.4 * k + (4.2 if i % 2 else 0), 76 - 7.4 * i) for i in range(4) for k in range(16)], depth=0.17)   # front face, under the lamp: always in shadow, so just dark shapes
+
+# ---- screws on top of the lid and the raised block, and in the block's sloping side
+for sx in (1, -1):
+    for y in (P(74), P(300)): screw("+z", (sx * 78, y, Z(390) - 0.1), 3)
+    screw("+z", (sx * 44, P(545), Z(290) - 0.1), 3); screw("+z", (sx * 44, P(636), Z(290) - 0.1), 3)
+lean = math.atan2(32, 0.435 * 101)
+def on_slope(o, px, py):
+    return move(o, Matrix.Translation((-58 - 32 * (py - 290) / 101 + 0.1, P(px), Z(py))) @ Matrix.Rotation(lean, 4, "Y"))
+for px in (587, 640):
+    for o in screw("-x", (0, 0, 0)): on_slope(o, px, 323)
+on_slope(prism("-x", (0, 0, 0), rrect(9, 2.6, 1.2, 3), 0.3, WELL, 0), 567, 350)
 
 # ---- rear connector for the power supply cable
 lathe("+y", (0, P(112) + 4, Z(756)), [(17.5, 0), (17.5, 9), (16.8, 10), (15, 10), (14.6, 5), (0, 5)], STEEL, 36)
@@ -190,6 +265,9 @@ for deg in (45, 135, 225, 315):                                 # four struts fr
     spin(box(152, 172, -F0 - 0.2, -F0 + 6, AX - 12, AX + 12, TRIM, 1), deg)
     spin(box(76, 86.5, -24, -11, AX - 12, AX + 12, TRIM, 1), deg)
     for d in (-2.6, 2.6): screw("-y", at(deg + d, 168), 3, STEEL)
+    for x, y in ((172, -F0 + 2.8), (86.5, -17.5)):
+        for d in (-7, 7):
+            for o in screw("+x", (x - 0.1, y, AX + d), 2.2): spin(o, deg)
 for deg, r in ((-4, 169), (176, 169), (270, 165)):              # holders that scrims, lenses, and barn doors slide into
     out = [(0, 0), (30, 0), (30, -9), (27.6, -9), (27.6, -3), (20.4, -3), (20.4, -9), (18, -9), (18, -3), (10.4, -3), (10.4, -9), (8, -9), (8, -3), (2.6, -3), (2.6, -17), (0, -17)]
     o = prism("+x", (-10, 0, 0), [(-F1 - w + 0.4, AX + r + v + 8) for w, v in out], 20, TRIM, 0.4, 1); spin(o, deg - 90)
@@ -208,10 +286,13 @@ def arc(cx, cz, r, a0, a1, n=6): return [(cx + r * math.cos(math.radians(a0 + (a
 zb, zt = PIV.z - DROP, PIV.z + RISE; ro, ri = 15, 15 - TK
 u = [(-WO, zt)] + arc(-WO + ro, zb + ro, ro, 180, 270) + arc(WO - ro, zb + ro, ro, 270, 360) + [(WO, zt), (WO - TK, zt)]
 u += arc(WO - ro, zb + ro, ri, 360, 270) + arc(-WO + ro, zb + ro, ri, 270, 180) + [(-WO + TK, zt)]
-prism("-y", (0, PIV.y + HW, 0), u, 2 * HW, BODY, 0.9, 2)
+yoke = prism("-y", (0, PIV.y + HW, 0), u, 2 * HW, BODY, 0.9, 2)
+RC = 6.0                                                        # the arms' ends have rounded corners
+cut(yoke, *[prism("+x", (-WO - 5, PIV.y, zt), [(e * (HW - RC + RC * math.sin(t)), -RC + RC * math.cos(t)) for t in (math.pi / 12 * i for i in range(7))] + [(e * (HW + 3), -RC), (e * (HW + 3), 3), (e * (HW - RC), 3)], 2 * WO + 10, BODY, 0) for e in (1, -1)])
 for sx, a in ((1, "+x"), (-1, "-x")): lathe(a, (sx * (SIDE - 0.5), PIV.y, PIV.z), [(13, 0), (13, WO - TK - SIDE + 0.8)], RUBBER, 32)    # friction washers
 lathe("+x", (WO, PIV.y, PIV.z), [(11, 0), (11, 1.6), (10.4, 2.2), (8, 2.2)], STEEL, 32)                 # hex bolt on this side
 lathe("+x", (WO, PIV.y, PIV.z), [(8.2, 2), (8.2, 8.2), (7.2, 9), (0, 9)], STEEL, 6, angle=20)
+text("A2-70", 3.6, SCUFF, lambda p, q: (WO + 9.1, PIV.y + p, PIV.z + q), (1, 0, 0), font=DIN, res=1)      # stamped steel grade
 L = (-WO, PIV.y, PIV.z)                                         # clamping lever on the other
 lathe("-x", L, [(11.5, 0), (11.5, 2.4), (9.5, 3), (9.5, 15), (8.4, 16.4), (4.4, 16.4), (4.2, 15), (0, 15)], TRIM, 32)
 lv = [(L[0] - x, L[1] + y, L[2] + z) for x, y, z in ((5, -7, -3), (15, -7, -3), (5, 7, 0), (15, 7, 0), (17, -29, -52), (24, -29, -52), (17, -18, -55), (24, -18, -55))]
@@ -221,9 +302,52 @@ lathe("+z", (0, PIV.y, zb + TK), [(12, 0), (12, 2), (10, 2.4)], STEEL, 28); lath
 lathe("-z", S, [(11.5, 0), (11.5, 12), (14.2, 13), (14.2, 47), (13.2, 48.4), (8.6, 48.4), (8.4, 36), (0, 36)], TRIM, 40)
 lathe("-y", (0, PIV.y - 13, zb - 30), [(5, 0), (5, 7), (3.6, 8), (3.6, 15)], STEEL, 20)
 o = prism("-y", (0, PIV.y - 27, zb - 30), [(-22, -4.5), (-19, -6.5), (-6, -7.5), (6, -7.5), (19, -6.5), (22, -4.5), (22, 4.5), (19, 6.5), (6, 7.5), (-6, 7.5), (-19, 6.5), (-22, 4.5)], 7.5, STEEL, 1.8, 3)
-c = Matrix.Translation((0, 0, zb - 30)); move(o, c @ Matrix.Rotation(0.35, 4, "Y") @ c.inverted())
+grip = [(-14, -3.4)] + [(x + 4.3 * math.cos(t), 0.2 + 3 * math.sin(t)) for x in (-9.3, 0, 9.3) for t in (math.pi - math.pi / 9 * i for i in range(10))] + [(14, -3.4)]
+m3 = ribbon(frame("-y", (0, PIV.y - 34.5, zb - 30)), grip, 0.65, BARE, False)            # the moulded finger pattern
+c = Matrix.Translation((0, 0, zb - 30))
+for o in (o, m3): move(o, c @ Matrix.Rotation(0.35, 4, "Y") @ c.inverted())
+# wear: long edges of the arms and crossbar, a rubbed ring where the lever and washer turn, scratches
+for sx in (1, -1):
+    for e in (1, -1): rub((sx * WO, PIV.y + e * HW, zb + ro), (sx * WO, PIV.y + e * HW, zt - RC), (sx, 0, 0), (0, e, 0), 0.9, 40 + 3 * sx + e, 1.1, 30)
+    scratches("+x" if sx > 0 else "-x", (sx * WO, PIV.y, 0), (-19, 19, zb + 24, PIV.z - 62), 14, 60 + sx, 1.35)
+    fr = frame("+x" if sx > 0 else "-x", (sx * WO, PIV.y, PIV.z))
+    for q, a0, a1 in ((12.6, 0.3, 2.4), (13.4, 0.9, 1.9), (12.8, 3.4, 5.2)): ribbon(fr, [(q * math.cos(a0 + (a1 - a0) * i / 9), q * math.sin(a0 + (a1 - a0) * i / 9)) for i in range(10)], 0.6, SCUFF)
+for e in (1, -1): rub((-WO + ro, PIV.y + e * HW, zb), (WO - ro, PIV.y + e * HW, zb), (0, 0, -1), (0, e, 0), 0.9, 50 + e, 1.3, 20)
+scratches("-z", (0, PIV.y, zb), (-84, -17, -19, 19), 12, 70, 0.2); scratches("-z", (0, PIV.y, zb), (17, 84, -19, 19), 12, 71, 0.2)
 c = Matrix.Translation(PIV); turn = c @ Matrix.Rotation(math.radians(float(arg("--tilt", "145"))), 4, "X") @ c.inverted()
 for o in PARTS[first:]: move(o, turn)
+
+# ---- wear on the head: corners that get knocked, the ring it gets set down on, bars it stands on
+for sx in (1, -1):
+    X, a = (sx, 0, 0), "+x" if sx > 0 else "-x"
+    rub((sx * SIDE, P(505), Z(390)), (sx * SIDE, P(45), Z(390)), X, (0, 0, 1), 1.2, 80 + sx, 1.1, 24)
+    rub((sx * SIDE, P(112) - 0.6, Z(792)), (sx * SIDE, P(49), Z(420)), X, (0, 0.986, -0.165), 1.2, 84 + sx, 1.2, 26)
+    rub((sx * SIDE, 0, Z(792)), (sx * SIDE, 0, Z(420)), X, (0, -1, 0), 1.2, 88 + sx, 0.8, 40)
+    slope = (sx * math.cos(lean), 0, math.sin(lean))
+    rub((sx * 58, 3, Z(290)), (sx * 58, P(510) - 3, Z(290)), slope, (0, 0, 1), 2, 92 + sx, 1.1, 12)
+    rub((sx * 58, P(510), Z(290)), (sx * SIDE, P(510), Z(389)), slope, (0, 1, 0), 2, 96 + sx, 0.9, 20)
+    rub((sx * (SIDE - 2), 6, Z(806)), (sx * (SIDE - 2), P(116) - 4, Z(806)), X, Vector((sx * 0.56, 0, -0.83)), 1.2, 100 + sx, 0.9, 34)
+    rub((sx * 71.4, P(590), -0.4), (sx * 71.4, P(185), -0.4), X, (0, 0, -1), 3.4, 104 + sx, 2.6, 14, creep=0)      # skid bar: worn where it stands
+    s = 1 if sx > 0 else -1
+    lo, hi = sorted((s * P(480), s * P(75))); scratches(a, (sx * SIDE, 0, 0), (lo, hi, Z(690), Z(480)), 20, 110 + sx, 0.25 * s)
+    f1, chips = frame(a, (sx * (SIDE + 0.08), 0, 0)), random.Random(7 + sx)                                       # nicks in the lettering
+    for _ in range(9):
+        u, v, t = s * P(chips.uniform(135, 310)), Z(chips.uniform(714, 768)), chips.uniform(0, 3); q = chips.uniform(1.2, 4)
+        ribbon(f1, [(u, v), (u + q * math.cos(t) / 2, v + q * math.sin(t) / 2 + 0.2), (u + q * math.cos(t), v + q * math.sin(t))], chips.uniform(0.4, 0.8), BODY, lift=0.12)
+rub((-SIDE, P(45), Z(390)), (SIDE, P(45), Z(390)), (0, 0, 1), (0, 0.99, -0.15), 1.2, 120, 1.4, 18)
+rub((-58, P(510), Z(290)), (-13, P(510), Z(290)), (0, 0, 1), (0, 1, 0), 2, 121, 1, 12); rub((13, P(510), Z(290)), (58, P(510), Z(290)), (0, 0, 1), (0, 1, 0), 2, 122, 1, 12)
+scratches("+z", (0, 0, Z(390)), (-80, 80, P(480), P(60)), 34, 123, 0.5, (6, 38)); scratches("+z", (0, 0, Z(290)), (-50, 50, 8, 58), 10, 124, 0.3, (5, 20))
+def rim_wear(a0, a1, seed, size, gap):                          # front edge of the ring, by angle
+    a0, a1 = math.radians(a0), math.radians(a1); ang = lambda q: a0 + q / 176
+    rub(lambda q: Vector((edge(ang(q)) * math.cos(ang(q)), -F1, AX + edge(ang(q)) * math.sin(ang(q)))), (a1 - a0) * 176, lambda q: Vector((0, -1, 0)), lambda q: Vector((math.cos(ang(q)), 0, math.sin(ang(q)))), 0.8, seed, size, gap)
+rim_wear(22, 68, 130, 1, 22); rim_wear(112, 168, 131, 1, 22); rim_wear(204, 262, 132, 1.5, 11); rim_wear(278, 346, 133, 1.5, 11)
+for deg, r in ((-4, 169), (176, 169), (270, 165)):              # holders: bare where scrims slide in and out
+    o = rub((-9.5, -F1 - 29.6, AX + r + 8), (9.5, -F1 - 29.6, AX + r + 8), (0, -1, 0), (0, 0, 1), 0.4, 140 + deg, 0.9, 3)
+    if o: spin(o, deg - 90)
+for deg in (45, 135, 225, 315):                                 # outer edges of the end blocks on the struts
+    for e in (1, -1):
+        o = rub((172, -F0 - 0.2, AX + e * 12), (172, -F0 + 6, AX + e * 12), (1, 0, 0), (0, 0, e), 1, 150 + deg + e, 0.7, 2)
+        if o: spin(o, deg)
 
 if arg("--tally"):
     import collections
@@ -232,4 +356,4 @@ if arg("--tally"):
     for k, n in t.most_common(28): print("MODEL part", k, n)
 finish("plasma-light", arg("--out"), arg("--renders"), cull=not arg("--fast"), views=(
     ("site", (0, -0.62, 0.78)), ("photo", (0.85, -0.53, 0.04)), ("side", (-1, -0.04, 0.02)), ("front", (0.1, -1, 0.15)), ("back", (-0.6, 0.8, 0.45)), ("belly", (0.4, -0.5, -0.8)),
-    ("near-body", (0.85, -0.4, 0.1), (60, 120, 150), 150), ("near-lamp", (0.45, -0.89, 0.1), (0, -110, AX), 130), ("near-clip", (0.7, -0.7, 0.2), (165, -160, AX), 60), ("near-latch", (0.5, -0.7, 0.5), (0, -150, AX + 165), 60), ("near-lever", (-0.9, -0.3, 0.3), (-100, 48, 150), 90)))
+    ("near-body", (0.85, -0.4, 0.1), (60, 120, 150), 150), ("near-lamp", (0.45, -0.89, 0.1), (0, -110, AX), 130), ("near-clip", (0.7, -0.7, 0.2), (165, -160, AX), 60), ("near-latch", (0.5, -0.7, 0.5), (0, -150, AX + 165), 60), ("near-tee", (0.3, 0.9, -0.25), (0, 250, 395), 42), ("near-text", (1, 0.1, 0.1), (90, 200, 45), 55), ("near-top", (0.35, 0.6, 0.72), (0, 150, 230), 130), ("near-yoke", (0.3, -0.5, 0.8), (0, 230, 410), 110), ("near-lever", (-0.9, -0.3, 0.3), (-100, 48, 150), 90)))
