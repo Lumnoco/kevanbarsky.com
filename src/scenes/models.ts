@@ -180,7 +180,10 @@ export const TERMINAL: ModelDef = {
 export const MONITOR: ModelDef = {
   name: 'monitor',
   url: '/models/objects/monitor.glb',
-  colliders: [box(-0.307, 0.307, 0.08, 0.445, -0.07, 0.03), box(-0.125, 0.125, 0, 0.08, -0.125, 0.065)],
+  colliders: [
+    box(-0.3115, 0.3115, 0.12, 0.479, -0.054, 0.035), // display
+    box(-0.076, 0.076, 0, 0.12, -0.093, 0.075), // stand
+  ],
 };
 
 /** Clipboard lying flat, clip at the back. */
