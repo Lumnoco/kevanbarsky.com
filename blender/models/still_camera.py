@@ -50,7 +50,7 @@ def body_ring(z, inset):
         for i in range(9): a = math.radians(a0 + 90 * i / 8); pts.append((ox + r * math.cos(a), oy + r * math.sin(a), z))
     return pts
 q = [math.radians(90 * i / 5) for i in range(6)]
-body = loft([body_ring(3 - 3 * math.cos(a), 3 - 3 * math.sin(a)) for a in q] + [body_ring(3 + 80 * i / 26, 0) for i in range(1, 26)]
+body = loft([body_ring(5 - 5 * math.cos(a), 5 - 5 * math.sin(a)) for a in q] + [body_ring(5 + 78 * i / 26, 0) for i in range(1, 26)]
             + [body_ring(83 + 5 * math.sin(a), 5 - 5 * math.cos(a)) for a in q], BODY)
 cut(body, scoop("+x", (48.5, -48.6, 34), stadium(12.2, 6.9), 0.9, BODY, slope=0.95),
     scoop("+x", (48.5, -49.9, 47), stadium(9.4, 9.3), 1.0, BODY, slope=0.9))
@@ -215,14 +215,29 @@ for y0, z1, side in ((19.6, 87, 1), (45.6, 84.8, -1)):         # film back latch
 
 # ---- front controls
 F = -64.5
-lathe("-y", (-37.2, F, 25.3), [(1.9, 0), (1.9, 0.6), (1.5, 0.7), (0, 1.3)], mat("led", "7a1512", rough=0.15, coat=1), 24)
-lathe("-y", (-32.8, F, 11.8), [(6.9, -2), (6.9, 2.4), (6.2, 3.1), (5.2, 3.1), (4.9, 1.8)], PRISM, 48)
-lathe("-y", (-32.8, F, 11.8), [(4.7, 1.4), (4.7, 3.9), (4.2, 4.4), (3, 4.1), (0, 3.8)], GRIP, 40)
-prism("-y", (-37.9, F, 6.7), turned(rrect(4, 3, 1), 0.78), 2.2, PRISM, 0.4)
-disc("-y", (-39, F, 18.2), 0.95, 0.12, ORANGE, 0.03, 16); disc("-y", (-26.6, F, 18.2), 0.95, 0.12, RED, 0.03, 16)
-box(-33.6, -32, F - 0.12, F, 19.9, 21.5, WHITE, 0)
-lathe("-y", (39, F, 12), [(5.2, -3), (5.2, 1), (4.7, 1.4), (3.9, 1.4), (3.7, 0.8)], PRISM, 36)
-lathe("-y", (39, F, 12), [(3.5, 0.6), (3.5, 2.2), (3, 2.6), (0, 2.3)], GRIP, 30)
+LED = mat("led", "7a1512", rough=0.15, coat=1)
+R = (-32.8, F, 12)                                              # shutter release: neck, ribbed lock collar, dished button
+lathe("-y", R, [(6.2, -3), (6.2, 1.8)], WELL, 40)
+knurl("-y", R, 7.2, 0.6, 24, 1.5, 5, GRIP, 0.5)
+lathe("-y", R, [(5.5, 4.98), (5.2, 5.25), (4.9, 5), (4.8, 3)], GRIP, 48)
+lathe("-y", R, [(4.6, 3), (4.6, 4.4), (4.2, 4.8), (3.4, 4.6), (1.8, 4.35), (0, 4.3)], PRISM, 48)
+disc("-y", (R[0] + 4.3, F - 4.95, R[2] + 4.3), 0.5, 0.12, WHITE, 0.03, 14)      # the collar's pointer
+box(-33.3, -31.1, F - 0.12, F + 0.5, 19.8, 22, WHITE, 0)
+disc("-y", (-26.2, F, 18.2), 1.05, 0.12, RED, 0.03, 20)
+def clock(cx, cz, r, w):                                        # self-timer mark: an open ring with a hand in the gap
+    arc = [math.radians(155 + 290 * i / 20) for i in range(21)]
+    prism("-y", (cx, F + 0.3, cz), [(r * math.cos(a), r * math.sin(a)) for a in arc] + [((r - w) * math.cos(a), (r - w) * math.sin(a)) for a in arc[::-1]], 0.42, ORANGE, 0)
+    d = Vector((math.cos(math.radians(122)), math.sin(math.radians(122)))); n = Vector((-d.y, d.x)) * w / 2
+    prism("-y", (cx, F + 0.3, cz), [tuple(q) for q in (-d * 0.2 - n, d * r * 1.05 - n, d * r * 1.05 + n, -d * 0.2 + n)], 0.42, ORANGE, 0)
+clock(-39.6, 18.8, 1.4, 0.36)
+lathe("-y", (-36.8, F, 25), [(1.75, -0.5), (1.75, 0.3), (1.4, 0.35)], WELL, 28)
+lathe("-y", (-36.8, F, 25), [(1.4, 0), (1.3, 0.5), (0.8, 0.85), (0, 1)], LED, 28)
+prism("-y", (-38, front_y(80)[0] + 0.6, 80), rrect(5.8, 2.6, 0.8), 0.75, LED, 0.12)           # red window under the front plate
+label("PRO", 2.7, WHITE, "-y", (-32.6, front_y(75.6)[0] - 0.08, 75.6), font=FONT, bold=0.05)
+Q = (37.6, F, 11.6)                                             # battery check button
+lathe("-y", Q, [(4.3, -3), (4.3, 0.5), (3.9, 0.8), (3.3, 0.8), (3.1, 0.2)], PRISM, 40)
+lathe("-y", Q, [(2.9, 0), (2.9, 1.2), (2.5, 1.6), (0, 1.35)], GRIP, 36)
+label("B.C.", 2.6, ORANGE, "-y", (38.2, F - 0.08, 18.6), font=FONT, bold=0.05)
 hull([(19, -68, 84.5), (22.5, -68, 86.6), (23.4, -68, 85.2), (20, -68, 83), (19, -59, 84.5), (22.5, -59, 86.6), (23.4, -59, 85.2), (20, -59, 83)], CHROME, 0.3, 1)  # aperture coupling pin
 
 # ---- 80 mm lens. w runs from the body face (y = -62) toward the front.
