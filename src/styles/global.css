@@ -7,8 +7,8 @@
   --bg: #c4c5c3;
   --surface: #dedfdd; /* panels, thumbnails */
   --ink: #121212;
-  --ink-2: #2f302f; /* long text: 7.7:1 light, 8.3:1 dark */
-  --ink-3: #434443; /* small print: 5.7:1 light, 6.6:1 dark */
+  --ink-2: #2f302f; /* long text: 7.6:1 light, 8.3:1 dark */
+  --ink-3: #434443; /* small print: 5.6:1 light, 6.6:1 dark */
   --line: #8d8e8c; /* light rules inside a section; main rules use --ink */
   /* The one accent. Fills and hover marks only: as small text it is too weak on either gray. */
   --accent: #b3211a;
