@@ -74,6 +74,19 @@ export const PLASMA_LIGHT: ModelDef = {
   ],
 };
 
+/** 70-200 mm telephoto zoom standing on its tripod foot. The glass faces +z. */
+export const TELEPHOTO: ModelDef = {
+  name: 'telephoto lens',
+  url: '/models/objects/telephoto.glb',
+  colliders: [
+    { kind: 'cyl', r: 0.044, halfH: 0.0385, pos: [0, 0.0737, 0.074], axis: 'z' }, // front barrel and zoom ring
+    { kind: 'cyl', r: 0.042, halfH: 0.053, pos: [0, 0.0737, -0.0175], axis: 'z' }, // middle barrel
+    { kind: 'cyl', r: 0.0346, halfH: 0.021, pos: [0, 0.0737, -0.0915], axis: 'z' }, // mount end
+    box(-0.015, 0.015, 0, 0.01, -0.052, 0.0158), // foot
+    box(-0.015, 0.015, 0.01, 0.034, -0.07, -0.042), // its stem
+  ],
+};
+
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
   scene.updateMatrixWorld(true);
