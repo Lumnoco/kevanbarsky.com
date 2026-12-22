@@ -109,6 +109,7 @@
       });
       addEventListener('resize', fit);
       addEventListener('hashchange', () => show(Math.max(0, names.indexOf(location.hash.slice(1)))));
+      Object.assign(window, { __models: { camera, controls } }); // for close-up screenshots
       fit();
       show(Math.max(0, names.indexOf(location.hash.slice(1))));
       renderer.setAnimationLoop((() => { let last = performance.now(); return () => { const t = performance.now(); controls.update((t - last) / 1000); last = t; renderer.render(scene, camera); canvas.classList.add('ready'); }; })());

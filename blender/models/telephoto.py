@@ -11,9 +11,9 @@ from kit import *
 from kit import _obj
 from mathutils import Matrix
 
-BODY = mat("speckle", "1b1c1e", rough=0.44)                      # the barrel's coarse speckled paint (grain.ts)
+BODY = mat("lens", "1b1c1e", rough=0.42)                         # lens barrel: next to no texture (see grain.ts)
 SATIN = mat("satin", "17181a", rough=0.34)                      # the smoother rear barrel and front rim
-RUBBER = mat("rubber", "26272a", rough=0.6)
+RUBBER = mat("grip", "26272a", rough=0.58)
 WELL = mat("well", "060607", rough=0.85)
 CHROME = mat("chrome", "cfd1d4", metal=1, rough=0.22)
 GOLD = mat("gold", "d9b45a", metal=1, rough=0.25)

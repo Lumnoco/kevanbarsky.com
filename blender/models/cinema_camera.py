@@ -15,6 +15,8 @@ from mathutils import Matrix
 BODY = mat("crinkle", "a09a8b", rough=0.5)                        # cream crinkle paint, greyed because the site light is warm
 BLACK = mat("prism", "1f2023", rough=0.38)
 RUBBER = mat("rubber", "141517", rough=0.7)
+GRIP = mat("grip", "141517", rough=0.58)                        # the lens's grip rings: smooth, no grain
+LENS = mat("lens", "1f2023", rough=0.38)                        # lens barrel: next to no texture (see grain.ts)
 STEEL = mat("steel", "c3c5c8", metal=1, rough=0.32)
 GLASS = mat("glass", "070a12", rough=0.04, coat=1.0)
 OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.07, coat=1.0)  # coated front glass, coloured point by point below
@@ -295,13 +297,13 @@ lathe("-y", L, [(39, 11), (45, 12), (45, 20), (43.6, 21), (36, 21)], STEEL, 80)
 for a in (0.5, 2.1, 3.7, 5.3):                                 # the mount ring's grab lugs
     g = frame("-y", L); d, e = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
     prism("-y", g(0, 0, 12), [(d[0] * r + e[0] * s, d[1] * r + e[1] * s) for r, s in ((40, -11), (50, -8), (52, -3), (52, 5), (49, 9), (40, 11))], 7, STEEL, 0.8)
-lathe("-y", L, [(37, 20), (37, 26), (42, 29), (42, 36)], BLACK, 80)
-knurl("-y", L, 43.6, 1.1, 90, 35, 45, RUBBER)                  # iris ring
-lathe("-y", L, [(42.4, 45), (43, 46), (43, 62)], BLACK, 80)
-knurl("-y", L, 47.4, 2, 110, 62, 74, BLACK, 0.5)               # geared focus ring
-lathe("-y", L, [(45.4, 74), (46, 75), (46, 108), (47, 109)], BLACK, 80)
-knurl("-y", L, 48.4, 1, 72, 108, 122, RUBBER)
-lathe("-y", L, [(47, 122), (51, 126), (51, 146), (50, 147.4), (47, 147.4), (46, 142), (38, 134), (36, 134)], BLACK, 88)
+lathe("-y", L, [(37, 20), (37, 26), (42, 29), (42, 36)], LENS, 80)
+knurl("-y", L, 43.6, 1.1, 90, 35, 45, GRIP)                  # iris ring
+lathe("-y", L, [(42.4, 45), (43, 46), (43, 62)], LENS, 80)
+knurl("-y", L, 47.4, 2, 110, 62, 74, LENS, 0.5)               # geared focus ring
+lathe("-y", L, [(45.4, 74), (46, 75), (46, 108), (47, 109)], LENS, 80)
+knurl("-y", L, 48.4, 1, 72, 108, 122, GRIP)
+lathe("-y", L, [(47, 122), (51, 126), (51, 146), (50, 147.4), (47, 147.4), (46, 142), (38, 134), (36, 134)], LENS, 88)
 front = lathe("-y", L, [(37 * math.cos(i / 22 * math.pi / 2) if i < 22 else 0, 132 + 11.6 * math.sin(i / 22 * math.pi / 2)) for i in range(23)], OPTIC, 72, angle=60)
 def coated(p):
     """Overlapping soft reflections, as in multi-coated glass: (centre x, z, size, colour)."""

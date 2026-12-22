@@ -11,7 +11,7 @@ const PATCH_TILE = 0.13; // and of the broad patches
 /** Which materials (by their Blender name) get grain: [bump strength, how much the shine varies, grain size, pale flecks]. */
 const GRAINED: Record<string, [number, number, number, number]> = {
   body: [0.5, 0.4, 1, 0], prism: [0.35, 0.3, 1, 0], rubber: [0.8, 0.35, 1, 0],
-  speckle: [0.6, 0.4, 1.15, 0], // the telephoto's coarse black barrel paint
+  lens: [0.08, 0.12, 1, 0], // lens barrels are nearly smooth; grip rings, dials, and buttons ("grip") get nothing
   crinkle: [0.75, 0.45, 3, 0.5], // the cinema camera's coarse cream paint
 };
 

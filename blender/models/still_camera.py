@@ -9,7 +9,9 @@ from kit import *
 
 BODY = mat("body", "26272a", rough=0.42)
 PRISM = mat("prism", "2e2f33", rough=0.34)
-RUBBER = mat("rubber", "17181a", rough=0.62)
+RUBBER = mat("rubber", "17181a", rough=0.62)                    # eyecup and seam only
+GRIP = mat("grip", "17181a", rough=0.55)                        # dials, buttons, grip rings: smooth, no grain
+LENS = mat("lens", "242528", rough=0.4)                         # lens barrel: next to no texture (see grain.ts)
 CHROME = mat("chrome", "d5d7da", metal=1, rough=0.2)
 GLASS = mat("glass", "0a0713", rough=0.04, coat=1.0)
 COATING = mat("coating", "4a2a78", metal=0.85, rough=0.08, coat=1.0)
@@ -56,34 +58,34 @@ T = 129.3                                                      # floor of the su
 box(-25, 29, 60, 75, 91, 120, RUBBER, 4, 3)                   # eyecup
 prism("+y", (2, 74.6, 106), rrect(28, 18, 4), 0.6, GLASS, 0.2)
 for x in (17.4, -9):
-    knurl("+z", (x, 41, T), 10.5, 0.8, 34, 0, 4.2, RUBBER)
-    lathe("+z", (x, 41, T), [(9, 4), (8.8, 4.7), (0, 4.7)], BODY, 48)
+    knurl("+z", (x, 41, T), 10.5, 0.8, 34, 0, 4.2, GRIP)
+    lathe("+z", (x, 41, T), [(9, 4), (8.8, 4.7), (0, 4.7)], LENS, 48)
 top = lambda s, size, m, x, y, z, turn=0.0: label(s, size, m, "+z", (x, y, z), math.pi + turn)
 Z1 = T + 4.76
 top("AUTO A-S", 2.5, WHITE, 16.6, 41, Z1); top("AV", 2.5, WHITE, 13.2, 36.2, Z1, -0.7); top("SP", 2.5, WHITE, 13.2, 46, Z1, 0.7)
 for i, d in enumerate("3210123"):
     a = (i - 3) * 0.42
     top(d, 1.9, WHITE, -9 + 6.7 * math.cos(a), 41 + 6.7 * math.sin(a), Z1, a)
-lathe("+z", (-9, 41, T + 4.6), [(4.4, 0), (4.4, 1.6), (3.8, 2.2), (2, 1.9), (0, 1.8)], RUBBER, 36)
+lathe("+z", (-9, 41, T + 4.6), [(4.4, 0), (4.4, 1.6), (3.8, 2.2), (2, 1.9), (0, 1.8)], GRIP, 36)
 box(2.6, 6.2, 40.4, 41.7, T, T + 0.15, WHITE, 0)
 top("AE PRISM FINDER", 2.7, WHITE, 4.1, 26, T + 0.06)
 for x, a in ((40, "+x"), (-36, "-x")):                        # finder release catches: ribbed sliders with an arrow dot
     sx = 1 if a == "+x" else -1
     prism(a, (x - sx * 0.2, 0, 96), rrect(9.5, 9, 1), 1.4, PRISM, 0.4)
-    ribs(a, (x + sx * 1.1, -1, 96), 6, 7.4, 6, "u", RUBBER, 0.8)
+    ribs(a, (x + sx * 1.1, -1, 96), 6, 7.4, 6, "u", GRIP, 0.8)
     disc(a, (x + sx * 1.1, 3.4, 96), 0.7, 0.2, WHITE, 0.05, 12)
 
 # ---- shutter speed dial on its round pedestal, and the film speed dial
 lathe("+z", (-47, -20, 72), [(7, 0), (11.6, 4), (11.6, 16)], BODY, 48)
-knurl("+z", (-47, -20, 88), 12.4, 0.9, 40, 0.4, 7.4, RUBBER)
-lathe("+z", (-47, -20, 88), [(11, 7), (10.6, 8), (4.4, 8), (4, 7.5), (0, 7.5)], BODY, 56)
+knurl("+z", (-47, -20, 88), 12.4, 0.9, 40, 0.4, 7.4, GRIP)
+lathe("+z", (-47, -20, 88), [(11, 7), (10.6, 8), (4.4, 8), (4, 7.5), (0, 7.5)], LENS, 56)
 for i, s in enumerate(["1000", "500", "250", "125", "60", "30", "15", "8", "4", "2", "1", "B"]):
     a = TAU * i / 12
     top(s, 2.3, ORANGE if s in ("60", "B") else WHITE, -47 + 7.6 * math.sin(a), -20 - 7.6 * math.cos(a), 96.06, -a)
 box(-36.8, -34.6, -34, -33.2, 88, 88.2, WHITE, 0)
 lathe("+z", (-43, -39, 88), [(3, 0), (3, 1.2), (2.5, 1.7), (0, 1.4)], PRISM, 28)      # dial lock button
-knurl("+z", (-24.8, 39.8, 87.8), 13, 0.7, 48, 0, 2.6, RUBBER)
-lathe("+z", (-24.8, 39.8, 87.8), [(11.8, 2.4), (11.5, 2.9), (0, 2.9)], BODY, 48)
+knurl("+z", (-24.8, 39.8, 87.8), 13, 0.7, 48, 0, 2.6, GRIP)
+lathe("+z", (-24.8, 39.8, 87.8), [(11.8, 2.4), (11.5, 2.9), (0, 2.9)], LENS, 48)
 for i, s in enumerate(["400", "200", "100", "50", "25"]):
     a = (i - 2) * 0.5
     top(s, 2.0, WHITE, -24.8 - 9 * math.cos(a), 39.8 + 9 * math.sin(a), 90.76, a)
@@ -100,9 +102,9 @@ for sgn in (1, -1):                                            # the two ribbed 
     for i in range(16):
         u = -17 + i * 2.27
         if abs(u) < 5: continue
-        prism("-x", c + Vector((-4.9, 0, 0)), turned([(u - 0.45, -1.1), (u + 0.45, -1.1), (u + 0.45, 1.1), (u - 0.45, 1.1)]), 0.6, RUBBER, 0)
+        prism("-x", c + Vector((-4.9, 0, 0)), turned([(u - 0.45, -1.1), (u + 0.45, -1.1), (u + 0.45, 1.1), (u - 0.45, 1.1)]), 0.6, GRIP, 0)
 prism("-x", f(1.5, 0.1, 12), turned(rrect(46, 10.6, 3)), 6.2, BODY, 1.2, 3)
-prism("-x", f(1.5, 0.1, 18.1), turned(rrect(40, 7, 2)), 0.5, RUBBER, 0.3)
+prism("-x", f(1.5, 0.1, 18.1), turned(rrect(40, 7, 2)), 0.5, GRIP, 0.3)
 disc("-x", f(-17.5, -1.5, 18.1), 1.5, 0.9, CHROME, 0.3, 20)
 prism("-x", f(0, -22.6, 1), rrect(10, 5, 2), 4, PRISM, 0.8)    # crank lock lever, under the drum
 box(-49, -48, -29.5, -28.5, 72, 75, WHITE, 0)
@@ -111,7 +113,7 @@ def lug(axis, c):                                              # neck strap lug:
     lathe(axis, c, [(4.9, 0), (4.9, 1), (4.3, 1.5), (2.9, 1.6), (2.9, 3.4), (4, 3.8), (4, 5), (3.3, 5.8), (1.6, 6.2), (0, 6.3)], CHROME, 36)
 lug("-x", (-48.4, -2.5, 32)); lug("+x", (48.4, -5.2, 44.2))
 def lever(axis, c, length, tip):                               # a turning lever: round boss with two finger wings
-    lathe(axis, c, [(5, 0), (5, 0.9), (4.6, 1.3), (0, 1.3)], RUBBER, 36)
+    lathe(axis, c, [(5, 0), (5, 0.9), (4.6, 1.3), (0, 1.3)], GRIP, 36)
     g = frame(axis, c)
     for sgn in (1, -1): prism(axis, g(sgn * (length / 4 + 0.7), 0, 1), stadium(length / 2 - 0.8, 2.7, 5), 2.2, PRISM, 0.5)
     disc(axis, g(-length / 2 + 1.6, 0, 3.1), 0.75, 0.2, tip, 0.05, 12)
@@ -121,7 +123,7 @@ label("MULTI", 2.0, ORANGE, "-x", (-48.56, -19, 13))
 # ---- film back, right side: film speed window and advance knob
 prism("-x", (-48.3, 35, 80), rrect(12, 5, 1), 0.6, PRISM, 0.2)
 prism("-x", (-48.8, 35, 80), rrect(9, 3, 0.5), 0.2, WHITE, 0)
-knurl("-x", (-48.3, 26, 25), 15, 0.8, 48, 0, 4.8, RUBBER)
+knurl("-x", (-48.3, 26, 25), 15, 0.8, 48, 0, 4.8, GRIP)
 lathe("-x", (-48.3, 26, 25), [(13.4, 4.6), (13, 5.4), (10.5, 5.4), (9.8, 4.8), (0, 4.8)], PRISM, 56)
 
 # ---- left side
@@ -130,7 +132,7 @@ shoe = box(X - 0.5, X + 4.2, -46.4, -20, 56.5, 83.8, PRISM, 1, 2)          # fla
 cut(shoe, scoop("+x", (X + 4.2, -29.6, 70.1), [(-10.6, -11.6), (12, -11.6), (12, 11.6), (-10.6, 11.6)], 2.9, PRISM, slope=1))
 for z0, z1 in ((77, 81.4), (58.8, 63.2)):
     box(X + 3.4, X + 4.5, -40.1, -20.6, z0, z1, CHROME, 0.3)
-prism("+x", (X + 1.2, -26.6, 70.2), stadium(14, 7.6), 0.8, RUBBER, 0.2)
+prism("+x", (X + 1.2, -26.6, 70.2), stadium(14, 7.6), 0.8, GRIP, 0.2)
 box(X + 1.9, X + 2.3, -29, -20.4, 69.6, 70.8, CHROME, 0.1, 1)
 lathe("+x", (X + 1.9, -30.5, 70.2), [(2.3, 0), (2.3, 0.8), (1.9, 1.2), (0, 1.3)], CHROME, 28)
 for y in (-40.4, -21.6): box(X + 1.2, X + 3.6, y, y + 0.8, 64.5, 66, CHROME, 0.2, 1)
@@ -145,11 +147,11 @@ lever("+x", (X - 0.1, -28.4, 44.2), 14.6, WHITE)               # mirror lock-up
 label("M.UP", 2.5, ORANGE, "+x", (X + 0.06, -38.6, 51.8))
 box(X - 0.2, X + 0.12, -33.6, -32, 51, 52.6, ORANGE, 0); box(X - 0.2, X + 0.12, -38, -36.6, 43.7, 45.1, WHITE, 0)
 
-prism("+x", (X - 0.9, -49.9, 34), stadium(8, 6), 1.5, RUBBER, 0.3)          # lens release slider
-ribs("+x", (X + 0.5, -49.9, 34), 6.2, 4.6, 6, "v", RUBBER, 0.6)
+prism("+x", (X - 0.9, -49.9, 34), stadium(8, 6), 1.5, GRIP, 0.3)          # lens release slider
+ribs("+x", (X + 0.5, -49.9, 34), 6.2, 4.6, 6, "v", GRIP, 0.6)
 
 B = X - 2.6                                                     # floor of the battery bay
-box(B - 1, B + 1.5, -40, -29.4, 5.9, 21.4, RUBBER, 0.4); ribs("+x", (B + 1.4, -34.7, 13.6), 9, 14, 8, "v", PRISM, 0.7)
+box(B - 1, B + 1.5, -40, -29.4, 5.9, 21.4, GRIP, 0.4); ribs("+x", (B + 1.4, -34.7, 13.6), 9, 14, 8, "v", PRISM, 0.7)
 box(B - 1, B + 0.15, -29.4, -24.9, 5.9, 21.4, WELL, 0)
 for z in (17.7, 15.2, 12.7, 10.2): disc("+x", (B + 0.1, -27.4, z), 0.6, 0.6, GOLD, 0.15, 12)
 
@@ -157,11 +159,11 @@ box(47.5, 50.8, 6.3, 9.1, 13, 76, BLUE, 0.7)                   # dark slide hand
 box(50.6, 50.95, 6.5, 8.9, 30, 30.5, GREY, 0); box(50.6, 50.95, 6.5, 8.9, 60, 60.5, GREY, 0)
 
 for y0, z1, side in ((19.6, 87, 1), (45.6, 84.8, -1)):         # film back latches: gridded button over a ribbed slide
-    prism("+x", (X - 0.3, y0, z1 - 2.5), rrect(9.4, 5, 1.2), 1.7, RUBBER, 0.5)
+    prism("+x", (X - 0.3, y0, z1 - 2.5), rrect(9.4, 5, 1.2), 1.7, GRIP, 0.5)
     for i in range(4):
-        for j in range(3): prism("+x", (X + 1.35, y0 - 3 + i * 2, z1 - 4.1 + j * 1.6), rrect(1.4, 1, 0.3, 2), 0.45, RUBBER, 0.15, 1)
+        for j in range(3): prism("+x", (X + 1.35, y0 - 3 + i * 2, z1 - 4.1 + j * 1.6), rrect(1.4, 1, 0.3, 2), 0.45, GRIP, 0.15, 1)
     prism("+x", (X - 0.3, y0, z1 - 9.7), rrect(8.2, 7.8, 0.8), 1.5, PRISM, 0.4)
-    ribs("+x", (X + 1.1, y0 + side * 1.2, z1 - 9.7), 5, 6, 6, "u", RUBBER, 0.6)
+    ribs("+x", (X + 1.1, y0 + side * 1.2, z1 - 9.7), 5, 6, 6, "u", GRIP, 0.6)
     ax, az = y0 - side * 2.7, z1 - 9.7
     prism("+x", (X + 1.15, ax, az), [(-0.25, -0.5), (0.25, -0.5), (0.25, 2.4), (-0.25, 2.4)], 0.15, WHITE, 0)
     prism("+x", (X + 1.15, ax, az), [(0, -2.4), (0.95, -0.7), (-0.95, -0.7)], 0.15, WHITE, 0)
@@ -171,24 +173,24 @@ F = -64.5
 prism("-y", (-36.5, F + 0.1, 24.7), rrect(11, 7.6, 0.6), 0.35, PRISM, 0.1)
 lathe("-y", (-37.2, F, 25.3), [(1.9, 0), (1.9, 0.6), (1.5, 0.7), (0, 1.3)], mat("led", "7a1512", rough=0.15, coat=1), 24)
 lathe("-y", (-32.8, F, 11.8), [(6.9, 0), (6.9, 2.4), (6.2, 3.1), (5.2, 3.1), (4.9, 1.8)], PRISM, 48)
-lathe("-y", (-32.8, F, 11.8), [(4.7, 1.4), (4.7, 3.9), (4.2, 4.4), (3, 4.1), (0, 3.8)], RUBBER, 40)
+lathe("-y", (-32.8, F, 11.8), [(4.7, 1.4), (4.7, 3.9), (4.2, 4.4), (3, 4.1), (0, 3.8)], GRIP, 40)
 prism("-y", (-37.9, F, 6.7), turned(rrect(4, 3, 1), 0.78), 2.2, PRISM, 0.4)
 disc("-y", (-39, F, 18.2), 0.95, 0.12, ORANGE, 0.03, 16); disc("-y", (-26.6, F, 18.2), 0.95, 0.12, RED, 0.03, 16)
 box(-33.6, -32, F - 0.12, F, 19.9, 21.5, WHITE, 0)
 lathe("-y", (39, F, 12), [(5.2, 0), (5.2, 1), (4.7, 1.4), (3.9, 1.4), (3.7, 0.8)], PRISM, 36)
-lathe("-y", (39, F, 12), [(3.5, 0.6), (3.5, 2.2), (3, 2.6), (0, 2.3)], RUBBER, 30)
+lathe("-y", (39, F, 12), [(3.5, 0.6), (3.5, 2.2), (3, 2.6), (0, 2.3)], GRIP, 30)
 hull([(19, -68, 84.5), (22.5, -68, 86.6), (23.4, -68, 85.2), (20, -68, 83), (19, -66, 84.5), (22.5, -66, 86.6), (23.4, -66, 85.2), (20, -66, 83)], CHROME, 0.3, 1)  # aperture coupling pin
 
 # ---- 80 mm lens. w runs from the body face (y = -62) toward the front.
 L = (4, -62, 47.4)
-knurl("-y", L, 40, 0.8, 90, 1.5, 5, BODY)
-lathe("-y", L, [(38, 4), (37, 7), (33.5, 7.5), (33.5, 13)], BODY, 72)
-knurl("-y", L, 35.2, 1.1, 60, 7, 13, RUBBER)
-lathe("-y", L, [(34, 13), (32.6, 13.4), (32.6, 18.4), (33.5, 18.8), (33.5, 25.5)], BODY, 72)
-knurl("-y", L, 35, 1.2, 72, 25, 37, RUBBER)
-lathe("-y", L, [(33.6, 37), (35, 37.3), (35, 41.4), (34.4, 42), (32.2, 42), (31.8, 40.5), (30.6, 40.5)], BODY, 72)
-lathe("-y", L, [(30.7, 40.5), (30.6, 37.6), (22.5, 36.6)], PRISM, 72)
-lathe("-y", L, [(22.6, 36.6), (22, 35), (20.6, 35), (20.2, 32.5), (19, 32.5), (18.6, 31)], BODY, 64)
+knurl("-y", L, 40, 0.8, 90, 1.5, 5, LENS)
+lathe("-y", L, [(38, 4), (37, 7), (33.5, 7.5), (33.5, 13)], LENS, 72)
+knurl("-y", L, 35.2, 1.1, 60, 7, 13, GRIP)
+lathe("-y", L, [(34, 13), (32.6, 13.4), (32.6, 18.4), (33.5, 18.8), (33.5, 25.5)], LENS, 72)
+knurl("-y", L, 35, 1.2, 72, 25, 37, GRIP)
+lathe("-y", L, [(33.6, 37), (35, 37.3), (35, 41.4), (34.4, 42), (32.2, 42), (31.8, 40.5), (30.6, 40.5)], LENS, 72)
+lathe("-y", L, [(30.7, 40.5), (30.6, 37.6), (22.5, 36.6)], LENS, 72)
+lathe("-y", L, [(22.6, 36.6), (22, 35), (20.6, 35), (20.2, 32.5), (19, 32.5), (18.6, 31)], LENS, 64)
 lathe("-y", L, [(18.8, 30.6), (16, 32.6), (11, 34.6), (5.5, 35.6), (0, 35.9)], GLASS, 56, angle=60)
 lathe("-y", L, [(10.5, 34.86), (8, 35.35), (4, 35.85), (0, 36)], COATING, 40, angle=60)
 
