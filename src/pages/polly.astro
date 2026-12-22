@@ -27,7 +27,7 @@ import Base from '../layouts/Base.astro';
         <div class="pane" data-for="done"><p class="row"><button type="button" class="btn" data-act="again">Play again</button></p></div>
         <div class="pane" data-for="paused"><h2>Paused</h2><p class="row"><button type="button" class="btn primary" data-act="resume">Resume</button></p></div>
       </div>
-      <a class="bubble" id="bubble" href="/resume/" hidden>Dad’s resume →</a>
+      <a class="bubble" id="bubble" href="/resume/" hidden>Dad’s resume</a>
       <button type="button" class="pause-btn" id="pause" aria-label="Pause">❚❚</button>
     </div>
     <div class="tapzone" id="tap" aria-hidden="true"><span>tap to jump</span></div>
@@ -42,25 +42,25 @@ import Base from '../layouts/Base.astro';
         <li><figure><canvas data-still="3"></canvas><figcaption>3 · Brushing: along the beach, under the brushes.</figcaption></figure></li>
         <li><figure><canvas data-still="finale"></canvas><figcaption>Zoë has the resume. A tug-of-war, then they drop it and run off.</figcaption></figure></li>
       </ol>
-      <a class="btn primary" href="/resume/">Dad’s resume →</a>
+      <a class="btn primary" href="/resume/">Dad’s resume</a>
     </div>
   </section>
 </Base>
 
 <style>
-  .polly { position: relative; min-height: 100svh; box-sizing: border-box; padding: 84px 16px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .stage { position: relative; width: min(100%, calc((100svh - 160px) * 16 / 9), 1280px); aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden;
+  .polly { position: relative; min-height: calc(100svh - var(--header)); box-sizing: border-box; padding: 18px 16px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .stage { position: relative; width: min(100%, calc((100svh - 160px) * 16 / 9), 1280px); aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden;
     background: #1b1b24; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; padding: 12px; }
-  .pane { display: none; max-width: 30rem; padding: 14px 20px; border-radius: 10px; background: color-mix(in srgb, #14181c 78%, transparent); color: #f4f2ec; }
+  .pane { display: none; max-width: 30rem; padding: 14px 20px; border-radius: var(--radius); background: color-mix(in srgb, #14181c 78%, transparent); color: #f4f2ec; }
   .pane h1, .pane h2 { margin: 0 0 6px; font-size: clamp(1.2rem, 3.4vw, 2rem); }
   .pane p { margin: 0 0 6px; }
   .pane .row { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .pane .btn { pointer-events: auto; }
   .pane [hidden] { display: none; }
-  .kicker { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; opacity: 0.8; }
-  .go { opacity: 0.85; font-size: 0.95rem; }
+  .kicker { font-size: 0.95rem; }
+  .go { font-size: 0.95rem; }
   .polly[data-phase='loading'] .pane[data-for='loading'], .polly[data-phase='title'] .pane[data-for='title'],
   .polly[data-phase='card'] .pane[data-for='card'], .polly[data-phase='done'] .pane[data-for='done'],
   .polly.is-paused .pane[data-for='paused'] { display: block; }
@@ -69,12 +69,11 @@ import Base from '../layouts/Base.astro';
   .polly[data-phase='title'] .overlay { place-items: start end; }
   .polly[data-phase='done'] .overlay { place-items: end start; }
   /* The finale's speech bubble: points at the resume door (placed by the game), and is the link. */
-  .bubble { position: absolute; left: 0; top: 0; z-index: 3; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 700;
+  .bubble { position: absolute; left: 0; top: 0; z-index: 3; padding: 8px 12px; border-radius: var(--radius); background: var(--ink); color: var(--bg); font-weight: 700;
     text-decoration: none; white-space: nowrap; transform: translate(calc(var(--bx, 0px) - 50%), calc(var(--by, 0px) - 100% - 10px)); }
   .bubble[hidden] { display: none; }
   .bubble::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--ink); }
-  .bubble:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  .pause-btn { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: 8px; border: 0; background: rgba(20, 24, 28, 0.55); color: #fff;
+  .pause-btn { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: var(--radius); border: 0; background: rgba(20, 24, 28, 0.55); color: #fff;
     font-size: 14px; display: none; }
   .polly[data-phase='run'] .pause-btn { display: block; }
   .tapzone { display: none; }
@@ -87,19 +86,19 @@ import Base from '../layouts/Base.astro';
   .strip .lede { color: var(--ink-2); margin: 0 auto 16px; max-width: 46ch; }
   .panels { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
   .panels figure { margin: 0; }
-  .panels canvas { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; }
+  .panels canvas { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); }
   .panels figcaption { margin-top: 6px; color: var(--ink-2); font-size: 0.9rem; }
   .polly.still .stage, .polly.still .tapzone, .polly.still .keys { display: none; }
   /* Phones held upright: the game on top, the whole lower half one big tap area. */
   @media (max-width: 760px) and (orientation: portrait) {
-    .polly:not(.still) { padding: 76px 0 0; gap: 0; }
+    .polly:not(.still) { padding: 0; gap: 0; }
     .stage { width: 100%; border-radius: 0; }
     .pane { padding: 10px 14px; font-size: 0.9rem; }
     .polly[data-phase='title'] .overlay { place-items: center; }
     .polly[data-phase='title'] .pane[data-for='title'] p:not(.row):not(.go) { display: none; }
     .tapzone { display: grid; place-items: center; flex: 1; width: 100%; min-height: 240px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
       background: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--line) 35%, transparent) 14px 15px); }
-    .tapzone span { color: var(--ink-3); letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.8rem; }
+    .tapzone span { color: var(--ink-3); font-size: 0.95rem; }
     .keys { display: none; }
     .bubble { font-size: 0.85rem; padding: 6px 10px; }
   }

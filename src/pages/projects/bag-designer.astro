@@ -12,7 +12,7 @@ const app = '/apps/bag-designer/index.html';
           <h1>Bag Designer</h1>
           <p class="lede">A parametric pattern drafter for bags and cycling tops made from technical fabrics.</p>
         </div>
-        <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen ↗</a>
+        <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen</a>
       </div>
       <div class="about">
         <p>For bags, enter finished dimensions, seam allowance, and zipper or webbing specs; for tops, body measurements, a fit, and fabrics. It generates pattern pieces, a cut list, notions totals, a fabric layout, 1:1 PDFs (Letter/A4 tiles, A0, plotter rolls), a spec sheet and a projector view.</p>
@@ -27,15 +27,13 @@ const app = '/apps/bag-designer/index.html';
 </Base>
 
 <style>
-  .back { display: inline-block; margin-bottom: 18px; text-decoration: none; color: var(--ink-3); font-size: 0.93rem; }
   .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
   .about { max-width: 760px; color: var(--ink-2); margin: 18px 0 24px; }
   .frame {
     border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
-    box-shadow: 0 24px 60px -30px rgb(var(--shadow-rgb) / 0.4);
-    border: 1px solid var(--line);
+    border: var(--rule);
   }
   iframe { display: block; width: 100%; height: min(82vh, 900px); border: 0; }
   .phone-note { display: none; color: var(--ink-3); font-size: 0.93rem; }

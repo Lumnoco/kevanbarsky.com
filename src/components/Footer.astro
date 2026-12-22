@@ -19,10 +19,9 @@ const year = new Date().getFullYear();
   {polly && <a class:list={['polly-peek', { solo: !zoe }]} href="/polly/" aria-label="Polly is escaping bath time" title="Polly is escaping bath time"><PollyFace /></a>}
   <div class="wrap row">
     <div>
-      <strong>© {year} {site.name}</strong>
-      <span class="muted">Built in Seattle, WA, under close canine supervision.</span>
+      © {year} {site.name}. Built in Seattle, WA, under close canine supervision.
       <!-- KEV-530: say plainly what we count and with what. Keep in step with Analytics.astro. -->
-      <span class="muted privacy">No cookies. Anonymous visit stats from <a href="https://www.goatcounter.com/" rel="noopener">GoatCounter</a> and Cloudflare.</span>
+      <span class="privacy">No cookies. Anonymous visit stats from <a href="https://www.goatcounter.com/" rel="noopener">GoatCounter</a> and Cloudflare.</span>
     </div>
     <ul>
       {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
@@ -31,12 +30,11 @@ const year = new Date().getFullYear();
 </footer>
 
 <style>
-  .site-footer { border-top: 1px solid var(--line); padding: 28px 0 36px; font-size: 0.93rem; position: relative; z-index: 2; background: var(--bg); }
-  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; align-items: center; }
-  .muted { color: var(--ink-3); margin-left: 10px; }
-  .privacy { display: block; margin: 4px 0 0; font-size: 0.85rem; }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; }
-  a { text-decoration: none; }
+  .site-footer { border-top: var(--rule); padding: 20px 0 22px; font-size: 1rem; line-height: 1.45; position: relative; z-index: 2; background: var(--bg); }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; align-items: baseline; }
+  .privacy { display: block; margin-top: 2px; font-size: 0.89rem; color: var(--ink-3); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; }
+  li a { text-decoration: none; }
   /* Zoë's head and paws resting on the footer's top border. The link clips at the border, so
      when she ducks she disappears behind it. */
   .zoe-peek { position: absolute; right: max(16px, 8%); bottom: calc(100% - 3px); width: 58px; padding-top: 10px; overflow: hidden; line-height: 0; }

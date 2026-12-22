@@ -8,7 +8,8 @@
 | [Lenis](https://github.com/darkroomengineering/lenis) | 1.3.27 | MIT | Smooth scrolling for the scroll-camera scenes (bike/kit); loaded only on that path |
 | [Rapier](https://rapier.rs) (@dimforge/rapier3d) | 0.21.0 | Apache-2.0 | Physics for the hero pile, dioramas and banners; the engine ships as a separate `.wasm` file |
 | [vite-plugin-wasm](https://github.com/Menci/vite-plugin-wasm) | 3.6.0 | MIT | Build-time: lets Vite bundle Rapier's `.wasm` |
-| [Inter](https://rsms.me/inter/) via @fontsource-variable/inter | 5.3.0 | SIL OFL 1.1 | Self-hosted, no Google Fonts request |
+| [Special Gothic Expanded One](https://github.com/google/fonts/tree/main/ofl/specialgothicexpandedone) via @fontsource/special-gothic-expanded-one | 5.3.1 | SIL OFL 1.1 | Titles. Self-hosted, no Google Fonts request |
+| [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) via @fontsource-variable/atkinson-hyperlegible-next | 5.3.1 | SIL OFL 1.1 | All other text. Self-hosted |
 
 ## 3D models
 

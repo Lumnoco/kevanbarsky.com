@@ -39,7 +39,7 @@ const miris: Entry[] = [
       ['How it was used', 'Business development used it on most early calls, often to open the conversation, and it’s still the comparison on miris.com.'],
       ['What I learned', 'The demo used a very detailed turbofan cutaway, and prospects who sold furniture couldn’t make the leap to what it meant for their own customers. A demo has to look like the buyer’s world, so my next step was going to be market-specific versions: a furniture seller sees furniture.'],
     ],
-    link: { label: 'See the comparison ↗', href: mirisVsDemo },
+    link: { label: 'See the comparison', href: mirisVsDemo },
   },
   {
     title: 'The content pipeline from engineering to marketing',
@@ -65,7 +65,7 @@ const miris: Entry[] = [
       ['What I learned', 'I should have asked the CTO first. My first videos were 360° orbits, and only afterward did I learn they’d read as pre-rendered to a SIGGRAPH audience. Asking the CTO up front would have saved a morning of work.'],
     ],
     // Public talk video on Miris's YouTube (checked 2026-12-16, master resume).
-    link: { label: 'Watch the SIGGRAPH talk ↗', href: 'https://www.youtube.com/watch?v=eCGK6VG3gZY' },
+    link: { label: 'Watch the SIGGRAPH talk', href: 'https://www.youtube.com/watch?v=eCGK6VG3gZY' },
   },
   {
     title: 'Automated testing when there was no QA',
@@ -120,14 +120,14 @@ const personal: Entry[] = [
     title: 'Garmin Ride',
     where: 'Garmin Edge 540 · Connect IQ app',
     body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
-    link: { label: 'Code on GitHub ↗', href: `${gh}/Clean-View` },
+    link: { label: 'Code on GitHub', href: `${gh}/Clean-View` },
   },
   {
     id: 'home-pi',
     title: 'AirPlay for an old Sonos',
     where: 'Raspberry Pi · AirPlay to Sonos',
     body: 'A bridge I wrote that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
-    link: { label: 'Code on GitHub ↗', href: `${gh}/raspberry-pi-sonos-bridge` },
+    link: { label: 'Code on GitHub', href: `${gh}/raspberry-pi-sonos-bridge` },
   },
 ];
 ---
@@ -146,10 +146,10 @@ const personal: Entry[] = [
       </nav>
       <div class="cases">
         {miris.map((p, i) => (
-          <article class="case card" id={`case-${i + 1}`}>
-            <h3><span class="num">Case study {i + 1}:</span> {p.title}</h3>
+          <article class="case" id={`case-${i + 1}`}>
+            <h3><span class="num">Case study {i + 1}</span> {p.title}</h3>
             {p.tldr && <p class="tldr">{p.tldr}</p>}
-            <div class="parts">{p.story!.map(([h, t], j) => <div class:list={['part', { used: j === 2 }]}><h4>{h}</h4><p>{t}</p></div>)}</div>
+            <div class="parts">{p.story!.map(([h, t]) => <div class="part"><h4>{h}</h4><p>{t}</p></div>)}</div>
             {p.link && <a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
@@ -163,7 +163,7 @@ const personal: Entry[] = [
       </div>
       <div class="film">
         {film.map((p) => (
-          <article class="film-row card">
+          <article class="film-row">
             <div class="film-side">
               <span class="org">{p.where}</span>
               <span class="yr">{p.year}</span>
@@ -184,24 +184,24 @@ const personal: Entry[] = [
       </div>
       <!-- KEV-547: one 2-column grid; the two live projects lead; every card links its public repo. -->
       <div class="tinker">
-        <article class="tk card live">
+        <article class="tk">
           <div class="thumb" aria-hidden="true">
             <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
           </div>
           <h3>Bag Designer</h3>
           <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs.</p>
-          <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it →</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+          <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
-        <article class="tk card live">
+        <article class="tk">
           <div class="thumb" aria-hidden="true">
             <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
           </div>
           <h3>Exact Extract</h3>
           <p>A custom iPad and iPhone app for my pressure-profiling espresso machine: machine control only, with no account and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
-          <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it →</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+          <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
         {personal.map((p) => (
-          <article class="tk card" id={p.id}>
+          <article class="tk" id={p.id}>
             <div class="thumb" aria-hidden="true">
               {p.id === 'garmin-ride'
                 ? <svg viewBox="0 0 120 100" width="120" height="100"><rect x="38" y="12" width="44" height="76" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="45" y="22" width="30" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M49 54 L56 40 L63 47 L71 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 72h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -213,7 +213,7 @@ const personal: Entry[] = [
           </article>
         ))}
       </div>
-      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub ↗</a></p>
+      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub</a></p>
       <ContactCta text="Working on connected hardware, or a device whose app doesn’t do it justice? I’d love to hear about it." />
       </>}
     </div>
@@ -221,67 +221,45 @@ const personal: Entry[] = [
 </Base>
 
 <style>
-  .back { display: block; width: fit-content; margin-bottom: 1.2rem; font-size: 0.93rem; font-weight: 500; color: var(--accent); text-decoration: none; }
-  .back:hover { text-decoration: underline; }
-  .page h1 { color: var(--name); }
-  .intro { max-width: 68ch; margin: 0 0 28px; }
-  .intro :global(p) { font-size: 1.1rem; color: var(--ink-2); }
-  .card { scroll-margin-top: 100px; }
-  .card p { color: var(--ink-2); }
+  .intro { max-width: 40em; margin: 0 0 40px; }
+  .intro :global(p) { font-size: 1.15rem; }
+  .case, .tk { scroll-margin-top: 24px; }
+  p { color: var(--ink-2); }
 
-  /* Build: index, then one full-width card per case study. */
-  .toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 28px; }
-  .toc a {
-    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-ctl);
-    background: var(--surface); border: 1px solid var(--line); text-decoration: none; font-size: 0.9rem; font-weight: 500; line-height: 1.35;
-  }
-  .toc a:hover { border-color: var(--accent); color: var(--ink); }
-  .n {
-    flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-    background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700;
-  }
-  .cases { display: grid; gap: 20px; }
-  .case { border-top: 4px solid var(--accent); }
-  /* KEV-547: no small all-caps labels anywhere; the case number leads the title in the accent. */
-  .num { color: var(--accent); }
-  .case h3 { font-size: clamp(1.4rem, 2.4vw, 1.8rem); margin-bottom: 0.35em; }
-  .card p.tldr { font-size: 1.1rem; color: var(--ink); max-width: 68ch; margin-bottom: 20px; }
-  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
-  .part { padding: 16px 18px; border-radius: 10px; background: var(--bg); }
-  .part h4 { margin: 0 0 6px; font-size: 1rem; font-weight: 600; color: var(--accent); }
-  .part p { margin: 0; font-size: 0.96rem; }
-  .part.used { background: var(--shade-3); }
-  .part.used h4, .card .part.used p { color: var(--shade-3-ink); }
+  /* Build: an index, then one case study after another, each under a rule. */
+  .toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 28px; }
+  .toc a { display: flex; gap: 0.6em; align-items: baseline; padding: 4px 0; line-height: 1.35; font-weight: 600; text-decoration: none; }
+  .toc a:hover { text-decoration: underline var(--accent) 3px; }
+  .case { margin-top: 64px; padding-top: 24px; border-top: var(--rule); }
+  .case h3 { font: 400 clamp(1.5rem, 3vw, 2.4rem)/1.08 var(--font-title); letter-spacing: -0.02em; text-wrap: balance; max-width: 22em; }
+  .num { display: block; margin-bottom: 0.5em; font: 400 1.1rem/1.3 var(--font); letter-spacing: 0; }
+  .case .tldr { font-size: 1.25rem; line-height: 1.45; color: var(--ink); max-width: 36em; margin-bottom: 32px; }
+  .part { display: grid; grid-template-columns: 13em minmax(0, 38em); gap: 6px 40px; margin-bottom: 22px; }
+  .part h4 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; }
+  .part p { margin: 0; }
 
-  /* Film: one row per job, the years and company on the left. */
-  .film { display: grid; gap: 16px; }
-  .film-row { display: grid; grid-template-columns: 190px 1fr; gap: 8px 32px; border-left: 4px solid var(--shade-2); }
-  .film-side { display: flex; flex-direction: column; gap: 4px; }
-  /* KEV-547: the company leads (scanners know the names), the years sit under it in the accent. */
-  .film-side .org { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); line-height: 1.25; }
-  .yr { font-size: 0.95rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .film-row h3 { margin-bottom: 0.4em; }
+  /* Film: one row per job, the company and years on the left. */
+  .film-row { display: grid; grid-template-columns: 15em minmax(0, 38em); gap: 8px 40px; padding: 26px 0; border-top: var(--rule); }
+  .film-side { display: flex; flex-direction: column; gap: 2px; }
+  .org { font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
   .film-row p { margin: 0; }
 
-  /* Tinker: a 2-column grid of equal cards. */
-  .tinker { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .tk { display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
-  .tk p { flex: 1; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-  .more { margin: 20px 0 0; color: var(--ink-2); }
-  .tk.live { border-top: 4px solid var(--accent); }
-  .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 7; border-radius: 10px; background: var(--bg); color: var(--accent); margin-bottom: 16px; }
+  /* Tinker: two columns, a drawing over each project. */
+  .tinker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 40px; }
+  .tk { display: flex; flex-direction: column; align-items: flex-start; }
+  .tk h3 { font: 400 clamp(1.4rem, 2.4vw, 1.9rem)/1.1 var(--font-title); letter-spacing: -0.02em; }
+  .tk p { flex: 1; max-width: 36em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .more { margin: 40px 0 0; }
+  .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 7; border-radius: var(--radius); background: var(--surface); margin-bottom: 20px; }
 
   @media (max-width: 900px) {
-    .toc { grid-template-columns: 1fr 1fr; }
+    .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .part, .film-row { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 760px) {
-    .parts, .tinker { grid-template-columns: 1fr; }
-    .film-row { grid-template-columns: 1fr; }
-    .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-    .film-side .org { font-size: 1.1rem; }
+    .tinker { grid-template-columns: minmax(0, 1fr); }
+    .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
   }
-  @media (max-width: 480px) {
-    .toc { grid-template-columns: 1fr; }
-  }
+  @media (max-width: 480px) { .toc { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -23,13 +23,14 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 | Path | What |
 | --- | --- |
 | `src/pages/` | Home (`index.astro`, the hero only), resume, projects (hub plus `[group].astro` for Build, Film and Tinker), blog, 404 |
-| `src/scenes/` | 3D: `wire.ts` (the home hero's outline drawings), the Projects dioramas (`hub.ts`, `film.ts`, `projects.ts` on `diorama.ts`), the /zoe and /polly games |
+| `src/scenes/` | 3D: `hero-grid.ts` (the home page's moving line drawings; `wire.ts` is the older version, used only by /dev/wire), the Projects dioramas (`hub.ts`, `film.ts`, `projects.ts` on `diorama.ts`), the /zoe and /polly games |
 | `src/data/site.ts` | Site name, nav, contact links |
 | `src/content/blog/` | Blog posts in Markdown (see below) |
 | `public/apps/bag-designer/` | Static copy of the Bag Designer app, embedded on its project page |
 | `public/apps/exact-extract/` | The Exact Extract web demo (its home is this repo), embedded on its project page |
 | `tests/exact-extract/` | Node tests for that demo |
 | `docs/hero-concepts.md` | Old hero scene ideas (history; the ball pit and bike scenes were removed in KEV-546) |
+| `docs/style-guide.md` | How the site looks and why: colors, type, buttons, layout, motion |
 | `THIRD_PARTY.md` | Licenses for libraries, fonts and assets |
 
 ## Content rules

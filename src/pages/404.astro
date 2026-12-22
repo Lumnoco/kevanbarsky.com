@@ -27,9 +27,8 @@ const links = [{ label: 'Home', href: '/', primary: false }, ...nav.map((n) => (
 </Base>
 
 <style>
-  /* Fill the screen so the footer sits at the bottom on a phone, not mid-screen. */
-  .lost { min-height: calc(100svh - 200px); display: flex; align-items: center; }
-  .lost .wrap { width: 100%; }
-  .couch img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 8px; margin-bottom: 24px; }
+  .lost { flex: 1; display: flex; align-items: center; }
+  h1 { font-size: clamp(1.9rem, 4vw, 3.2rem); }
+  .couch img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: var(--radius); margin-bottom: 20px; }
   .ways { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 </style>

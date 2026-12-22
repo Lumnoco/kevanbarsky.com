@@ -1,5 +1,5 @@
 ---
-// KEV-546: the Projects hub. Three cards, Build, Film and Tinker, in three shades of the accent,
+// KEV-546: the Projects hub. Three big rows, Build, Film and Tinker (KEV-554),
 // each with its live 3D diorama (the ones that used to sit on the home page), linking to the
 // group's own page (src/pages/projects/[group].astro).
 import Base from '../../layouts/Base.astro';
@@ -21,14 +21,13 @@ const scenes = {
           const c = chapters[k];
           return (
             <li>
-              <a class={`group shade-${c.shade}`} href={`/projects/${c.id}/`}>
+              <a class="group" href={`/projects/${c.id}/`}>
                 <div class="art">
                   <canvas data-scene={scenes[k].scene} role="img" aria-label={scenes[k].label}></canvas>
                 </div>
                 <div class="text">
                   <h2>{c.word}</h2>
                   <p>{c.sub}</p>
-                  <span class="go" aria-hidden="true">→</span>
                 </div>
               </a>
             </li>
@@ -40,33 +39,22 @@ const scenes = {
 </Base>
 
 <style>
-  .page h1 { color: var(--name); }
-  .groups { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .group {
-    display: flex; flex-direction: column; height: 100%;
-    border-radius: var(--radius); overflow: hidden; text-decoration: none;
-    background: var(--card); color: var(--card-ink);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-  }
-  .group:hover { color: var(--card-ink); transform: translateY(-3px); box-shadow: 0 14px 40px -18px rgb(var(--shadow-rgb) / 0.45); }
-  .shade-1 { --card: var(--shade-1); --card-ink: var(--shade-1-ink); }
-  .shade-2 { --card: var(--shade-2); --card-ink: var(--shade-2-ink); }
-  .shade-3 { --card: var(--shade-3); --card-ink: var(--shade-3-ink); }
-  .art { position: relative; aspect-ratio: 5 / 4; }
-  /* The card is the link, so taps on the scene go to the group's page, not into the scene. */
+  /* KEV-554: one wide row per group. The whole row is the link, so it needs no button or arrow. */
+  .groups { list-style: none; margin: 56px 0 0; padding: 0; border-bottom: var(--rule); }
+  .group { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: 24px; padding: 12px 0; border-top: var(--rule); text-decoration: none; }
+  .text { grid-area: 1 / 1; }
+  .art { grid-area: 1 / 2; position: relative; aspect-ratio: 5 / 4; }
+  .text h2 { margin: 0 0 0.12em; font-size: clamp(3rem, 9vw, 7.5rem); line-height: 0.98; text-decoration: underline transparent; text-decoration-thickness: 0.07em; text-underline-offset: 0.12em; }
+  .group:hover { text-decoration: none; }
+  .group:hover h2 { text-decoration-color: var(--accent); }
+  .text p { margin: 0; font-size: 1.15rem; }
+  /* The row is the link, so taps on the scene go to the group's page, not into the scene. */
   .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.4s ease; }
   .art canvas:global(.ready) { opacity: 1; }
-  .text { position: relative; padding: 4px 22px 22px; }
-  .text h2 { margin: 0 0 0.15em; font-size: clamp(1.8rem, 3vw, 2.4rem); }
-  .text p { margin: 0; opacity: 0.85; }
-  .go { position: absolute; right: 22px; bottom: 22px; font-size: 1.4rem; line-height: 1; transition: transform 0.25s ease; }
-  .group:hover .go { transform: translateX(4px); }
-  @media (max-width: 860px) {
-    .groups { grid-template-columns: 1fr; }
-    .art { aspect-ratio: 16 / 10; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .group, .go { transition: none; }
+  @media (max-width: 760px) {
+    .groups { margin-top: 36px; }
+    .group { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 18px 0 6px; }
+    .art { grid-area: 2 / 1; }
   }
 </style>
 

@@ -21,17 +21,17 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo√
 </Base>
 
 <style>
-  .yard { position: relative; height: 100svh; min-height: 520px; overflow: hidden; }
+  .yard { position: relative; height: calc(100svh - var(--header)); min-height: 520px; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* The site header is fixed over the top of the page. */
-  .hud { position: absolute; top: 96px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
+  .hud { position: absolute; top: 24px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
   .hud h1 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); }
-  .hint { margin: 0 auto 12px; max-width: 34ch; color: var(--ink-2); }
+  /* The yard is dark in both themes, so the hint brings its own background. */
+  .hint { margin: 0 auto 12px; width: fit-content; max-width: 36ch; padding: 6px 14px; border-radius: var(--radius); background: var(--bg); }
   .hud .btn { pointer-events: auto; }
   .hud .btn:disabled { opacity: 0.45; cursor: default; }
   /* Zo√´'s speech bubble: follows the point above her head (onAnchor), tail pointing at her. */
   .bubble { position: absolute; left: 0; top: 0; width: min(260px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 14px;
-    border-radius: 14px; background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
+    border-radius: var(--radius); background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
     transform: translate(var(--bx, 0px), var(--by, 0px)); }
   .bubble[hidden] { display: none; }
   .bubble { transition: opacity 0.25s; }
@@ -44,8 +44,6 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo√
   .yard :global(.heart.z) { color: #b9bccb; font-style: italic; font-weight: 600; font-size: 18px; }
   @keyframes heart-fade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
   .bubble p { margin: 0 0 10px; font-weight: 600; }
-  /* The bubble is filled with --ink, so the site-wide hover (fill with --ink) would vanish into it: invert it here. */
-  .bubble .btn.primary:hover { background: var(--bg); border-color: var(--bg); color: var(--ink); }
   .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
     border: 9px solid transparent; border-top-color: var(--ink); }
   @media (prefers-reduced-motion: no-preference) {

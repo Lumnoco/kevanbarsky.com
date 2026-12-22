@@ -1,59 +1,40 @@
-@import '@fontsource-variable/inter';
+@import '@fontsource/special-gothic-expanded-one';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
 
+/* KEV-554: the look is documented in docs/style-guide.md. Change it there and here together. */
 :root {
-  /* KEV-546: one look (MIN/MAX removed). Calm paper that follows the device's light/dark
-     setting, with one accent family: deep fir green in light, sage in dark. */
-  --bg: #f6f5f1;
-  --surface: #ffffff;
-  --ink: #18181d;
-  --ink-2: #45444f;
-  --ink-3: #5c5b66; /* 6.1:1 on paper */
-  --line: #e2e0d9;
-  /* Name 8.7:1 on paper, accent 7.4:1 on paper, white button text 8.1:1. */
-  --accent: #1f5a3d;
-  --accent-ink: #ffffff;
-  --accent-hi: #8cc5a2;
-  --accent-lo: #143b29;
-  --accent-hover: #143b29; /* filled buttons on hover */
-  --name: #1d4f36; /* the name in the hero */
-  /* Shades of the accent, darkest to palest, for the Build / Film / Tinker cards (KEV-546). */
-  --shade-1: #1f5a3d;
-  --shade-1-ink: #ffffff;
-  --shade-2: #5e9a7a;
-  --shade-2-ink: #ffffff;
-  --shade-3: #d6e9dd;
-  --shade-3-ink: #1d4f36;
-  --shadow-rgb: 20 20 25; /* tint for drop shadows */
-  --radius: 14px; /* cards, the header bar */
-  /* KEV-435: buttons and other controls are rounded rectangles, not pills. */
-  --radius-ctl: 8px;
-  --gutter: clamp(16px, 4vw, 48px);
-  --max: 1180px;
-  --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --bg: #c4c5c3;
+  --surface: #dedfdd; /* panels, thumbnails */
+  --ink: #121212;
+  --ink-2: #2f302f; /* long text: 7.7:1 light, 8.3:1 dark */
+  --ink-3: #434443; /* small print: 5.7:1 light, 6.6:1 dark */
+  --line: #8d8e8c; /* light rules inside a section; main rules use --ink */
+  /* The one accent. Fills and hover marks only: as small text it is too weak on either gray. */
+  --accent: #b3211a;
+  --accent-ink: #ffffff; /* 6.7:1 on the red */
+  --accent-hover: #8c150f;
+  --accent-line: #b3211a; /* thin red lines in the drawings */
+  --radius: 5px;
+  --radius-ctl: 5px;
+  --rule: 1.5px solid var(--ink);
+  --header: 66px;
+  --gutter: max(4vw, 16px);
+  --max: 1280px;
+  --font: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', Arial, sans-serif;
+  --font-title: 'Special Gothic Expanded One', 'Arial Black', Arial, sans-serif;
   color-scheme: light dark;
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Neutral near-black; the accent turns to a lighter sage to read on it. */
-    --bg: #141417;
-    --surface: #1c1c21;
-    --ink: #ecebe6;
-    --ink-2: #b9b8c2;
-    --ink-3: #85848f;
-    --line: #2e2e36;
-    --accent: #8cc5a2;
-    --accent-ink: #0f2219;
-    --accent-hi: #c6e5d1;
-    --accent-lo: #3f7458;
-    --accent-hover: #a9d6ba;
-    --name: #8cc5a2;
-    --shade-1: #8cc5a2;
-    --shade-1-ink: #0f2219;
-    --shade-2: #3f7458;
-    --shade-2-ink: #e6f3eb;
-    --shade-3: #1f2e26;
-    --shade-3-ink: #c6e5d1;
-    --shadow-rgb: 0 0 0;
+    --bg: #3a3b3a;
+    --surface: #4a4b4a;
+    --ink: #f4f4f2;
+    --ink-2: #dcdddb;
+    --ink-3: #c6c7c5;
+    --line: #7a7b7a;
+    --accent-line: #ff7a6c;
   }
 }
 
@@ -61,66 +42,72 @@
 
 html { -webkit-text-size-adjust: 100%; }
 
+/* The footer sits at the bottom of the window on short pages. */
 body {
   margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 17px;
-  line-height: 1.6;
-  font-feature-settings: 'ss01', 'cv11';
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  font-size: 18px;
+  line-height: 1.55;
+  overflow-x: clip;
 }
+main { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+main > * { width: 100%; }
 
-a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
-a:hover { color: var(--accent); }
+/* Hover is always the red: an underline on links, a fill on buttons. The words stay in ink. */
+a { color: inherit; text-underline-offset: 0.22em; text-decoration-thickness: 1.5px; }
+a:hover { text-decoration-line: underline; text-decoration-color: var(--accent); text-decoration-thickness: 4px; }
+/* Opens in a new tab: a small drawn arrow, since the text font has none. */
+a[target='_blank']:not(.quiet)::after {
+  content: ''; display: inline-block; flex: none; width: 0.62em; height: 0.62em; margin-left: 0.3em; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 10.5 10 2M3.5 1.5h7v7' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.btn[target='_blank']::after { margin-left: 0.1em; }
 img, svg { max-width: 100%; }
 
-h1, h2, h3 { line-height: 1.08; letter-spacing: -0.03em; font-weight: 600; margin: 0 0 0.5em; }
-h1 { font-size: clamp(2.4rem, 6vw, 4.6rem); }
-h2 { font-size: clamp(1.6rem, 3.4vw, 2.6rem); }
-h3 { font-size: 1.2rem; letter-spacing: -0.015em; }
+h1, h2, .title { font-family: var(--font-title); font-weight: 400; letter-spacing: -0.02em; line-height: 1.04; text-wrap: balance; }
+h1, h2, h3 { margin: 0 0 0.5em; }
+h1 { margin-bottom: 0.35em; }
+h1 { font-size: clamp(2.3rem, 6vw, 5rem); }
+h2 { font-size: clamp(1.6rem, 3.2vw, 2.5rem); }
+h3 { font-size: 1.2rem; line-height: 1.25; font-weight: 700; }
 p { margin: 0 0 1em; }
 
-.wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
-.lede { font-size: clamp(1.1rem, 1.8vw, 1.35rem); color: var(--ink-2); max-width: 38ch; }
+.wrap { width: 100%; max-width: calc(var(--max) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+.lede { font-size: clamp(1.15rem, 1.8vw, 1.4rem); line-height: 1.4; max-width: 40em; }
 
-/* KEV-546: every button is the accent. Secondary: accent outline and text, filling in on hover
-   to look like the primary. Primary: filled, a shade deeper on hover. */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
-  padding: 0.7em 1.2em;
+  min-height: 48px;
+  padding: 6px 24px;
   border-radius: var(--radius-ctl);
-  border: 1px solid var(--accent);
-  background: transparent;
-  color: var(--accent);
+  border: 2px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
   font: inherit;
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-weight: 650;
+  line-height: 1.2;
   text-decoration: none;
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
-.btn:hover { background: var(--accent); color: var(--accent-ink); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
+.btn:hover, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); text-decoration: none; }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
-.page { padding: clamp(110px, 16vh, 160px) 0 80px; }
-.card {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: clamp(20px, 3vw, 36px);
-}
+.page { padding: clamp(28px, 5vw, 64px) 0 96px; }
+.back { display: block; width: fit-content; margin-bottom: 20px; font-size: 1rem; text-decoration: none; }
 
 .skip {
   position: absolute; left: -999px; top: 8px;
-  background: var(--ink); color: var(--bg); padding: 8px 12px; border-radius: 8px; z-index: 100;
+  background: var(--ink); color: var(--bg); padding: 8px 12px; border-radius: var(--radius); z-index: 100;
 }
 .skip:focus { left: 8px; }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: var(--radius); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
@@ -135,17 +122,16 @@ p { margin: 0 0 1em; }
     --ink-2: #4a505c;
     --ink-3: #7b8190;
     --line: #d5d9e0;
-    --accent: #3f7c5c;
     color-scheme: light;
   }
 }
 
-/* Selected text in the accent green. */
-::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+::selection { background: var(--accent); color: var(--accent-ink); }
 
 /* KEV-418: printing drops the floating header and footer, and the page's top padding. */
 @media print {
   .site-header, .site-footer, .skip { display: none !important; }
   .page { padding: 0; }
+  body, main { display: block; }
   body { font-size: 11pt; }
 }
