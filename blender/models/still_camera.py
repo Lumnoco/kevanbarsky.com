@@ -62,14 +62,15 @@ for i in range(7): box(48.2, 48.75, 12 + i * 6.6, 15.1 + i * 6.6, 2.7, 3.2, GREY
 
 # ---- prism finder
 CX = 2                                                         # the finder sits a little to one side
-#               y   foot half-width, crown half-width, shoulder z, crown z, foot z
-shape = curve([(-57, 36.5, 33, 100, 107.5, 88), (-47, 37.5, 32, 102, 113.5, 88), (-18, 37.5, 28, 104, 123.3, 88), (-7, 37.3, 26, 105, 127, 88),
-               (1, 33, 24.5, 106, 129.6, 89), (9, 28.2, 23, 108, 131, 91.5), (19, 27, 22.5, 109, 131.3, 91.5), (30, 27, 22.5, 109, 130.6, 91.5),
-               (45, 27, 22.5, 108, 128.2, 91.5), (62, 26.5, 22, 106, 122.6, 91.5)])
+# The first row is the front plate's own outline, so the two run together with only a thin seam. The foot sinks into the body: no gap.
+#               y   foot half-width, crown half-width, shoulder z, crown z, foot z, crown corner size
+shape = curve([(-54, 37.5, 36.2, 101, 109.6, 86.5, 4), (-44, 37.5, 34.2, 102, 114, 86.5, 7), (-18, 37.5, 28.5, 104, 123.3, 86.5, 11), (-7, 37.3, 26, 105, 127, 86.5, 11),
+               (1, 33, 24.5, 106, 129.6, 87, 11), (9, 28.2, 23, 108, 131, 89.2, 11), (19, 27, 22.5, 109, 131.3, 89.2, 11), (30, 27, 22.5, 109, 130.6, 89.2, 11),
+               (45, 27, 22.5, 108, 128.2, 89.2, 11), (62, 26.5, 22, 106, 122.6, 89.2, 11)])
 def finder_ring(y, inset=0):
-    wb, wt, zs, zt, z0 = shape(y); wb -= inset; wt -= inset; zt -= inset; z0 += inset
+    wb, wt, zs, zt, z0, soft = shape(y); wb -= inset; wt -= inset; zt -= inset; z0 += inset
     P = [(0, z0), (wb, z0), (wb, zs), (wt, zt), (0, zt)]; half = [(0, z0)]
-    for k, d in ((1, 1.5), (2, 7), (3, 11)):                   # round each corner with a small curve
+    for k, d in ((1, 1.5), (2, 7), (3, soft)):                   # round each corner with a small curve
         A, C, D = Vector(P[k - 1]), Vector(P[k]), Vector(P[k + 1])
         a = C + (A - C).normalized() * min(d, (A - C).length * 0.49); b = C + (D - C).normalized() * min(d, (D - C).length * 0.49)
         n = 2 if k == 1 else 6
@@ -77,22 +78,16 @@ def finder_ring(y, inset=0):
     half += [(6, zt), (0, zt)]
     half = [(x, z + (1.2 * (1 - (x / wt) ** 2) if z > zs and x < wt else 0)) for x, z in half]
     return [(CX + x, y, z) for x, z in half] + [(CX - x, y, z) for x, z in half[-2:0:-1]]
-def visor_ring(inset, y, k=1.0):
-    """Front plate: a soft trapezoid whose face bows forward and rolls back at the top. y None = on the face, else flat at y."""
-    P = [(0, 87), (36.8, 87), (37.6, 94), (34.6, 109.6), (0, 109.6)]; half = [(0, 87)]
-    for c, d in ((1, 2.5), (2, 4), (3, 6)):
-        A, C, D = Vector(P[c - 1]), Vector(P[c]), Vector(P[c + 1]); d1 = min(d, (A - C).length * 0.45); d2 = min(d, (D - C).length * 0.45)
-        a = C + (A - C).normalized() * d1; b = C + (D - C).normalized() * d2
-        for i in range(6): t = i / 5; half.append(tuple(a * (1 - t) ** 2 + C * 2 * t * (1 - t) + b * t * t))
-    half += [(12, 109.6), (0, 109.6)]; out = []
-    for x, z in half + [(-x, z) for x, z in half[-2:0:-1]]:
-        if z > 105: z += 0.9 * (1 - (x / 37) ** 2)
-        x = x * k * (1 - inset / 37); z = 98 + (z - 98) * k * (1 - inset / 11)
-        out.append((CX + x, y if y is not None else -68.6 + 0.022 * max(z - 95, 0) ** 2 + 0.02 * max(95 - z, 0) ** 2, z))
+def visor_ring(inset, y=None, k=1.0):
+    """Front plate: the finder's first outline carried forward. y None = on its nearly flat face, which rolls back a little at the top."""
+    out = []
+    for x, _, z in finder_ring(-54):
+        x = CX + (x - CX) * k * (1 - inset / 37.5); z = 98.5 + (z - 98.5) * k * (1 - inset / 12)
+        out.append((x, y if y is not None else -67 + 0.012 * max(z - 96, 0) ** 2, z))
     return out
-def edge(a): return [(x, y + 3 * (1 - math.sin(a)), z) for x, y, z in visor_ring(3 * (1 - math.cos(a)), None)]
-loft([visor_ring(3, None, k) for k in (0.05, 0.35, 0.7)] + [[(x, y, z) for x, y, z in edge(math.radians(90 - 18 * i))] for i in range(6)] + [visor_ring(0, -54)], PRISM)
-finder = loft([finder_ring(-57 + 118 * i / 42) for i in range(43)] + [finder_ring(62, 1)], PRISM)
+def edge(a): return [(x, y + 2 * (1 - math.sin(a)), z) for x, y, z in visor_ring(2 * (1 - math.cos(a)))]
+loft([visor_ring(2, None, k) for k in (0.05, 0.35, 0.7)] + [edge(math.radians(90 - 18 * i)) for i in range(6)] + [visor_ring(0, -54.6), visor_ring(0.5, -54.3), visor_ring(0.5, -53)], PRISM)
+finder = loft([finder_ring(-54, 0.5)] + [finder_ring(-53.7 + 114.7 * i / 42) for i in range(43)] + [finder_ring(62, 1)], PRISM)
 from mathutils.bvhtree import BVHTree
 _bm = bmesh.new(); _bm.from_mesh(finder.data); _skin = BVHTree.FromBMesh(_bm)
 def on_finder(s, size, x, y):
@@ -101,7 +96,7 @@ def on_finder(s, size, x, y):
         hit = _skin.ray_cast(Vector((x - u, y - v, 200)), Vector((0, 0, -1)))[0]; return (x - u, y - v, hit.z + 0.12)
     text(s, size, WHITE, place, (0, 0, 1), font=FONT, bold=0.05)
 T = 130.3                                                      # where the two dials' faces start
-box(-24.5, 28.5, 60.5, 75, 91, 122.5, RUBBER, 5, 4)                   # eyecup
+box(-24.5, 28.5, 60.5, 75, 89.5, 122.5, RUBBER, 5, 4)                   # eyecup
 prism("+y", (2, 74.6, 106), rrect(28, 18, 4), 0.6, GLASS, 0.2)
 for x in (17.4, -9):
     knurl("+z", (x, 41, T), 10.5, 0.8, 34, 0, 4.2, GRIP)
@@ -134,11 +129,11 @@ for i, s in enumerate(["1000", "500", "250", "125", "60", "30", "15", "8", "4", 
     top(s, 2.3, ORANGE if s in ("60", "B") else WHITE, -47 + 7.6 * math.sin(a), -20 - 7.6 * math.cos(a), 96.06, -a)
 box(-36.8, -34.6, -34, -33.2, 88, 88.2, WHITE, 0)
 lathe("+z", (-43, -39, 88), [(3, -2), (3, 1.2), (2.5, 1.7), (0, 1.4)], PRISM, 28)      # dial lock button
-knurl("+z", (-24.8, 39.8, 87.8), 13, 0.7, 48, 0, 2.6, GRIP)
-lathe("+z", (-24.8, 39.8, 87.8), [(11.8, 2.4), (11.5, 2.9), (0, 2.9)], GRIP, 48)
+knurl("+z", (-24.8, 39.8, 85.9), 13, 0.7, 48, 0, 2.6, GRIP)
+lathe("+z", (-24.8, 39.8, 85.9), [(11.8, 2.4), (11.5, 2.9), (0, 2.9)], GRIP, 48)
 for i, s in enumerate(["400", "200", "100", "50", "25"]):
     a = (i - 2) * 0.5
-    top(s, 2.0, WHITE, -24.8 - 9 * math.cos(a), 39.8 + 9 * math.sin(a), 90.76, a)
+    top(s, 2.0, WHITE, -24.8 - 9 * math.cos(a), 39.8 + 9 * math.sin(a), 88.86, a)
 box(-40, -39, 39.3, 40.3, 88, 88.15, WHITE, 0)
 
 # ---- film advance crank (drum with a fold-flat handle), after the drawings in the camera's manual
