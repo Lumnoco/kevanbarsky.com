@@ -38,7 +38,7 @@ for p in G: d = p - C; ELL.append(C + d / math.sqrt((d.x / 87.77) ** 2 + (d.y / 
 g = [[(q.x, rim(q.x) + 1.2, q.y) for q in (C + (p - C) * 0.985 for p in G)]]
 for i in range(21):
     s = math.sin(math.pi / 2 * (1 - i / 20.4)); dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7; q = [C + (e.lerp(p, k) - C) * s for p, e in zip(G, ELL)]; g.append([(p.x, 32 * (abs(p.x) / 87.77) ** 2.1 + dome, p.y) for p in q])
-loft(g, GLASS, 60, (False, True))
+loft(g, GLASS, 35, (False, True))
 loft([ring(1.1, 0.4), ring(1.1, 3.0)], LINE, 40, (False, False))
 # ---- aluminium frame: a solid ring, so the vents and speaker holes are really cut into it
 PR = [(1.6, 1.4), (0.5, 1.5), (0.1, 2.0), (0.1, 4.5), (0.7, 9), (2.1, 13.5), (4.4, 17), (6.4, 18.6), (8.5, 19)]
@@ -67,6 +67,11 @@ def spot(a, dy, outline, lifts, m):
     """A small piece lying on the frame, its outline (along, back) shrinking as it rises: lifts = (height, shrink)."""
     return loft([[skin(a + u * k, dy + v * k, h)[0] for u, v in outline] for h, k in lifts], m, 35, (False, True))
 def oval(ra, rb, n=28): return [(ra * math.cos(TAU * i / n), rb * math.sin(TAU * i / n)) for i in range(n)]
+from mathutils import Matrix
+def seat(p, n):
+    z = n.normalized(); x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix.Translation(p) @ Matrix((x, z.cross(x), z)).transposed().to_4x4()
+def turned(profile, m, M, seg=40, angle=30):
+    o = lathe("+z", (0, 0, 0), profile, m, seg, angle); o.data.transform(M); return o
 VENTS = [(s * 4, s * 51) for s in (-1, 1)]; cutters = []
 for a0, a1 in VENTS:
     lo, hi = min(a0, a1), max(a0, a1)
@@ -79,7 +84,10 @@ bm = bmesh.new()
 for a, dy in bores:
     lo, hi = ([bm.verts.new(skin(a + u, dy + v, h)[0]) for u, v in oval(1.0, 1.0, 10)] for h in (-2.2, 1.2)); bm.faces.new(lo); bm.faces.new(hi)
     for i in range(10): bm.faces.new((lo[i], lo[(i + 1) % 10], hi[(i + 1) % 10], hi[i]))
-cutters.append(_obj(bm, ALU)); cut(frame, *cutters)
+cutters.append(_obj(bm, ALU))
+p, n = skin(-arc(63), 9.0); CROWN = seat(p, Vector((n.x, 0.2, n.z))); cutters.append(turned([(0, -1.5), (5.7, -1.5), (5.7, 3), (0, 3)], ALU, CROWN, 56))      # pockets for the crown and the top button
+B = arc(63); cutters.append(loft([[skin(q, 9.0 + v, h)[0] for v, h in ((-w, 1.5), (w, 1.5), (w, -0.9), (-w, -0.9))] for q, w in slot_rows(B - 7.4, B + 7.4, 9.0, 3.05, 8)], ALU, 30))
+cut(frame, *cutters)
 def floor_of(rows, m):
     bm = bmesh.new(); V = [[bm.verts.new(skin(q, dy, h)[0]) for q, dy, h in r] for r in rows]; n0 = skin(rows[0][0][0], rows[0][0][1])[1]
     for a, b in zip(V, V[1:]):
@@ -96,16 +104,17 @@ _obj(bm, VENT, recalc=False)
 for s in (-1, 1):                                              # downward cameras, each with two pinholes
     spot(s * CAM, 8.4, oval(4.7, 3.7), ((-0.3, 1), (0.12, 1)), LINE); spot(s * CAM, 8.4, oval(4.3, 3.3), ((0, 1), (0.3, 0.97), (0.45, 0.7), (0.5, 0.35)), GLASS)
     for u, dy in ((6.6, 7.2), (6.6, 9.6)): spot(s * (CAM - u), dy, oval(0.45, 0.45, 8), ((-0.2, 1), (0.1, 1)), LINE)
-from mathutils import Matrix
-def seat(p, n):
-    z = n.normalized(); x = Vector((0, 1, 0)).cross(z).normalized(); return Matrix.Translation(p) @ Matrix((x, z.cross(x), z)).transposed().to_4x4()
-def turned(profile, m, M, seg=40, angle=30):
-    o = lathe("+z", (0, 0, 0), profile, m, seg, angle); o.data.transform(M); return o
 def fluted(r, depth, n, w0, w1, m, M):
     o = knurl("+z", (0, 0, 0), r, depth, n, w0, w1, m, 0.6); o.data.transform(M)
-p, n = skin(-arc(63), 9.5); M = seat(p, n)                     # digital crown
-spot(-arc(63), 9.5, oval(5.2, 5.2), ((-0.3, 1), (0.18, 1)), LINE); turned([(4.5, -0.5), (4.5, 2.4), (4.0, 3.0), (3.5, 3.1), (0, 3.2)], ALU, M); fluted(5.0, 0.35, 44, -0.7, 2.5, ALU, M)
-B = arc(63); spot(B, 9.2, rrect(15.2, 6.6, 3.3, 8), ((-0.4, 1), (0.1, 1)), LINE); spot(B, 9.2, rrect(14.4, 5.8, 2.9, 8), ((-0.2, 1), (0.35, 1), (0.6, 0.95), (0.7, 0.8), (0.7, 0.4)), ALU)      # top button, almost flush
+turned([(5.75, -1.35), (0, -1.35)], LINE, CROWN, 56)           # digital crown: low, with a fluted, sloping edge round a wide flat face
+bm = bmesh.new(); T = 60; V = [[bm.verts.new((r * math.cos(TAU * (i + f) / T), r * math.sin(TAU * (i + f) / T), w)) for i in range(T) for f, r in ((0.05, a), (0.45, a), (0.6, b), (0.9, b))] for a, b, w in ((5.5, 5.2, -1.4), (5.5, 5.2, 1.15), (5.3, 5.0, 1.5), (4.55, 4.4, 1.95))]
+for a, b in zip(V, V[1:]):
+    for i in range(4 * T): bm.faces.new((a[i], a[(i + 1) % (4 * T)], b[(i + 1) % (4 * T)], b[i]))
+o = _obj(bm, ALU, angle=25, recalc=False); o.data.transform(CROWN)
+turned([(4.6, 1.7), (4.6, 1.98), (4.45, 2.1), (4.2, 2.12), (0, 2.16)], ALU, CROWN, 56)
+floor_of([[(q, 9 - w, -0.75), (q, 9 + w, -0.75)] for q, w in slot_rows(B - 7.4, B + 7.4, 9.0, 3.07, 8)], LINE)      # top button: a smooth low pill that follows the metal
+rows = slot_rows(B - 7.25, B + 7.25, 9.0, 2.9, 12); top = [0.55 * min(1, 0.45 + w / 2.2) for q, w in rows]
+loft([[skin(q, 9 + v * w, h)[0] for v, h in ((-1, -0.85), (-1, t - 0.22), (-0.95, t - 0.06), (-0.85, t), (-0.4, t + 0.04), (0, t + 0.05), (0.4, t + 0.04), (0.85, t), (0.95, t - 0.06), (1, t - 0.22), (1, -0.85))] for (q, w), t in zip(rows, top)], ALU, 40)
 # ---- light seal: knit shell, soft cushion round the face, dark inside with the two lenses
 back = lambda x: 62 + 46 * (min(1.05, abs(x) / 70)) ** 2.1
 def mix(t, s, inset): return [tuple(Vector(a).lerp(Vector(b), t)) for a, b in zip(ring(6.5, 17.5), ring(inset, 0, s, back))]
