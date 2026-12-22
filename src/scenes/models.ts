@@ -95,6 +95,15 @@ export async function loadModel(def: ModelDef): Promise<THREE.Group> {
     if (!(m instanceof THREE.Mesh)) return;
     m.castShadow = m.receiveShadow = true;
     // Compression stores positions in its own units; the mesh's scale turns them back into metres.
+    if (m.material.name === 'frontglass' || m.material.name === 'innerglass') {
+      // The telephoto's two big front elements: normal blending fades its reflections along with it, so the glass vanishes.
+      // This keeps reflections at full strength while what is behind still shows through.
+      m.material.blending = THREE.CustomBlending;
+      m.material.blendSrc = THREE.OneFactor;
+      m.material.blendDst = THREE.OneMinusSrcAlphaFactor;
+      m.material.depthWrite = false;
+      m.renderOrder = m.material.name === 'frontglass' ? 2 : 1; // inner glass first, then the glass in front of it
+    }
     if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis());
   });
   return scene;

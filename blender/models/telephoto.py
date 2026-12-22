@@ -19,13 +19,14 @@ CHROME = mat("chrome", "cfd1d4", metal=1, rough=0.22)
 GOLD = mat("gold", "d9b45a", metal=1, rough=0.25)
 GLASS = mat("glass", "07080c", rough=0.04, coat=1.0)
 SCREEN = mat("screen", "08070c", rough=0.1, coat=1.0)            # switched off: nearly black, faintly purple
-SLEEVE = mat("sleeve", "3a3c3e", rough=0.6)                       # grey tube seen through the front glass
-CLEAR = mat("cover", "16241f", rough=0.03, coat=1.0)             # clear front element
+SLEEVE = mat("sleeve", "25272a", rough=0.6)                       # grey tube seen through the front glass
+CLEAR = mat("frontglass", "0a100e", rough=0.04, coat=0.4)                 # clear front element; models.ts keeps its reflections at full strength
 next(n for n in CLEAR.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.16
 WHITE = mat("white", "e9e9e6", rough=0.55)
 SCUFF = mat("scuff", "3f4143", rough=0.6)
 BARE = mat("bare", "85878a", metal=0.6, rough=0.45)
-OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.06, coat=1.0)  # coated front glass, coloured point by point below
+OPTIC = mat("innerglass", "ffffff", metal=0.75, rough=0.05, coat=0.5)  # coated front glass, coloured point by point below
+next(n for n in OPTIC.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.3     # see into the barrel behind it
 _n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
 _n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
@@ -92,7 +93,14 @@ barrel(th + [(68, 37.4), (76, 37.4), (76.5, 36.7), (84, 36.6)], SATIN, 64)
 barrel([(84, 36.7), (90, 35.6), (118, 35.0)], WELL, 48)
 barrel([(118, 35.1), (120, 34.2), (196, 32.6)], SLEEVE, 56)       # wide grey sleeve
 barrel([(196, 32.7), (198, 30.6), (226, 29.6)], WELL, 48)
-lathe("-y", C, [(36.5 * math.cos(i / 7 * math.pi / 2) if i < 7 else 0, W(92) + 4.4 * math.sin(i / 7 * math.pi / 2)) for i in range(8)], CLEAR, 48, angle=60)
+lathe("-y", C, [(36.5 * math.cos(i / 7 * math.pi / 2) if i < 7 else 0, W(92) + 5.5 * math.sin(i / 7 * math.pi / 2)) for i in range(8)], CLEAR, 48, angle=60)
+# behind the second element: the barrel steps down past two pale ring edges to a small element deep inside
+barrel([(225, 29.8), (288, 28.2)], WELL, 48)
+barrel([(288, 28.3), (290, 26.2), (302, 25.9)], SLEEVE, 48)
+barrel([(302, 26), (372, 24)], WELL, 48)
+barrel([(372, 24.1), (374, 21.4), (384, 21.1)], SLEEVE, 48)
+barrel([(384, 21.2), (452, 18.6)], WELL, 48)
+lathe("-y", C, [(18.8 * math.cos(i / 7 * math.pi / 2) if i < 7 else 0, W(450) + 4 * math.sin(i / 7 * math.pi / 2)) for i in range(8)], GLASS, 40, angle=60)
 g0, bulge = W(222), 4.6
 front = lathe("-y", C, [(30.0 * math.cos(i / 11 * math.pi / 2) if i < 11 else 0, g0 + bulge * math.sin(i / 11 * math.pi / 2)) for i in range(12)], OPTIC, 56, angle=60)
 def coated(p):

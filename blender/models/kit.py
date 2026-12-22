@@ -325,7 +325,7 @@ def drop_hidden(o, dirs=80, shots=3000000):
     out.normals_split_custom_set(nm); o.data = out
     print(f"MODEL hidden: removed {len(hidden)} of {len(F)} faces, {len(back)} put back by the outside check")
 
-def keep_colors(path, only=("optic",)):
+def keep_colors(path, only=("optic", "innerglass")):
     """Blender writes per-point colours for every material once one part has them; drop the empty ones
     (they add size and would turn the other parts black). The compress step removes the leftover data."""
     import json, struct
