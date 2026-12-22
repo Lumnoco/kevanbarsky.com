@@ -6,10 +6,11 @@ Dimensions (mm) measured off side/front/top photos, scaled by the lens's 70 mm d
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+from mathutils import Matrix
 
 BODY = mat("satin", "1d1e20", rough=0.36)                       # satin black paint, close to smooth (see grain.ts)
 PRISM = mat("satin2", "222326", rough=0.33)
-RUBBER = mat("rubber", "17181a", rough=0.62)                    # eyecup and seam only
+RUBBER = mat("rubber", "17181a", rough=0.62)                    # the seam only
 GRIP = mat("grip", "17181a", rough=0.55)                        # dials, buttons, grip rings: smooth, no grain
 LENS = mat("lens", "242528", rough=0.4)                         # lens barrel: next to no texture (see grain.ts)
 CHROME = mat("chrome", "d5d7da", metal=1, rough=0.2)
@@ -61,6 +62,8 @@ for u, v, w, h in ((-15.5, 0, 3, 31), (0, -14, 28, 3), (0, 14, 28, 3), (15.5, 0,
 prism("+y", (0, 63.4, 43), rrect(28, 25, 1), 0.35, GRIP, 0.1)
 for i in range(7): box(48.2, 48.75, 12 + i * 6.6, 15.1 + i * 6.6, 2.7, 3.2, GREY, 0)
 
+CUSHION = mat("cushion", "151617", rough=0.5)                  # the eyepiece: smooth rubber, no grain on the site
+
 # ---- prism finder
 CX = 2                                                         # the finder sits a little to one side
 # After photos of the FE401: an upright skirt, side faces leaning in to a crisp crease that climbs from the front corners to the neck,
@@ -99,8 +102,22 @@ loft([visor_ring(2, None, k) for k in (0.05, 0.35, 0.7)] + [edge(math.radians(90
 steps = [-53.7 + 5.37 * i for i in range(10)] + [0, 1.5, 2.6, 3.6, 4.6, 5.6, 6.8, 8.2, 10, 12] + [14 + 1.8 * i for i in range(21)] + [53, 57, 61]
 loft([finder_ring(-54, 0.5)] + [finder_ring(y) for y in steps] + [finder_ring(62, 1)], PRISM)
 # eyecup: the window sits low, in a notch open at the bottom
-cup = box(-24, 28, 62.8, 75.5, 88.6, 123, RUBBER, 6, 5)
-cut(cup, scoop("+y", (2, 75.5, 95.6), rrect(27, 24, 4), 8, RUBBER, slope=0.97))
+def cushion_ring(y, inset, foot, top):
+    """The finder's own end outline with softer corners: foot and top are their radii."""
+    wb, wc, _, zc, zt, z0, _ = shape(62); arch = lambda x: zt - (zt - zc) * (x / wc) ** 2.2
+    P = [(0, z0), (wb, z0), (wc, zc), (wc - top, arch(wc - top))]; half = [(0, z0)]
+    for k, d in ((1, foot), (2, top)):
+        A, C, D = Vector(P[k - 1]), Vector(P[k]), Vector(P[k + 1])
+        a = C + (A - C).normalized() * d; b = D if k == 2 else C + (D - C).normalized() * d
+        for i in range(9): t = i / 8; half.append(tuple(a * (1 - t) ** 2 + C * 2 * t * (1 - t) + b * t * t))
+    half += [((wc - top) * (1 - i / 9), arch((wc - top) * (1 - i / 9))) for i in range(1, 10)]
+    mid = (z0 + zt) / 2; kx, kz = 1 - inset / wb, 1 - inset / ((zt - z0) / 2)
+    return [(CX + x * kx, y, mid + (z - mid) * kz) for x, z in half] + [(CX - x * kx, y, mid + (z - mid) * kz) for x, z in half[-2:0:-1]]
+# it plugs into the finder's end and swells back out to the same outline, leaving only a thin seam; then a soft rolled edge and a dished face
+roll = [cushion_ring(70.3 + 5.2 * math.sin(a), 5.2 * (1 - math.cos(a)), 4.5, 8) for a in (math.radians(11.25 * i) for i in range(9))]
+cup = loft([cushion_ring(60.5, 2.4, 2, 5), cushion_ring(61.9, 1, 2, 5), cushion_ring(62.3, 0, 2, 5), cushion_ring(62.9, -0.35, 2.4, 5.4), cushion_ring(66, -0.3, 3.4, 6.6)] + roll +
+           [cushion_ring(75.35, 6.6, 4.5, 8), cushion_ring(74.8, 9, 4.5, 8), cushion_ring(74.4, 12, 4.5, 8)], CUSHION)
+cut(cup, scoop("+y", (2, 76, 95.4), rrect(29.5, 24, 4), 8.5, CUSHION, slope=0.95))
 prism("+y", (2, 67.4, 97.8), rrect(24.5, 17.6, 2.5), 2.2, GRIP, 0.6)
 prism("+y", (2, 69.5, 97.2), rrect(17, 13.6, 0.8), 0.35, GLASS, 0.1)
 # exposure compensation dial: tall and ribbed. Metering dial: a smooth low disc with a raised pointer.
@@ -126,7 +143,19 @@ def crown(x, y):                                               # height of the f
     r = sorted((q for q in finder_ring(y) if q[2] > 110)); k = next(k for k in range(1, len(r)) if r[k][0] >= x); a, b = r[k - 1], r[k]
     return a[2] + (b[2] - a[2]) * (x - a[0]) / max(b[0] - a[0], 1e-6)
 text("I", 3, WHITE, lambda u, v: (1.9 + v, 34.3 + u * 1.6, crown(1.9 + v, 34.3 + u * 1.6) + 0.14), (0, 0, 1), font=FONT, bold=0.05)      # index between the dials
-prism("+z", (2, 57, 123.6), stadium(8.6, 3.2), 1.1, GRIP, 0.3); prism("+z", (3.4, 57, 124.4), stadium(2.6, 2.2), 1.5, GRIP, 0.4)   # small slide switch behind them
+def shutter_switch():
+    """Closes the eyepiece against stray light: a ribbed oval tab in a rounded slot (rear photo of the sister finder), lying on the sloping top."""
+    n0 = len(PARTS); q = lambda w, h, z, x=0: [(x + u, v, z) for u, v in stadium(w, h)]
+    loft([q(9.9, 5.3, -0.6), q(9.9, 5.3, 0.1), q(9.5, 4.9, 0.32), q(8.9, 4.3, 0.32), q(8.7, 4.1, 0.2), q(8.7, 4.1, -0.6), q(9.9, 5.3, -0.6)], PRISM, caps=(False, False))      # slot rim
+    prism("+z", (0, 0, -0.6), stadium(8.8, 4.2), 0.68, WELL, 0)
+    tx = -1.5                                                  # slid to one end: open
+    loft([q(5.4, 3.7, -0.3, tx), q(5.4, 3.7, 1.35, tx), q(5.25, 3.55, 1.6, tx), q(4.8, 3.1, 1.75, tx)], GRIP)
+    for k in range(-2, 3):
+        x = k * 0.86; h = math.sqrt(1.7 ** 2 - max(abs(x) - 0.85, 0) ** 2) - 0.2
+        hull([(tx + x + a, b, z) for z, a_ in ((1.6, 0.27), (2.15, 0.16)) for a in (-a_, a_) for b in (-h, h)], GRIP, 0.07, 1)
+    y = 56.6; z = crown(CX, y); m = Matrix.Translation((CX, y, z)) @ Matrix.Rotation(math.atan2(crown(CX, y + 2) - crown(CX, y - 2), 4), 4, "X")
+    for o in PARTS[n0:]: o.data.transform(m)
+shutter_switch()
 for x, a in ((39.5, "+x"), (-35.5, "-x")):                    # finder release catches: ribbed sliders
     sx = 1 if a == "+x" else -1
     prism(a, (x - sx * 2, -0.8, 92.6), rrect(8.6, 9.4, 2), 2.6, PRISM, 0.5)
@@ -322,5 +351,5 @@ round_text("80 mm   1:2.8", 26.6, 0.0, 3.4, WHITE)
 round_text("LENS  MADE  IN  JAPAN", 26.6, math.pi, 3.0, WHITE)
 
 finish("still-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3)),
-    ("shop", (0.62, -0.75, 0.42), (2, 8, 110), 72), ("profile", (1, 0, 0.02), (2, 8, 110), 72), ("rear", (0.35, 1, 0.35), (2, 40, 95), 75), ("slide", (1, 0.75, 0.3), (40, 40, 48), 62),
+    ("shop", (0.62, -0.75, 0.42), (2, 8, 110), 72), ("profile", (1, 0, 0.02), (2, 8, 110), 72), ("rear", (0.35, 1, 0.35), (2, 40, 95), 75), ("switch", (0.3, 0.8, 0.9), (2, 60, 122), 17), ("cushion", (-0.6, 0.9, 0.3), (2, 66, 106), 48), ("slide", (1, 0.75, 0.3), (40, 40, 48), 62),
     ("back", (0.4, 1, 0.25)), ("dials", (0.15, 0.7, 1), (2, 38, 128), 30), ("link", (0.35, -1, 0.12), (12, -66, 84), 16), ("linktop", (0.1, -0.8, 0.5), (8, -68, 84), 28)))
