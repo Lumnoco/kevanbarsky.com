@@ -190,6 +190,23 @@ export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb'
 /** Cutting mat the Film pieces sit on: scenery, so no colliders of its own. */
 export const CUTTING_MAT: ModelDef = { name: 'cutting mat', url: '/models/objects/cutting-mat.glb', colliders: [] };
 
+/** The headset's big curved glass: the shared room reflection is soft, so this adds crisp reflections of a few rows of small
+ *  ceiling lights, which bend round the curve. They fade out before they get smaller than a pixel, so nothing sparkles. */
+function addCeilingLights(material: THREE.Material) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{
+  vec3 up = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+  vec2 q = up.xz / max(up.y, 0.08) / vec2(0.55, 0.8), cell = floor(q);
+  float px = max(length(dFdx(q)), length(dFdy(q))), d = length((fract(q) - 0.5) * vec2(0.55, 0.8));
+  float lit = (1.0 - smoothstep(0.045, 0.045 + min(px, 0.2), d)) * step(-3.5, cell.x) * step(cell.x, 2.5) * step(-2.5, cell.y) * step(cell.y, 1.5) * smoothstep(0.08, 0.25, up.y) * (1.0 - smoothstep(0.12, 0.35, px));
+  float edge = 0.07 + 0.93 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0);
+  reflectedLight.directSpecular += vec3(1.0, 0.96, 0.9) * lit * edge * 14.0;
+}`);
+  };
+  material.customProgramCacheKey = () => 'visor';
+}
+
 export async function loadModel(def: ModelDef): Promise<THREE.Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
   scene.updateMatrixWorld(true);
@@ -198,15 +215,17 @@ export async function loadModel(def: ModelDef): Promise<THREE.Group> {
     if (!(m instanceof THREE.Mesh)) return;
     m.castShadow = m.receiveShadow = true;
     // Compression stores positions in its own units; the mesh's scale turns them back into metres.
-    if (m.material.name === 'frontglass' || m.material.name === 'innerglass') {
+    if (['frontglass', 'innerglass', 'visorglass'].includes(m.material.name)) {
       // See-through lens glass: normal blending fades its reflections along with it, so the glass vanishes.
       // This keeps reflections at full strength while what is behind still shows through.
       m.material.blending = THREE.CustomBlending;
       m.material.blendSrc = THREE.OneFactor;
       m.material.blendDst = THREE.OneMinusSrcAlphaFactor;
       m.material.depthWrite = false;
-      m.renderOrder = m.material.name === 'frontglass' ? 2 : 1; // inner glass first, then the glass in front of it
+      m.renderOrder = m.material.name === 'innerglass' ? 1 : 2; // inner glass first, then the glass in front of it
     }
+    if (m.material.name === 'visorglass') addCeilingLights(m.material);
+    if (m.material.name === 'visorinner') m.material.color.setScalar(1 / 16); // stored brighter than it is, see BRIGHT in headset.py
     if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis());
   });
   return scene;

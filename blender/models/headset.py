@@ -4,7 +4,7 @@ Front faces -Y, x to the viewer's right, z up. The digital crown and the fit dia
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
-GLASS = mat("glass", "05080f", rough=0.04); ALU = mat("satin", "c3c5c8", metal=0.9, rough=0.36); LINE = mat("well", "0a0a0c", rough=0.7); VENT = mat("vent", "08080a", rough=0.8)
+GLASS = mat("glass", "05080f", rough=0.04); VISOR = mat("visorglass", "030406", rough=0.02); ALU = mat("satin", "c3c5c8", metal=0.9, rough=0.36); LINE = mat("well", "0a0a0c", rough=0.7); VENT = mat("vent", "08080a", rough=0.8)
 SEAL = mat("fabric", "a9a8a6", rough=0.9); CUSHION = mat("fabric2", "5c5b5c", rough=0.95); WHITE = mat("strap", "dcdcdb", rough=0.5); POD = mat("pod", "e4e4e3", rough=0.45); KNIT = mat("fabric3", "b9b8b6", rough=0.95); DARK = mat("fabric4", "4a4a4c", rough=0.95); FLAP = mat("fabric5", "1d1d1f", rough=0.95)
 INNER = mat("inner", "0c0c0e", rough=0.7); LENSM = mat("lensglass", "0b0c14", rough=0.05, coat=1.0); BEZ = mat("rubber", "18181a", rough=0.7); ORANGE = mat("orange", "e2571c", rough=0.6); STEEL = mat("steel", "c9cbce", metal=1.0, rough=0.25)
 HALF = [(0, 100.5), (18, 100.4), (36, 99.4), (52, 96.6), (65, 91.2), (75.5, 82.6), (83, 70.5), (87, 57), (87.77, 46), (86, 33), (80.5, 20.5), (71.5, 9.8), (59.5, 2.6), (46.5, 0.05), (35, 2), (25, 7.4), (16, 14.4), (8, 19.9), (0, 21.6)]
@@ -38,7 +38,39 @@ for p in G: d = p - C; ELL.append(C + d / math.sqrt((d.x / 87.77) ** 2 + (d.y / 
 g = [[(q.x, rim(q.x) + 1.2, q.y) for q in (C + (p - C) * 0.985 for p in G)]]
 for i in range(21):
     s = math.sin(math.pi / 2 * (1 - i / 20.4)); dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7; q = [C + (e.lerp(p, k) - C) * s for p, e in zip(G, ELL)]; g.append([(p.x, 32 * (abs(p.x) / 87.77) ** 2.1 + dome, p.y) for p in q])
-loft(g, GLASS, 35, (False, True))
+b = next(n for n in VISOR.node_tree.nodes if n.type == "BSDF_PRINCIPLED"); b.inputs["Alpha"].default_value = 0.22; b.inputs["IOR"].default_value = 1.6
+UNDER = dull(mat("visorinner", "ffffff", rough=0.5)); t = UNDER.node_tree; a = t.nodes.new("ShaderNodeVertexColor"); a.layer_name = "Col"; t.links.new(a.outputs["Color"], next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+BRIGHT = 16        # such dark colours would be rounded into visible bands, so they are stored brighter; models.ts darkens them again (previews here look too bright)
+loft(g, VISOR, 35, (False, True))
+# behind it: a dark layer, smoky brown towards the bottom and faintly violet where the outer display sits, then the front sensors
+def tint(x, z):
+    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, t))); low = ease((36 - z) / 30); c = [0.0022 + 0.022 * low, 0.0026 + 0.012 * low, 0.005 + 0.002 * low]
+    for s in (-1, 1): h = math.exp(-((x - s * 31) / 21) ** 2 - ((z - 60) / 14) ** 2); k = math.exp(-((x - s * 22) / 9) ** 2 - ((z - 60) / 13) ** 2); c = [c[0] + 0.006 * h + 0.007 * k, c[1] + 0.004 * h + 0.001 * k, c[2] + 0.03 * h + 0.004 * k]
+    return c
+E1 = []
+for q in OUT: d = q - C; E1.append(C + d / math.sqrt((d.x / 87.77) ** 2 + (d.y / (47 if d.y > 0 else 40)) ** 2))
+V, F = [], []
+for i in range(19):
+    s = math.sin(math.pi / 2 * (1 - i / 18)); dome = 17 * (1 - max(0, 1 - s ** 2.5) ** 0.5); k = max(0, (s - 0.25) / 0.75) ** 1.7
+    for q, e in zip(OUT, E1): w = C + (e.lerp(q, k) - C) * s * 0.982; V.append((w.x, 32 * (abs(w.x) / 87.77) ** 2.1 + dome + 0.4 + 2.0 * (1 - s ** 4), w.y))
+F = [(i * N + j, i * N + (j + 1) % N, (i + 1) * N + (j + 1) % N, (i + 1) * N + j) for i in range(17) for j in range(N)]; V = V[:18 * N] + [V[18 * N]]; F += [(17 * N + j, 17 * N + (j + 1) % N, 18 * N) for j in range(N)]
+def facing(V, F):
+    """Turn every face towards the front."""
+    out = []
+    for f in F: a, b, c = (Vector(V[i]) for i in f[:3]); n = (b - a).cross(c - a); m = sum((Vector(V[i]) for i in f), Vector()) / len(f) - Vector((0, 60, 52)); out.append(f if n.dot(m) > 0 else f[::-1])
+    return out
+F = facing(V, F); picture(V, F, [[BRIGHT * q for q in tint(v[0], v[2])] for v in V], [UNDER])
+from mathutils.bvhtree import BVHTree
+INNER_SKIN = BVHTree.FromPolygons([Vector(v) for v in V], F)
+def sensor(x, z, r):
+    """A camera behind the glass: a dim barrel, a black ring and a deep blue lens, painted on a disc that hugs the dark layer."""
+    n = 28; prof = [(0, (0.006, 0.009, 0.026)), (0.24, (0.003, 0.0045, 0.012)), (0.42, (0.001, 0.001, 0.002)), (0.6, (0.001, 0.001, 0.002)), (0.64, (0.022, 0.02, 0.019)), (0.72, (0.015, 0.013, 0.012)), (0.76, (0.004, 0.004, 0.005)), (0.92, (0.004, 0.004, 0.005)), (0.95, (0.015, 0.012, 0.01)), (1.0, (0.011, 0.008, 0.006))]; V, F, K = [], [], []
+    for k, c in prof:
+        for j in range(n if k else 1):
+            u, v = x + r * k * math.cos(TAU * j / n), z + r * k * math.sin(TAU * j / n); hit = INNER_SKIN.ray_cast(Vector((u, -50, v)), Vector((0, 1, 0)))[0]; V.append((u, hit.y - 0.35, v)); K.append(c)
+    F = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)] + [(1 + i * n + j, 1 + i * n + (j + 1) % n, 1 + (i + 1) * n + (j + 1) % n, 1 + (i + 1) * n + j) for i in range(len(prof) - 2) for j in range(n)]
+    picture(V, facing(V, F), [[BRIGHT * q for q in c] for c in K], [UNDER])
+for s in (-1, 1): sensor(s * 23.5, 28, 5.6); sensor(s * 41, 21, 5.6); sensor(s * 68, 31, 3.6)
 loft([ring(1.1, 0.4), ring(1.1, 3.0)], LINE, 40, (False, False))
 # ---- aluminium frame: a solid ring, so the vents and speaker holes are really cut into it
 PR = [(1.6, 1.4), (0.5, 1.5), (0.1, 2.0), (0.1, 4.5), (0.7, 9), (2.1, 13.5), (4.4, 17), (6.4, 18.6), (8.5, 19)]
