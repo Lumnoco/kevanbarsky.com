@@ -246,12 +246,39 @@ def rib(d, half, deep, off, v0, m, n):
     loft([[cloth(d + half * k * math.cos(TAU * j / n), v0 + (1 - 2 * v0) * v, off + deep * k * math.sin(TAU * j / n)) for j in range(n)] for v, k in zip(VS, FULL)], m, 70)
 for i in range(NR + 1): rib(RIB0 + PITCH * i, 2.05, 2.8, 2.4, 0.03, KNIT, 8)
 for i in range(NR): rib(RIB0 + PITCH * (i + 0.5), 1.95, 1.7, -1.2, 0.035, DARK, 6)
-for s in (-1, 1):                                              # catch and orange pull tab inside each end
-    f = lambda u, v, h: (s * (78.45 - h), 151 + u, 65.4 + v); O = rrect(7, 13, 3.4, 6); band_loop([[f(u * k, v * (1 - (1 - k) * 0.55), h) for u, v in O] for k, h in ((1, 0), (1, 0.6), (0.86, 0.8), (0.7, 0.6), (0.7, 0))], STEEL, 40)
-    loft([[(s * (78.4 - h - w), y, z) for w, z in ((0, 60.6), (0.9, 60.6), (0.9, 70.2), (0, 70.2))] for y, h in ((156, 0), (157.5, 0.9), (160, 1.5), (163.5, 1.5), (166, 0.9), (167, 0.1))], ORANGE, 40)
-# ---- fit dial: fluted edge, flat cap with a fine ring
-d = next(d for d in range(int(tot / 2), int(tot)) if way(d).y < 192); t = (way(d + 2) - way(d - 2)).normalized(); out = Vector((t.y, -t.x, 0)); q = cloth(d, 0.5, 0.6); M = seat(q, out)
-fluted(12.6, 0.7, 54, -1.2, 6.2, WHITE, M); turned([(11.7, 3), (11.7, 6.5), (11.1, 7.1), (10.2, 7.1), (10.0, 6.7), (9.6, 6.7), (9.4, 7.1), (0, 7.2)], WHITE, M, 48)
+for v in (0.075, 0.925):                                       # the orange cord that the dial tightens, showing between the ribs top and bottom
+    n = NR * 3; rows = []
+    for i in range(n + 1): d = RIB0 + (tot - 2 * RIB0) * i / n; rows.append([cloth(d, v + 0.011 * math.cos(TAU * k / 8), 1.0 + 0.85 * math.sin(TAU * k / 8)) for k in range(8)])
+    loft(rows, ORANGE, 70)
+# ---- catch inside each end: a metal plate with a raised pill button, and a folded ribbon pull coming out of its slot
+CLOTHO = mat("fabricfine", "ec5120", rough=0.85)
+def path_through(P, n=5):
+    P = [Vector(q) for q in P]; P = [2 * P[0] - P[1]] + P + [2 * P[-1] - P[-2]]; out = []
+    for i in range(1, len(P) - 2):
+        a, b, c, d = P[i - 1:i + 3]
+        for k in range(n): t = k / n; out.append(0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [P[-2]]
+for s in (-1, 1):
+    f = lambda y, z, h: (s * (78.5 - h), y, 65.4 + z)            # h = height off the cloth, towards the head
+    shape = lambda O, y0, steps, m, a=35: loft([[f(y0 + u * (1 - g / 7), v * (1 - g / 8), h) for u, v in O] for h, g in steps], m, a)
+    P1, PILL = rrect(15, 16.6, 6.3, 9), rrect(5.4, 11.4, 2.69, 9)
+    plate = shape(P1, 150.3, ((-0.6, 0), (0.55, 0), (0.75, 0.12), (0.82, 0.35)), ALU)
+    cut(plate, shape(rrect(5.8, 11.8, 2.89, 9), 147.6, ((0.15, 0), (2, 0)), ALU), shape(rrect(1.7, 10.9, 0.7, 4), 154.3, ((0.1, 0), (2, 0)), ALU))
+    shape(rrect(1.74, 10.94, 0.72, 4), 154.3, ((0.0, 0), (0.24, 0)), LINE)   # dark slot floor, a closed slab so it faces the right way on both sides
+    shape(PILL, 147.6, ((0, 0), (0.95, 0), (1.12, 0.12), (1.2, 0.4)), ALU)
+    mid = path_through([(154.3, 0.2), (154.6, 1.25), (156.6, 2.2), (160, 3.0), (163.6, 3.35), (166.0, 3.2), (166.75, 2.55), (165.9, 1.95), (163, 1.85), (159.5, 1.5), (156.4, 1.15)]); rows = []
+    for k, q in enumerate(mid): t = (mid[min(k + 1, len(mid) - 1)] - mid[max(k - 1, 0)]).normalized(); o = Vector((-t.y, t.x)) * 0.27; rows.append([f(*(lambda e: (e.x, z, e.y))(q + o * w)) for w, z in ((-0.6, -5.1), (0.6, -5.1), (1, -4.8), (1, 0), (1, 4.8), (0.6, 5.1), (-0.6, 5.1), (-1, 4.8), (-1, 0), (-1, -4.8))])
+    loft(rows, CLOTHO, 50)
+# ---- fit dial: rounded edge with soft ribs, then a bright lip round a flat grey face
+DIAL = mat("dial", "d3d5d6", rough=0.55); FACE = mat("dialface", "c3c6c9", rough=0.5)
+d = next(d for d in range(int(tot / 2), int(tot)) if way(d).y < 187.5); t = (way(d + 2) - way(d - 2)).normalized(); out = Vector((t.y, -t.x, 0)); q = cloth(d, 0.5, 0.6); M = seat(q, out)
+bm = bmesh.new(); RB = 58; V = []
+for r, w, g in ((11.9, -1.6, 0), (12.1, 0.2, 0), (12.5, 0.9, 0.3), (12.75, 2.0, 0.5), (12.8, 3.2, 0.55), (12.7, 4.4, 0.5), (12.35, 5.5, 0.38), (11.8, 6.3, 0.18), (11.2, 6.75, 0), (10.75, 6.9, 0)):
+    V.append([bm.verts.new(((r - g * e) * math.cos(TAU * (i + u) / RB), (r - g * e) * math.sin(TAU * (i + u) / RB), w)) for i in range(RB) for u, e in ((0, 1), (0.16, 0.3), (0.5, 0), (0.84, 0.3))])
+for a, b in zip(V, V[1:]):
+    for i in range(4 * RB): bm.faces.new((a[i], a[(i + 1) % (4 * RB)], b[(i + 1) % (4 * RB)], b[i]))
+o = _obj(bm, DIAL, angle=75, recalc=False); o.data.transform(M)
+turned([(10.78, 6.8), (10.7, 7.05), (10.5, 7.15), (10.1, 7.15), (9.95, 7.0), (9.9, 6.4)], POD, M, 72); turned([(9.95, 6.6), (0, 6.6)], DIAL, M, 72); turned([(9.78, 6.3), (9.78, 6.88), (9.68, 6.98), (0, 7.02)], FACE, M, 72)
 # ---- set it down: glass and band both touch the desk
 tilt = Matrix.Rotation(-math.atan2(32.0, 194.0), 4, "X")
 import kit

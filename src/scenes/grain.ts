@@ -102,9 +102,9 @@ if (grainAmount.w > 0.0) {
   material.customProgramCacheKey = () => 'grain';
 }
 
-/** Woven cloth for materials named fabric*: over-and-under threads; fabricgrid also gets a heavier ripstop thread every few millimetres. */
+/** Woven cloth for materials named fabric*: over-and-under threads; fabricfine is a tighter ribbon weave; fabricgrid also gets a heavier ripstop thread every few millimetres. */
 function addWeave(material: THREE.MeshStandardMaterial, unit: number) {
-  const grid = material.name.startsWith('fabricgrid');
+  const grid = material.name.startsWith('fabricgrid'), fine = material.name.startsWith('fabricfine');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grainMap = { value: grainTexture() };
     shader.uniforms.grainUnit = { value: unit };
@@ -120,7 +120,7 @@ varying vec3 vGrainNormal;
 vec2 weaveUv() { vec3 n = abs(vGrainNormal); return n.x > n.y && n.x > n.z ? vGrainPos.zy : n.y > n.z ? vGrainPos.xz : vGrainPos.xy; }
 // x, y: slope of the threads; z: shade; all fade out before the threads get smaller than a pixel
 vec3 weave(vec2 p) {
-  vec2 q = p / 0.00085, c = fract(q) - 0.5; float over = mod(floor(q.x) + floor(q.y), 2.0);
+  vec2 q = p / ${fine ? '0.00042' : '0.00085'}, c = fract(q) - 0.5; float over = mod(floor(q.x) + floor(q.y), 2.0);
   float fade = 1.0 - smoothstep(0.35, 1.0, max(fwidth(q.x), fwidth(q.y)));
   vec2 slope = over > 0.5 ? vec2(c.x * 0.7, c.y * 1.7) : vec2(c.x * 1.7, c.y * 0.7);
   float edge = over > 0.5 ? abs(c.y) : abs(c.x);
@@ -140,7 +140,7 @@ ${grid ? `  vec2 g = abs(fract(p / 0.0085) - 0.5) * 0.0085; float w = max(fwidth
   normal = normalize(normal + normalMatrix * bump);
 }`);
   };
-  material.customProgramCacheKey = () => (grid ? 'weave-grid' : 'weave');
+  material.customProgramCacheKey = () => (grid ? 'weave-grid' : fine ? 'weave-fine' : 'weave');
 }
 
 /** Wood figure for materials named wood*: growth streaks and fine dark pores running along the model's x axis. */
