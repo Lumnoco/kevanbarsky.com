@@ -114,7 +114,12 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   const DESK = def.desk;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+  // The realistic pieces have print and edges thinner than a pixel, which flash as they move. Drawing at exactly
+  // twice the size and letting the browser shrink it removes about two thirds of that (KEV-553; 3x is worse,
+  // since the browser then skips pixels). Slow computers fall back to the normal size, see frame().
+  const ratio = Math.min(devicePixelRatio, mobile ? 1.5 : 2);
+  let sharp = real;
+  renderer.setPixelRatio(sharp ? ratio * 2 : ratio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
 
@@ -254,6 +259,8 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     let lo = 2, hi = 60;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
     for (let i = 0; i < 24; i++) {
       const d = (lo + hi) / 2;
       camera.position.copy(dir).multiplyScalar(d).add(look);
@@ -264,6 +271,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     }
     camera.position.copy(dir).multiplyScalar(hi).add(look);
     camera.lookAt(look);
+    if (real) { camera.near = hi * 0.1; camera.updateProjectionMatrix(); } // finer depth, so close layers don't fight
     request();
   }
 
@@ -436,10 +444,21 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   let raf = 0;
   let last = 0;
   let acc = 0;
+  let frames = 0, slow = 0; // for the fallback: moving frames in a row, and how many were late
   const live = () => active && onScreen && !document.hidden;
   function frame(now: number) {
     raf = 0;
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : STEP);
+    const gap = last ? now - last : 0;
+    const dt = Math.min(0.05, last ? gap / 1000 : STEP);
+    // Skip the first frames (shaders are still compiling), then judge 30 at a time: mostly under 45 a second = too slow.
+    if (sharp && gap && ++frames > 10) {
+      if (gap > 22) slow++;
+      if (frames === 40) {
+        if (slow > 15) { sharp = false; renderer.setPixelRatio(ratio); }
+        frames = 10;
+        slow = 0;
+      }
+    }
     last = now;
     if (awake()) {
       acc = Math.min(acc + dt, 3 * STEP);
