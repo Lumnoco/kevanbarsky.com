@@ -2,7 +2,8 @@
 in the slot, and a separate base with the controls. Units mm. 381 long, 120 deep, 219 high without the handle (maker's brochure).
 Three parts stay separate for animation (KEV-557): BASE (still), HOUSING (turns about z), DRUM (a child of the housing, turns about x).
 Other sizes are worked out from the perspective in the maker's and dealers' photos (reference/surphaser), about +-3 mm. No logo.
-Guesses: the housing's back (copied from the front, no photo), the red strip's mount, the base's back and underside. Front faces -Y."""
+The thin red line under the drum in the photos is left out on purpose (Kevan's call).
+Guesses: the housing's back (copied from the front, no photo), the web under the drum, the base's back and underside. Front faces -Y."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
@@ -10,7 +11,7 @@ from mathutils import Matrix
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf"); BOLD = FONT.replace("Medium", "Bold")
 BLUE = mat("body", "2b6385", rough=0.5); GREY = mat("satin", "9aa5a9", rough=0.55); FRAME = mat("silver", "959da1", metal=0.45, rough=0.42)
 BLACK = mat("lens", "141517", rough=0.5); PANEL = mat("panel", "0c0d0f", rough=0.3); GRIP = mat("grip", "17181a", rough=0.5); WELL = mat("well", "050506", rough=0.9)
-STEEL = mat("steel", "c2c5c9", metal=1.0, rough=0.28); GOLD = mat("gold", "cfa35c", metal=1.0, rough=0.3); RED = mat("red", "c8201c", rough=0.45); LEDC = mat("led", "c9ced2", rough=0.2, coat=0.5)
+STEEL = mat("steel", "c2c5c9", metal=1.0, rough=0.28); GOLD = mat("gold", "cfa35c", metal=1.0, rough=0.3); LEDC = mat("led", "c9ced2", rough=0.2, coat=0.5)
 YELLOW = mat("yellow", "ffd400", rough=0.45); INK = mat("ink", "15130c", rough=0.6); PRINT = mat("print", "c9ccd0", rough=0.6); MIRROR = mat("mirror", "8f99ab", metal=1.0, rough=0.06)
 CLEAR, COATED = lens_glass()
 next(n for n in COATED.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.6      # a strong coating: it colours the whole window
@@ -70,9 +71,6 @@ def wall(x0, x1, dish, deep):
 wall(-SX - 0.6, -SX + 3, -1, 18); wall(SX - 3, SX + 0.6, 1, 18)
 def section(pts, x0, x1, m, bevel=0.4): return prism("+x", (x0, 0, 0), pts, x1 - x0, m, bevel, 2)
 section([(-61, FLOOR - 3), (61, FLOOR - 3), (61, FLOOR + 0.6), (55.5, FLOOR + 3.4), (-55.5, FLOOR + 3.4), (-61, FLOOR + 0.6)], -SX + 2.8, SX - 2.8, BLACK)
-def arc(r0, r1, a0, a1, n=16): return [(r * math.cos(math.radians(a)), DZ + r * math.sin(math.radians(a))) for r, a0_, a1_ in ((r0, a0, a1), (r1, a1, a0)) for a in [a0_ + (a1_ - a0_) * i / n for i in range(n + 1)]]
-section(arc(54.0, 55.6, 229, 311), 4, SX - 2.8, BLACK, 0.2)                                       # curved shelf under the drum
-section(arc(53.95, 55.65, 225.5, 229.1, 3), 4, SX - 2.8, RED, 0.2)                                    # and its red front edge
 prism("-y", (0, 9, 0), [(-33.2, FLOOR + 3), (33.2, FLOOR + 3)] + [(x, DZ - r_at(x - DX) - 2.2) for x in (33.2, 25, 0, -25, -33.2)], 8, BLACK, 0.2)      # web under the drum, shaped to it, so no light comes through
 for q in ("+x", "-x"): lathe(q, (-52.5 if q == "+x" else 52.5, 0, DZ), [(17, 0), (17, 4), (0, 4)], BLACK, 40)                                      # bearings the drum turns in
 
