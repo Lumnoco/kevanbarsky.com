@@ -17,21 +17,30 @@ next(n for n in COATED.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["A
 
 L, W, H = 381.0, 120.0, 162.0; BH, GAP = 49.0, 8.0; Z0 = BH + GAP; ZM = Z0 + H / 2           # housing length, depth, height; base height; housing's underside and middle
 SX = 36.0; FLOOR = Z0 + 27                                                                        # half the slot, and its floor
-DX, DZ = 9.0, Z0 + 92                                                                             # centre of the mirror drum
+DX, DZ = 0.0, Z0 + 92                                                                             # centre of the mirror drum
 BARREL = [(-50, 20), (-43, 33), (-25, 46.5), (0, 52), (25, 46.5), (43, 33), (50, 20)]; FLAT = 40.5
 def r_at(x): return next(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(BARREL, BARREL[1:]) if x <= b[0])
 GROUPS = {}
 def group(name, start, pivot, parent=None): GROUPS[name] = (PARTS[start:], pivot, parent)
 def sect(g=0.0, r=15.0): return rrect(W - 2 * g, H - 2 * g, r - g, 8)                          # the housing's cross-section, g smaller all round
+def hexagon(r): return [(r * math.cos(TAU * (i + 0.5) / 6), r * math.sin(TAU * (i + 0.5) / 6)) for i in range(6)]
 def screw(axis, c, r=2.2):
-    f = frame(axis, c); lathe(axis, c, [(r, -0.6), (r, 0.35), (r - 0.4, 0.7), (r * 0.5, 0.7), (r * 0.5, -0.4), (0, -0.4)], STEEL, 20)
+    """Low button-head screw with a hex socket."""
+    f = frame(axis, c); cut(lathe(axis, c, [(0, -1.2), (r, -1.2), (r, 0.3), (r * 0.88, 0.62), (r * 0.6, 0.8), (0, 0.8)], STEEL, 28), prism(axis, f(0, 0, -0.5), hexagon(r * 0.5), 5, WELL, 0))
+    prism(axis, f(0, 0, -0.75), hexagon(r * 0.49), 0.3, WELL, 0)
+def sunk_screw(axis, c, r=4.0):
+    """Countersunk socket screw: returns the cutter for its seat; the head sits a hair below the surface."""
+    f = frame(axis, c); d = r * 0.62
+    cut(lathe(axis, c, [(0, -d - 0.4), (r - d - 0.15, -d - 0.4), (r - 0.4, -0.35), (r - 0.7, -0.15), (0, -0.15)], STEEL, 36), prism(axis, f(0, 0, -1.9), hexagon(r * 0.46), 5, WELL, 0))
+    prism(axis, f(0, 0, -2.15), hexagon(r * 0.45), 0.3, WELL, 0)
+    return lathe(axis, c, [(0, -d - 0.5), (r - d, -d - 0.5), (r + 0.1, 0.1), (r + 0.1, 3), (0, 3)], FRAME, 36)
 
 # ===== HOUSING =====
 n0 = len(PARTS)
 END = L / 2 - 3.5                                                                                  # where the blue skin meets the silver rim
 RZ0, RZ1 = Z0 + 30, Z0 + 87                                                                      # the ribbed band
 skin = prism("+x", (-END, 0, ZM), sect(), 2 * END, BLUE, 0)
-cuts = [box(-SX, SX, -90, 90, FLOOR, Z0 + H + 20, BLUE, 0), lathe("+x", (-52, 0, DZ), [(0, 0), (57.6, 0), (57.6, 118), (0, 118)], BLUE, 72)]
+cuts = [box(-SX, SX, -90, 90, FLOOR, Z0 + H + 20, BLUE, 0), lathe("+x", (-57, 0, DZ), [(0, 0), (57.6, 0), (57.6, 114), (0, 114)], BLUE, 72)]
 for s in (-1, 1): cuts.append(prism("+x", (END - 14 if s > 0 else -END - 1, 0, ZM), sect(3.4), 15, BLUE, 0))
 for s in (-1, 1):
     for x0, x1 in ((-END - 2, -SX - 2), (SX + 2, END + 2)): cuts.append(box(x0, x1, s * 60 - 4, s * 60 + 4, RZ0, RZ1, BLUE, 0))
@@ -58,14 +67,14 @@ def wall(x0, x1, dish, deep):
     w = prism("+x", (x0, 0, ZM), sect(-0.9, 15), x1 - x0, BLACK, 0.5, 2)
     cut(w, lathe("+x", (x0 - 5, 0, DZ), [(0, 0), (56, 0), (56, 14), (0, 14)], BLACK, 72), box(x0 - 1, x1 + 1, -90, 90, Z0 - 5, FLOOR - 0.5, BLACK, 0))
     lathe("+x" if dish < 0 else "-x", (dish * (SX + deep), 0, DZ), [(0, 0), (57.3, 0), (57.3, deep - 0.3), (56.3, deep - 0.3), (55.9, deep - 2.5), (50, 2.5), (0, 2.5)], BLACK, 72, 32)
-wall(-SX - 0.6, -SX + 3, -1, 13); wall(SX - 3, SX + 0.6, 1, 28)
+wall(-SX - 0.6, -SX + 3, -1, 18); wall(SX - 3, SX + 0.6, 1, 18)
 def section(pts, x0, x1, m, bevel=0.4): return prism("+x", (x0, 0, 0), pts, x1 - x0, m, bevel, 2)
 section([(-61, FLOOR - 3), (61, FLOOR - 3), (61, FLOOR + 0.6), (55.5, FLOOR + 3.4), (-55.5, FLOOR + 3.4), (-61, FLOOR + 0.6)], -SX + 2.8, SX - 2.8, BLACK)
 def arc(r0, r1, a0, a1, n=16): return [(r * math.cos(math.radians(a)), DZ + r * math.sin(math.radians(a))) for r, a0_, a1_ in ((r0, a0, a1), (r1, a1, a0)) for a in [a0_ + (a1_ - a0_) * i / n for i in range(n + 1)]]
 section(arc(54.0, 55.6, 229, 311), 4, SX - 2.8, BLACK, 0.2)                                       # curved shelf under the drum
 section(arc(53.95, 55.65, 225.5, 229.1, 3), 4, SX - 2.8, RED, 0.2)                                    # and its red front edge
-prism("-y", (0, 9, 0), [(-33.2, FLOOR + 3), (33.2, FLOOR + 3)] + [(x, DZ - r_at(x - DX) - 2.2) for x in (33.2, 21, DX, -4, -16, -25, -33.2)], 8, BLACK, 0.2)      # web under the drum, shaped to it, so no light comes through
-lathe("+x", (-SX - 11, 0, DZ), [(17, 0), (17, 4), (0, 4)], BLACK, 40)                                                 # bearing the drum turns in
+prism("-y", (0, 9, 0), [(-33.2, FLOOR + 3), (33.2, FLOOR + 3)] + [(x, DZ - r_at(x - DX) - 2.2) for x in (33.2, 25, 0, -25, -33.2)], 8, BLACK, 0.2)      # web under the drum, shaped to it, so no light comes through
+for q in ("+x", "-x"): lathe(q, (-52.5 if q == "+x" else 52.5, 0, DZ), [(17, 0), (17, 4), (0, 4)], BLACK, 40)                                      # bearings the drum turns in
 
 def rounded(pts, radii, n=6):
     """Polygon with its corners rounded."""
@@ -83,8 +92,7 @@ for s in (-1, 1):                                                               
     f0 = 75 - H / 2; w, t = W / 2 - 4.6, H / 2 - 4.6                                              # shoulder height; half-width and top of the pocket
     chan = rounded([(-w, f0), (-w, t), (w, t), (w, f0), (39, f0), (39, 62), (-39, 62), (-39, f0)], [4, 10, 10, 4, 4, 6, 6, 4])
     cut(tray, prism(ax, (s * (END - 3.2), 0, ZM), sect(4.6), 10, FRAME, 0), prism(ax, (s * (END - 10.5), 0, ZM), chan, 20, FRAME, 0))
-    for y in (-27, 27): screw(ax, (s * (END - 3.2), y, Z0 + 78), 2.6)
-    screw(ax, (s * (END - 10.5), 0, Z0 + 150), 2.4)
+    cut(tray, *[sunk_screw(ax, (s * (END - 3.2), y, Z0 + 78)) for y in (-27, 27)], sunk_screw(ax, (s * (END - 10.5), 0, Z0 + 149.5), 3.2))
     f = lambda u, v, w_=0.0, s=s: (s * (END - 3.2 + w_), s * u, v)                                    # warning label, low on the face
     c = (s * (END - 3.25), -14 if s > 0 else 14, Z0 + 28); prism(ax, c, rrect(52, 26, 1.2, 3), 0.3, INK, 0); prism(ax, (c[0] + s * 0.2, c[1], c[2]), rrect(49.4, 23.4, 0.6, 2), 0.3, YELLOW, 0)
     for k, (q, z) in enumerate((("LASER LIGHT", 3.4), ("AVOID DIRECT EYE EXPOSURE", 3.0), ("CLASS 3R LASER PRODUCT", 3.4), ("PER IEC/EN 60825-1", 2.4))): label(q, z, INK, ax, (c[0] + s * 0.65, c[1], c[2] + 7.8 - k * 5.2), font=BOLD)
@@ -180,5 +188,5 @@ group("base", n0, (0, 0, 0))
 
 V = (("site", (0.0, -0.62, 0.78)), ("maker", (0.62, -1, 0.24)), ("dealer", (0.4, -1, 0.18)), ("front", (0, -1, 0.03)), ("end", (1, -0.35, 0.12)), ("left", (-1, -0.5, 0.2)), ("rear", (0.6, 1, 0.35)), ("under", (0.5, -0.7, -0.7)),
      ("drum", (0.55, -1, 0.35), (0, -30, DZ - 12), 68), ("mirror", (0.05, -1, 0.5), (8, -40, DZ + 12), 45), ("panelr", (0.2, -1, 0.3), (60, F, 24), 45), ("panell", (0.1, -1, 0.3), (-65, F, 26), 42),
-     ("sticker", (-0.1, -1, 0.1), (-148, -60, Z0 + 95), 40), ("vent", (0.3, -1, 0.15), (136, -60, Z0 + 58), 32), ("plate", (1, -0.4, 0.15), (190, 0, ZM), 85), ("grip", (0.6, -0.9, 0.5), (50, 0, Z0 + H + 12), 50))
+     ("sticker", (-0.1, -1, 0.1), (-148, -60, Z0 + 95), 40), ("vent", (0.3, -1, 0.15), (136, -60, Z0 + 58), 32), ("plate", (1, -0.4, 0.15), (190, 0, ZM), 85), ("screw", (1, -0.3, 0.25), (187, -27, Z0 + 78), 14), ("grip", (0.6, -0.9, 0.5), (50, 0, Z0 + H + 12), 50))
 finish("scanner", arg("--out"), arg("--renders"), views=V, cull=True, groups=GROUPS)
