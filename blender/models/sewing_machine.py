@@ -13,8 +13,11 @@ from kit import *
 from kit import _obj, knurl_lean as knurl
 from mathutils import Matrix
 
-PAINT = mat("enamel", "b9b8b1", rough=0.25)                     # thick, slightly pebbled paint; greyed because the site light is strong and warm
+PAINT = mat("enamel", "adaba2", rough=0.25)                     # thick, slightly pebbled paint; greyed because the site light is strong and warm
 PLASTIC = mat("plastic", "c4c2ba", rough=0.42)
+TRIM = mat("trim", "9c978d", rough=0.45)                       # dial and handwheel: a warmer, greyer plastic than the paint
+MOULDED = mat("moulded", "78736a", rough=0.5)                  # numbers and marks moulded into the dial: its own colour, in shade
+SCUFF = mat("scuff", "b9bcc0", metal=1, rough=0.46)            # hairlines on the steel plates
 CHROME = mat("steel", "c6c8cb", metal=1, rough=0.2)
 PLATE = mat("plate", "a9acb0", metal=1, rough=0.34)            # brushed needle plate
 TEETH = mat("teeth", "8d7f6a", metal=0.9, rough=0.4)
@@ -367,16 +370,16 @@ for o in HAND: prism("-y", (W0[0], FY - 0.38, W0[2]), [(u * 0.92, v * 0.92) for 
 # ---- stitch-length dial
 DX, DZ = 370, 122
 lathe("-y", (DX, FY, DZ), [(17, -1), (17, 1.8), (16, 2.6), (0, 2.6)], PAINT, 48); lathe("-y", (DX, FY, DZ), [(12, 2), (12, 9)], BLACK, 40)
-knurl("-y", (DX, FY - 8, DZ), 24.6, 1.5, 30, 0, 15.4, PLASTIC, 0.68); lathe("-y", (DX, FY - 8, DZ), [(10, 0.4), (23.4, 0.4)], PLASTIC, 56)
-lathe("-y", (DX, FY - 8, DZ), [(23.4, 14.8), (22.6, 15.8), (13.4, 19.6), (12.4, 19.8), (6.6, 19.8), (6.2, 19), (6.2, 16.5)], PLASTIC, 72); lathe("-y", (DX, FY - 8, DZ), [(6.3, 17.6), (5.6, 18), (0, 18)], BLACK, 36)
+knurl("-y", (DX, FY - 8, DZ), 24.6, 1.5, 30, 0, 15.4, TRIM, 0.68); lathe("-y", (DX, FY - 8, DZ), [(10, 0.4), (23.4, 0.4)], TRIM, 56)
+lathe("-y", (DX, FY - 8, DZ), [(23.4, 14.8), (22.6, 15.8), (13.4, 19.6), (12.4, 19.8), (6.6, 19.8), (6.2, 19), (6.2, 16.5)], TRIM, 72); lathe("-y", (DX, FY - 8, DZ), [(6.3, 17.6), (5.6, 18), (0, 18)], BLACK, 36)
 for i in range(51):                                            # 0 to 5 mm on the sloping face, zero at the lower left as photographed
     a = math.radians(205 - i * 5.6); big = i % 10 == 0; r0, r1 = 22.3, 20.2 if big or i % 5 == 0 else 21.2
     P = lambda r, s: (DX + r * math.cos(a) - s * math.sin(a), FY - 8 - 15.95 - (22.6 - r) * 3.8 / 9.2, DZ + r * math.sin(a) + s * math.cos(a))
     q = bmesh.new(); f = q.faces.new([q.verts.new(P(r, s)) for r, s in ((r0, -0.17), (r0, 0.17), (r1, 0.17), (r1, -0.17))]); f.normal_update()
     if f.normal.y > 0: f.normal_flip()
-    _obj(q, INK, recalc=False)
+    _obj(q, MOULDED, recalc=False)
     if big:
-        c, s = math.cos(a), math.sin(a); text(str(i // 10), 5.4, INK, lambda u, v: (DX + (17.2 + v) * c + u * s, FY - 8 - 15.97 - (22.6 - 17.2 - v) * 3.8 / 9.2, DZ + (17.2 + v) * s - u * c), (0, -1, 0))
+        c, s = math.cos(a), math.sin(a); text(str(i // 10), 5.4, MOULDED, lambda u, v: (DX + (17.2 + v) * c + u * s, FY - 8 - 15.97 - (22.6 - 17.2 - v) * 3.8 / 9.2, DZ + (17.2 + v) * s - u * c), (0, -1, 0))
 lathe("-y", (372, FY, 151), [(1.7, 0), (1.7, 0.1), (0, 0.1)], DARK, 20)
 
 # ---- reverse lever, name plate, safety label
@@ -389,7 +392,9 @@ for x in (311.5, 364.5): screw("-y", (x, FY - 0.5, 23), 2, BLACK, False, 0.4, 1.
 LX, LZ = 300.5, 124
 def on(lift): return lambda u, v: (LX + u, FY - lift, LZ + v)
 def mark(outline, m, lift=0.4, h=0.1, c=(0, 0)): return prism("-y", (LX + c[0], FY - lift, LZ + c[1]), outline, h, m, 0)
-def line(P, w=0.3, m=INK, lift=0.58, c=(0, 0), k=1.0, closed=False): return stroke([(c[0] + u * k, c[1] + v * k) for u, v in P], w, m, on(lift), closed)
+def line(P, w=0.3, m=INK, lift=0.58, c=(0, 0), k=1.0, closed=False):
+    w = max(w * 1.4, 0.42) if w < 0.5 else w                    # bold enough to survive at card size
+    return stroke([(c[0] + u * k, c[1] + v * k) for u, v in P], w, m, on(lift), closed)
 def ring(c, r, w, m): line([(r * math.cos(TAU * i / 20), r * math.sin(TAU * i / 20)) for i in range(20)], w, m, 0.62, c, 1, True)
 mark(rrect(43.5, 62, 2.4, 5), YELLOW, 0, 0.1); line(rrect(40.6, 59.2, 1.6, 5), 0.75, INK, 0.21, closed=True)
 for v in (18.4, 1.2): line([(-20.2, v), (20.2, v)], 0.5, INK, 0.21)
@@ -434,7 +439,7 @@ for v, s_ in ((-7, "1"), (-23, "2")): label(s_, 5, INK, "-y", (LX - 17.4, FY - 0
 WY, WZ = 5, 156
 lathe("+x", (392, WY, WZ), [(41, 0), (41, 5), (39, 6.5), (0, 6.5)], PAINT, 72); lathe("+x", (396, WY, WZ), [(22, 0), (22, 6), (0, 6)], BLACK, 40)
 wheel = lathe("+x", (400.5, WY, WZ), [(0, 0), (40, 0), (43.2, 0.8), (43.8, 2), (43.8, 4), (43, 5), (34.5, 9.4), (34.5, 12), (43, 16.4), (46.4, 17.2), (48.6, 18.4), (49, 20), (49, 41), (48.2, 42.6), (47, 43), (45.6, 42.4), (45, 41),
-      (44, 35), (43, 33.6), (40, 32.6), (38.6, 31), (36.4, 22), (34.6, 20), (32.4, 19.4), (15, 19.4), (12.6, 20.4), (11.8, 23), (11.4, 31), (10.4, 32), (7.4, 32), (7.2, 31), (7.2, 14), (0, 14)], PLASTIC, 96, 28)
+      (44, 35), (43, 33.6), (40, 32.6), (38.6, 31), (36.4, 22), (34.6, 20), (32.4, 19.4), (15, 19.4), (12.6, 20.4), (11.8, 23), (11.4, 31), (10.4, 32), (7.4, 32), (7.2, 31), (7.2, 14), (0, 14)], TRIM, 96, 28)
 def arc_slot(a0, a1, r, w, k=8):
     """Kidney-shaped hole round the wheel's centre, with round ends. Degrees, mm."""
     A = [math.radians(a0 + (a1 - a0) * i / k) for i in range(k + 1)]; out = [((r + w / 2) * math.cos(a), (r + w / 2) * math.sin(a)) for a in A]
@@ -445,7 +450,7 @@ HOLES = [arc_slot(8, 42, 18.6, 5), arc_slot(138, 172, 18.6, 5)]
 weighted(cut(wheel, *[prism("+x", (400.5 + 12.5, WY, WZ), h, 14, DARK, 0) for h in HOLES]))
 for h in HOLES: prism("+x", (400.5 + 12.6, WY, WZ), h, 0.2, DARK, 0)
 lathe("+x", (400.5, WY, WZ), [(7.1, 14.1), (7.1, 30.6), (6.6, 31.2), (4, 31.2), (3.6, 30.6), (3.6, 16), (0, 16)], CAST, 40)       # steel hub
-prism("+x", (400.5 + 19.2, WY, WZ), [(-8, -18), (-4, -19), (1, -18.6), (6, -16.8), (6.6, -13.8), (13.6, -16), (9.6, -22), (8.4, -19.8), (2, -22), (-3, -22.8), (-8, -22)], 0.6, PLASTIC, 0.25)       # turning-direction arrow, cast in
+prism("+x", (400.5 + 19.2, WY, WZ), [(-8, -18), (-4, -19), (1, -18.6), (6, -16.8), (6.6, -13.8), (13.6, -16), (9.6, -22), (8.4, -19.8), (2, -22), (-3, -22.8), (-8, -22)], 0.6, TRIM, 0.25)       # turning-direction arrow, cast in
 
 # ---- back: cover plate, hand lifter, plugs
 cover = [(391, 203), (391, 142), (388, 139), (312, 119), (305, 119), (301, 123), (300, 134), (296, 138), (229, 140), (225, 144), (225, 199), (229, 203)]
@@ -462,18 +467,20 @@ for x, z in ((38, 134), (27, 118)): lathe("+y", (x, back(z, x), z), [(7, -1), (7
 lathe("+y", (3, back(74), 74), [(8.5, -6), (8.5, 3), (7.6, 4), (4, 4), (3.6, 3), (0, 3)], PAINT, 40)        # boss for the presser bar screw (manual, page 1)
 # ---- light wear: knocks along the bed's front edge and left end, scratches where cloth and pins slide
 F = Vector((0, -1, 0)); U = Vector((0, 0, 1))
-wear((-45, -92, 0), (380, -92, 0), F, U, 1.8, CHIP, 11, 0.6, 58)
-wear((407, -70, 0), (407, 60, 0), (1, 0, 0), U, 1.8, CHIP, 12, 0.55, 42); wear((-70, -75, 0), (-70, -30, 0), (-1, 0, 0), U, 1.8, CHIP, 13, 0.6, 16)
+for a, b, seed, size, gap in ((-46, -14, 11, 0.6, 6), (118, 131, 21, 0.45, 5), (338, 384, 14, 0.6, 9)):      # knocks gather near the corners
+    wear((a, -92, 0), (b, -92, 0), F, U, 1.8, CHIP, seed, size, gap)
+
+wear((407, -70, 0), (407, 60, 0), (1, 0, 0), U, 1.8, CHIP, 12, 0.5, 70); wear((-70, -75, 0), (-70, -30, 0), (-1, 0, 0), U, 1.8, CHIP, 13, 0.6, 16)
 import random
 rnd = random.Random(5); q = bmesh.new()
 for _ in range(60):                                            # hairlines on the two steel plates, mostly along the feed
-    x, y = rnd.uniform(-64, 6), rnd.uniform(-21, 14); l = rnd.uniform(3, 12); a = math.pi / 2 + rnd.gauss(0, 0.35); w = rnd.uniform(0.012, 0.028); d, e = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0)) * w
+    x, y = rnd.uniform(-64, 6), rnd.uniform(-21, 14); l = rnd.uniform(3, 12); a = math.pi / 2 + rnd.gauss(0, 0.11); w = rnd.uniform(0.012, 0.028); d, e = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0)) * w
     if abs(x) < 7 or abs(x + 9) < 1.5 or abs(x + 54) < 4 or (abs(x + 24) < 2 and abs(abs(y + l / 2) - 9) < 8) or abs(y + l) > 24: continue
     p = Vector((x, y, 0.12)); q.faces.new([q.verts.new(v) for v in (p - e, p + d * l * 0.5 - e * 1.4, p + d * l, p + d * l * 0.5 + e * 1.4)])
 q.normal_update()
 for f in q.faces:
     if f.normal.z < 0: f.normal_flip()
-_obj(q, GREY, recalc=False)
+_obj(q, SCUFF, recalc=False)
 
 def chip(p, n, size, m=CHIP):
     """One knocked-off fleck of paint: a small ragged patch lying on the surface at p, facing n."""
