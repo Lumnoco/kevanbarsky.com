@@ -53,5 +53,6 @@ say("Quick start", 19, 24, 78, INK, BOLD); panel(24, 126, 65.2, 66.4, BLUE, 0.16
 for i, (h, t) in enumerate((("Install it", "One line. Copy, paste, done."), ("Point it at a model", "Any format you already have."), ("Share the link", "Phone, headset, or browser."))):
     y = 47 - i * 36; say(str(i + 1), 20, 26, y - 4, CORAL, BOLD); say(h, 12, 44, y, INK, BOLD); say(t, 7.6, 44, y - 12, GREY)
 panel(24, 126, -72.6, -72, GREY, 0.16); say("Stuck? Ask a human.", 8, 24, -82, GREY); say("3", 8, 126, -94, GREY, MED, "RIGHT")
+for s, z, y, m, f in (("{ }", 60, 28, WHITE, BOLD), ("Docs", 20, -14, WHITE, BOLD), ("Read me first", 10, -34, WHITE, MED)): label(s, z, m, "-z", (-(W + 3) / 2, y, -0.08), math.pi, font=f)      # front cover, seen from below
 for y in (-58, 58): tube([(0, y - 6, 1.9), (0, y - 5.6, 2.6), (0, y + 5.6, 2.6), (0, y + 6, 1.9)], 0.45, STEEL, 8, 12)      # staples in the fold
 finish("booklet", arg("--out"), arg("--renders"), cull=True)

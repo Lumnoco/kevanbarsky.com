@@ -60,8 +60,13 @@ for s in (-1, 1):
     bm.faces.new(rows[0]); bm.faces.new(rows[-1]); _obj(bm, BIND, angle=50)
 # ---- zip along the crown: tapes, two rows of coil, sliders with cord pulls
 def crown(x, dy, dz):
-    y = dy; z = 2 + top(x) * 0.987 - 0.0032 * dy * dy * 6 + dz; return (x, y, z)
-def ribbon(y0, y1, z, m, x0=-W + 4, x1=W - 4, n=40, ny=4):
+    lo, hi = HT * 0.42, HT                                     # find the shell's height at this distance from the middle
+    for _ in range(24):
+        m = (lo + hi) / 2
+        if section(x, m) - shrink(x) > abs(dy): lo = m
+        else: hi = m
+    return (x, dy, 2 + lo * top(x) / HT * 0.987 + dz)
+def ribbon(y0, y1, z, m, x0=-W + 1.5, x1=W - 1.5, n=44, ny=5):
     bm = bmesh.new(); V = [[bm.verts.new(crown(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / ny, z)) for j in range(ny + 1)] for i in range(n + 1)]
     for i in range(n):
         for j in range(ny): bm.faces.new((V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]))
@@ -69,23 +74,23 @@ def ribbon(y0, y1, z, m, x0=-W + 4, x1=W - 4, n=40, ny=4):
     if flip: bmesh.ops.reverse_faces(bm, faces=flip)
     rim = [e for e in bm.edges if e.is_boundary]; ext = bmesh.ops.extrude_edge_only(bm, edges=rim)["geom"]      # turn the edges down so nothing shows under them
     for v in ext:
-        if isinstance(v, bmesh.types.BMVert): v.co.z -= 2.6
+        if isinstance(v, bmesh.types.BMVert): v.co.z -= 1.2
     return _obj(bm, m, angle=60, recalc=False)
-ribbon(-13, 13, 1.5, BIND)
+ribbon(-9, 9, 0.6, BIND)
 for s in (-1, 1):
-    ribbon(*sorted((s * 5.2, s * 15.5)), 2.1, SHELL); bm = bmesh.new()                      # folded shell edge either side, topstitched
+    ribbon(*sorted((s * 5.2, s * 15.5)), 1.05, SHELL); bm = bmesh.new()                      # folded shell edge either side, topstitched
     for i in range(72):
-        x = -W + 9 + (2 * W - 18) * i / 71; q = [Vector(crown(x + a, s * b, c)) for a, b, c in ((-0.8, 12.2, 2.2), (0, 11.8, 2.2), (0.8, 12.2, 2.2), (0, 12.6, 2.2))]; t = bm.verts.new(crown(x, s * 12.2, 2.7)); lo = [bm.verts.new(p) for p in q]
+        x = -W + 9 + (2 * W - 18) * i / 71; q = [Vector(crown(x + a, s * b, c)) for a, b, c in ((-0.8, 12.2, 1.1), (0, 11.8, 1.1), (0.8, 12.2, 1.1), (0, 12.6, 1.1))]; t = bm.verts.new(crown(x, s * 12.2, 1.6)); lo = [bm.verts.new(p) for p in q]
         for j in range(4): bm.faces.new((lo[j], lo[(j + 1) % 4], t))
     _obj(bm, THREAD, angle=70)
 bm = bmesh.new(); n = 118                                      # coil teeth, interlocked left and right
 for i in range(n):
-    x = -W + 8 + (2 * W - 16) * i / (n - 1); s = 1 if i % 2 else -1; base = [bm.verts.new(crown(x + a, s * b, 1.6)) for a, b in ((-0.75, -0.9), (0.75, -0.9), (0.75, 2.9), (-0.75, 2.9))]; tip = [bm.verts.new(crown(x + a, s * b, 3.3)) for a, b in ((-0.45, -0.4), (0.45, -0.4), (0.45, 2.2), (-0.45, 2.2))]
+    x = -W + 8 + (2 * W - 16) * i / (n - 1); s = 1 if i % 2 else -1; base = [bm.verts.new(crown(x + a, s * b, 0.5)) for a, b in ((-0.75, -0.9), (0.75, -0.9), (0.75, 2.9), (-0.75, 2.9))]; tip = [bm.verts.new(crown(x + a, s * b, 2.3)) for a, b in ((-0.45, -0.4), (0.45, -0.4), (0.45, 2.2), (-0.45, 2.2))]
     bm.faces.new(tip)
     for j in range(4): bm.faces.new((base[j], base[(j + 1) % 4], tip[(j + 1) % 4], tip[j]))
 _obj(bm, COIL, angle=30)
 def slider(x, d):
-    z = crown(x, 0, 0)[2] + 3.0
+    z = crown(x, 0, 0)[2] + 2.0
     prism("+z", (x, 0, z), [(d * u, v) for u, v in ((-6.5, -3.4), (-3, -5.2), (4.5, -5.6), (6.6, -4), (6.6, 4), (4.5, 5.6), (-3, 5.2), (-6.5, 3.4))], 2.2, METAL, 0.8, 3)
     tube([(x - d * 4, 0, z + 1.6), (x - d * 3.4, 0, z + 6.4), (x + d * 3.4, 0, z + 6.4), (x + d * 4, 0, z + 1.6)], 1.05, METAL, 10, 14)
     a = (x, 0, z + 4.2); y1 = -section(x, HT * 0.8) - 4.2; e = (x + d * 5, y1 - 1.5, HT * 0.66)

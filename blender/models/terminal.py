@@ -7,7 +7,7 @@ from kit import _obj
 from mathutils import Matrix
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts"); BOLD, MED, MONO = f"{F}/Barlow-Bold.ttf", f"{F}/Barlow-Medium.ttf", f"{F}/ShareTechMono-Regular.ttf"
 CASE = mat("body", "b8ae96", rough=0.62); SURR = mat("satin", "4b4640", rough=0.6); TUBE = mat("tube", "0b120e", rough=0.22, coat=0.45); WELL = mat("well", "0a0a0a", rough=0.85); PHOS = mat("phosphor", "4be38a", rough=0.6, glow=1.1); HOT = mat("phosphorhot", "c9ffdd", rough=0.6, glow=1.4)
-KEYC = mat("keycap", "c4bba4", rough=0.55); KEYG = mat("keygrey", "7b7569", rough=0.55); PRINT = mat("print", "35322d", rough=0.8); RUB = mat("rubber", "1c1b1a", rough=0.85); LEDM = mat("led", "ff5a3c", rough=0.5, glow=0.9)
+KEYC = mat("keycap", "c4bba4", rough=0.55); KEYG = mat("keygrey", "7b7569", rough=0.55); PRINT = mat("print", "35322d", rough=0.8); RUB = mat("rubber", "1c1b1a", rough=0.85); STEEL = mat("steel", "b4b6b8", metal=1.0, rough=0.35); LEDM = mat("led", "ff5a3c", rough=0.5, glow=0.9)
 W, H, D = 302.0, 250.0, 300.0
 def R(w, h, r, y, dz=0.0): return [(x, y, dz + z) for x, z in rrect(w, h, r, 6)]
 # ---- case: square front, long sloping back
@@ -33,6 +33,16 @@ prism("-y", (-108, 1.6, -106), rrect(46, 9, 2), 2, SURR, 0.4); disc("-y", (112, 
 for i in range(16): box(-W / 2 + 40 + i * 14, -W / 2 + 49 + i * 14, 24, 62, H / 2 - 0.4, H / 2 + 0.12, WELL, 0)
 for s in (-1, 1):
     for i in range(9): box(s * W / 2 - 0.4, s * W / 2 + 0.12, 26, 62, -78 + i * 12, -73 + i * 12, WELL, 0)
+# back panel: power inlet and switch, two D-sub ports, fuse, rating plate, cooling slots
+def back(x, z, w, h, r, y, m, t=1.0): return prism("+y", (x, y, 10 + z), rrect(w, h, r, 4), t, m, 0.2)
+BY = 270.0; back(0, -34, 190, 58, 5, BY - 0.5, SURR, 1.6); Y = BY + 1.1
+back(-66, -34, 30, 23, 2, Y, WELL, 0.5); [back(-66 + a, -34 + b, 2, 5, 0.3, Y + 0.4, STEEL, 3) for a, b in ((-7, 2), (7, 2), (0, -5))]
+back(-34, -34, 15, 23, 2, Y, WELL, 1.4); back(-34, -30, 11, 10, 1, Y + 1.2, CASE, 1.6)
+for x, w, n in ((8, 50, 13), (62, 36, 5)):
+    back(x, -34, w, 14, 2, Y, STEEL, 0.8); prism("+y", (x, Y + 0.7, -24), [(-w / 2 + 8, -4.4), (w / 2 - 8, -4.4), (w / 2 - 6, 4.4), (-w / 2 + 6, 4.4)], 2.4, STEEL, 0.4); prism("+y", (x, Y + 3, -24), [(-w / 2 + 9, -3.4), (w / 2 - 9, -3.4), (w / 2 - 7.4, 3.4), (-w / 2 + 7.4, 3.4)], 0.3, WELL, 0)
+    for s in (-1, 1): lathe("+y", (x + s * (w / 2 - 3.6), Y + 0.7, -24), [(2.4, 0), (2.4, 2.4), (1.2, 2.4), (1.1, 1), (0, 1)], STEEL, 6)
+for s, x in (("AC IN", -66), ("HOST", 8), ("PRINTER", 62)): label(s, 6, KEYC, "+y", (x, Y + 0.12, -9), font=MED)
+for i in range(15): back(-84 + i * 12, 22, 5, 30, 2, BY - 0.4, WELL, 0.6)
 M = Matrix.Translation((0, 0, 164)) @ Matrix.Rotation(math.radians(-7), 4, "X")
 for o in kit.PARTS: o.data.transform(M)
 loft([[(x, 130 + y, z) for x, y in rrect(w, d, r, 6)] for w, d, r, z in ((206, 190, 14, 0), (208, 192, 15, 2), (208, 192, 15, 13), (196, 180, 14, 17), (150, 140, 20, 26), (140, 130, 20, 46))], CASE, 40)

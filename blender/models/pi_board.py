@@ -149,7 +149,6 @@ def shell(axis, c, w, h, depth, r, opening, m=STEEL, wall=0.35):
     cut(o, prism(axis, f(0, 0, -opening), rrect(w - 2 * wall, h - 2 * wall, max(0.1, r - wall)), opening + 1, m, 0)); prism(axis, f(0, 0, -opening + 0.02), rrect(w - 2 * wall - 0.05, h - 2 * wall - 0.05, max(0.1, r - wall)), 0.1, WELL, 0); return f
 f = shell("-y", (11.2, -1.2, T + 1.62), 8.9, 3.2, 7.3, 1.5, 5.6); prism("-y", f(0, 0, -5.5), rrect(6.6, 0.7, 0.2), 4.7, BLACK, 0.1)
 for s in (-1, 1): prism("-y", f(0, s * 0.36, -4.4), rrect(5.4, 0.06, 0.02, 1), 3.2, GOLD, 0)
-label("USB-C", 0.9, LETCH, "+z", (11.2, 3.2, T + 3.25), font=FONT)
 for x in (25.8, 39.2):
     o = prism("-y", (x, 5.4, T + 1.72), [(-3.3, -0.1), (-2.5, -1.6), (2.5, -1.6), (3.3, -0.1), (3.3, 1.6), (-3.3, 1.6)], 6.9, STEEL, 0.15, 1)
     cut(o, prism("-y", (x, 3.5, T + 1.72), [(-2.95, -0.2), (-2.3, -1.25), (2.3, -1.25), (2.95, -0.2), (2.95, 1.25), (-2.95, 1.25)], 7, STEEL, 0)); prism("-y", (x, 3.55, T + 1.72), [(-2.9, -0.2), (-2.3, -1.2), (2.3, -1.2), (2.9, -0.2), (2.9, 1.2), (-2.9, 1.2)], 0.1, WELL, 0)
@@ -183,7 +182,7 @@ usb(40.2, BLACK); usb(22.2, BLUE)
 # ---- Ethernet
 ex0, ex1, ey0, ey1, eh = 66.8, 88.0, 2.2, 18.2, 13.8; em = (ey0 + ey1) / 2
 o = box(ex0, ex1, ey0, ey1, T, T + eh, STEEL, 0.5)
-cut(o, box(76, 90, em - 6.0, em + 6.0, T + 3.6, T + 10.9, STEEL, 0), box(76, 90, em - 3.1, em + 3.1, T + 1.6, T + 4, STEEL, 0))
+cut(o, box(76, 90, em - 6.0, em + 6.0, T + 3.6, T + 10.9, BLACK, 0), box(76, 90, em - 3.1, em + 3.1, T + 1.6, T + 4, BLACK, 0))
 box(76.02, 76.2, em - 5.95, em + 5.95, T + 3.65, T + 10.85, WELL, 0); box(76.02, 87.6, em - 5.9, em + 5.9, T + 9.9, T + 10.8, BLACK, 0)
 for i in range(8): yy = em - 3.57 + i * 1.02; hull([(x, yy + w, z) for w in (-0.17, 0.17) for x, z in ((77, T + 9.9), (85.5, T + 9.9), (85.5, T + 9.65), (77, T + 6.9), (77, T + 6.6))], GOLD, 0)
 for s, m in ((-1, LED), (1, AMBER)): prism("+x", (ex1 - 0.05, em + s * 5.2, T + 12.2), rrect(2.6, 1.5, 0.3), 0.18, m, 0.05)
