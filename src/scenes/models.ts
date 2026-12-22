@@ -220,7 +220,7 @@ export async function loadModel(def: ModelDef): Promise<THREE.Group> {
     if (!(m instanceof THREE.Mesh)) return;
     m.castShadow = m.receiveShadow = true;
     // Compression stores positions in its own units; the mesh's scale turns them back into metres.
-    if (['frontglass', 'innerglass', 'visorglass'].includes(m.material.name)) {
+    if (['frontglass', 'innerglass', 'visorglass', 'sightglass'].includes(m.material.name)) {
       // See-through lens glass: normal blending fades its reflections along with it, so the glass vanishes.
       // This keeps reflections at full strength while what is behind still shows through.
       m.material.blending = THREE.CustomBlending;
