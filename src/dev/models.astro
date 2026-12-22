@@ -98,9 +98,9 @@
         groups.forEach((g, k) => {
           const [, , def, size, x, z, yaw] = LIST[k], together = current < G, alone = current === k + G;
           g.visible = shown(k);
-          g.position.set(0, 0, 0); g.rotation.y = 0; g.scale.setScalar(1);
+          g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1);
           if (together) { g.scale.setScalar(size); g.rotation.y = yaw; g.position.set(x, 0, z); }
-          else if (alone) { if (def === TELEPHOTO || def === CINEMA_CAMERA) g.rotation.y = -0.75; const s = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere()).radius; g.scale.setScalar(1.1 / s); }
+          else if (alone) { if (def === TELEPHOTO || def === CINEMA_CAMERA) g.rotation.y = -0.75; if (def === SLATE) g.rotation.x = Math.PI / 2; /* stood up, so its back can be seen */ const s = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere()).radius; g.scale.setScalar(1.1 / s); }
           if (!g.visible) return;
           const b = new THREE.Box3().setFromObject(g);
           g.position.y -= b.min.y; // stand it on the floor
