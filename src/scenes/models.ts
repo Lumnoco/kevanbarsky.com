@@ -142,11 +142,16 @@ export const SHEARS: ModelDef = {
   ],
 };
 
-/** Zip pouch standing up, pocket toward us. */
-export const BAG: ModelDef = {
-  name: 'bag',
-  url: '/models/objects/bag.glb',
-  colliders: [box(-0.118, 0.118, 0, 0.11, -0.046, 0.048), box(-0.115, 0.115, 0.11, 0.155, -0.028, 0.028)],
+/** Industrial lockstitch sewing machine on its cast bed. Boxes leave the space under the arm open. */
+export const SEWING_MACHINE: ModelDef = {
+  name: 'sewing machine',
+  url: '/models/objects/sewing-machine.glb',
+  colliders: [
+    box(-0.2385, 0.2385, 0, 0.045, -0.089, 0.089), // bed
+    box(0.09, 0.275, 0.045, 0.261, -0.051, 0.067), // pillar, dial, reverse lever, and handwheel
+    box(-0.13, 0.09, 0.17, 0.261, -0.051, 0.035), // arm
+    box(-0.215, -0.13, 0.106, 0.289, -0.065, 0.08), // head, tension knob, and thread guard
+  ],
 };
 
 /** Kraft sewing pattern the Tinker pieces sit on: scenery, so no colliders of its own. */

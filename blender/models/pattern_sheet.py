@@ -1,5 +1,5 @@
 """Kraft pattern paper the Tinker pieces sit on (KEV-553): a printed bag pattern, 1120 x 940 mm, top at z = 2. Units mm.
-The pattern is the pouch in bag.py: front panel with seam allowance, notches, grain line, pocket and base placement."""
+The pattern is for a zip pouch: front panel with seam allowance, notches, grain line, pocket and base placement."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
