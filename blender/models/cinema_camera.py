@@ -409,7 +409,15 @@ lathe("+x", G, [(14, 51), (40, 52), (41, 53), (41, 57)], BLACK, 80)
 lathe("+x", G, [(41, 56.5), (41, 59), (40.4, 59.6), (28, 59.6)], WHITE, 80)
 lathe("+x", G, [(28.8, 59.1), (20, 60), (20, 66)], BLACK, 64); knurl("+x", G, 29, 2.2, 22, 65, 79, RUBBER, 0.6); lathe("+x", G, [(26, 78.6), (24, 81), (6, 82), (5, 81), (0, 81)], BLACK, 64)
 hull([(G[0] + x, G[1] + y, G[2] + z) for x in (52, 61) for y, z in ((-3, 38), (3, 38), (3, 47), (-3, 47))], STEEL, 0.8)   # index pointer
-for i in range(5): a = 0.5 + i * 0.42; prism("+x", (G[0] + 59.6, G[1] + 34.5 * math.cos(a), G[2] + 34.5 * math.sin(a)), rrect(1.2, 6, 0.2, 1), 0.15, INK, 0)
+PEN = mat("pen", "1d2230", rough=0.6)                             # dry-erase marker
+for deg, r0, r1, w, lean, bow in ((24, 31.2, 39.6, 1.5, 2, 0.25), (51, 30.6, 39.9, 1.7, -3, -0.3), (66, 32.4, 39.3, 1.35, 3, 0.2), (103, 30.9, 39.7, 1.6, -2, 0.3), (139, 31.6, 39.8, 1.5, 4, -0.2)):
+    # focus marks, drawn by hand: each points out from the wheel's centre, none quite straight, spaced as the shot needs
+    a, k = math.radians(deg), math.tan(math.radians(lean)); side = []
+    cap = [w / 2 * (1 - math.cos(math.pi / 2 * q / 5)) for q in range(6)]       # round ends, as the pen's tip leaves them
+    for r in [r0 + d for d in cap] + [r0 + (r1 - r0) * q / 6 for q in range(2, 5)] + [r1 - d for d in reversed(cap)]:
+        t = (r - r0) / (r1 - r0); d = 1 - min(1, min(r - r0, r1 - r) / (w / 2)); off = (r - (r0 + r1) / 2) * k + bow * math.sin(math.pi * t); h = w / 2 * max(0.04, (1 - d * d) ** 0.5) * (1.08 - 0.16 * t)
+        side.append((r, off - h, off + h))
+    prism("+x", (G[0] + 59.6, G[1], G[2]), [(r * math.cos(a) - q * math.sin(a), r * math.sin(a) + q * math.cos(a)) for r, q in [(r, lo) for r, lo, _ in side] + [(r, hi) for r, _, hi in reversed(side)]], 0.15, PEN, 0)
 
 # ---- matte box: ring, two filter trays, open hood with a top flag
 Y = -186
@@ -451,4 +459,4 @@ if arg("--tally"):                                             # which parts cos
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
 finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
-    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105)))
+    ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
