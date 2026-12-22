@@ -11,21 +11,24 @@ from kit import *
 from kit import _obj
 from mathutils import Matrix
 
-BODY = mat("body", "1c1d1f", rough=0.42)
+BODY = mat("speckle", "1b1c1e", rough=0.44)                      # the barrel's coarse speckled paint (grain.ts)
 SATIN = mat("satin", "17181a", rough=0.34)                      # the smoother rear barrel and front rim
 RUBBER = mat("rubber", "26272a", rough=0.6)
 WELL = mat("well", "060607", rough=0.85)
 CHROME = mat("chrome", "cfd1d4", metal=1, rough=0.22)
 GOLD = mat("gold", "d9b45a", metal=1, rough=0.25)
 GLASS = mat("glass", "07080c", rough=0.04, coat=1.0)
-SCREEN = mat("screen", "1d1c30", rough=0.08, coat=1.0)
+SCREEN = mat("screen", "08070c", rough=0.1, coat=1.0)            # switched off: nearly black, faintly purple
+SLEEVE = mat("sleeve", "3a3c3e", rough=0.6)                       # grey tube seen through the front glass
+CLEAR = mat("cover", "16241f", rough=0.03, coat=1.0)             # clear front element
+next(n for n in CLEAR.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.16
 WHITE = mat("white", "e9e9e6", rough=0.55)
 SCUFF = mat("scuff", "3f4143", rough=0.6)
 BARE = mat("bare", "85878a", metal=0.6, rough=0.45)
 OPTIC = mat("optic", "ffffff", metal=0.75, rough=0.06, coat=1.0)  # coated front glass, coloured point by point below
 _n = OPTIC.node_tree; _a = _n.nodes.new("ShaderNodeVertexColor"); _a.layer_name = "Col"
 _n.links.new(_a.outputs["Color"], next(n for n in _n.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
-FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Bold.ttf")
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Barlow-Medium.ttf")
 
 K = 0.14                                                        # mm per picture pixel
 AX = (895 - 369) * K                                            # height of the lens's centre line above the foot's sole
@@ -48,9 +51,9 @@ def on(r, up, y):                                               # a point on the
     a = math.radians(up); return Vector((r * math.cos(a), y, AX + r * math.sin(a)))
 def outward(p): return Vector((p.x, 0, p.z - AX))
 def upright(s, size, r, up, u, m=WHITE, align="CENTER", res=2):  # reads with the lens lying down, seen from its side
-    text(s, size, m, lambda a, b: on(r, up + math.degrees(b / r), Y(u) + a), outward, align, res, FONT, -0.012 * size)
+    text(s, size, m, lambda a, b: on(r, up + math.degrees(b / r), Y(u) + a), outward, align, res, FONT)
 def around(s, size, r, up, u, m=WHITE, align="CENTER", res=2):   # reads round the barrel, letter tops toward the glass
-    text(s, size, m, lambda a, b: on(r, up + math.degrees(a / r), Y(u) - b), outward, align, res, FONT, -0.012 * size)
+    text(s, size, m, lambda a, b: on(r, up + math.degrees(a / r), Y(u) - b), outward, align, res, FONT)
 
 def ribbed(u0, u1, r, depth, n, m, end=0.7, duty=0.5, soft=False):
     """A ribbed ring with few points: flat-topped ribs with sloping ends. u0 is the front. soft: rounded shading, for the fine grips."""
@@ -79,23 +82,25 @@ barrel([(787, 40.8), (782, R(72)), (770, R(72)), (769, BR - 0.5), (766.5, BR - 0
 ribbed(290, 588, R(55.4), 1.1, 124, RUBBER, 2.0)                                           # zoom ring
 barrel([(292.5, 42.3), (291, R(60)), (254, R(60)), (253, R(60) - 0.6), (251, R(60) - 0.6), (250, R(60)), (224, R(60)), (219, R(57)), (218, 42.8)], BODY)
 barrel([(183, 43.11), (177.5, 43.11)], WELL)                                               # floor of the slot between the two rows
-ribbed(182, 219, R(55.6), 0.7, 150, RUBBER, 0.6, soft=True); ribbed(131, 178.5, R(55.6), 0.7, 150, RUBBER, 0.6, soft=True)     # fine two-row grip
+ribbed(180.6, 219, R(55.6), 0.75, 144, RUBBER, 0.35, 0.6); ribbed(131, 179.4, R(55.6), 0.75, 144, RUBBER, 0.35, 0.6)     # fine two-row grip
 barrel([(132, 42.6), (131, R(56)), (104, R(56)), (99, R(58.5)), (98, R(68)), (76, R(69)), (72, R(72)), (60, R(74)), (52, R(82)), (49, R(88)), (48.5, R(91))], SATIN)
 
 # ---- inside the front: filter thread, stepped baffle, coated glass
 th = [(48.5, R(91))]
-for i in range(4): th += [(51 + i * 8, 38.4), (55 + i * 8, 37.7)]
-inside = th + [(86, 37.4), (92, 37.4), (93, 36.6), (112, 36.2)]
-barrel(inside, SATIN, 64)
-barrel([(112, 36.3), (116, 35.4), (160, 34.6)], BODY, 72)
-g0, bulge = W(150), 5.2
-front = lathe("-y", C, [(35.2 * math.cos(i / 11 * math.pi / 2) if i < 11 else 0, g0 + bulge * math.sin(i / 11 * math.pi / 2)) for i in range(12)], OPTIC, 56, angle=60)
+for i in range(4): th += [(50 + i * 4.4, 38.4), (52.2 + i * 4.4, 37.8)]
+barrel(th + [(68, 37.4), (76, 37.4), (76.5, 36.7), (84, 36.6)], SATIN, 64)
+barrel([(84, 36.7), (90, 35.6), (118, 35.0)], WELL, 48)
+barrel([(118, 35.1), (120, 34.2), (196, 32.6)], SLEEVE, 56)       # wide grey sleeve
+barrel([(196, 32.7), (198, 30.6), (226, 29.6)], WELL, 48)
+lathe("-y", C, [(36.5 * math.cos(i / 7 * math.pi / 2) if i < 7 else 0, W(92) + 4.4 * math.sin(i / 7 * math.pi / 2)) for i in range(8)], CLEAR, 48, angle=60)
+g0, bulge = W(222), 4.6
+front = lathe("-y", C, [(30.0 * math.cos(i / 11 * math.pi / 2) if i < 11 else 0, g0 + bulge * math.sin(i / 11 * math.pi / 2)) for i in range(12)], OPTIC, 56, angle=60)
 def coated(p):
     """Overlapping soft reflections, as in multi-coated glass: (centre x, z, size, colour). Deep green with some magenta, as photographed."""
     out = Vector((0.004, 0.007, 0.007))
     for cx, cz, s, col in ((-8, 11, 14, (0.012, 0.05, 0.035)), (10, -9, 12, (0.07, 0.015, 0.075)), (-14, 17, 7, (0.02, 0.09, 0.08)), (13, 14, 5, (0.06, 0.05, 0.03)), (0, 0, 27, (0.004, 0.012, 0.015))):
         out += Vector(col) * math.exp(-((p.x - cx) ** 2 + (p.z - AX - cz) ** 2) / (s * s))
-    return out * (1 - (math.hypot(p.x, p.z - AX) / 35.2) ** 6)
+    return out * (1 - (math.hypot(p.x, p.z - AX) / 30.0) ** 6)
 _c = front.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
 for v in front.data.vertices: _c.data[v.index].color = (*coated(v.co), 1)
 
@@ -143,7 +148,7 @@ made(90, lambda: lathe("+x", (R(122) - 0.4, Y(1600), AX), [(1.35, 0), (1.35, 0.6
 def cone(u): return R(73) + (R(62) - R(73)) * (618 - u) / 28 + 0.09  # the sloping band behind the zoom ring
 def zoom_mark(s, deg):
     r = R(68)
-    text(s, 3.1, WHITE, lambda a, b: on(cone(603 - b / K), 90 - deg + math.degrees(a / r), Y(603) - b), outward, "CENTER", 1, FONT, -0.03)
+    text(s, 3.1, WHITE, lambda a, b: on(cone(603 - b / K), 90 - deg + math.degrees(a / r), Y(603) - b), outward, "CENTER", 1, FONT)
 for s, d in (("70", 0), ("85", 15.8), ("105", 33.8), ("135", 53), ("200", 80)): zoom_mark(s, d)
 around("Z  70-200mm  1:2.8  VR S  \u00f877", 2.6, R(56) + 0.07, 90, 114, res=1)
 around("70-200/2.8 S", 4.3, R(122) + 0.07, 90, 1546)
@@ -191,9 +196,9 @@ for a in (55, 145, 235, 325): t = math.radians(a); lathe("+y", (26.7 * math.cos(
 def clamp():
     c = (0, Y(1255), AX)
     lathe("+x", c, [(7.2, BR - 2.5), (7.2, BR + 1.5)], SATIN, 28)
-    knurl_lean("+x", c, 10.9, 0.95, 30, BR + 0.9, BR + 9.3, RUBBER, 0.6)
+    knurl_lean("+x", c, 10.9, 1.2, 42, BR + 0.9, BR + 9.3, RUBBER, 0.62)
     lathe("+x", c, [(9.6, BR + 0.95), (10.4, BR + 0.9)], RUBBER, 24)
-    lathe("+x", c, [(10.75, BR + 9.0), (10.75, BR + 10.4), (10.1, BR + 11.1), (0, BR + 11.1)], SATIN, 36)
+    lathe("+x", c, [(9.9, BR + 9.0), (9.9, BR + 9.6), (10.5, BR + 9.7), (10.5, BR + 10.5), (10.0, BR + 11.0), (9.2, BR + 11.1), (0, BR + 11.1)], SATIN, 36)
 made(-40, clamp)
 prism("+x", (-17, 0, 0), [(Y(1160), Z(600)), (Y(1160), Z(684)), (Y(1345.5), Z(684)), (Y(1381), Z(630)), (Y(1379), Z(590))], 34, BODY, 1.4, 3)
 for sx in (1, -1): hull([(sx * x, y, z) for y in (Y(1166), Y(1350)) for x, z in ((12, Z(672)), (17, Z(672)), (12, Z(610)), (25, Z(612)))], BODY, 0.8, 2)     # shoulders into the ring
@@ -209,11 +214,16 @@ for u in (852, 1066):                                            # notches in th
     lathe("-z", (0, Y(u), 0), [(4.9, -0.1), (4.9, 0.12), (3.4, 0.12), (3.2, -1.2)], CHROME, 18); disc("-z", (0, Y(u), 0.4), 3.4, 0.5, WELL, 0.05, 18)
 for x0, x1 in ((-12.5, -5.6), (5.6, 12.5)): box(x0, x1, Y(770), Y(1180), -0.35, 0.6, RUBBER, 0.25, 1)
 # release catch in the crook of the foot, and the locking knob on the far side
-box(-5.5, 5.5, Y(1130), Y(1166), Z(782), Z(716), SATIN, 0.9, 2)
-hull([(sx * 4.4, y, z) for sx in (1, -1) for y, z in ((Y(1121), Z(784)), (Y(1126), Z(790)), (Y(1140), Z(735)), (Y(1131), Z(735)), (Y(1140), Z(786)))], SATIN, 0.6, 2)
-for i in range(4): box(-3.6, 3.6, Y(1121.5 + i * 2.2) - 0.5, Y(1125 + i * 2.2), Z(779 - i * 10.5) - 0.3, Z(779 - i * 10.5) + 0.3, SATIN, 0.12, 1)
+lean = math.radians(13)                                           # the tab tips toward the glass at the bottom
+f = lambda u, v, w: Vector((u, Y(1147) - w * math.cos(lean) + v * math.sin(lean) * 1.0, Z(752) + v * math.cos(lean) + w * math.sin(lean) * -1.0))
+def tab(outline, w0, w1, m, b): return hull([f(u, v, w) for u, v in outline for w in (w0, w1)], m, b, 2)
+hull([(x, Y(u), Z(v)) for x in (-6.4, 6.4) for u, v in ((1157, 710), (1146.4, 768), (1170, 710), (1170, 768))], WELL, 0, 1)                         # dark slot it sits in
+tab([(-4.9, -5.4), (4.9, -5.4), (4.9, 4.4), (-4.9, 4.4)], -1.5, 2.4, SATIN, 0.7)
+tab([(-2.6, 4.0), (2.6, 4.0), (2.6, 6.4), (-2.6, 6.4)], -1.5, 1.2, SATIN, 0.5)
+for v in (-3.7, -2.5): tab([(-3.6, v - 0.28), (3.6, v - 0.28), (3.6, v + 0.28), (-3.6, v + 0.28)], 2.2, 2.75, SATIN, 0.15)
+text("PUSH", 2.7, SCUFF, lambda a, b: f(a, b + 1.2, 2.47), (0, -1, 0), res=1, font=FONT)
 L = (-14.9, Y(1218), Z(752))
-lathe("-x", L, [(9.4, 0), (9.4, 0.8), (8.4, 1.1)], SATIN, 26)
+lathe("-x", L, [(0, 0), (9.4, 0), (9.4, 0.8), (8.4, 1.1)], SATIN, 26)
 knurl_lean("-x", L, 9.2, 0.7, 20, 1.0, 5.6, RUBBER, 0.62)
 lathe("-x", L, [(9.0, 5.3), (9.0, 6.0), (8.5, 6.5), (6.6, 6.5), (6.3, 6.1), (0, 6.1)], SATIN, 26)
 
@@ -255,8 +265,32 @@ def scratch(n, u0, u1, a0, a1, r, seed):
         row = [[bm.verts.new(on(r + 0.06, q[1] + e * math.degrees(w * (0.2 if i in (0, 3) else 1) / r), Y(q[0]))) for e in (-1, 1)] for i, q in enumerate(pts)]
         for p, q in zip(row, row[1:]): bm.faces.new((p[0], p[1], q[1], q[0]))
     facing(bm, outward, SCUFF)
-scratch(20, 1180, 1322, -20, 200, BR, 51); scratch(9, 640, 760, -30, 210, R(73), 52); scratch(8, 960, 1150, -30, 50, BR, 53); scratch(7, 1500, 1610, 110, 250, RB, 54)
+scratch(5, 1200, 1322, -70, -15, BR, 51)                          # round the clamp knob
+def twist(u0, u1, r, a0, a1, n, seed, m, place=None):
+    """Fine rubbed lines running round the barrel, left by something that twists on and off."""
+    rnd, bm = random.Random(seed), bmesh.new(); at = place or (lambda a, u, e: on(r + 0.07, a, Y(u) + e))
+    for _ in range(n):
+        u, a, sp, w = rnd.uniform(u0, u1), rnd.uniform(a0, a1), rnd.choice((6, 9, 14, 24)), rnd.uniform(0.05, 0.13); k = max(3, int(sp / 4)); row = []
+        for i in range(k + 1): q = w * (0.2 if i in (0, k) else 1); row.append([bm.verts.new(at(a + sp * i / k, u, e * q)) for e in (-1, 1)])
+        for p, q in zip(row, row[1:]): bm.faces.new((p[0], p[1], q[1], q[0]))
+    return bm
+facing(twist(105, 122, R(56), 95, 445, 16, 61, None), outward, SCUFF)                      # hood, twisting on
+facing(twist(91.5, 97, R(68.2) + 0.05, 0, 360, 14, 62, None), outward, SCUFF)
+for mid_a in (90, 270): facing(flecks(lambda s, t: on(43.17, mid_a - 33 + math.degrees(s / 43.1), Y(85) + t * 0.5), math.radians(66) * 43.1, 0.8, BARE, 63 + mid_a, 5), outward, BARE)
+ring = lambda a, r, e: Vector(((r + e) * math.cos(math.radians(a)), Y(1652) + 0.05, AX + (r + e) * math.sin(math.radians(a))))
+facing(twist(24.5, 25.4, 0, 0, 360, 12, 64, None, ring), lambda p: Vector((0, 1, 0)), SCUFF)                                # metal mount, twisting on
+facing(twist(1632, 1637, 25.92, 0, 360, 10, 65, None), outward, SCUFF)
+knob = lambda s, t: ((10.52 * math.cos(s / 10.5), 10.52 * math.sin(s / 10.5), BR + 10.1 + t * 0.3))
+def knob_wear():
+    bm = flecks(lambda s, t: Vector((knob(s, t)[2], Y(1255) + knob(s, t)[0], AX + knob(s, t)[1])), TAU * 10.5, 0.8, BARE, 66, 5, (1, 1.5, 3)); facing(bm, lambda p: Vector((0, p.y - Y(1255), p.z - AX)), BARE)
+made(-40, knob_wear)
+rnd, bm = random.Random(67), bmesh.new()                          # underside of the foot: dragged along tripod plates
+for _ in range(26):
+    x, y, ln = rnd.uniform(-13, 13), rnd.uniform(Y(770), Y(1130)), rnd.uniform(4, 16); dx, w = rnd.uniform(-1, 1), rnd.uniform(0.08, 0.22)
+    if y + ln > Y(1190): continue
+    a, b, c, d = [bm.verts.new((x + k * dx + e * w * g, y + k * ln, -0.06)) for k, e, g in ((0, 0, 1), (0.4, 1, 1), (1, 0, 1), (0.4, -1, 1))]; bm.faces.new((a, b, c, d))
+facing(bm, lambda p: Vector((0, 0, -1)), SCUFF)
 
 finish("telephoto", arg("--out"), arg("--renders"), cull=not arg("--fast"), views=(
     ("site", (0.62, 0.0, 0.78)), ("side", (1, 0, 0.02)), ("top", (0.02, 0, 1)), ("front", (0.75, -1, 0.35)), ("right", (-1, -0.25, 0.12)), ("rear", (0.55, 1, 0.35)),
-    ("switches", (1, 0.3, 0.12), (34, 85, AX), 34), ("panel", (0.5, 0, 1), (10, 25, AX + 36), 34), ("glass", (0.55, -1, 0.45), (0, -100, AX), 50), ("foot", (0.8, -0.75, 0.1), (0, 25, 25), 52)))
+    ("switches", (1, 0.3, 0.12), (34, 85, AX), 34), ("panel", (0.5, 0, 1), (10, 25, AX + 36), 34), ("glass", (0.55, -1, 0.45), (0, -100, AX), 50), ("foot", (0.8, -0.75, 0.1), (0, 25, 25), 52), ("catch", (0.45, -1, 0.1), (0, 42, 22), 22), ("belly", (0.5, -0.3, -0.9), (0, 20, 20), 60), ("knob", (1, -0.25, 0.05), (40, 57, 45), 24), ("grip", (1, -0.25, 0.4), (30, -88, AX + 15), 26)))
