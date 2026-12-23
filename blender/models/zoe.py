@@ -13,14 +13,14 @@ OUT = argv[argv.index("--out") + 1]
 rng = np.random.default_rng(562)
 A = lambda *v: np.array(v, float)
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-def seat(p): q = p.copy(); q[:, 0] = np.where(p[:, 0] > 0.05, 0.05 + (p[:, 0] - 0.05) * 0.90, p[:, 0]); return q * HS + HEAD      # head frame -> her body, muzzle drawn in to the breed's length
+def seat(p): q = p.copy(); q[:, 0] = np.where(p[:, 0] > 0.05, 0.05 + (p[:, 0] - 0.05) * 0.80, p[:, 0]); return q * HS + HEAD      # head frame -> her body, muzzle drawn in to the breed's length
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def lerp(a, b, t):                                          # colours and directions are rows of three; t is one number per row
     if np.ndim(t) and (np.ndim(a) == 2 or np.ndim(b) == 2 or np.shape(a) == (3,)): t = t[..., None]
     return a + (b - a) * t
 
 # ---------------------------------------------------------------- joints
-HEAD, HS = A(0.362, 0.640, 0), 1.14                         # middle of her skull, and how much bigger than drawn below
+HEAD, HS = A(0.362, 0.640, 0), 1.20                         # middle of her skull, and how much bigger than drawn below
 J = {"body": A(0, 0, 0), "spine": A(-0.05, 0.45, 0), "chest": A(0.12, 0.47, 0), "neck": A(0.205, 0.49, 0), "head": A(0.318, 0.618, 0)}
 PARENT = {"body": None, "spine": "body", "chest": "spine", "neck": "chest", "head": "neck", "earL": "head", "earR": "head", "tail": "body", "tail2": "tail", "tail3": "tail2"}
 for s, z in (("L", -1), ("R", 1)):
@@ -87,7 +87,7 @@ EYES = {1: A(0.0515, 0.0088, 0.0312), -1: A(0.0515, 0.0088, -0.0312)}
 GAZE = {z: unit(A(1, 0.05, 0.34 * z)) for z in (1, -1)}
 LOOK = {z: unit(A(1, 0.05, 0.50 * z)) for z in (1, -1)}                 # her lids sit on the sides of the head, her pupils look ahead
 def frame_of(z): g = GAZE[z]; side = unit(np.cross(A(0, 1, 0), g)) * z; return g, side, np.cross(g, side) * z    # forward, outward, up
-MOUTH = [A(0.1290, -0.0345, 0), A(0.1220, -0.0385, 0.0115), A(0.1000, -0.0430, 0.0205), A(0.0740, -0.0440, 0.0270), A(0.0520, -0.0390, 0.0330)]
+MOUTH = [A(0.1290, -0.0345, 0), A(0.1200, -0.0385, 0.0160), A(0.1000, -0.0425, 0.0255), A(0.0740, -0.0435, 0.0310), A(0.0520, -0.0390, 0.0330)]
 def seg(p, a, b): t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); return np.linalg.norm(p - a - t[:, None] * (b - a), axis=1)
 def mouth_d(p):                                             # along the front lip, then wherever the line crosses the side of the muzzle
     q = p * [1, 1, 0] + np.abs(p) * [0, 0, 1]; f = [1, 1, 0]
@@ -95,16 +95,16 @@ def mouth_d(p):                                             # along the front li
     return np.minimum(np.min([seg(q, MOUTH[i], MOUTH[i + 1]) for i in range(4)], axis=0), np.where(q[:, 2] > 0.012, side, 1))
 both = lambda f: [f(1), f(-1)]
 face = [
-    (ball((-0.006, 0.006, 0), (0.073, 0.045, 0.058)), 0.02), (ball((-0.042, 0.016, 0), (0.040, 0.034, 0.040)), 0.03),
+    (ball((-0.006, 0.006, 0), (0.073, 0.050, 0.060)), 0.02), (ball((-0.042, 0.016, 0), (0.040, 0.034, 0.040)), 0.03),
     *both(lambda z: (ball((-0.010, 0.022, 0.030 * z), (0.048, 0.0250, 0.0270)), 0.022)),
     *both(lambda z: (ball((0.002, -0.022, 0.039 * z), (0.050, 0.040, 0.0270)), 0.026)),
     *both(lambda z: (ball((0.010, -0.044, 0.028 * z), (0.050, 0.0210, 0.0190)), 0.020)),
-    *both(lambda z: (ball((0.044, 0.0245, 0.0245 * z), (0.022, 0.0120, 0.0175), -0.35), 0.016)),
-    (limb((0.040, -0.004, 0), (0.1220, -0.0115, 0), 0.0330, 0.0215, 1.0), 0.022),
-    (limb((0.060, 0.004, 0), (0.1330, -0.0035, 0), 0.0165, 0.0125, 0.95), 0.012),
-    *both(lambda z: (ball((0.0980, -0.0240, 0.0115 * z), (0.0390, 0.0185, 0.0135), 0.05), 0.010)),
+    *both(lambda z: (ball((0.040, 0.0300, 0.0235 * z), (0.0215, 0.0160, 0.0195), -0.35), 0.014)),
+    (limb((0.040, -0.004, 0), (0.1085, -0.0125, 0), 0.0340, 0.0250, 1.08), 0.022),
+    (limb((0.060, 0.004, 0), (0.1220, -0.0030, 0), 0.0180, 0.0140, 1.0), 0.012),
+    *both(lambda z: (ball((0.0960, -0.0245, 0.0150 * z), (0.0390, 0.0195, 0.0160), 0.05), 0.010)),
     *both(lambda z: (ball((0.054, -0.0190, 0.0215 * z), (0.034, 0.0190, 0.0135)), 0.014)),
-    (limb((0.010, -0.040, 0), (0.1030, -0.0438, 0), 0.0300, 0.0102, 1.05), 0.008),
+    (limb((0.010, -0.040, 0), (0.0985, -0.0470, 0), 0.0310, 0.0165, 1.30), 0.008),
     (limb((-0.020, -0.012, 0), (-0.075, -0.075, 0), 0.056, 0.058, 0.92), 0.035)]                                  # stub of neck, so the head also stands alone
 def head_d(p):
     d = total(face, p)
@@ -116,7 +116,7 @@ def head_d(p):
         d = np.maximum(d, -np.maximum(gap, r - EYE_R - 0.008))
     d = carve(d, nose_d(p, True) + 0.0008, 0.001)                                                                          # room for the nose
     return carve(d, np.maximum(mouth_d(p) - 0.0014, -d - 0.004), 0.0022)
-NOSE = A(0.1395, -0.0015, 0)
+NOSE = A(0.1415, -0.0010, 0)
 def nose_d(p, solid=False):
     q = (p - NOSE) / 0.90; a = q * [1, 1, 0] + np.abs(q) * [0, 0, 1]
     d = total([(ball((-0.001, 0.0022, 0), (0.0130, 0.0092, 0.0128)), 0.004), (ball((0.0005, -0.0020, 0.0102), (0.0100, 0.0078, 0.0066)), 0.0045), (ball((0.0010, -0.0080, 0), (0.0095, 0.0085, 0.0062)), 0.005)], a)
@@ -211,7 +211,7 @@ def spots(p, lst): return np.max([smooth(1.15, 0.8, np.linalg.norm((p - A(*c)) /
 # the camera stood; what is left over is stretched to fit. Kept as a small map, x along the head by angle round it.
 FX, FT, AXIS, FILE = np.linspace(-0.05, 0.15, 101), np.linspace(-np.pi, np.pi, 193), -0.014, os.path.join(HERE, "..", "maps", "zoe-face.json")
 MARK = lambda z: {"eye": EYES[z] + EYE_R * unit(A(1, 0.05, 0.3 * z)), "brow": A(0.053, 0.032, 0.0225 * z), "nostril": NOSE + A(0.0075, -0.0015, 0.0065 * z), "wing": NOSE + A(0.001, -0.002, 0.0150 * z), "ear": A(0.006, 0.042, 0.046 * z), "corner": A(0.052, -0.038, 0.034 * z), "jaw": A(-0.032, -0.052, 0.050 * z), "lip": A(0.100, -0.040, 0.023 * z)}
-MID = {"tip": NOSE + A(0.0076, -0.001, 0), "nosetop": NOSE + A(0.004, 0.0100, 0), "nosebase": NOSE + A(0.0065, -0.0145, 0), "mouth": A(0.1290, -0.0355, 0), "crown": A(-0.012, 0.0525, 0)}
+MID = {"tip": NOSE + A(0.0076, -0.001, 0), "nosetop": NOSE + A(0.004, 0.0100, 0), "nosebase": NOSE + A(0.0065, -0.0145, 0), "mouth": A(0.1290, -0.0355, 0), "crown": A(-0.012, 0.0565, 0)}
 SHOTS = [  # file, how far away, first guess at the angle, how far back along the head to trust it, landmarks as fractions of the picture
     ("IMG_5290.jpg", 0.55, 0.0, 0.012, 1.0, lambda x, y: (0.12 + (x - 62) / 775 * 0.62, 0.17 + (y - 700) / 700 * 0.42),
         {"tip": (487, 1190), "nosetop": (487, 1122), "nosebase": (490, 1262), "mouth": (508, 1312), "crown": (500, 775), "eye+": (362, 1003), "eye-": (636, 979), "brow+": (395, 922), "brow-": (592, 915), "nostril+": (430, 1196), "nostril-": (545, 1190), "wing+": (406, 1180), "wing-": (567, 1175), "ear+": (300, 850), "ear-": (690, 815)}),
