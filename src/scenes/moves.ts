@@ -1,8 +1,9 @@
-// Each object's own animation on the Projects rows (KEV-557). Add one entry per object, keyed by the
-// model's `name` in models.ts. src/scenes/lineup.ts does the rest: it starts a move when the pointer is on
-// the object, stops it when the pointer leaves, draws only while something moves, and never starts one for
-// people who ask for less motion.
+// Each object's own animation on the Projects rows (KEV-557). The moves themselves are in object-moves.ts,
+// keyed by the model's `name` in models.ts. src/scenes/lineup.ts does the rest: it starts a move when the
+// pointer is on the object and stops it when the pointer leaves (without a mouse, pieces take turns, see
+// take-turns.ts), draws only while something moves, and never starts one for people who ask for less motion.
 import type * as THREE from 'three';
+import { OBJECT_MOVES } from './object-moves';
 
 export interface Move {
   /** The pointer is on the object. */
@@ -21,4 +22,4 @@ export interface Move {
  */
 export type MakeMove = (model: THREE.Group, stand: THREE.Group) => Move;
 
-export const MOVES: Record<string, MakeMove> = {};
+export const MOVES: Record<string, MakeMove> = OBJECT_MOVES;

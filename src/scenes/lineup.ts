@@ -1,7 +1,8 @@
 // The Projects rows (KEV-555): real gear standing side by side on the row's bottom line, in front of the
 // group's name in giant outlined letters (the letters are plain HTML, see src/pages/projects/index.astro).
 // Pieces drop in once, left to right, when the row scrolls into view. After that a piece moves only while
-// the pointer is on it (each one's move is in moves.ts), and nothing draws in between.
+// the pointer is on it (each one's move is in moves.ts), and nothing draws in between. Phones and tablets
+// have no pointer, so there the pieces take turns while the row is on screen.
 //
 // One 3D renderer serves all three rows and copies its picture into each row's own flat canvas. So the
 // reflections and materials are prepared once, and phones hold one 3D context instead of three.
@@ -11,6 +12,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as M from './models';
 import { MOVES, type Move } from './moves';
+import { takeTurns } from './take-turns';
 
 const UP = Math.PI / 2; // tips something that lies flat up onto its edge
 const PX = 100;
@@ -231,27 +233,42 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   // ---- drawing: only while the row is on screen and something is moving
   let state: 'waiting' | 'dropping' | 'home' = still ? 'home' : 'waiting';
   let clock = 0, last = 0, raf = 0, onScreen = false, ready = false;
+  let draws = 0; // for the dev-only checks below
   function frame(now: number) {
+    draws++;
     raf = 0;
     if (last) judge(now - last);
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
     if (state === 'dropping') {
       clock += dt;
-      if (!pose(clock)) state = 'home';
+      if (!pose(clock)) { state = 'home'; turns?.show(onScreen); }
     }
     for (const o of row) if (o.moving) o.moving = o.move!.update(dt);
+    if (turning) turning = turns!.update(dt);
     draw(scene, camera, out);
     run();
   }
   function run() {
-    if (onScreen && !document.hidden && (state === 'dropping' || row.some((o) => o.moving))) raf ||= requestAnimationFrame(frame);
+    if (onScreen && !document.hidden && (state === 'dropping' || turning || row.some((o) => o.moving))) raf ||= requestAnimationFrame(frame);
     else last = 0;
   }
   function refresh() {
     layout();
     pose(state === 'home' ? Infinity : clock);
     draw(scene, camera, out);
+  }
+
+  // ---- no mouse: the pieces take turns
+  const noHover = matchMedia('(hover: none)').matches;
+  let turns: ReturnType<typeof takeTurns> | undefined, turning = false;
+  function seat() {
+    if (still || !noHover) return;
+    turns?.end();
+    if (turning) for (const o of row) if (o.move) o.moving = true; // whoever was playing eases back
+    turning = false;
+    turns = takeTurns(row.flatMap((o) => o.move ?? []), () => { turning = true; run(); });
+    if (state === 'home') turns.show(onScreen);
   }
 
   // ---- hover: one piece at a time plays its move. A mouse only; a tap opens the link.
@@ -267,12 +284,13 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   link.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || state !== 'home') return;
     const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left - PAD) / PX, y = (b.bottom - e.clientY) / PX;
-    point(row.find((o) => Math.abs(x - o.group.position.x) < (o.w * o.group.scale.x) / 2 && y < o.h * o.group.scale.x));
+    point(row.find((o) => Math.abs(x - o.group.position.x) < (o.w * o.group.scale.x) / 2 && y < (o.h + o.group.children[0].position.y) * o.group.scale.x)); // follows a piece that lifts
   });
   link.addEventListener('pointerleave', () => point(undefined));
 
   await load();
   layout();
+  seat();
   // Get the graphics work done while the canvas is still hidden, one piece per frame. Left alone, each piece
   // is prepared the moment it first appears, and phones freeze in the middle of the drop (KEV-553).
   pose(Infinity);
@@ -293,14 +311,15 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   new IntersectionObserver(([e]) => {
     onScreen = e.isIntersecting;
     if (state === 'waiting' && e.intersectionRatio >= 0.4) state = 'dropping';
+    if (state === 'home') turns?.show(onScreen);
     run();
   }, { threshold: [0, 0.4] }).observe(canvas);
   document.addEventListener('visibilitychange', run);
   new ResizeObserver(() => { if (ready) refresh(); }).observe(canvas);
-  phone.addEventListener('change', () => { load().then(refresh).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err)); });
+  phone.addEventListener('change', () => { load().then(() => { refresh(); seat(); run(); }).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err)); });
 
   if (import.meta.env.DEV) {
     // Dev only: __build.at(0.6) shows the drop at 0.6 seconds, __build.at(9) shows it finished.
-    (window as unknown as Record<string, unknown>)[`__${name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; } };
+    (window as unknown as Record<string, unknown>)[`__${name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name) };
   }
 }

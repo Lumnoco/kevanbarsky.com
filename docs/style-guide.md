@@ -61,6 +61,10 @@ else against, so the page stays neutral and the objects and words do the talking
 - Six pieces to a row, three on phones. Every piece in a row is at its true size next to
   the others.
 - Pieces drop in once, left to right. No hover bounce, and no dragging.
+- Point at a piece and it does one small thing it really does (the slate counts, the drone hovers) and
+  turns a little on the spot. It never tips. When you leave, it goes back exactly to rest;
+  the slate claps shut and keeps the time it froze on.
+- Phones and tablets have no pointer, so the pieces take turns, one at a time.
 - The whole row is the link. On hover only the letters' outline turns red (`#b3211a`, light and dark).
 - The pieces and their angles are at the top of `src/scenes/lineup.ts`.
 
@@ -84,7 +88,7 @@ else against, so the page stays neutral and the objects and words do the talking
 ## Motion
 
 - Things move only on the home grid, in the 3D scenes, and in the dogs' games.
-- Whatever moves eases in and out. Nothing snaps.
+- Whatever moves eases in and out. Nothing snaps, except the slate's sticks clapping shut.
 - People who ask their device for less motion get still pictures.
 
 ## Leave these out

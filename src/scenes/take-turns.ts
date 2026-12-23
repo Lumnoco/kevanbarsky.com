@@ -25,6 +25,13 @@ export function takeTurns(moves: Move[], wake: () => void) {
       if (state === 'waiting') timer = setTimeout(next, WAIT);
       else wake();
     },
+    /** For good, when the row's pieces change: whoever is playing eases back, and the row's own loop finishes that. */
+    end() {
+      clearTimeout(timer);
+      shown = false;
+      if (state !== 'waiting') moves[i].stop();
+      state = 'waiting';
+    },
     update(dt: number) {
       if (state === 'waiting') return false;
       played += dt;
