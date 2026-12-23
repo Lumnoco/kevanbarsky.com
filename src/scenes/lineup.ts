@@ -16,6 +16,7 @@ const UP = Math.PI / 2; // tips something that lies flat up onto its edge
 const PX = 100;
 const PAD = 16; // CSS pixels the canvas reaches past each end of the row, so edges and shadows aren't cut
 const MAX_SCALE = 5.3; // world units per metre; every piece in a row is true to size next to the others
+const SHARE = 0.45; // on narrower windows the gear shrinks with the row, so it never outgrows the letters
 const GAP = 0.06; // least space between pieces
 const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
@@ -179,7 +180,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
     row.forEach((o) => scene.remove(o.group));
     row = shown().flatMap((p) => items.get(p) ?? []);
     const sum = row.reduce((n, o) => n + o.w, 0);
-    const k = Math.min(MAX_SCALE, (w - GAP * (row.length - 1)) / sum);
+    const k = Math.min(MAX_SCALE, phone.matches ? Infinity : w * SHARE, (w - GAP * (row.length - 1)) / sum);
     const gap = (w - sum * k) / (row.length - 1);
     let x = 0;
     for (const o of row) {
