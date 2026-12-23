@@ -284,21 +284,36 @@ test('slate: every stroke is found, and the display starts as modelled', async (
   assert.equal(mesh[0].geometry.groups[0].count, asModelled);
 });
 
-test('taking turns: one at a time, and nothing to draw in between', async (t) => {
+test('taking turns: one plays at a time, the next starts soon after, and nothing runs off screen', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const log = [], toy = (n) => { let on = false, left = 0; return { start() { on = true; log.push(n); }, stop() { on = false; left = 3; }, update: () => on || left-- > 0 }; };
-  let awake = 0;
-  const turns = takeTurns([toy('a'), toy('b')], () => awake++);
-  turns.show(true);
-  assert.equal(turns.update(0.1), false);
-  for (let k = 0; k < 3; k++) {
-    t.mock.timers.tick(700);
-    assert.equal(awake, k + 1);
-    let n = 0; while (turns.update(0.1)) n++;
-    assert.ok(n > 40 && n < 60);
+  for (const tail of [0.3, 3]) { // seconds a piece takes to ease back: quicker and slower than the wait
+    const log = [], playing = new Set();
+    let now = 0, awake = 0;
+    const toy = (n) => { let on = false, left = 0; return {
+      start() { assert.equal(playing.size, 0); assert.ok(left <= 0, 'was home before its next turn'); on = true; playing.add(n); log.push([n, now]); },
+      stop() { on = false; playing.delete(n); left = tail; },
+      update(dt) { if (on) return true; left -= dt; return left > 0; },
+    }; };
+    const turns = takeTurns([toy('a'), toy('b'), toy('c')], () => awake++);
+    assert.equal(turns.update(0.1), false);
+    turns.show(true);
+    const run = (seconds) => { for (let k = 0; k < seconds * 60; k++) { now += 1 / 60; turns.update(1 / 60); t.mock.timers.tick(1000 / 60); } };
+    run(30);
+    assert.equal(log.map(([n]) => n).join('').slice(0, 5), 'abcab');
+    for (let k = 1; k < log.length; k++) assert.ok(Math.abs(log[k][1] - log[k - 1][1] - 5.3) < 0.1, `gap ${log[k][1] - log[k - 1][1]}`);
+    turns.end();
+    const n = log.length;
+    run(12);
+    assert.equal(turns.update(0.1), false);
+    assert.equal(log.length, n); // nobody starts any more
   }
-  assert.deepEqual(log, ['a', 'b', 'a']);
-  turns.show(false);
-  t.mock.timers.tick(5000);
-  assert.equal(log.length, 3); // off screen: nobody starts
+});
+
+test('taking turns: a lone piece gets home before it goes again', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let on = false, left = 0, starts = 0;
+  const turns = takeTurns([{ start() { assert.ok(left <= 0); on = true; starts++; }, stop() { on = false; left = 3; }, update: (dt) => on || (left -= dt) > 0 }], () => {});
+  turns.show(true);
+  for (let k = 0; k < 1500; k++) { turns.update(1 / 60); t.mock.timers.tick(1000 / 60); }
+  assert.ok(starts >= 3);
 });
