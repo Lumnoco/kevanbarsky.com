@@ -75,7 +75,7 @@ for v in wrap.data.vertices:
 print("HELD BY NOTHING", int((w.sum(1) < 1e-4).sum()), "of", len(w))
 E = np.array([e.vertices[:] for e in wrap.data.edges]); deg = np.bincount(E.ravel(), minlength=len(w))[:, None]
 for _ in range(SOFTEN):
-    t = np.zeros_like(w); np.add.at(t, E[:, 0], w[E[:, 1]]); np.add.at(t, E[:, 1], w[E[:, 0]]); w = 0.5 * w + 0.5 * t / np.maximum(deg, 1)
+    t = zoe_fur.around(w, E); w = 0.5 * w + 0.5 * t / np.maximum(deg, 1)
 
 # ---- every point follows the nearest place on the smooth body
 Q = np.array([v.co[:] for v in wrap.data.vertices]) / BIG; polys = []
@@ -88,10 +88,10 @@ bary = np.stack([area(b - H, d - H), area(a - H, d - H), area(a - H, b - H)], 1)
 W = (w[T] * bary[..., None]).sum(1)
 # Neighbours in the fur share their joints, or the fringe frays when she stretches. Points split for the picture count as one.
 _, one = np.unique(np.round(P * 20000).astype(int), axis=0, return_inverse=True); one = one.ravel(); K = one.max() + 1
-X = np.zeros((K, len(NAMES))); np.add.at(X, one, W); X /= np.bincount(one)[:, None]
+X = zoe_fur.summed(K, one, W); X /= np.bincount(one)[:, None]
 fe = one[F]; fe = np.unique(np.sort(np.concatenate([fe[:, :2], fe[:, 1:], fe[:, ::2]]), axis=1), axis=0); deg = np.bincount(fe.ravel(), minlength=K)[:, None]
 for _ in range(COMB):
-    t = np.zeros_like(X); np.add.at(t, fe[:, 0], X[fe[:, 1]]); np.add.at(t, fe[:, 1], X[fe[:, 0]]); X = 0.4 * X + 0.6 * t / np.maximum(deg, 1)
+    t = zoe_fur.around(X, fe); X = 0.4 * X + 0.6 * t / np.maximum(deg, 1)
 W = X[one]
 # ---- her solid clumps come off and soft hair is rooted instead (zoe_fur.py)
 image = doc["images"][doc["textures"][doc["materials"][prim["material"]]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]]; v = doc["bufferViews"][image["bufferView"]]

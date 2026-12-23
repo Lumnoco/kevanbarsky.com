@@ -3,7 +3,7 @@
 # paws stay as approved. Writes the coat in the format src/scenes/zoe-model.ts reads.
 # Sizes are the Meshy file's own (SCALE turns them into the game's); nose +x, up +y, her right side +z.
 import json, struct
-import bpy, numpy as np
+import bmesh, bpy, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -21,7 +21,7 @@ class Noise:
         return r * 2 - 1
 noise = Noise(); fbm = lambda p, s: noise(p * s) * 0.6 + noise(p * s * 2.3 + 7) * 0.3 + noise(p * s * 5.1 + 3) * 0.15
 hexc = lambda h: A(*[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
-BLACK, SLATE, SILVER, PALE, WHITE, CREAM = map(hexc, ("1c1d20", "585d66", "888e98", "b0b4bc", "e9e5dd", "dccbb2"))
+BLACK, SLATE, SILVER, PALE, WHITE, CREAM, COPPER = map(hexc, ("1c1d20", "585d66", "888e98", "b0b4bc", "e9e5dd", "dccbb2", "b08050"))
 def ramp(m):                                                # 0 black .. 1 white
     stops, cols = [0, 0.17, 0.40, 0.62, 0.80, 1], np.array([BLACK, BLACK * 1.3, SLATE, SILVER, PALE, WHITE]); return np.stack([np.interp(m, stops, cols[:, i]) for i in range(3)], 1)
 
@@ -37,15 +37,38 @@ class Surface:
         w = np.stack([area(b - H, d - H), area(a - H, d - H), area(a - H, b - H)], 1) + 1e-12; return H, T, w / w.sum(1, keepdims=True)
     def height(s, p): H, T, w = s.near(p); return np.einsum("ij,ij->i", p - H, unit(take(s.N, T, w)))
 def take(V, T, w): return (V[T] * w[..., None]).sum(1)
+def summed(n, i, v): return np.stack([np.bincount(i, v[:, k], n) for k in range(v.shape[1])], 1)    # np.add.at, but many times faster
+def around(V, E): return summed(len(V), E.T.ravel(), V[E[:, ::-1].T.ravel()])    # the sum of each point's neighbours
 def normals(P, F):
-    n = np.zeros_like(P); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
-    for i in range(3): np.add.at(n, F[:, i], c)
-    return unit(n)
+    c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    return unit(summed(len(P), F.T.ravel(), np.tile(c, (3, 1))))
 def edges(F): e = np.sort(np.concatenate([F[:, :2], F[:, 1:], F[:, ::2]]), axis=1); return np.unique(e, axis=0)
 def relax(V, E, times, k=0.5, mask=1):
     deg = np.maximum(np.bincount(E.ravel(), minlength=len(V))[:, None], 1)
-    for _ in range(times): t = np.zeros_like(V); np.add.at(t, E[:, 0], V[E[:, 1]]); np.add.at(t, E[:, 1], V[E[:, 0]]); V = V + k * mask * (t / deg - V)
+    for _ in range(times): t = around(V, E); V = V + k * mask * (t / deg - V)
     return V
+
+# Her ears. The model's own are paper-thin with thorns for fur, too thin to smooth, so a clean flap takes their place:
+# same root, fold and tip. Along its middle, for her right ear: x, y, z, half its width, half its thickness.
+EAR = np.array([(0.605, 1.070, 0.080, 0.056, 0.022), (0.610, 1.108, 0.118, 0.066, 0.016), (0.618, 1.106, 0.158, 0.064, 0.013), (0.630, 1.070, 0.190, 0.052, 0.012), (0.640, 1.030, 0.206, 0.034, 0.011), (0.645, 1.004, 0.210, 0.012, 0.009)])
+ACROSS = unit(A(1, -0.18, 0.12))                            # the way its width runs
+def ear_line(t): k = np.linspace(0, 1, len(EAR)); return np.stack([np.interp(t, k, EAR[:, i]) for i in range(5)], -1)
+def on_ear(p):
+    """Where on the flap: along it (0 root, 1 tip), across it (-1 back edge, 1 front edge), how far from its middle, and the way it runs."""
+    near = (p[:, 1] > 0.90) & (np.abs(p[:, 2]) > 0.03) & (p[:, 0] > 0.42) & (p[:, 0] < 0.82)
+    if not near.all():                                      # most of her is nowhere near an ear
+        out = np.zeros(len(p)), np.zeros(len(p)), np.full(len(p), 9.0), np.tile(A(0, -1, 0), (len(p), 1))
+        if near.any():
+            for a, b in zip(out, on_ear(p[near])): a[near] = b
+        return out
+    q = p * A(1, 1, 0) + np.abs(p) * A(0, 0, 1); ts = np.linspace(0, 1, 61); L = ear_line(ts); off = q[:, None] - L[None, :, :3]; a = np.clip(off @ ACROSS, -L[:, 3], L[:, 3])
+    far = np.linalg.norm(off - a[..., None] * ACROSS, axis=2); i = far.argmin(1); j = np.arange(len(p)); run = unit(np.gradient(L[:, :3], axis=0))[i]; run[:, 2] *= np.where(p[:, 2] < 0, -1, 1)
+    return ts[i], a[j, i] / L[i, 3], far[j, i], run
+def flaps():
+    ts = np.linspace(0, 1, 22); L = ear_line(ts); C = L[:, :3].copy(); C[1:-1] = (C[:-2] + 2 * C[1:-1] + C[2:]) / 4; run = unit(np.gradient(C, axis=0)); up = unit(np.cross(run, ACROSS)); n = 24; g = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    V = (C[:, None] + (np.cos(g)[None] * L[:, 3:4])[..., None] * ACROSS + (np.sin(g)[None] * L[:, 4:5])[..., None] * up[:, None]).reshape(-1, 3)
+    R = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(ts) - 1) for j in range(n)] + [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))]
+    return np.r_[V, V * A(1, 1, -1)].tolist(), R + [tuple(i + len(V) for i in f[::-1]) for f in R]
 
 def opened(P, F):
     """Shrink her, wrap again, and let her grow back: what is thinner than two OPENs never returns."""
@@ -60,7 +83,8 @@ def opened(P, F):
     wrap()
     for _ in range(4): shift(-OPEN / 4); wrap()
     for _ in range(4): shift(OPEN / 4); apply("SMOOTH", factor=0.5, iterations=4)
-    apply("TRIANGULATE")
+    bm = bmesh.new(); bm.from_mesh(o.data); v, f = flaps(); v = [bm.verts.new(q) for q in v]; new = [bm.faces.new([v[i] for i in g]) for g in f]; bmesh.ops.recalc_face_normals(bm, faces=new); bm.to_mesh(o.data); bm.free()
+    wrap(); apply("SMOOTH", factor=0.5, iterations=4); apply("TRIANGULATE")
     def get(): return np.array([v.co[:] for v in o.data.vertices]), np.array([f.vertices[:] for f in o.data.polygons])
     P, F = get(); e = edges(F); lab = np.arange(len(P))
     while True:                                             # keep the one big piece
@@ -82,7 +106,11 @@ def grow(P, N, F, W, NAMES, J, joints, colour, SCALE, OUT):
     # ---- which places lose their clumps: not her face, nor her paws
     def facing(p): x, y, _ = p.T; return x - (0.655 - 0.26 * (y - 0.85) + 0.13 * smooth(0.875, 0.815, y))   # her throat has hair up to the jaw
     def furred(p):
-        x, y, _ = p.T; face = facing(p); return smooth(0.015, -0.045, face) * smooth(0.075, 0.12, y)
+        x, y, _ = p.T; face = facing(p); return np.maximum(smooth(0.015, -0.045, face) * smooth(0.075, 0.12, y), eared(p))
+    def eared(p):
+        """Her ears, and the sides of her head they hang over."""
+        x, y, z = p.T; a = np.abs(z); return np.maximum(smooth(0.712, 0.672, x + 0.010 * fbm(p, 30)) * smooth(0.088, 0.108, a) * smooth(0.82, 0.88, y), smooth(0.030, 0.018, on_ear(p)[2]) * smooth(0.075, 0.095, a))
+    def hairline(p): x, y, z = p.T; return smooth(0.655, 0.685, x) * smooth(0.028, 0.038, on_ear(p)[2]) * (np.abs(z) > 0.07) * (y > 0.80)    # where the hair under her ears begins, on her cheek
     def on_tail(p):
         """Where along the tail (0 at the root, 1 at the tip), the nearest place on its middle, and the way it runs there."""
         best = np.full(len(p), 9.0); u, c, d = np.zeros(len(p)), np.zeros_like(p), np.zeros_like(p)
@@ -119,6 +147,10 @@ def grow(P, N, F, W, NAMES, J, joints, colour, SCALE, OUT):
         white = np.maximum.reduce([collar, patch * (x > 0.2), chest, belly * ~np.char.startswith(g.astype(str), "hind"), front * smooth(0.60, 0.52, y + 0.02 * e)]); nape = smooth(-0.105, -0.045, facing(p) + 0.03 * e) * smooth(0.86, 0.92, y + 0.02 * e); white = white * (1 - nape); c = lerp(c, WHITE, np.clip(white, 0, 1)); c = lerp(c, lerp(picture(p, 12), SLATE, 0.45), nape)
         u, q, d = on_tail(p); t = np.isin(g, [NAMES[i] for i in tails]); under = smooth(0.2, 0.9, unit(p - q) @ unit(A(-0.75, -0.65, 0)))
         tail = ramp(np.clip(0.32 + 0.18 * smooth(0.1, 0.7, u + 0.2 * e) + 0.12 * e2 + 0.14 * under, 0.16, 0.66)); c[t] = tail[t]     # blue-grey to the very tip
+        # ears: black with a little slate, copper toward the front edge; the hair on her head under them is black too
+        k = eared(p); al, ac, far, _ = on_ear(p); flap = smooth(0.034, 0.020, far) * smooth(0.05, 0.20, al); dark = lerp(np.broadcast_to(BLACK, c.shape), SLATE, (0.22 * (1 - flap) + 0.06) * smooth(0.0, 0.5, e2 + 0.4 * e))
+        c = lerp(c, lerp(picture(p, 12), dark, lerp(0.75 * smooth(0.25, 0.95, k), 0.85 * smooth(0.955, 0.985, y + 0.02 * e2), hairline(p))), k * (1 - smooth(0.93, 0.88, y))); c = lerp(c, dark, k * flap)
+        c = lerp(c, COPPER * (1 + 0.25 * e2[:, None]), 0.85 * flap * smooth(0.30, 0.55, noise(p * 370)) * smooth(0.45, 0.80, ac) * smooth(0.35, 0.50, al) * smooth(1.0, 0.85, al))
         return np.clip(c, 0, 1)
     # ---- how the hair lies: direction, length, tuft width (game units), how far it lifts
     def flow(p, n):
@@ -133,28 +165,36 @@ def grow(P, N, F, W, NAMES, J, joints, colour, SCALE, OUT):
         legs = fr | hi; bare = np.where(hi, lo, low); wd[legs] = lerp(wd, 0.0062, bare * (1 - back))[legs]
         u, q, ax = on_tail(p); t = np.char.startswith(g, "tail"); r = unit(p - q); under = smooth(-0.7, 0.8, r @ unit(A(-0.75, -0.65, 0))); ends = smooth(0.0, 0.30, u)
         d[t] = (ax * (1.0 - 0.25 * under)[:, None] + n * (0.36 + 0.66 * under * ends)[:, None] + A(0, -0.22, 0) * (under * ends)[:, None])[t]; L[t] = (0.090 + (0.085 + 0.065 * under) * ends)[t]; lift[t] = (0.36 + 0.66 * under * ends)[t]; wd[t] = 0.0095
-        L = L * (0.25 + 0.75 * smooth(0.35, 1.0, furred(p))); return d + wob, L, wd, lift, t
+        k = eared(p); al, ac, far, run = on_ear(p); flap = smooth(0.034, 0.020, far) * smooth(0.03, 0.15, al); sg = np.sign(z)
+        d = lerp(d, vec(-0.16, -1, 0.16 * sg) , k); L = lerp(L, 0.070 * one, k); lift = lerp(lift, 0.30 * one, k); wd = lerp(wd, 0.0085 * one, k)
+        rim = np.maximum(smooth(0.55, 1.0, np.abs(ac)), smooth(0.6, 1.0, al)); fd = run * 0.8 + ACROSS * A(1, 1, 0) * (0.35 * ac * smooth(0.1, 0.4, al))[:, None] + A(-0.15, -0.55, 0)
+        d = lerp(d, fd, flap); L = lerp(L, 0.0275 + 0.010 * rim * smooth(0.3, 0.6, al), flap); lift = lerp(lift, 0.06 * one, flap); wd = lerp(wd, 0.0062 * one, flap); wob = wob * (1 - 0.8 * k)[:, None]    # the flap is short and sleek; only the hair under it is long
+        t = t | (flap > 0.5)
+        h = hairline(p); wd = lerp(wd, 0.0026 * one, h); L = lerp(L, 0.050 * one, h); d = lerp(d, vec(-0.75, -1, 0.1 * sg), h)
+        L = L * np.maximum(0.25 + 0.75 * smooth(0.35, 1.0, furred(p)), 0.45 * (k > 0.1)); return d + wob, L, wd, lift, t
     def lay(n, d, lift): d = unit(d - n * np.einsum("ij,ij->i", d, n)[:, None]); return unit(d + n * np.broadcast_to(lift, len(n))[:, None])
 
     # ---- the short dense pile grows on a lighter copy of the smooth body
     m = bpy.data.meshes.new("pile"); m.from_pydata(S.tolist(), [], SF.tolist()); o.data = m; apply("DECIMATE", ratio=SKINS / len(SF)); apply("TRIANGULATE"); Q, QF = get(); QN = normals(Q, QF)
     if np.einsum("ij,ij->i", QN, Q - (Q - 0.01 * QN)).mean() < 0 or (QN[:, 1] * (Q[:, 1] - 0.7)).mean() < 0: QF = QF[:, ::-1]; QN = -QN
     H, HT, hw = body.near(Q); qw = held(H); d, L, wd, lift, t = flow(Q, QN); cover = furred(Q)
-    pile = (lay(QN, d, np.minimum(lift, 0.4) + 0.3), np.minimum(L * SCALE * 0.5, 0.0085) * smooth(0.3, 0.8, cover)); qc = paint(Q)
+    pile = (lay(QN, d, np.minimum(lift, 0.4) + 0.3), np.minimum(L * SCALE * 0.5, 0.0085) * smooth(0.3, 0.8, cover) * (1 - hairline(Q))); qc = paint(Q)
     # ---- tufts, spread evenly
     tri = Q[QF]; ar = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2; mid = tri.mean(1); ug = np.array(NAMES)[held(mid).argmax(1)].astype(str)
-    sp = np.where(np.char.startswith(ug, "tail"), SPACING * 0.60, np.where(mid[:, 1] < 0.36, SPACING * 0.8, SPACING)); wt = ar / sp ** 2 * (furred(mid) > 0.35)
+    sp = np.where(np.char.startswith(ug, "tail"), SPACING * 0.60, np.where((on_ear(mid)[2] < 0.026) | ((hairline(mid) > 0.3) & (eared(mid) > 0.1)), SPACING * 0.62, np.where((mid[:, 1] < 0.36) | (eared(mid) > 0.3), SPACING * 0.8, SPACING))); wt = ar / sp ** 2 * ((furred(mid) > 0.35) | (eared(mid) > 0.1))
     k = rng.choice(len(QF), int(wt.sum() * 5), p=wt / wt.sum()); b = rng.random((len(k), 2)); b = np.where(b.sum(1, keepdims=True) > 1, 1 - b, b); b = np.c_[1 - b.sum(1), b]; p = take(Q, QF[k], b); cell = SPACING; seen, keep = {}, []
     for i, q in enumerate(p):                               # a candidate too close to a kept one is dropped
         key = tuple(np.floor(q / cell).astype(int)); r2 = (sp[k[i]] * 0.8) ** 2
         if all(((p[j] - q) ** 2).sum() >= r2 for c in np.ndindex(3, 3, 3) for j in seen.get((key[0] + c[0] - 1, key[1] + c[1] - 1, key[2] + c[2] - 1), ())): seen.setdefault(key, []).append(i); keep.append(i)
-    p, k, b = p[keep], k[keep], b[keep]; n = unit(take(QN, QF[k], b)); d, L, wd, lift, t = flow(p, n); d = lay(n, d, lift)
-    long = L * SCALE > 0.0165; p, k, b, n, d, L, wd, t, lift = (v[long] for v in (p, k, b, n, d, L, wd, t, lift))
+    p, k, b = p[keep], k[keep], b[keep]; n = unit(take(QN, QF[k], b)); d, L, wd, lift, t = flow(p, n); free = (on_ear(p)[2] < 0.026) & (np.abs(p[:, 2]) > 0.09); own = unit(d); own = unit(own + n * np.maximum(0.07, 0.10 - np.einsum("ij,ij->i", own, n))[:, None]); d = np.where(free[:, None], own, lay(n, d, lift)); d0 = d.copy()    # on a thin flap, laying hair along the skin would turn it sideways at the rim
+    long = L * SCALE > 0.0165; p, k, b, n, d, d0, L, wd, t, lift = (v[long] for v in (p, k, b, n, d, d0, L, wd, t, lift))
     for _ in range(8):                                      # no tuft may sink into her, nor stand off her more than its lift asks
         end = body.height(p + d * L[:, None]); half = body.height(p + d * L[:, None] * 0.5); sunk = np.minimum(end - 0.10 * L, half - 0.05 * L) < 0; high = (end > (0.10 + 1.1 * lift) * L + 0.01) & ~t
         d = np.where(sunk[:, None], unit(d + 0.12 * n), np.where(high[:, None], unit(d - 0.08 * n), d)); L = np.where(sunk, L * 0.97, L)
-    fc = np.clip(paint(p, 24) * (1 + (0.10 * rng.normal(size=len(p)))[:, None]), 0, 1); mix = rng.permutation(len(p))    # shuffled, so the first half is an even, thinner coat
-    print("COAT pile triangles", len(QF), "points", len(Q), "tufts", len(p), "on the tail", int(t.sum())); assert len(QF) < 65536 and len(Q) < 65536
+    ok = (np.einsum("ij,ij->i", d, d0) > 0.75) | (p[:, 0] < 0.40) | (p[:, 1] < 0.85); p, k, b, n, d, L, wd, t = (v[ok] for v in (p, k, b, n, d, L, wd, t))    # round her ears, one bent far off its way sticks out like a thorn
+    p = p - n * (0.005 * hairline(p))[:, None]               # the first hairs come up through the skin; their square roots stay under it
+    fc = np.clip(paint(p, 24) * (1 + (0.10 * (1 - 0.7 * eared(p)) * rng.normal(size=len(p)))[:, None]), 0, 1); mix = rng.permutation(len(p))    # shuffled, so the first half is an even, thinner coat
+    print("COAT pile triangles", len(QF), "points", len(Q), "tufts", len(p), "on tail and ears", int(t.sum())); assert len(QF) < 65536 and len(Q) < 65536
     # ---- write
     LO, HI = A(-0.8, -0.05, -0.3), A(0.8, 1.0, 0.3)
     def oct8(n):
@@ -168,6 +208,8 @@ def grow(P, N, F, W, NAMES, J, joints, colour, SCALE, OUT):
     for name, a in parts.items(): blob += b"\0" * (-len(blob) % 4); head["parts"][name] = [len(blob), a.dtype.kind + str(a.dtype.itemsize), a.shape[1] if a.ndim > 1 else 1]; blob += a.tobytes()
     h = json.dumps(head, separators=(",", ":")).encode(); h += b" " * (-len(h) % 4); open(OUT, "wb").write(b"ZOE1" + struct.pack("<I", len(h)) + h + blob); print("COAT", OUT, round((8 + len(h) + len(blob)) / 1e6, 2), "MB")
     # ---- her own skin follows the smooth body wherever hair covers it
-    cover = furred(P); tailed = smooth(0.25, 0.65, W[:, tails].sum(1)); start = slim(P, tailed); H, HT, hw = body.near(start); BN = unit(take(body.N, HT, hw))
+    tailed = smooth(0.25, 0.65, W[:, tails].sum(1)); start = slim(P, tailed); H, HT, hw = body.near(start)
+    x, y, a = P[:, 0], P[:, 1], np.abs(P[:, 2]); loose = smooth(0.006, 0.013, np.linalg.norm(P - H, axis=1)) * (x < 0.74) * (y > 0.86) * (a > 0.085); cover = np.maximum(furred(P), loose)    # what stood off her head was the old ears: all of it goes
+    BN = unit(take(body.N, HT, hw))
     if (body.N[:, 1] * (S[:, 1] - 0.7)).mean() < 0: BN = -BN
     return lerp(P, H - 0.002 * BN, cover), unit(lerp(N, BN, cover)), lerp(W, held(H), cover), np.c_[paint(P, 12), smooth(0.35, 0.9, cover)]
