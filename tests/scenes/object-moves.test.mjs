@@ -1,0 +1,120 @@
+// The Projects objects' moves (KEV-557), run on the real models without a screen.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { OBJECT_MOVES, timecode, strokeAt } from '../../src/scenes/object-moves.ts';
+import { takeTurns } from '../../src/scenes/take-turns.ts';
+
+globalThis.self ??= globalThis; // the loader expects a browser
+async function stage(name) {
+  const file = fs.readFileSync(new URL(`../../public/models/objects/${name}.glb`, import.meta.url));
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
+  const stand = new THREE.Group();
+  stand.add(scene);
+  const move = OBJECT_MOVES[name](scene, stand);
+  /** Everything a viewer could notice, as one list of numbers. */
+  const look = () => {
+    const out = [];
+    stand.updateMatrixWorld(true);
+    stand.traverse((o) => {
+      out.push(...o.matrixWorld.elements, +o.visible);
+      if (o.isMesh) for (const m of [o.material].flat()) out.push(m.opacity);
+      if (o.isMesh && Array.isArray(o.material)) out.push(...o.geometry.index.array, ...o.geometry.groups.flatMap((g) => [g.start, g.count]));
+    });
+    return out.map((n) => n + 0); // -0 is 0
+  };
+  return { move, look, stand, scene };
+}
+/** Runs a move until it rests; fails if it never does. */
+function rest(move, limit = 12) {
+  let t = 0;
+  while (move.update(1 / 60)) assert.ok((t += 1 / 60) < limit, 'never came to rest');
+  return t;
+}
+
+for (const name of Object.keys(OBJECT_MOVES)) {
+  test(`${name}: comes back exactly to rest, however long it played`, async () => {
+    const { move, look } = await stage(name), before = look();
+    for (const seconds of [0.05, 0.3, 0.8, 1.5, 4, 20]) {
+      move.start();
+      for (let t = 0; t < seconds; t += 1 / 60) assert.equal(move.update(1 / 60), true);
+      assert.notDeepEqual(look(), before);
+      move.stop();
+      const t = rest(move);
+      assert.deepEqual(look(), before, `after ${seconds} s`);
+      assert.ok(t < 7, `took ${t.toFixed(1)} s to settle after ${seconds} s`);
+    }
+  });
+
+  test(`${name}: quick on and off never jumps`, async () => {
+    const { move, stand, scene } = await stage(name), camera = scene.getObjectByName('camera');
+    const at = () => [stand.rotation.y, stand.position.y * 10, camera?.rotation.x ?? 0];
+    let was = at(), speed = was.map(() => 0), seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 300; i++) {
+      if (i % 2) move.stop(); else move.start();
+      for (let n = Math.ceil(rnd() * 40); n > 0; n--) {
+        move.update(1 / 60);
+        const now = at(), v = now.map((x, j) => x - was[j]);
+        v.forEach((x, j) => assert.ok(Math.abs(x) < 0.02 && Math.abs(x - speed[j]) < 0.004, `step ${x}, was ${speed[j]}`));
+        was = now; speed = v;
+      }
+    }
+    move.stop();
+    rest(move);
+  });
+
+  test(`${name}: only turns on its vertical axis, and never sinks below the line`, async () => {
+    const { move, stand } = await stage(name);
+    move.start();
+    for (let i = 0; i < 900; i++) {
+      if (i === 500) move.stop();
+      move.update(1 / 60);
+      assert.equal(stand.rotation.x, 0);
+      assert.equal(stand.rotation.z, 0);
+      assert.ok(stand.position.y >= 0);
+      assert.ok(Math.abs(stand.rotation.y) < 0.3);
+    }
+  });
+}
+
+test('timecode rolls over like a real one', () => {
+  assert.equal(timecode(0), '00000000');
+  assert.equal(timecode(24), '00000100');
+  assert.equal(timecode(24 * 60 - 1), '00005923');
+  assert.equal(timecode(24 * 86400), '00000000');
+});
+
+test('slate: every stroke is found, and the display starts as modelled', async () => {
+  assert.equal(strokeAt(12.4 - 98.25, 13), '0a');
+  assert.equal(strokeAt(12.4 - 98.25 + 12.5, -12.9), 'dot'); // the dots sit halfway to the next digit
+  const { scene } = await stage('slate');
+  const mesh = []; scene.getObjectByName('digits').traverse((o) => o.isMesh && mesh.push(o));
+  assert.equal(mesh.length, 1);
+  const file = fs.readFileSync(new URL('../../public/models/objects/slate.glb', import.meta.url));
+  const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()), lit = json.materials.findIndex((m) => m.name === 'led');
+  const asModelled = json.accessors[json.meshes.flatMap((m) => m.primitives).find((q) => q.material === lit).indices].count;
+  assert.equal(mesh[0].geometry.groups[0].count, asModelled);
+});
+
+test('taking turns: one at a time, and nothing to draw in between', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const log = [], toy = (n) => { let on = false, left = 0; return { start() { on = true; log.push(n); }, stop() { on = false; left = 3; }, update: () => on || left-- > 0 }; };
+  let awake = 0;
+  const turns = takeTurns([toy('a'), toy('b')], () => awake++);
+  turns.show(true);
+  assert.equal(turns.update(0.1), false);
+  for (let k = 0; k < 3; k++) {
+    t.mock.timers.tick(700);
+    assert.equal(awake, k + 1);
+    let n = 0; while (turns.update(0.1)) n++;
+    assert.ok(n > 40 && n < 60);
+  }
+  assert.deepEqual(log, ['a', 'b', 'a']);
+  turns.show(false);
+  t.mock.timers.tick(5000);
+  assert.equal(log.length, 3); // off screen: nobody starts
+});

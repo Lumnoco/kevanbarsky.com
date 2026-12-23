@@ -11,6 +11,7 @@
     "sync:bag-designer": "node scripts/sync-bag-designer.mjs",
     "test:exact-extract": "node --test 'tests/exact-extract/*.test.mjs'",
     "test:style": "node --test 'tests/style/*.test.mjs'",
+    "test:scenes": "node --test 'tests/scenes/*.test.mjs'",
     "pdf": "node scripts/make-resume-pdf.mjs",
     "card": "node scripts/make-share-card.mjs",
     "check": "astro check"

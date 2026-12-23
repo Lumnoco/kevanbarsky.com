@@ -1,0 +1,252 @@
+// What each object does on the Projects rows (KEV-557): one signature move, plus a slight turn on its
+// vertical axis. No layout in here. The row gives a move the loaded model and the group it stands in, then
+// calls start(), stop(), and update(seconds) until it returns false (= exactly at rest, nothing to draw).
+// Same shape as Move and MakeMove in moves.ts, the layout's side of it (KEV-555).
+//
+// Nothing jumps: every moving value is a Spring, which carries its speed along when its target changes, so
+// starting or stopping halfway through is as smooth as at the ends.
+import * as THREE from 'three';
+
+export interface Move {
+  start(): void;
+  /** Eases back to rest from wherever it is. */
+  stop(): void;
+  /** Moves on by `dt` seconds. False once everything is back exactly where it began. */
+  update(dt: number): boolean;
+}
+/** `stand` holds the whole object: y is up, its origin is under the object's middle, and one unit is one metre of the object. */
+export type MakeMove = (model: THREE.Object3D, stand: THREE.Object3D) => Move;
+
+/** A value that eases to a target and never overshoots from a standstill (critically damped, exact for any frame time). */
+export class Spring {
+  x = 0;
+  v = 0;
+  /** `pace`: higher is quicker; it is about there after 5 / pace seconds. */
+  step(target: number, pace: number, dt: number) {
+    const d = this.x - target, c = this.v + pace * d, e = Math.exp(-pace * dt);
+    this.x = target + (d + c * dt) * e;
+    this.v = (this.v - pace * c * dt) * e;
+    return this.x;
+  }
+  /** Close enough to the target that nobody could see the difference: goes exactly there. */
+  settle(target: number, near: number) {
+    if (Math.abs(this.x - target) > near || Math.abs(this.v) > near * 10) return false;
+    this.x = target;
+    this.v = 0;
+    return true;
+  }
+}
+
+const part = (model: THREE.Object3D, name: string) => {
+  const o = model.getObjectByName(name);
+  if (!o) throw new Error(`The model has no part called ${name}. Was it built with groups in finish()?`);
+  return o;
+};
+
+// ---- slate: the timecode counts up while you point at it, and runs back to where it was when you leave
+
+const FPS = 24;
+const TAKE = ((10 * 60 + 24) * 60 + 16) * FPS + 8; // 10:24:16:08, as modelled
+const SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
+// Millimetres, the same numbers as in blender/models/slate.py: digit size, stroke, lean, and where each digit sits.
+const HALF_W = (14.6 - 2.9) / 2, HALF_H = (29 - 2.9) / 2, LEAN = 0.05;
+const digitX = (i: number) => 12.4 + Math.floor(i / 2) * 49.1 + (i % 2) * 24.4 - 98.25;
+const DOT = { x: 11.4, y: -12.9, r: 2 };
+const STROKES: Record<string, [number, number, number, number]> = {
+  a: [-HALF_W, HALF_H, HALF_W, HALF_H], g: [-HALF_W, 0, HALF_W, 0], d: [-HALF_W, -HALF_H, HALF_W, -HALF_H],
+  f: [-HALF_W, 0, -HALF_W, HALF_H], b: [HALF_W, 0, HALF_W, HALF_H], e: [-HALF_W, -HALF_H, -HALF_W, 0], c: [HALF_W, -HALF_H, HALF_W, 0],
+};
+
+/** Frames since midnight to the eight digits HHMMSSFF. */
+export function timecode(frame: number) {
+  const s = Math.floor(frame / FPS);
+  return [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60, frame % FPS].map((n) => String(n).padStart(2, '0')).join('');
+}
+
+/** Which stroke of which digit a point on the display belongs to ('3c'), or 'dot'. x and y in mm from the display's middle. */
+export function strokeAt(x: number, y: number) {
+  let digit = 0;
+  for (let i = 0; i < 8; i++) if (Math.hypot(x - digitX(i) - DOT.x, y - DOT.y) < DOT.r) return 'dot';
+  for (let i = 1; i < 8; i++) if (Math.abs(x - digitX(i)) < Math.abs(x - digitX(digit))) digit = i;
+  const u = x - digitX(digit);
+  let best = '', least = Infinity;
+  for (const [name, [ax, ay, bx, by]] of Object.entries(STROKES)) {
+    const px = u - y * LEAN, t = THREE.MathUtils.clamp(((px - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1);
+    const d = Math.hypot(px - ax - t * (bx - ax), y - ay - t * (by - ay));
+    if (d < least) { least = d; best = name; }
+  }
+  return `${digit}${best}`;
+}
+
+/** Turns the modelled display into one that can show any time: the same triangles in the same two materials (lit and unlit),
+ *  only listed in a different order. Returns the function that shows eight digits. */
+function display(digits: THREE.Object3D) {
+  digits.updateWorldMatrix(true, true);
+  const old: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  digits.traverse((o) => { if (o instanceof THREE.Mesh) old.push(o); });
+  const lit = old.find((m) => m.material.name === 'led')!, unlit = old.find((m) => m.material.name === 'ledoff')!;
+  const position: number[] = [], normal: number[] = [], strokes = new Map<string, number[]>(), on: number[] = [], off: number[] = [];
+  const toDigits = digits.matrixWorld.clone().invert(), p = new THREE.Vector3(), mid = new THREE.Vector3();
+  for (const mesh of [lit, unlit]) {
+    const g = mesh.geometry, at = toDigits.clone().multiply(mesh.matrixWorld);
+    for (let i = 0; i < g.index!.count; i += 3) {
+      const first = position.length / 3;
+      mid.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) {
+        const v = g.index!.getX(i + k);
+        p.fromBufferAttribute(g.attributes.position, v);
+        position.push(p.x, p.y, p.z);
+        mid.addScaledVector(p.applyMatrix4(at), 1000 / 3);
+        p.fromBufferAttribute(g.attributes.normal, v);
+        normal.push(p.x, p.y, p.z);
+      }
+      const name = strokeAt(mid.x, -mid.z);
+      const list = name === 'dot' ? (mesh === lit ? on : off) : strokes.get(name) ?? strokes.set(name, []).get(name)!;
+      list.push(first, first + 1, first + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  const index = new THREE.BufferAttribute(new Uint16Array(position.length / 3), 1);
+  index.setUsage(THREE.DynamicDrawUsage);
+  g.setIndex(index);
+  const mesh = new THREE.Mesh(g, [lit.material as THREE.Material, unlit.material as THREE.Material]);
+  mesh.castShadow = mesh.receiveShadow = true;
+  lit.parent!.add(mesh);
+  old.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); });
+
+  let shown = '';
+  return (text: string) => {
+    if (text === shown) return;
+    shown = text;
+    const yes = [...on], no = [...off];
+    for (const [name, list] of strokes) (SEGMENTS[+text[+name[0]]].includes(name[1]) ? yes : no).push(...list);
+    index.set([...yes, ...no]);
+    index.needsUpdate = true;
+    g.clearGroups();
+    g.addGroup(0, yes.length, 0);
+    g.addGroup(yes.length, no.length, 1);
+  };
+}
+
+export const slateMove: MakeMove = (model, stand) => {
+  const show = display(part(model, 'digits')), turn = new Spring(), frames = new Spring();
+  let on = false;
+  show(timecode(TAKE));
+  return {
+    start() { on = true; },
+    stop() { on = false; },
+    update(dt) {
+      if (on) { // speeds up to 24 frames a second and stays there
+        const v = FPS + (frames.v - FPS) * Math.exp(-5 * dt);
+        frames.x += ((frames.v + v) / 2) * dt;
+        frames.v = v;
+      } else frames.step(0, 4.5, dt);
+      stand.rotation.y = turn.step(on ? 0.24 : 0, 3.2, dt);
+      const home = !on && [frames.settle(0, 0.05), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) stand.rotation.y = 0;
+      show(timecode(TAKE + Math.max(0, Math.floor(frames.x + 0.05))));
+      return !home;
+    },
+  };
+};
+
+// ---- drone: motors spin up, it lifts into a low hover, and the camera looks about; then it lands and the motors run down
+
+const PROPS: [string, number][] = [['prop-front-left', 1], ['prop-front-right', -1], ['prop-rear-left', -1], ['prop-rear-right', 1]]; // and which way each turns
+const FULL = 60; // radians a second
+const LIFT = 0.03; // metres
+const TAU = Math.PI * 2;
+
+/** What a spinning propeller looks like: each ring of the circle covered by the share of it the two blades sweep, orange at the tips. */
+function blurDisc(blade: THREE.MeshStandardMaterial, tip: THREE.MeshStandardMaterial) {
+  // [distance from the axis, blade width] in mm, from SPAN in blender/models/drone.py
+  const span = [[9.5, 8], [21, 14.5], [28, 20], [36, 22.5], [50, 21.6], [68, 19], [86, 16.2], [102, 13.6], [106.4, 12.9], [106.6, 12.9], [112.5, 11.8], [117, 9.6], [119.6, 0]];
+  const n = 72, position: number[] = [], color: number[] = [], index: number[] = [];
+  span.forEach(([r, w], i) => {
+    const c = r > 106.5 ? tip.color : blade.color, a = Math.min(1, ((2 * w) / (TAU * r)) * 1.7); // a little over true, so it reads at this size
+    for (let j = 0; j <= n; j++) {
+      position.push((r / 1000) * Math.cos((TAU * j) / n), 0.001 + 0.0024 * (r / 119) ** 2, (r / 1000) * Math.sin((TAU * j) / n));
+      color.push(c.r, c.g, c.b, a);
+      if (i && j) { const k = i * (n + 1) + j; index.push(k, k - 1, k - n - 1, k - 1, k - n - 2, k - n - 1); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+export const droneMove: MakeMove = (model, stand) => {
+  const camera = part(model, 'camera');
+  // The blades fade into the blur as they speed up. Only these four materials do; the hubs stay solid.
+  const blades: THREE.Mesh[] = [], fading = new Map<string, THREE.MeshStandardMaterial>();
+  const props = PROPS.map(([name, way]) => {
+    const node = part(model, name);
+    node.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !['blade', 'orange', 'mark', 'nick'].includes(o.material.name)) return;
+      const own = fading.get(o.material.name) ?? (o.material.clone() as THREE.MeshStandardMaterial);
+      own.transparent = true; // from the start, so nothing has to be prepared again halfway
+      fading.set(own.name, (o.material = own));
+      blades.push(o);
+    });
+    return { node, way };
+  });
+  const look = fading.get('blade')!, blur = new THREE.MeshStandardMaterial({ roughness: look.roughness, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const shape = blurDisc(look, fading.get('orange')!);
+  const discs = props.map(({ node }) => {
+    const disc = new THREE.Mesh(shape, blur);
+    disc.position.copy(node.position);
+    disc.visible = false;
+    node.parent!.add(disc);
+    return disc;
+  });
+
+  const speed = new Spring(), angle = new Spring(), lift = new Spring(), turn = new Spring();
+  let on = false, stopping = false, target = 0, clock = 0;
+  return {
+    start() { on = true; stopping = false; },
+    stop() { on = false; },
+    update(dt) {
+      clock += dt;
+      lift.step(on && speed.x > FULL * 0.6 ? 1 : 0, 2.6, dt);
+      turn.step(on ? 0.26 : 0, on ? 2 : 2.4, dt);
+
+      if (!on && !stopping && lift.x < 0.12) { // nearly down: pick where the blades will come to a stop, which is where they were modelled
+        stopping = true;
+        angle.x = ((angle.x % TAU) + TAU) % TAU;
+        angle.v = speed.x;
+        target = angle.x < 1.2 && speed.x < 2 ? 0 : Math.ceil((angle.x + angle.v / 2.6) / TAU) * TAU;
+      }
+      if (stopping) {
+        angle.step(target, 2.6, dt);
+        speed.x = angle.v;
+        speed.v = 0;
+      } else {
+        const before = speed.x;
+        speed.step(FULL, 3.2, dt);
+        angle.x += ((before + speed.x) / 2) * dt;
+      }
+
+      const home = stopping && [angle.settle(target, 1e-3), lift.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) { speed.x = angle.x = clock = 0; }
+      props.forEach(({ node, way }) => { node.rotation.y = way * angle.x; });
+      const fade = THREE.MathUtils.smoothstep(speed.x, 9, 30);
+      fading.forEach((m) => { m.opacity = 1 - fade; });
+      blades.forEach((m) => { m.visible = fade < 1; m.castShadow = fade < 0.5; });
+      blur.opacity = fade;
+      discs.forEach((d) => { d.visible = fade > 0; });
+
+      stand.rotation.y = turn.x;
+      stand.position.y = lift.x * (LIFT + 0.0022 * Math.sin(clock * 1.9));
+      camera.rotation.x = lift.x * (0.1 + 0.1 * Math.sin(clock * 0.95)); // positive looks down
+      return !home;
+    },
+  };
+};
+
+/** By the model's name in models.ts. */
+export const OBJECT_MOVES: Record<string, MakeMove> = { slate: slateMove, drone: droneMove };
