@@ -27,6 +27,8 @@ export default defineConfig({
             injectRoute({ pattern: '/dev/couch', entrypoint: './src/dev/couch.astro' });
             // KEV-553: turntable for the realistic 3D models.
             injectRoute({ pattern: '/dev/models', entrypoint: './src/dev/models.astro' });
+            // KEV-562: the realistic Zoë on her own.
+            injectRoute({ pattern: '/dev/zoe-model', entrypoint: './src/dev/zoe-model.astro' });
           }
         },
       },
