@@ -2,7 +2,8 @@
 Bar: Zipp Service Course SL 70 XPLR, 44 cm: 70 reach, 115 drop, 10 degree ramp, 3 back sweep, drops flared so each end sits 30 mm wider than the hoods.
 Levers: traced from SRAM's own side photo (reference/sram-force); its scale is a guess (0.23 mm a pixel, from a 44 mm hood opening), so about +-5 %. Wireless
 shifting, so no cables; the brake hoses run inside bar and stem, as on current bikes. Tape: 30 wide, 2.5 thick; its hexagons are drawn at 7 mm instead of
-about 5.5, with thicker lines, or they would vanish on the row. Stem and stand are plain ones of our own.
+about 5.5, with thicker lines, or they would vanish on the row. Stem: Zipp Service Course SL,
+90 mm (bolts 27 x 42 mm apart, 41 mm high, both from the maker; the rest off SRAM's photo, reference/stem), without its lettering. Top cap and stand are our own.
 Bar frame: x right, y forward, z up, origin in the middle of the clamp. All of it is then tipped TIP toward the viewer (we look from the rider's side),
 so the screen, bar tops, and hoods show. The computer comes from bike_computer.py. Units mm."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -93,17 +94,30 @@ for s in (1, -1):
 print("MODEL hexagon sides:", count, "each half; bar length", END)
 
 # ===== stem, computer mount, and stand =====
-lathe("+x", (0, 0, 0), [(16.0, -21), (20.6, -21), (21.4, -20), (21.4, 20), (20.6, 21), (16.0, 21)], BAR, 48, 40)
-box(-21.6, 21.6, 15.5, 17.3, -9, 9, FINISH, 0.3)                 # the joint of the face plate is behind this badge plate
-for x in (-14.5, 14.5):
-    for z in (-15.5, 15.5): lathe("+y", (x, 8, z), [(4.6, 0), (4.6, 11), (3.8, 12), (2.2, 12), (2.2, 9), (0, 9)], STEEL_, 20)
-def oval(y, w, h, z, n=28): return [(w * math.copysign(abs(math.cos(a)) ** 0.7, math.cos(a)), y, z + h * math.copysign(abs(math.sin(a)) ** 0.7, math.sin(a))) for a in (TAU * i / n for i in range(n))]
-loft([oval(-12, 17, 15, 0), oval(-24, 16, 15, 0), oval(-50, 14.5, 15.5, 1), oval(-76, 15.5, 18, 2)], BAR, 50)
+BOLT = mat("boltdark", "6a6d72", metal=1.0, rough=0.32); GAP = mat("well", "050506", rough=0.8)
+def arc(x0, x1, a0, a1, r0=16.0, r1=20.6, m=BAR):
+    """A piece of a ring round the bar: angles from straight ahead (+y) up toward +z."""
+    n = max(3, int(abs(a1 - a0) / 7)); c = 0.7
+    return loft([[(x, r * math.cos(a), r * math.sin(a)) for x, r in ((x0, r0), (x1, r0), (x1, r1 - c), (x1 - c, r1), (x0 + c, r1), (x0, r1 - c))] for a in (math.radians(a0 + (a1 - a0) * k / n) for k in range(n + 1))], m, 35)
+arc(-21, 21, 96, 264)                                            # the stem's half of the clamp; then the face plate, open between its bands
+for s in (-1, 1): arc(min(s * 14, s * 21), max(s * 14, s * 21), -84, 84); arc(-14.5, 14.5, min(s * 56, s * 84), max(s * 56, s * 84))
+arc(-14.5, 14.5, -17, 17)
+for x in (-13.5, 13.5):                                          # four bolts, 27 x 42 mm apart, each through a boss on both halves
+    for z in (-21, 21):
+        lathe("+y", (x, -13, z), [(0, 0), (3.4, 0), (5.3, 4), (5.5, 11.4), (5.1, 11.8), (0, 11.8)], BAR, 24, 40); lathe("+y", (x, 1.2, z), [(0, 0), (5.1, 0), (5.5, 0.4), (5.5, 7.2), (4.9, 7.8), (0, 7.8)], BAR, 24, 40)
+        lathe("+y", (x, 8.9, z), [(4.1, 0), (4.1, 3.2), (3.6, 3.9), (2.3, 3.9), (2.1, 3.5)], BOLT, 24, 35); lathe("+y", (x, 8.9, z), [(2.2, 3.5), (2.0, 1.4), (0, 1.4)], GAP, 6, 20)
 SZ = -92.0
-lathe("+z", (0, SZ, 0), [(0, -20), (19.4, -20), (20, -19.2), (20, 22), (19.4, 22.8), (17.6, 23), (17.4, 26), (16.4, 27.4), (4.4, 27.8), (4.2, 25), (0, 25)], BAR, 48, 40)
-lathe("+z", (0, SZ, 25), [(3.9, 0), (3.9, 2.4), (3.2, 3), (1.8, 3), (1.8, 1), (0, 1)], STEEL_, 20)
-box(-3, 3, SZ - 23.5, SZ - 17, -18, 20, BAR, 1.5)
-for z in (-10, 11): lathe("+x", (-7, SZ - 21, z), [(0, 0), (3.6, 0), (3.6, 14), (0, 14)], STEEL_, 18)
+def oval(y, w, h, z, k=0.55, n=36): return [(w * math.copysign(abs(math.cos(a)) ** k, math.cos(a)), y, z + h * math.copysign(abs(math.sin(a)) ** k, math.sin(a))) for a in (TAU * i / n for i in range(n))]
+loft([oval(-13, 18.5, 16.5, 0), oval(-20, 17.6, 16.2, 0), oval(-30, 16.2, 15.6, 0), oval(-52, 15.6, 15.8, 0, 0.6), oval(-68, 16.2, 17.2, 0, 0.6), oval(-78, 17.6, 18.8, 0), oval(-88, 18.4, 19.4, 0)], BAR, 50)
+lathe("+z", (0, SZ, 0), [(16, -20.5), (18.7, -20.5), (19.5, -19.7), (19.5, 19.7), (18.7, 20.5), (16, 20.5)], BAR, 56, 40)      # round the fork's tube
+for s in (-1, 1):                                                # the split at the back, pinched by two bolts from opposite sides
+    hull([(s * x, y, z) for x, y, z in ((0.8, SZ - 26, 15), (0.8, SZ - 26, -15), (7.2, SZ - 25, 14), (7.2, SZ - 25, -14), (13, SZ - 12, 18), (13, SZ - 12, -18), (0.8, SZ - 12, 18), (0.8, SZ - 12, -18))], BAR, 1.6, 3)
+    z = s * 9.0; ax = "+x" if s > 0 else "-x"; lathe(ax, (s * 6.0, SZ - 21, z), [(4.9, 0), (4.9, 3.2), (4.4, 3.8), (0, 3.8)], BAR, 22, 35); lathe(ax, (s * 9.6, SZ - 21, z), [(3.9, 0), (3.9, 2.6), (3.3, 3.2), (2.1, 3.2), (2.0, 2.8)], BOLT, 22, 35); lathe(ax, (s * 9.6, SZ - 21, z), [(2.1, 2.8), (1.9, 1.2), (0, 1.2)], GAP, 6, 20)
+# top cap: a thin dark joint, a low domed disc, and a sunk bolt with a hexagon socket
+lathe("+z", (0, SZ, 20.3), [(16.9, 0), (16.9, 0.8), (0, 0.8)], GAP, 48)
+lathe("+z", (0, SZ, 20.9), [(16.8, 0), (17.6, 0), (18.1, 0.5), (18.1, 2.4), (17.5, 3.2), (13, 4.0), (7.4, 4.3), (6.6, 3.8), (6.2, 2.0), (0, 2.0)], BAR, 64, 28)
+lathe("+z", (0, SZ, 22.8), [(4.9, 0), (4.9, 1.1), (4.3, 1.9), (3.0, 2.2), (2.75, 1.9)], BOLT, 32, 35); lathe("+z", (0, SZ, 22.8), [(2.9, 1.9), (2.7, 0.3), (0, 0.3)], GAP, 6, 20)
+for z0, h in ((-31.5, 10.2), (-37.4, 5.2)): lathe("+z", (0, SZ, z0), [(14, 0), (17.0, 0), (17.5, 0.5), (17.5, h - 0.5), (17.0, h), (14, h)], BAR, 48, 35)      # spacers under it
 # out-front mount: an arm from the face plate to a puck under the computer
 CY, CZ = 27.0, 9.0                                               # the computer's lower edge, and its underside
 hull([(sx * w, y, z) for sx in (-1, 1) for w, y in ((9, 16), (8, 70)) for z in (-4.5, 1.5)], FINISH, 1.6, 3)
@@ -160,7 +174,7 @@ for o in PARTS:
 # the stand: a bent post out of the stem's lower end, on a round foot
 def tubes(P, r, m, seg=24):
     F = spline([Vector(p) for p in P], 4.0); return loft([[q + (a * math.cos(TAU * k / seg) + b * math.sin(TAU * k / seg)) * r for k in range(seg)] for q, _, a, b in F], m, 50)
-low = T @ Vector((0, SZ, -18)); low2 = T @ Vector((0, SZ, -44)); tubes([low, low.lerp(low2, 0.5), low2, (0, 6, 34), (0, 10, 18), (0, 10, 3)], 14.2, BAR)
+low = T @ Vector((0, SZ, -30)); low2 = T @ Vector((0, SZ, -52)); tubes([low, low.lerp(low2, 0.5), low2, (0, 6, 34), (0, 10, 18), (0, 10, 3)], 14.2, BAR)
 lathe("+z", (0, 10, 0), [(0, 0), (60, 0), (61, 1), (61, 5), (60, 6.2), (20, 7.4), (16.5, 9.5), (14.4, 14)], BAR, 72, 30)
 lo = min(v.co.z for o in PARTS if o not in COMPUTER for v in o.data.vertices); drop = min(v.co.z for o in PARTS if o not in COMPUTER and abs(o.data.vertices[0].co.x) > 100 for v in o.data.vertices); print("MODEL lowest %.2f, drops' lowest %.1f" % (lo, drop))
 
@@ -170,4 +184,4 @@ groups.update({n: (p, piv, "computer") for n, (p, piv, _) in G.items() if n != "
 groups.update({n: (p, tuple(T @ q), M) for n, (p, q) in LEVERS.items()})
 UPV = T.to_3x3() @ Vector((0, 0, 1))
 if __name__ != "handlebars": finish(M, arg("--out"), arg("--renders"), cull=True, groups=groups, views=(("site", (0.0, -0.62, 0.78)), ("row", (0, -1, 0.1)), ("quarter", (0.6, -0.75, 0.38)), ("hood", (0.5, -1, 0.5), tuple(T @ Vector((222, 90, 0))), 90), ("side", (1, -0.02, 0.05)),
-    ("tape", (0.1, -1, 0.35), tuple(T @ Vector((130, 0, 0))), 60), ("stem", (0.25, -1, 0.3), tuple(T @ Vector((0, 20, 10))), 100), ("front", (-0.4, 1, 0.3)), ("lever", (0.9, 0.6, 0.2), tuple(T @ Vector((225, 110, -30))), 95)))
+    ("tape", (0.1, -1, 0.35), tuple(T @ Vector((130, 0, 0))), 60), ("stem", (0.35, -1, 0.35), tuple(T @ Vector((0, -45, 10))), 75), ("front", (-0.4, 1, 0.3)), ("lever", (0.9, 0.6, 0.2), tuple(T @ Vector((225, 110, -30))), 95)))
