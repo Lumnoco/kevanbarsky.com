@@ -118,17 +118,15 @@ test('still camera: the handle is out before the crank turns, and folds away onl
   assert.ok(turned);
 });
 
-test('drone: lights are off at rest, red first, then red and green in turn', async () => {
-  const { move, scene } = await stage('drone');
-  let lamp; scene.traverse((o) => { if (o.isMesh && o.material.name === 'led-red') lamp = o.material.emissive; });
-  assert.equal(lamp.r + lamp.g, 0);
+test('drone: lights are off at rest, then steady red in front and green at the back', async () => {
+  const { move, scene } = await stage('drone'), lamp = {};
+  scene.traverse((o) => { if (o.isMesh && o.material.name.startsWith('led-')) lamp[o.material.name] = o.material.emissive; });
+  const red = lamp['led-red'], green = lamp['led-green'], off = () => assert.equal(red.r + red.g + green.r + green.g, 0);
+  off();
   move.start();
-  let first = '', green = 0, red = 0;
-  for (let i = 0; i < 400; i++) { move.update(1 / 60); const c = lamp.g > 0.3 ? 'green' : lamp.r > 0.5 ? 'red' : ''; first ||= c; if (i > 150) { green += c === 'green'; red += c === 'red'; } }
-  assert.equal(first, 'red');
-  assert.ok(green > 40 && red > 40, `${red} ${green}`);
+  for (let i = 0; i < 400; i++) { move.update(1 / 60); if (i > 120) { assert.ok(red.r > 0.95 && red.g < 0.1); assert.ok(green.g > 0.7 && green.r < 0.1); } }
   move.stop(); rest(move);
-  assert.equal(lamp.r + lamp.g, 0);
+  off();
 });
 
 test('timecode rolls over like a real one', () => {

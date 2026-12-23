@@ -186,7 +186,6 @@ const PROPS: [string, number][] = [['prop-front-left', 1], ['prop-front-right', 
 const FULL = 60; // radians a second
 const LIFT = 0.03; // metres
 const TAU = Math.PI * 2;
-const BLINK = 1.6; // seconds from red to green and back
 
 /** What a spinning propeller looks like: each ring of the circle covered by the share of it the two blades sweep, orange at the tips. */
 function blurDisc(blade: THREE.MeshStandardMaterial, tip: THREE.MeshStandardMaterial) {
@@ -234,37 +233,35 @@ export const droneMove: MakeMove = (model, stand) => {
     return disc;
   });
 
-  // Lights, as in the manual (p. 44-45): front solid red while the motors are off, then red and green in turn, and the rear blinks green.
-  const lamps = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();
+  // Lights: steady red in front, steady green at the back (Kevan, KEV-557). Off at rest.
+  const power = new Spring(), lights: ((x: number) => void)[] = [], p = new THREE.Vector3();
   model.updateWorldMatrix(true, true);
-  model.traverse((o) => { if (o instanceof THREE.Mesh && ['led-red', 'led-green'].includes(o.material.name)) lamps.set(o.material.name, o); });
-  const front = lamps.get('led-red')!, rear = lamps.get('led-green')!;
-  const RED = front.material.emissive.clone(), GREEN = rear.material.emissive.clone();
-  for (const m of [front, rear]) m.material.color.multiplyScalar(0.15); // unlit
-  const shine = new THREE.SpriteMaterial({ map: falloff(64, true), transparent: true, opacity: 0, depthWrite: false });
-  const toModel = model.matrixWorld.clone().invert().multiply(front.matrixWorld), points = front.geometry.attributes.position, p = new THREE.Vector3();
-  const glows = [-1, 1].map((side) => { // one round each front light
-    const box = new THREE.Box3();
-    for (let i = 0; i < points.count; i++) if (Math.sign(p.fromBufferAttribute(points, i).applyMatrix4(toModel).x) === side) box.expandByPoint(p);
-    const s = new THREE.Sprite(shine);
-    box.getCenter(s.position);
-    s.position.x += side * 0.002;
-    s.position.z += 0.012;
-    s.scale.setScalar(0.075);
-    model.add(s);
-    return s;
-  });
-  const power = new Spring();
-  let blink = 0;
-  const light = (flying: number) => {
-    const wave = Math.cos((TAU * blink) / BLINK), red = power.x * (1 + (Math.max(0, wave) - 1) * flying), green = power.x * flying * Math.max(0, -wave);
-    front.material.emissive.setRGB(RED.r * red + GREEN.r * green, RED.g * red + GREEN.g * green, RED.b * red + GREEN.b * green);
-    rear.material.emissive.copy(GREEN).multiplyScalar(green);
-    shine.color.copy(red > green ? RED : GREEN);
-    shine.opacity = 0.9 * Math.max(red, green);
-    glows.forEach((s) => { s.visible = power.x > 0; });
-  };
-  light(0);
+  const lamps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
+  model.traverse((o) => { if (o instanceof THREE.Mesh && ['led-red', 'led-green'].includes(o.material.name)) lamps.push(o); });
+  for (const lamp of lamps) {
+    const lit = lamp.material.emissive.clone(), points = lamp.geometry.attributes.position;
+    lamp.material.color.multiplyScalar(0.15); // unlit
+    const shine = new THREE.SpriteMaterial({ map: falloff(64, true), color: lit, transparent: true, opacity: 0, depthWrite: false });
+    const toModel = model.matrixWorld.clone().invert().multiply(lamp.matrixWorld);
+    const glows = [-1, 1].map((side) => { // one round each light
+      const box = new THREE.Box3();
+      for (let i = 0; i < points.count; i++) if (Math.sign(p.fromBufferAttribute(points, i).applyMatrix4(toModel).x) === side) box.expandByPoint(p);
+      const s = new THREE.Sprite(shine);
+      box.getCenter(s.position);
+      s.position.x += side * 0.002;
+      if (lamp.material.name === 'led-red') s.position.z += 0.012; // the rear ones stay behind their legs, so the green shows round them
+      s.scale.setScalar(0.075);
+      model.add(s);
+      return s;
+    });
+    lights.push((x) => {
+      lamp.material.emissive.copy(lit).multiplyScalar(x);
+      shine.opacity = 0.9 * x;
+      glows.forEach((s) => { s.visible = x > 0; });
+    });
+  }
+  const light = () => lights.forEach((f) => f(power.x));
+  light();
 
   const speed = new Spring(), angle = new Spring(), lift = new Spring(), turn = new Spring();
   let on = false, stopping = false, target = 0, clock = 0;
@@ -294,12 +291,11 @@ export const droneMove: MakeMove = (model, stand) => {
 
       power.step(on || speed.x > 6 ? 1 : 0, 7, dt); // off once it has landed and the blades have nearly stopped
       const home = stopping && [power.settle(0, 1e-3), angle.settle(target, 1e-3), lift.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
-      if (home) { speed.x = angle.x = clock = blink = 0; }
+      if (home) { speed.x = angle.x = clock = 0; }
       props.forEach(({ node, way }) => { node.rotation.y = way * angle.x; });
       const fade = THREE.MathUtils.smoothstep(speed.x, 9, 30);
       fading.forEach((m) => { m.opacity = 1 - fade; });
-      if (fade > 0) blink += dt;
-      light(fade);
+      light();
       blades.forEach((m) => { m.visible = fade < 1; m.castShadow = fade < 0.5; });
       blur.opacity = fade;
       discs.forEach((d) => { d.visible = fade > 0; });
