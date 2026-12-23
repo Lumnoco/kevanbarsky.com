@@ -837,7 +837,7 @@ function counter(model: THREE.Object3D, name: string) {
 }
 
 export const espressoMove: MakeMove = (model, stand) => {
-  const cup = part(model, 'cup'), chart = part(model, 'chart'), playhead = part(model, 'playhead'), clock = counter(model, 'clock'), grams = counter(model, 'grams');
+  const cup = part(model, 'cup'), chart = part(model, 'chart'), playhead = part(model, 'playhead'), startButton = part(model, 'button-start'), stopButton = part(model, 'button-stop'), clock = counter(model, 'clock'), grams = counter(model, 'grams');
   const sheet = (node: THREE.Object3D) => {
     let mesh!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     node.traverse((o) => { if (o instanceof THREE.Mesh) mesh = o; });
@@ -883,6 +883,8 @@ export const espressoMove: MakeMove = (model, stand) => {
     playhead.position.x = from + (drawing || mark.x ? x : 0);
     head.material.opacity = mark.x;
     playhead.visible = mark.x > 0;
+    stopButton.visible = on || drawing; // red STOP from the moment you point at it until the shot is over and you have left; then green Start again
+    startButton.visible = !stopButton.visible;
 
     const high = level.x * FULL_CUP, wide = inside(high) + 0.0004; // just into the wall, so no gap shows
     foam.visible = high > 1e-5;

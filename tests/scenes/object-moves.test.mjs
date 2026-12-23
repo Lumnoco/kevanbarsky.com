@@ -248,6 +248,16 @@ test('speaker: the cone goes out and in on the beat, and the surround stays join
   assert.ok(beats >= 11 && beats <= 14, `${beats} beats in 10 seconds`);
 });
 
+test('espresso machine: green Start at rest, red STOP on hover, then Start again', async () => {
+  const { move, scene } = await stage('espresso machine'), shows = () => ['button-start', 'button-stop'].map((n) => scene.getObjectByName(n).visible);
+  assert.deepEqual(shows(), [true, false]);
+  move.start();
+  for (let i = 0; i < 400; i++) { move.update(1 / 60); assert.deepEqual(shows(), [false, true]); }
+  move.stop();
+  rest(move);
+  assert.deepEqual(shows(), [true, false]);
+});
+
 test('espresso machine: coffee falls before the cup fills, chart and figures only run forward, and it is all done within a turn on phones', async () => {
   const { move, scene } = await stage('espresso machine'), [lines] = meshes(scene.getObjectByName('chart')), all = lines.geometry.index.count;
   const made = meshes(scene).filter((o) => !o.material.name), stream = made.find((o) => !o.frustumCulled), foam = made.find((o) => o !== stream);

@@ -151,12 +151,12 @@ export const SPEAKER: ModelDef = {
 };
 
 /** Black home espresso machine with an iPad on its stand; the front faces +z. The stream and the coffee are made in object-moves.ts. Parts for its move:
- *  `cup` (its inside floor), `chart` (the four lines), `playhead`, and the figures `clock` and `grams` with their stand-ins `figure-0` to `figure-9` and `figure-dot`. */
+ *  `cup` (its inside floor), `chart` (the four lines), `playhead`, `button-start` and `button-stop` (one shows at a time), and the figures `clock` and `grams` with their stand-ins `figure-0` to `figure-9` and `figure-dot`. */
 export const ESPRESSO_MACHINE: ModelDef = {
   name: 'espresso machine',
   url: '/models/objects/espresso-machine.glb',
   whole: { at: [0, 0.2683, 0.0431], size: 0.2683 },
-  hidden: ['playhead', 'figure-dot', ...Array.from({ length: 10 }, (_, i) => `figure-${i}`)],
+  hidden: ['playhead', 'button-stop', 'figure-dot', ...Array.from({ length: 10 }, (_, i) => `figure-${i}`)],
   colliders: [
     box(-0.13, 0.13, 0, 0.077, -0.193, 0.193), // base and tray
     box(-0.112, 0.112, 0.077, 0.334, -0.188, 0.071), // body

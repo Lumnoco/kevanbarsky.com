@@ -192,7 +192,9 @@ HEAD = [poly([(PX(0) - 1.6, T), (PX(0) + 1.6, T), (PX(0) + 1.6, B), (PX(0) - 1.6
 rr(198, 520, 734, 738, PANEL, 2, 14)
 for i, (v, w, unit) in enumerate((("9.1", 62, 26), ("2.4", 74, 36), ("2.3", 70, 26), ("93.0", 70, 20))):
     x = 208 + i * 131; rr(x, 530, x + 123, 728, TILE, 3); bar(x + 12, 552, w, MUTE, 8); say(v, 42, x + 11, 594, INK, 4); bar(x + 12, 636, unit + 20, "b4b4bc", 8); bar(x + 12, 660, 70, "5f5f69", 6)
-rr(744, 520, 988, 738, PANEL, 2, 14); rr(754, 530, 978, 658, "dc3a32", 3, 11); say("STOP", 34, 866, 594, "ffffff", 4, BOLD, "CENTER")
+rr(744, 520, 988, 738, PANEL, 2, 14); 
+STOP = [rr(754, 530, 978, 658, "dc3a32", 3, 11), say("STOP", 34, 866, 594, "ffffff", 4, BOLD, "CENTER")]      # while a shot runs
+START = [rr(754, 530, 978, 658, "2fa84f", 3, 11), poly([(800, 577), (800, 611), (828, 594)], "ffffff", 4), say("Start", 36, 886, 594, "ffffff", 4, BOLD, "CENTER")]      # the rest of the time, as in the app
 for x in (754, 870): rr(x, 670, x + 108, 728, "24232b", 3); bar(x + 26, 699, 56, "5a5a63", 9)
 GLYPHS = {}
 for ch in "0123456789.": GLYPHS["figure-" + ("dot" if ch == "." else ch)] = [say(ch, BIG, CLOCK_X, NUM_Y, INK, 4, BOLD, "CENTER")]
@@ -205,11 +207,11 @@ n1 = len(PARTS); hull([(s * 38, y, z) for s in (-1, 1) for y, z in ((-IH / 2 - 1
 for o in PARTS[n1:]: o.data.transform(STAND)
 box(-40, 40, -52, 40, 334, 338.5, BLACK, 1.2); hull([(s * 24, y, z) for s in (-1, 1) for y, z in ((-30, 337), (32, 337), (4, 394), (0, 394))], BLACK, 1.2)
 
-MOVING = CHART + HEAD + CLOCK + GRAMS + CUP + sum(GLYPHS.values(), [])
+MOVING = START + STOP + CHART + HEAD + CLOCK + GRAMS + CUP + sum(GLYPHS.values(), [])
 print("MODEL espresso, mm: clock starts", [round(v, 2) for v in on_pad(CLOCK_X, NUM_Y)], "grams start", [round(v, 2) for v in on_pad(GRAMS_X, NUM_Y)], "cell", round(CELL * U, 3), "chart from", round(X(PX(0)), 2), "to", round(X(PX(SHOT)), 2), "cup floor", FLOOR, "basket underside", P0)
 AT = {"clock": on_pad(CLOCK_X, NUM_Y), "grams": on_pad(GRAMS_X, NUM_Y), "head": on_pad(PX(0), B)}
 V = (("site", (0.0, -0.62, 0.78)), ("photo", (0.42, -0.95, 0.32)), ("level", (0.36, -1, 0.1)), ("back", (-0.6, 1, 0.3)), ("screen", (0, -math.cos(LEAN), math.sin(LEAN)), (0, -5, 440), 150),
      ("group", (0.35, -1, 0.15), (GX, GY, 190), 130), ("wand", (-0.5, -1, 0.3), (-90, -100, 220), 110), ("cup", (0.3, -1, 0.3), (GX, GY, 110), 80), ("low", (0.5, -1, -0.12), (0, -60, 80), 190))
 M = "espresso-machine"
-finish(M, arg("--out"), arg("--renders"), views=V, cull=True, groups={M: ([o for o in PARTS if o not in MOVING], (0, 0, 0), None), "cup": (CUP, FLOOR, M), "chart": (CHART, AT["head"], M), "playhead": (HEAD, AT["head"], M),
+finish(M, arg("--out"), arg("--renders"), views=V, cull=True, groups={M: ([o for o in PARTS if o not in MOVING], (0, 0, 0), None), "cup": (CUP, FLOOR, M), "chart": (CHART, AT["head"], M), "playhead": (HEAD, AT["head"], M), "button-start": (START, AT["head"], M), "button-stop": (STOP, AT["head"], M),
     "clock": (CLOCK, AT["clock"], M), "grams": (GRAMS, AT["grams"], M), **{n: (p, AT["clock"], M) for n, p in GLYPHS.items()}})
