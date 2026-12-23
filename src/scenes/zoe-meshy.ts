@@ -46,7 +46,7 @@ export function shutLids(lids: Pick<THREE.Mesh, 'morphTargetInfluences'>, sleep:
   return shut;
 }
 
-/** Warm brown, darker under the upper lid and at the rim, lighter low down where light falls through (IMG_5608, IMG_5290). */
+/** Warm brown to a thin dark ring, then the white; darker under the upper lid and at the rim, lighter low down where light falls through (IMG_5608, IMG_5290). */
 function irisPicture() {
   const S = 512, m = S / 2, R = 206, c = document.createElement('canvas'), g = c.getContext('2d')!;
   let seed = 7;
@@ -58,7 +58,11 @@ function irisPicture() {
     g.fillRect(0, 0, S, S);
   };
   c.width = c.height = S;
-  round(60, R + 14, [[0, '#3f1f10'], [0.45, '#63361d'], [0.68, '#552c17'], [0.88, '#29140b'], [1, '#120a08']]);
+  // The white of the eye, warm and shaded: bright white would look frightened, and black looks like a button.
+  round(R, m * 1.3, [[0, '#96877e'], [0.5, '#86756d'], [1, '#54423d']]);
+  g.save();
+  g.beginPath(); g.arc(m, m, R, 0, 7); g.clip();
+  round(60, R, [[0, '#3f1f10'], [0.4, '#63361d'], [0.75, '#6a3a20'], [0.9, '#4a2614'], [1, '#1d0e08']]);
   for (let i = 0; i < 700; i++) { // fibres
     const a = rnd() * 6.2832, r0 = 84 + 26 * rnd(), r1 = Math.min(R - 12, r0 + 24 + 80 * rnd()), turn = (rnd() - 0.5) * 0.09;
     g.strokeStyle = `rgba(${['128,78,46', '108,62,36', '30,14,8'][Math.floor(rnd() * 3)]},${0.08 + 0.18 * rnd()})`;
@@ -66,6 +70,8 @@ function irisPicture() {
     g.beginPath(); g.moveTo(m + r0 * Math.cos(a), m + r0 * Math.sin(a)); g.lineTo(m + r1 * Math.cos(a + turn), m + r1 * Math.sin(a + turn)); g.stroke();
   }
   round(86, 134, [[0, '#050303'], [0.4, 'rgba(6,3,2,0.82)'], [1, 'rgba(6,3,2,0)']]); // wide and soft-edged: a small sharp pupil stares
+  g.restore();
+  round(R - 12, R + 12, [[0, 'rgba(24,12,8,0)'], [0.5, 'rgba(24,12,8,0.75)'], [1, 'rgba(24,12,8,0)']]); // the iris melts into the white through a thin dark ring
   const lid = g.createLinearGradient(0, m - 170, 0, m + 50);
   lid.addColorStop(0, 'rgba(6,3,2,0.95)'); lid.addColorStop(0.5, 'rgba(6,3,2,0.55)'); lid.addColorStop(1, 'rgba(6,3,2,0)');
   g.fillStyle = lid;
