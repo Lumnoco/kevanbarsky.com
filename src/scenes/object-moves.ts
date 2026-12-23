@@ -262,5 +262,154 @@ export const droneMove: MakeMove = (model, stand) => {
   };
 };
 
+// ---- telephoto: the zoom ring turns back and forth between its marks while the focus ring follows the other way
+
+const deg = THREE.MathUtils.degToRad;
+
+export const telephotoMove: MakeMove = (model, stand) => {
+  const zoom = part(model, 'zoom-ring'), focus = part(model, 'focus-ring');
+  const hold = new Spring(), turn = new Spring();
+  let on = false, clock = 0;
+  return {
+    start() { on = true; },
+    stop() { on = false; },
+    update(dt) {
+      clock += dt;
+      hold.step(on ? 1 : 0, 2.8, dt);
+      turn.step(on ? 0.26 : 0, 2.4, dt); // brings the front glass into view
+      const home = !on && [hold.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) clock = 0;
+      zoom.rotation.z = hold.x * deg(46 - 34 * Math.cos(clock * 1.5)); // 70 mm is at 0 degrees, 200 mm at 80
+      focus.rotation.z = -hold.x * deg(34 + 26 * Math.sin(clock * 1.1));
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- cinema camera: the magazine's two knobs turn with the film spools behind them
+
+const SPOOLS: [string, number][] = [['spool-top', 5], ['spool-bottom', 6.5]]; // radians a second; the emptier spool turns faster, as film does
+
+export const cinemaMove: MakeMove = (model, stand) => {
+  const turn = new Spring();
+  const spools = SPOOLS.map(([name, full]) => ({ node: part(model, name), full, angle: 0, target: 0, speed: new Spring() }));
+  let on = false;
+  return {
+    start() { on = true; },
+    stop() {
+      if (!on) return;
+      on = false;
+      // Run on to a whole turn, so each ends as it was modelled, or ease back if it had barely started.
+      for (const s of spools) s.target = s.angle < 0.6 ? 0 : Math.ceil((s.angle + s.speed.x / 2) / TAU) * TAU;
+    },
+    update(dt) {
+      turn.step(on ? -0.2 : 0, 2.2, dt); // lens a little toward us
+      let home = !on && turn.settle(0, 1e-4);
+      for (const s of spools) {
+        const before = s.speed.x, left = s.target - s.angle;
+        s.speed.step(on ? s.full : THREE.MathUtils.clamp(left * 2, -s.full, s.full), on ? 2.5 : 16, dt);
+        s.angle += ((before + s.speed.x) / 2) * dt;
+        if (!on && Math.abs(s.target - s.angle) < 1e-3 && Math.abs(s.speed.x) < 1e-2) s.angle = s.target = s.speed.x = s.speed.v = 0;
+        else home = false;
+        s.node.rotation.x = s.angle % TAU; // clockwise, seen from the row
+      }
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- still camera: the crank winds the film on, one full turn a frame, with a breath in between
+
+const BREATH = 0.35; // seconds
+
+export const stillMove: MakeMove = (model, stand) => {
+  const crank = part(model, 'crank'), angle = new Spring(), turn = new Spring();
+  let on = false, winding = false, wait = 0;
+  return {
+    start() { on = true; },
+    stop() { on = false; }, // a turn that has begun is finished, as you would with the real one
+    update(dt) {
+      if (!winding && on && (wait -= dt) <= 0) winding = true;
+      if (winding) {
+        angle.step(TAU, 3.4, dt);
+        if (angle.settle(TAU, 2e-3)) { angle.x = 0; winding = false; wait = BREATH; }
+      }
+      turn.step(on ? 0.26 : 0, 2.4, dt); // brings the crank's side into view
+      const home = !on && !winding && turn.settle(0, 1e-4);
+      if (home) wait = 0;
+      crank.rotation.x = angle.x; // clockwise, seen from its side
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- plasma light: the bulb strikes and warms up to blue, and the reflector fills with it
+
+const BULB = new THREE.Vector3(0, 0.184, 0.06); // metres, from blender/models/plasma_light.py
+const GLOW = new THREE.Color(0.05, 0.3, 1);
+
+/** A strip or a disc that fades out from its start or middle: no picture to download. */
+function falloff(size: number, round: boolean) {
+  const h = round ? size : 1, data = new Uint8Array(size * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < size; x++) {
+    const d = round ? Math.min(1, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2)) : x / (size - 1);
+    const v = round ? (1 - d) ** 2.5 : 0.12 + 0.88 * (1 - d) ** 1.6;
+    data.set([255 * v, 255 * v, 255 * v, 255], (y * size + x) * 4);
+  }
+  const t = new THREE.DataTexture(data, size, h);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+export const plasmaMove: MakeMove = (model, stand) => {
+  const materials = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();
+  model.updateWorldMatrix(true, true);
+  model.traverse((o) => { if (o instanceof THREE.Mesh) materials.set(o.material.name, o); });
+  // The reflector is lit by how far each point is from the bulb. Not a real light: that would shine through onto the drone next to it.
+  const mirror = materials.get('mirror')!, wire = materials.get('hexmesh')!.material, place = mirror.geometry.attributes.position;
+  const toModel = model.matrixWorld.clone().invert().multiply(mirror.matrixWorld), p = new THREE.Vector3(), uv = new Float32Array(place.count * 2);
+  for (let i = 0; i < place.count; i++) uv[i * 2] = Math.min(1, p.fromBufferAttribute(place, i).applyMatrix4(toModel).distanceTo(BULB) / 0.18);
+  mirror.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  mirror.material.emissiveMap = falloff(64, false);
+  for (const m of [mirror.material, wire]) { m.emissive.copy(GLOW); m.emissiveIntensity = 0; }
+
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.0128, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.8, 1), transparent: true, opacity: 0, depthWrite: false }));
+  core.renderOrder = 2; // inside the glass, behind the wire screen
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: falloff(64, true), color: new THREE.Color(0.15, 0.45, 1), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.setScalar(0.17);
+  halo.renderOrder = 4;
+  for (const o of [core, halo]) { o.position.copy(BULB); model.add(o); }
+
+  const glow = new Spring(), turn = new Spring(), silver = mirror.material.color.clone(), blue = new THREE.Color(0.2, 0.42, 1);
+  let on = false;
+  const light = (x: number) => {
+    core.material.opacity = Math.min(1, x * 2.5); // the bulb comes first, then the reflector fills
+    halo.material.opacity = 0.9 * x;
+    mirror.material.emissiveIntensity = 0.95 * x * x;
+    mirror.material.color.lerpColors(silver, blue, 0.75 * x); // what it reflects turns blue too
+    wire.emissiveIntensity = 0.8 * x;
+    core.visible = halo.visible = x > 0;
+  };
+  light(0);
+  return {
+    start() { on = true; },
+    stop() { on = false; },
+    update(dt) {
+      glow.step(on ? 1 : 0, on ? 2 : 2.6, dt);
+      turn.step(on ? -0.26 : 0, 2.2, dt); // faces us
+      const home = !on && [glow.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
+      light(glow.x);
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
 /** By the model's name in models.ts. */
-export const OBJECT_MOVES: Record<string, MakeMove> = { slate: slateMove, drone: droneMove };
+export const OBJECT_MOVES: Record<string, MakeMove> = {
+  slate: slateMove, drone: droneMove, 'telephoto lens': telephotoMove, 'cinema camera': cinemaMove, 'still camera': stillMove, 'plasma light': plasmaMove,
+};

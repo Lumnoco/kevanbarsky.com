@@ -181,7 +181,7 @@ box(-40, -39, 39.3, 40.3, 88, 88.15, WHITE, 0)
 K = (-48.5, -29, 50)
 lathe("-x", K, [(21.5, 0), (21.5, 3), (20.6, 3.8), (20.6, 11), (19.4, 12.6), (0, 12.6)], BODY, 72)
 def turned(pts, a=0.09): return [(u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)) for u, v in pts]
-f = frame("-x", K)
+f = frame("-x", K); n0 = len(PARTS)
 for sgn in (1, -1):                                            # the two ribbed rails the handle folds between
     c = f(-sgn * 7.4 * math.sin(0.09), sgn * 7.4 * math.cos(0.09), 12)
     prism("-x", c, turned(rrect(41, 3.4, 1.5)), 5, PRISM, 0.7)
@@ -192,6 +192,7 @@ for sgn in (1, -1):                                            # the two ribbed 
 prism("-x", f(1.5, 0.1, 12), turned(rrect(46, 10.6, 3)), 6.2, BODY, 1.2, 3)
 prism("-x", f(1.5, 0.1, 18.1), turned(rrect(40, 7, 2)), 0.5, GRIP, 0.3)
 disc("-x", f(-17.5, -1.5, 18.1), 1.5, 0.9, CHROME, 0.3, 20)
+CRANK = PARTS[n0:]                                             # turns on the drum, which is plain and round
 prism("-x", f(0, -22.6, 1), rrect(10, 5, 2), 4, PRISM, 0.8)    # crank lock lever, under the drum
 box(-49, -48, -29.5, -28.5, 72, 75, WHITE, 0)
 
@@ -350,6 +351,6 @@ def round_text(s, r, a0, size, m):
 round_text("80 mm   1:2.8", 26.6, 0.0, 3.4, WHITE)
 round_text("LENS  MADE  IN  JAPAN", 26.6, math.pi, 3.0, WHITE)
 
-finish("still-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3)),
+finish("still-camera", arg("--out"), arg("--renders"), cull=True, groups={"still-camera": ([o for o in PARTS if o not in CRANK], (0, 0, 0), None), "crank": (CRANK, K, "still-camera")}, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3)),
     ("shop", (0.62, -0.75, 0.42), (2, 8, 110), 72), ("profile", (1, 0, 0.02), (2, 8, 110), 72), ("rear", (0.35, 1, 0.35), (2, 40, 95), 75), ("switch", (0.3, 0.8, 0.9), (2, 60, 122), 17), ("cushion", (-0.6, 0.9, 0.3), (2, 66, 106), 48), ("slide", (1, 0.75, 0.3), (40, 40, 48), 62),
     ("back", (0.4, 1, 0.25)), ("dials", (0.15, 0.7, 1), (2, 38, 128), 30), ("link", (0.35, -1, 0.12), (12, -66, 84), 16), ("linktop", (0.1, -0.8, 0.5), (8, -68, 84), 28)))

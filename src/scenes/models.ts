@@ -1,6 +1,6 @@
 // The realistic objects (KEV-553): modelled in Blender (blender/models/*.py), built and compressed by
 // scripts/build-models.sh. One mesh per object, one draw call per material
-// (the scanner's, slate's, and drone's moving parts are separate meshes, for KEV-557). Units are metres, the
+// (moving parts are separate meshes, for KEV-557). Units are metres, the
 // front faces +z, up is +y. Colliders are simple boxes and cylinders in the same units.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -23,10 +23,11 @@ const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
   kind: 'box', half: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
 });
 
-/** Medium-format film camera with a prism finder. */
+/** Medium-format film camera with a prism finder. Moving part: `crank` (film advance, turns about x). */
 export const STILL_CAMERA: ModelDef = {
   name: 'still camera',
   url: '/models/objects/still-camera.glb',
+  whole: { at: [-0.0064, 0.06855, 0.01425], size: 0.08975 },
   colliders: [
     box(-0.0485, 0.05, 0, 0.088, -0.065, 0.064),
     box(-0.036, 0.04, 0.088, 0.135, -0.074, 0.05),
@@ -35,10 +36,12 @@ export const STILL_CAMERA: ModelDef = {
   ],
 };
 
-/** 35 mm film camera: rear magazine, short viewfinder, prime lens, matte box. The lens points along +z. */
+/** 35 mm film camera: rear magazine, short viewfinder, prime lens, matte box. The lens points along +z.
+ *  Moving parts: `spool-top` and `spool-bottom` (the magazine's knobs, turn about x). */
 export const CINEMA_CAMERA: ModelDef = {
   name: 'cinema camera',
   url: '/models/objects/cinema-camera.glb',
+  whole: { at: [0.02195, 0.116405, -0.033228], size: 0.347333 },
   colliders: [
     box(-0.133, 0.046, 0, 0.18, -0.14, 0.067),
     box(-0.062, 0.05, -0.046, 0, -0.158, 0.15), // sliding base plate
@@ -84,10 +87,12 @@ export const PLASMA_LIGHT: ModelDef = {
   ],
 };
 
-/** 70-200 mm telephoto zoom standing on its tripod foot. The glass faces +z. */
+/** 70-200 mm telephoto zoom standing on its tripod foot. The glass faces +z.
+ *  Moving parts: `zoom-ring` (with its numbers) and `focus-ring` (turn about z). */
 export const TELEPHOTO: ModelDef = {
   name: 'telephoto lens',
   url: '/models/objects/telephoto.glb',
+  whole: { at: [0.00129441, 0.0585966, 0.0000500008], size: 0.11258 },
   colliders: [
     { kind: 'cyl', r: 0.044, halfH: 0.0385, pos: [0, 0.0737, 0.074], axis: 'z' }, // front barrel and zoom ring
     { kind: 'cyl', r: 0.042, halfH: 0.053, pos: [0, 0.0737, -0.0175], axis: 'z' }, // middle barrel

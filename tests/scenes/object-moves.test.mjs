@@ -9,8 +9,9 @@ import { OBJECT_MOVES, timecode, strokeAt } from '../../src/scenes/object-moves.
 import { takeTurns } from '../../src/scenes/take-turns.ts';
 
 globalThis.self ??= globalThis; // the loader expects a browser
+const FILES = { 'telephoto lens': 'telephoto' }; // where the file isn't simply the model's name
 async function stage(name) {
-  const file = fs.readFileSync(new URL(`../../public/models/objects/${name}.glb`, import.meta.url));
+  const file = fs.readFileSync(new URL(`../../public/models/objects/${FILES[name] ?? name.replaceAll(' ', '-')}.glb`, import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
   const stand = new THREE.Group();
   stand.add(scene);
@@ -21,7 +22,7 @@ async function stage(name) {
     stand.updateMatrixWorld(true);
     stand.traverse((o) => {
       out.push(...o.matrixWorld.elements, +o.visible);
-      if (o.isMesh) for (const m of [o.material].flat()) out.push(m.opacity);
+      if (o.isMesh) for (const m of [o.material].flat()) out.push(m.opacity, m.emissiveIntensity ?? 0, ...(m.color?.toArray() ?? []));
     });
     return out.map((n) => n + 0); // -0 is 0
   };
@@ -79,6 +80,28 @@ for (const name of Object.keys(OBJECT_MOVES)) {
     }
   });
 }
+
+test('film pieces: the parts that should move do, and nothing turns back on itself', async () => {
+  const turned = async (name, parts, seconds = 2) => {
+    const { move, scene } = await stage(name), was = parts.map((n) => scene.getObjectByName(n).rotation.toArray().slice(0, 3));
+    move.start();
+    for (let t = 0; t < seconds; t += 1 / 60) move.update(1 / 60);
+    return parts.map((n, i) => scene.getObjectByName(n).rotation.toArray().slice(0, 3).map((x, j) => x - was[i][j]));
+  };
+  const [zoom, focus] = await turned('telephoto lens', ['zoom-ring', 'focus-ring']);
+  assert.ok(zoom[2] > 0.2 && focus[2] < -0.2);
+  for (const n of ['spool-top', 'spool-bottom']) assert.notEqual((await turned('cinema camera', [n]))[0][0], 0);
+  for (const [name, node] of [['cinema camera', 'spool-top'], ['still camera', 'crank']]) {
+    const { move, scene } = await stage(name), o = scene.getObjectByName(node);
+    move.start();
+    for (let i = 0; i < 700; i++) {
+      if (i === 400) move.stop();
+      const was = o.rotation.x; move.update(1 / 60);
+      const step = (o.rotation.x - was + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      assert.ok(step > -2e-3 && step < 0.2, `${name} stepped ${step}`);
+    }
+  }
+});
 
 test('timecode rolls over like a real one', () => {
   assert.equal(timecode(0), '00000000');

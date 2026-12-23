@@ -73,9 +73,9 @@ barrel([(1376, R(105)), (1331, R(75.5)), (1327, BR), (1161, BR), (1159, BR - 0.6
 barrel([(1159, BR - 0.6), (1156, BR - 0.6)], WELL)                                          # hairline gap where the collar turns
 mid = barrel([(1156, 0), (1156, BR - 0.6), (1155, BR), (953, BR), (951, BR - 0.6), (951, 0)], BODY)
 barrel([(951, BR - 0.6), (947, BR - 0.6), (947, R(74)), (932, R(70.5)), (931, 40.8)], BODY)
-ribbed(786, 938, R(68.6), 1.0, 128, RUBBER, 1.1)                                           # focus ring
+FOCUS = [ribbed(786, 938, R(68.6), 1.0, 128, RUBBER, 1.1)]                                           # focus ring
 barrel([(787, 40.8), (782, R(72)), (770, R(72)), (769, BR - 0.5), (766.5, BR - 0.5), (766, R(73)), (623, R(73)), (621, BR - 0.7), (618.5, BR - 0.7), (618, R(73)), (590, R(62)), (584, R(61.5)), (583, 42.5)], BODY)
-ribbed(290, 588, R(55.4), 1.1, 124, RUBBER, 2.0)                                           # zoom ring
+ZOOM = [ribbed(290, 588, R(55.4), 1.1, 124, RUBBER, 2.0)]                                           # zoom ring
 barrel([(292.5, 42.3), (291, R(60)), (254, R(60)), (253, R(60) - 0.6), (251, R(60) - 0.6), (250, R(60)), (224, R(60)), (219, R(57)), (218, 42.8)], BODY)
 barrel([(183, 43.3), (177.5, 43.3)], WELL)                                               # floor of the slot between the two rows
 ribbed(180.6, 219, R(55.6), 0.75, 144, RUBBER, 0.35, 0.6); ribbed(131, 179.4, R(55.6), 0.75, 144, RUBBER, 0.35, 0.6)     # fine two-row grip
@@ -157,7 +157,9 @@ def cone(u): return R(73) + (R(62) - R(73)) * (618 - u) / 28 + 0.09  # the slopi
 def zoom_mark(s, deg):
     r = R(68)
     text(s, 3.1, WHITE, lambda a, b: on(cone(603 - b / K), 90 - deg + math.degrees(a / r), Y(603) - b), outward, "CENTER", 1, FONT)
+n0 = len(PARTS)                                                 # the numbers turn with the zoom ring, past the dot behind them
 for s, d in (("70", 0), ("85", 15.8), ("105", 33.8), ("135", 53), ("200", 80)): zoom_mark(s, d)
+ZOOM += PARTS[n0:]
 around("Z  70-200mm  1:2.8  VR S  \u00f877", 2.6, R(56) + 0.07, 90, 114, res=1)
 around("70-200/2.8 S", 4.3, R(122) + 0.07, 90, 1546)
 
@@ -302,6 +304,7 @@ for _ in range(26):
     a, b, c, d = [bm.verts.new((x + k * dx + e * w * g, y + k * ln, -0.06)) for k, e, g in ((0, 0, 1), (0.4, 1, 1), (1, 0, 1), (0.4, -1, 1))]; bm.faces.new((a, b, c, d))
 facing(bm, lambda p: Vector((0, 0, -1)), SCUFF)
 
-finish("telephoto", arg("--out"), arg("--renders"), cull=not arg("--fast"), views=(
+finish("telephoto", arg("--out"), arg("--renders"), cull=not arg("--fast"), groups={       # the bands beside the grips are plain and round, so they can stay put
+    "telephoto": ([o for o in PARTS if o not in ZOOM + FOCUS], (0, 0, 0), None), "zoom-ring": (ZOOM, C, "telephoto"), "focus-ring": (FOCUS, C, "telephoto")}, views=(
     ("site", (0.62, 0.0, 0.78)), ("side", (1, 0, 0.02)), ("top", (0.02, 0, 1)), ("front", (0.75, -1, 0.35)), ("right", (-1, -0.25, 0.12)), ("rear", (0.55, 1, 0.35)),
     ("switches", (1, 0.3, 0.12), (34, 85, AX), 34), ("panel", (0.5, 0, 1), (10, 25, AX + 36), 34), ("glass", (0.55, -1, 0.45), (0, -100, AX), 50), ("foot", (0.8, -0.75, 0.1), (0, 25, 25), 52), ("catch", (0.45, -1, 0.1), (0, 42, 22), 22), ("belly", (0.5, -0.3, -0.9), (0, 20, 20), 60), ("knob", (1, -0.25, 0.05), (40, 57, 45), 24), ("grip", (1, -0.25, 0.4), (30, -88, AX + 15), 26)))

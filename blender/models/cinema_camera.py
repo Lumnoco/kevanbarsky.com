@@ -417,19 +417,21 @@ label("400 FT", 19, INK, "+x", (MX + 0.12, y0 + 63, z0), math.pi / 2); label("35
 for z in (-60, 50): screw("-y", (-6, y0 - 99.6, z0 + z), 2.2)
 hump = -44
 loft("-x", (hump + 2, y0 - 4, z0), [(stadium(126, 254, 12), 0), (stadium(124, 252, 12), 5), (stadium(112, 240, 12), 11), (stadium(106, 234, 12), 12.4)], BODY)      # raised middle
+SPOOLS = []
 def grip(z):
     c = (hump - 10, y0 - 4, z0 + z)
     lathe("-x", c, [(50, 0), (45, 6), (43.5, 18)], BODY, 72)
     knurl("-x", c, 44.2, 1.1, 64, 18, 33, BODY)
     lathe("-x", c, [(42.2, 33), (42, 36), (39, 39), (30, 39.6), (28, 38.6), (27.4, 28)], BODY, 72)
-    knurl("-x", c, 26, 1.1, 40, 26, 36, BODY)                 # inching knob: a ring with three spokes
+    n0 = len(PARTS); knurl("-x", c, 26, 1.1, 40, 26, 36, BODY)                 # inching knob: a ring with three spokes
     lathe("-x", c, [(22.9, 36), (22.9, 27)], BODY, 40)        # the ring's inside wall
-    lathe("-x", c, [(26, 27), (0, 27)], INK, 48)
+    lathe("-x", c, [(26, 27), (0, 27)], INK, 48); floor = PARTS[-1]
     lathe("-x", c, [(8, 26), (8, 34), (7, 35.4), (0, 35.6)], STEEL, 32)
     g = frame("-x", c)
     for k in range(3):
         a = TAU * k / 3 + math.pi / 2; d, e = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
         prism("-x", g(0, 0, 28), [(d[0] * r + e[0] * s, d[1] * r + e[1] * s) for r, s in ((6, -2.4), (24, -3.4), (24, 3.4), (6, 2.4))], 6, BODY, 0.6)
+    SPOOLS.append(([o for o in PARTS[n0:] if o != floor], c))  # the inching knob turns with the film spool behind it
 grip(63); grip(-63)
 F = hump - 10.3                                                # footage scale and its lever, between the grips
 prism("-x", (F, y0 - 4, z0), rrect(52, 24, 2), 1.2, BLACK, 0.4)
@@ -689,6 +691,9 @@ for y in range(-140, 150, 20): box(-62.3, -61.9, y - 0.4, y + 0.4, B + 3, B + 10
 
 if arg("--tally"):                                             # which parts cost the most triangles
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
-finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
+def tipped(c): a, y, z = math.radians(10), c[1] - y0, c[2] - z0; return (c[0], y0 + y * math.cos(a) - z * math.sin(a), z0 + y * math.sin(a) + z * math.cos(a))       # as the magazine is
+moving = [o for q, _ in SPOOLS for o in q]
+finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, groups={"cinema-camera": ([o for o in PARTS if o not in moving], (0, 0, 0), None),
+    **{n: (q, tipped(c), "cinema-camera") for n, (q, c) in zip(("spool-top", "spool-bottom"), SPOOLS)}}, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
     ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("eye", (0.22, 1, 0.5), (146, 0, 233), 55), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("his", (-0.72, 0.68, 0.16), (-100, 100, 100), 105), ("side", (-1, 0, 0), (-110, 48, 100), 110), ("strip", (-1, 0.15, 0.12), (-130, 73, 32), 52), ("sock", (-1, 0.3, 0.25), (-133, 88, 31), 24), ("low", (-0.8, 0.6, 0.1), (-60, 140, 46), 46), ("op", (1, 0, 0), (41, 50, 88), 118), ("hing", (0.9, 0.5, 0.2), (40, 128, 66), 52), ("lev", (0.85, -0.3, 0.45), (50, 14, -38), 42), ("mounta", (-0.6, -0.55, 0.3), (-20, -52, 95), 62), ("mounto", (0.75, -0.6, -0.1), (30, -50, 88), 62), ("dlatch", (1, 0.1, 0.35), (43, 51, 109), 36), ("mlatch", (1, 0.15, 0.35), (32, 265, 118), 74), ("cables", (-0.85, -0.45, 0.35), (-85, -110, 112), 82), ("cables2", (-0.8, 0.1, -0.3), (-85, -110, 112), 82), ("lock", (0.45, -0.5, 0.75), (-4, 8, 180), 42), ("topdown", (-0.05, -0.02, 1), (-45, 35, 180), 100), ("va", (-0.8, 0.75, 0.55), (-85, 60, 180), 72), ("panel", (0, 1, 0), (-57, 140, 88), 74), ("assist", (-1, 0.1, 0.25), (-75, 28, 182), 30), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
