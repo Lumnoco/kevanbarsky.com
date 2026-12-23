@@ -141,6 +141,14 @@ export const BIKE_COMPUTER: ModelDef = {
   colliders: [box(-0.0297, 0.0297, 0, 0.02, -0.1176, 0)],
 };
 
+/** An imaginary 10-inch mini rack, front toward +z. Moving parts: `screen`, `fan-left`, `fan-right`, and the `lamps-…`. */
+export const MINI_RACK: ModelDef = {
+  name: 'mini rack',
+  url: '/models/objects/mini-rack.glb',
+  whole: { at: [0, 0.268, 0.015], size: 0.268 },
+  colliders: [box(-0.127, 0.127, 0, 0.477, -0.116, 0.146), box(-0.106, 0.106, 0.477, 0.503, -0.058, 0.074)], // rack with its cables, router
+};
+
 /** Drop bars on a display stand, tipped toward us, with a bike computer. Moving parts: `lever-left` and `lever-right` (the brakes, turn about x), and on `computer`
  *  (tipped; flat in its own frame) `rider`, `map-far`, and the speed's digits, as on BIKE_COMPUTER, where they come from. */
 export const HANDLEBARS: ModelDef = {

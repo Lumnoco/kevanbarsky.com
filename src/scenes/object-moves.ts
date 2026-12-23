@@ -6,6 +6,7 @@
 // Nothing jumps: every moving value is a Spring, which carries its speed along when its target changes, so
 // starting or stopping halfway through is as smooth as at the ends.
 import * as THREE from 'three';
+import { COLS, LAP, panel, ROWS } from './rack-dogs.ts';
 
 export interface Move {
   start(): void;
@@ -1281,8 +1282,143 @@ export const piMove: MakeMove = (model, stand) => {
 };
 
 /** By the model's name in models.ts. */
+// ---- mini rack: the lights come on and flicker, the fans spin up, the two computers breathe, and pixel Zoë and Polly go for a walk
+//      across the LED panel. They always walk on until they are back where they stood
+
+const PANEL_Y = 0.33315, LIGHT = 0.0022; // metres: the panel's middle, and from one of its lights to the next, both from blender/models/mini_rack.py
+const TROT = 24, HURRY = 46; // lights a second
+const LAMP_KINDS: [string, THREE.Color][] = [
+  ['lamps-link-green', new THREE.Color(0.1, 1.5, 0.3)], ['lamps-busy-amber', new THREE.Color(1.9, 0.75, 0.06)],
+  ['lamps-steady-green', new THREE.Color(0.1, 1.5, 0.3)], ['lamps-breathe-white', new THREE.Color(1.5, 1.6, 1.8)],
+];
+/** The same "random" number between 0 and 1 every time for the same two whole numbers. */
+const chance = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+export const rackMove: MakeMove = (model, stand) => {
+  model.updateWorldMatrix(true, true);
+  const toModel = model.matrixWorld.clone().invert(), p = new THREE.Vector3(), c = new THREE.Color();
+  /** Every mesh of a part, with its colours free to change: `find` says which light a point (in the model's frame) belongs to. */
+  const colored = (name: string, find: (p: THREE.Vector3) => number) => {
+    const out: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; rest: THREE.BufferAttribute; live: THREE.BufferAttribute; light: number[] }[] = [];
+    part(model, name).traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry = o.geometry.clone();
+      o.material = o.material.clone();
+      const at = toModel.clone().multiply(o.matrixWorld), q = o.geometry.attributes.position, rest = o.geometry.attributes.color as THREE.BufferAttribute;
+      const live = new THREE.BufferAttribute(new Float32Array(q.count * 3), 3), light: number[] = [];
+      live.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < q.count; i++) light.push(find(p.fromBufferAttribute(q, i).applyMatrix4(at)));
+      out.push({ mesh: o, rest, live, light });
+    });
+    return out;
+  };
+
+  const screen = colored('screen', ({ x, y }) => Math.round((ROWS - 1) / 2 - (y - PANEL_Y) / LIGHT) * COLS + Math.round(x / LIGHT + (COLS - 1) / 2));
+  const shades = new Map<string, THREE.Color>();
+  let drawn = -1;
+  const draw = (lights: number) => { // the picture only changes when the dogs have moved on by a whole light
+    if (Math.floor(lights) === drawn) return;
+    drawn = Math.floor(lights);
+    const picture = panel(drawn).map((hex) => shades.get(hex) ?? shades.set(hex, new THREE.Color(hex)).get(hex)!);
+    for (const { live, light } of screen) {
+      light.forEach((n, i) => { const { r, g, b } = picture[n]; live.setXYZ(i, r, g, b); });
+      live.needsUpdate = true;
+    }
+  };
+
+  // The little lights: each has its own middle, brightness, and pace. All their glows together are one more thing to draw.
+  const lamps: { at: THREE.Vector3; kind: number; lit: number }[] = [];
+  const groups = LAMP_KINDS.map(([name], kind) => colored(name, (q) => {
+    let n = lamps.findIndex((l) => l.kind === kind && l.at.distanceTo(q) < 0.0095);
+    if (n < 0) n = lamps.push({ at: q.clone(), kind, lit: 0 }) - 1;
+    return n;
+  })).flat();
+  const reach = lamps.map(() => new THREE.Box3());
+  for (const { mesh, light } of groups) {
+    const at = toModel.clone().multiply(mesh.matrixWorld);
+    light.forEach((n, i) => reach[n].expandByPoint(p.fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(at)));
+  }
+  const corners: number[] = [], uv: number[] = [], index: number[] = [];
+  lamps.forEach((l, n) => {
+    reach[n].getCenter(l.at);
+    const r = l.kind === 3 ? 0.013 : 0.0085;
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { corners.push(l.at.x + x * r, l.at.y + y * r, l.at.z + 0.0015); uv.push((x + 1) / 2, (y + 1) / 2); }
+    index.push(...[0, 1, 2, 0, 2, 3].map((k) => n * 4 + k));
+  });
+  const glow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: falloff(64, true), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const glowColor = new THREE.Float32BufferAttribute(new Float32Array(lamps.length * 12), 3);
+  glow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+  glow.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  glow.geometry.setAttribute('color', glowColor);
+  glow.geometry.setIndex(index);
+  glow.name = 'glow';
+  glow.visible = false;
+  model.add(glow);
+  const unlit = groups.map(({ rest }) => new THREE.Color().fromBufferAttribute(rest, 0));
+
+  const fans = [part(model, 'fan-left'), part(model, 'fan-right')].map((node) => ({ node, wheel: new Wheel() }));
+  const power = new Spring(), bright = new Spring(), walk = new Spring(), turn = new Spring(); // walk: its speed is the dogs' pace
+  let on = false, clock = 0, gone = 0, target = 0, awake = false; // gone: lights walked since they stood still
+  /** Swaps the modelled colours for ones that can change, and back. */
+  const wake = (yes: boolean) => {
+    if (yes === awake) return;
+    awake = yes;
+    for (const { mesh, rest, live } of [...screen, ...groups]) mesh.geometry.setAttribute('color', yes ? live : rest);
+    glow.visible = yes;
+  };
+  return {
+    start() { on = true; },
+    stop() {
+      if (on) { for (const f of fans) f.wheel.aim(true); target = Math.ceil((gone + 3) / LAP) * LAP; }
+      on = false;
+    },
+    update(dt) {
+      clock += dt;
+      wake(true);
+      turn.step(on ? 0.1 : 0, 2.2, dt);
+      power.step(on ? 1 : 0, on ? 3 : 2.4, dt);
+      const left = target - gone;
+      walk.step(on ? TROT : THREE.MathUtils.clamp(left * 2.4, 6, HURRY), 4, dt);
+      gone = on ? gone + walk.x * dt : Math.min(target, gone + walk.x * dt);
+      const there = !on && gone >= target;
+      bright.step(on || !there ? 1 : 0, 4, dt);
+      draw(gone);
+      for (const { mesh } of screen) mesh.material.color.setScalar(1 + 0.9 * bright.x);
+
+      lamps.forEach((l, n) => {
+        const pace = 5 + 9 * chance(n, 1), beat = Math.floor(clock * pace + n); // each flickers at a pace of its own
+        const want = l.kind === 1 ? (chance(beat, n) < 0.55 ? 1 : 0.08) : l.kind === 3 ? 0.55 - 0.45 * Math.cos(clock * 1.9 + n * 1.3) : 1;
+        l.lit += (want - l.lit) * (1 - Math.exp(-dt * (l.kind === 1 ? 40 : 6)));
+        c.copy(LAMP_KINDS[l.kind][1]).multiplyScalar(l.lit * power.x * 0.4);
+        for (let k = 0; k < 4; k++) glowColor.setXYZ(n * 4 + k, c.r, c.g, c.b);
+      });
+      glowColor.needsUpdate = true;
+      groups.forEach(({ live, light }, g) => {
+        light.forEach((n, i) => { const l = lamps[n]; c.copy(unlit[g]).lerp(LAMP_KINDS[l.kind][1], THREE.MathUtils.clamp(l.lit * power.x, 0, 1)); live.setXYZ(i, c.r, c.g, c.b); });
+        live.needsUpdate = true;
+      });
+
+      let home = there && [power.settle(0, 1e-3), bright.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
+      fans.forEach(({ node, wheel }, n) => {
+        if (on) wheel.run(n ? 9.4 : 8.6, 1.5, dt);
+        else home = wheel.home(9, dt) && home;
+        node.rotation.z = -(wheel.angle % TAU);
+      });
+      stand.rotation.y = turn.x;
+      if (home) {
+        clock = gone = target = walk.x = walk.v = 0;
+        drawn = -1;
+        for (const l of lamps) l.lit = 0;
+        for (const { mesh } of screen) mesh.material.color.setScalar(1);
+        wake(false);
+      }
+      return !home;
+    },
+  };
+};
+
 export const OBJECT_MOVES: Record<string, MakeMove> = {
   slate: slateMove, drone: droneMove, 'telephoto lens': telephotoMove, 'cinema camera': cinemaMove, 'still camera': stillMove, 'plasma light': plasmaMove,
   headset: headsetMove, phone: phoneMove, terminal: terminalMove, clipboard: clipboardMove, 'laser scanner': scannerMove, monitor: monitorMove,
-  speaker: speakerMove, 'espresso machine': espressoMove, portafilter: portafilterMove, 'sewing machine': sewingMove, handlebars: handlebarsMove, shears: shearsMove, 'pi board': piMove,
+  speaker: speakerMove, 'espresso machine': espressoMove, portafilter: portafilterMove, 'sewing machine': sewingMove, handlebars: handlebarsMove, 'mini rack': rackMove, shears: shearsMove, 'pi board': piMove,
 };

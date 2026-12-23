@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OBJECT_MOVES, timecode, strokeAt, stitch, heapTip, poured } from '../../src/scenes/object-moves.ts';
+import { panel, COLS, ROWS, LAP } from '../../src/scenes/rack-dogs.ts';
 import { takeTurns } from '../../src/scenes/take-turns.ts';
 
 globalThis.self ??= globalThis; // the loader expects a browser
@@ -448,6 +449,36 @@ test('slate: every stroke is found, and the display starts as modelled', async (
   const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()), lit = json.materials.findIndex((m) => m.name === 'led');
   const asModelled = json.accessors[json.meshes.flatMap((m) => m.primitives).find((q) => q.material === lit).indices].count;
   assert.equal(mesh[0].geometry.groups[0].count, asModelled);
+});
+
+test('mini rack: the dogs walk on until they are back where they stood, and the lights go out', async () => {
+  const { move, scene } = await stage('mini rack'), mesh = [], lamps = [];
+  scene.getObjectByName('screen').traverse((o) => o.isMesh && mesh.push(o));
+  scene.traverse((o) => { if (o.name.startsWith('lamps-')) o.traverse((m) => m.isMesh && lamps.push(m)); });
+  const color = (m) => m.geometry.attributes.color, asBuilt = [...mesh, ...lamps].map(color), glow = scene.getObjectByName('glow');
+  assert.ok(!glow.visible);
+  // The model shows the dogs standing, light for light as rack-dogs.ts draws them.
+  const p = new THREE.Vector3(), c = new THREE.Color(), want = new THREE.Color(), standing = panel();
+  scene.updateMatrixWorld(true);
+  for (const m of mesh) for (let i = 0; i < color(m).count; i++) {
+    p.fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrixWorld);
+    want.set(standing[Math.round(18.5 - (p.y - 0.33315) / 0.0022) * COLS + Math.round(p.x / 0.0022 + 47.5)]); c.fromBufferAttribute(color(m), i);
+    assert.ok(Math.abs(c.r - want.r) + Math.abs(c.g - want.g) + Math.abs(c.b - want.b) < 0.03, `light at ${p.toArray()}`);
+  }
+  move.start();
+  for (let i = 0; i < 150; i++) move.update(1 / 60);
+  assert.ok(glow.visible && lamps.some((m) => Math.max(...color(m).array) > 0.8));
+  assert.notEqual(color(mesh[0]), asBuilt[0]);
+  move.stop();
+  rest(move);
+  assert.ok(!glow.visible);
+  [...mesh, ...lamps].forEach((m, i) => assert.equal(color(m), asBuilt[i]));
+});
+
+test('mini rack: the panel starts and ends its lap with both dogs in full view, Zoë the bigger one', () => {
+  const lights = (f) => panel(f).filter((c) => c !== '#101013' && c !== '#24402c').length;
+  assert.ok(Math.abs(lights(0) - lights()) < 60 && Math.abs(lights(LAP) - lights()) < 60, `${lights()} ${lights(0)} ${lights(LAP)}`);
+  for (let k = 0; k < LAP; k++) assert.equal(panel(k).length, COLS * ROWS);
 });
 
 test('taking turns: one plays at a time, the next starts soon after, and nothing runs off screen', async (t) => {
