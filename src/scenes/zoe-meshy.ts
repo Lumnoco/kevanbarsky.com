@@ -34,9 +34,12 @@ export const HERS: Manner = {
 const STRAIGHT = { front: [-1.484, -1.583], hind: [-1.881, -1.848] };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** How far her lids hang when she's awake and at ease, 0 (wide open) to 1 (shut). Wide open, she stares. */
+export const AT_EASE = 0.13;
+
 /** Her lids follow the nap: they start down as she curls up, and are shut before she is fully asleep. */
-export function shutLids(lids: Pick<THREE.Mesh, 'morphTargetInfluences'>, sleep: number) {
-  const shut = THREE.MathUtils.smoothstep(sleep, 0.3, 0.85), at = lids.morphTargetInfluences!;
+export function shutLids(lids: Pick<THREE.Mesh, 'morphTargetInfluences'>, sleep: number, ease = AT_EASE) {
+  const shut = THREE.MathUtils.lerp(ease, 1, THREE.MathUtils.smoothstep(sleep, 0.3, 0.85)), at = lids.morphTargetInfluences!;
   at[0] = 1 - Math.abs(2 * shut - 1); // half shut lies on the ball; straight from open to shut would cut through it
   at[1] = Math.max(0, 2 * shut - 1);
   return shut;
@@ -54,14 +57,14 @@ function irisPicture() {
     g.fillRect(0, 0, S, S);
   };
   c.width = c.height = S;
-  round(60, R + 14, [[0, '#4a230f'], [0.35, '#6b3618'], [0.68, '#5c2c13'], [0.86, '#2f150a'], [1, '#150b08']]);
+  round(60, R + 14, [[0, '#3f1f10'], [0.45, '#63361d'], [0.68, '#552c17'], [0.88, '#29140b'], [1, '#120a08']]);
   for (let i = 0; i < 700; i++) { // fibres
     const a = rnd() * 6.2832, r0 = 84 + 26 * rnd(), r1 = Math.min(R - 12, r0 + 24 + 80 * rnd()), turn = (rnd() - 0.5) * 0.09;
-    g.strokeStyle = `rgba(${['168,98,48', '142,78,36', '34,15,7'][Math.floor(rnd() * 3)]},${0.08 + 0.18 * rnd()})`;
+    g.strokeStyle = `rgba(${['128,78,46', '108,62,36', '30,14,8'][Math.floor(rnd() * 3)]},${0.08 + 0.18 * rnd()})`;
     g.lineWidth = 0.8 + 1.4 * rnd();
     g.beginPath(); g.moveTo(m + r0 * Math.cos(a), m + r0 * Math.sin(a)); g.lineTo(m + r1 * Math.cos(a + turn), m + r1 * Math.sin(a + turn)); g.stroke();
   }
-  round(78, 108, [[0, '#050303'], [0.5, 'rgba(6,3,2,0.8)'], [1, 'rgba(6,3,2,0)']]);
+  round(86, 134, [[0, '#050303'], [0.4, 'rgba(6,3,2,0.82)'], [1, 'rgba(6,3,2,0)']]); // wide and soft-edged: a small sharp pupil stares
   const lid = g.createLinearGradient(0, m - 170, 0, m + 50);
   lid.addColorStop(0, 'rgba(6,3,2,0.95)'); lid.addColorStop(0.5, 'rgba(6,3,2,0.55)'); lid.addColorStop(1, 'rgba(6,3,2,0)');
   g.fillStyle = lid;
@@ -79,7 +82,7 @@ function eyeball() {
   return g;
 }
 
-export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number): void }> {
+export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void }> {
   const [{ scene }, fur] = await Promise.all([new GLTFLoader().loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
@@ -108,9 +111,14 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float shut;\nvarying vec2 vShut;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 closed = texture2D(map, vShut);\ndiffuseColor.rgb = mix(diffuseColor.rgb, closed.rgb, closed.a * shut);');
   };
-  const ball = eyeball(), eyeMat = new THREE.MeshPhysicalMaterial({ map: irisPicture(), roughness: 0.6, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const ball = eyeball(), eyeMat = new THREE.MeshPhysicalMaterial({ map: irisPicture(), roughness: 0.6, clearcoat: 1, clearcoatRoughness: 0.08 });
   // Her brow and lids keep most of the room off a real eye; without this its reflection clouds the pupil.
-  eyeMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nclearcoatRadiance *= 0.3;'); };
+  // One soft glint, above and beside each pupil on the side facing whoever is looking, wherever she turns.
+  eyeMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGaze;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGaze = normalMatrix * vec3(0.0, 0.0, 1.0);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGaze;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nclearcoatRadiance *= 0.15;')
+      .replace('#include <opaque_fragment>', 'outgoingLight += vec3(1.0, 0.97, 0.92) * 0.8 * smoothstep(0.985, 0.995, dot(normal, normalize(normalize(vViewPosition) + 1.3 * normalize(vGaze) + vec3(0.12, 0.5, 0.0))));\n#include <opaque_fragment>');
+  };
   for (const name of ['eyeR', 'eyeL']) {
     const spot = root.getObjectByName(name)!, eye = new THREE.Mesh(ball, eyeMat);
     eye.scale.setScalar(spot.userData.radius);
@@ -144,7 +152,7 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     manner: HERS,
     legTurn: { front: legTurn('frontR', STRAIGHT.front), hind: legTurn('hindR', STRAIGHT.hind) },
   });
-  const closeEyes = (sleep: number) => { shut.value = shutLids(lids, sleep); };
+  const closeEyes = (sleep: number, ease?: number) => { shut.value = shutLids(lids, sleep, ease); };
   const animate: ZoeRig['animate'] = (dt, s) => { move(dt, s); closeEyes(s.sleep ?? 0); };
   const mouth = new THREE.Object3D();
   mouth.position.set(0.57, 0.575, 0).sub(at.get(parts.head)!);

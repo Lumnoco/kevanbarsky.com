@@ -86,7 +86,7 @@ def make(P, N, F, UV, px):
         uv = np.concatenate([place(gb, 0), place(gb + slide, 1)], 1)
         patches.append((shapes, uv, quads))
         rel = P - at; flat = rel - (rel @ out)[:, None] * out; inside = (np.linalg.norm(flat, axis=1) < CUT) & (np.abs(rel @ out) < 0.03); keep &= ~inside[F].any(1)
-        balls[side] = (at + deep * out, unit(A(1, 0.05, 0.50 * z)), BALL); print("EYE", side, "ball sits", round(deep + BALL, 4), "from the painted one; triangles cut", int(inside[F].any(1).sum()))
+        balls[side] = (at + deep * out, unit(A(1, 0.05, 0.40 * z)), BALL); print("EYE", side, "ball sits", round(deep + BALL, 4), "from the painted one; triangles cut", int(inside[F].any(1).sum()))
     count = 0; V, NN, UVs, I = [[], [], []], [[], [], []], [], []
     for shapes, uv, quads in patches:
         for j in range(3): V[j].append(shapes[j][0]); NN[j].append(shapes[j][1])
