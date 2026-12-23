@@ -11,7 +11,7 @@ export interface Move {
   start(): void;
   /** Eases back to rest from wherever it is. */
   stop(): void;
-  /** Moves on by `dt` seconds. False once everything is back exactly where it began. */
+  /** Moves on by `dt` seconds. False once everything is back exactly where it began (the slate keeps its last timecode). */
   update(dt: number): boolean;
 }
 /** `stand` holds the whole object: y is up, its origin is under the object's middle, and one unit is one metre of the object. */
@@ -43,7 +43,8 @@ const part = (model: THREE.Object3D, name: string) => {
   return o;
 };
 
-// ---- slate: the sticks open and the timecode counts up while you point at it; when you leave, they clap shut and it runs back
+// ---- slate: the sticks open and the timecode counts up while you point at it; when you leave, they clap shut and it
+//      freezes on that frame, as on a real slate. It never counts down: the next time, it goes on from there
 
 const FPS = 24;
 const OPEN = 0.38; // radians, about 22 degrees
@@ -133,30 +134,33 @@ function display(digits: THREE.Object3D) {
 }
 
 export const slateMove: MakeMove = (model, stand) => {
-  const show = display(part(model, 'digits')), turn = new Spring(), frames = new Spring();
+  const show = display(part(model, 'digits')), turn = new Spring();
   const clapper = part(model, 'clapper'), stick = new Spring();
-  let on = false;
+  let on = false, frames = 0, rate = 0; // frames counted so far, and how many a second
   show(timecode(TAKE));
   return {
     start() { on = true; },
     stop() { on = false; },
     update(dt) {
-      if (on) { // speeds up to 24 frames a second and stays there
-        const v = FPS + (frames.v - FPS) * Math.exp(-5 * dt);
-        frames.x += ((frames.v + v) / 2) * dt;
-        frames.v = v;
-      } else frames.step(0, 4.5, dt);
+      if (on || stick.x) { // speeds up to 24 frames a second, and runs until the sticks meet
+        const was = rate;
+        rate = FPS + (rate - FPS) * Math.exp(-5 * dt);
+        frames += ((was + rate) / 2) * dt;
+      }
       if (on) stick.step(OPEN, 5, dt);
       else { // the one thing on the rows that snaps (Kevan, KEV-557): it speeds up all the way down and stops dead
         stick.v -= CLAP * dt;
         stick.x += stick.v * dt;
       }
-      if (stick.x <= 0) stick.x = stick.v = 0;
+      if (stick.x <= 0) {
+        stick.x = stick.v = 0;
+        if (!on) rate = 0;
+      }
       clapper.rotation.y = stick.x;
       stand.rotation.y = turn.step(on ? 0.24 : 0, 3.2, dt);
-      const home = !on && !stick.x && [frames.settle(0, 0.05), turn.settle(0, 1e-4)].every(Boolean);
+      const home = !on && !stick.x && turn.settle(0, 1e-4);
       if (home) stand.rotation.y = 0;
-      show(timecode(TAKE + Math.max(0, Math.floor(frames.x + 0.05))));
+      show(timecode(TAKE + Math.floor(frames)));
       return !home;
     },
   };

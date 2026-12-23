@@ -22,7 +22,6 @@ async function stage(name) {
     stand.traverse((o) => {
       out.push(...o.matrixWorld.elements, +o.visible);
       if (o.isMesh) for (const m of [o.material].flat()) out.push(m.opacity);
-      if (o.isMesh && Array.isArray(o.material)) out.push(...o.geometry.index.array, ...o.geometry.groups.flatMap((g) => [g.start, g.count]));
     });
     return out.map((n) => n + 0); // -0 is 0
   };
@@ -98,6 +97,34 @@ test('slate: the stick opens gently, claps shut fast, and never goes through the
   while (stick.y > 0) { move.update(1 / 60); n++; }
   assert.ok(n >= 5 && n <= 10, `shut in ${n} frames`);
   for (let i = 0; i < 400; i++) { if (i % 9 === 0) move[i % 2 ? 'start' : 'stop'](); move.update(1 / 60); assert.ok(stick.y >= 0); }
+});
+
+test('slate: the timecode only counts up, freezes the moment the sticks meet, and goes on from there', async () => {
+  const { move, scene } = await stage('slate'), stick = scene.getObjectByName('clapper').rotation;
+  let mesh; scene.getObjectByName('digits').traverse((o) => o.isMesh && (mesh = o));
+  /** Reads the digits back from which strokes are lit. */
+  const read = () => {
+    const { index, groups, attributes } = mesh.geometry, on = Array.from({ length: 8 }, () => new Set()), p = new THREE.Vector3(), mid = new THREE.Vector3();
+    mesh.parent.updateMatrix();
+    for (let i = 0; i < groups[0].count; i += 3) {
+      mid.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) mid.addScaledVector(p.fromBufferAttribute(attributes.position, index.getX(i + k)).applyMatrix4(mesh.parent.matrix), 1000 / 3);
+      const n = strokeAt(mid.x, -mid.z);
+      if (n !== 'dot') on[+n[0]].add(n[1]);
+    }
+    const all = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+    return Number(on.map((s) => all.indexOf([...s].sort().join(''))).join(''));
+  };
+  let was = read();
+  assert.equal(was, 10241608);
+  for (const seconds of [2, 0.2, 5]) {
+    move.start();
+    for (let t = 0; t < seconds; t += 1 / 60) { move.update(1 / 60); const now = read(); assert.ok(now >= was); was = now; }
+    move.stop();
+    while (stick.y > 0) { move.update(1 / 60); const now = read(); assert.ok(now >= was); was = now; }
+    while (move.update(1 / 60)) assert.equal(read(), was);
+  }
+  assert.ok(was > 10242200, String(was));
 });
 
 test('slate: every stroke is found, and the display starts as modelled', async () => {
