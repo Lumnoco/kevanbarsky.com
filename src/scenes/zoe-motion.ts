@@ -68,3 +68,23 @@ export function secondaryMotion() {
     });
   };
 }
+
+/**
+ * A soft tail of any number of joints: each follows the one before it, a little later and a little looser, so swings run
+ * down to the tip, and it lags behind when her rump bounces or turns. Returns each joint's [sideways, up and down] turn.
+ */
+export function softTail(joints: number) {
+  const side = Array.from({ length: joints }, () => new Spring()), rise = Array.from({ length: joints }, () => new Spring());
+  let height = NaN, heading = 0;
+  return (dt: number, wag: (lag: number) => number, rumpHeight: number, rumpHeading: number, turn: number, weight: number): [number, number][] => {
+    const up = Number.isNaN(height) ? 0 : clamp((rumpHeight - height) / Math.max(dt, 1e-3), -1.2, 1.2);
+    const round = Number.isNaN(height) ? 0 : clamp((rumpHeading - heading) / Math.max(dt, 1e-3) + turn, -3, 3);
+    height = rumpHeight;
+    heading = rumpHeading;
+    return side.map((s, i) => {
+      const u = i / Math.max(1, joints - 1), rate = 20 - 11 * u; // the tip is loosest
+      const y = s.step(wag(u) * (0.7 + 0.75 * u) - round * (0.02 + 0.05 * u), rate, dt), z = rise[i].step(up * (0.08 + 0.3 * u), rate, dt);
+      return [y * weight, z * weight];
+    });
+  };
+}

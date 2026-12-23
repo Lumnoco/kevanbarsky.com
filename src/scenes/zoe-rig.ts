@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { Part } from './pile-parts';
 import { merleCoat, zoe } from './zoe';
 import { pawLift, trunkPose, type Gait as GaitName } from './zoe-poses';
-import { Contact, secondaryMotion } from './zoe-motion';
+import { Contact, secondaryMotion, softTail } from './zoe-motion';
 
 type V = [number, number, number];
 export type Leg = 'frontL' | 'frontR' | 'hindL' | 'hindR';
@@ -131,14 +131,21 @@ export interface Manner {
   travel: PerGait;
   /** How far she lowers her neck when moving; her head tips back as much, so she still looks ahead. */
   reach: PerGait;
-  /** Each tail joint: calm, how much higher when excited, and how much lower at a full run. */
-  tail: { calm: Turns; happy: Turns; run: Turns };
+  /** Tail: turn at its root and along the rest of it together; calm, how much more when excited, and at a full run. */
+  tail: { calm: [number, number]; happy: [number, number]; run: [number, number] };
   /** Wag: turns a second (radians), and how much of the game dog's width, standing and moving. */
   wag: { rate: number; still: number; moving: number };
-  /** Added height when bowing. */
-  bow: number;
+  /** How far each paw lands from her middle: closer in than she stands, as dogs do. */
+  track: { front: number; hind: number };
+  /** Hind stride: the share of it that falls ahead of where the paw stands, and how far she rolls onto her toes
+   *  pushing off (the game dog's is 0.35), from what point of the step on, and how much of that dog's crouch she keeps. */
+  hind: { ahead: number; push: number; from: number; crouch: number };
+  /** How far each hind paw stands from her middle. */
+  stance: number;
+  /** Play bow: how far her trunk tips, where her wrists go (ahead of standing, height), her paws' turn, and her neck's and head's. */
+  bow: { pitch: number; ahead: number; height: number; paw: number; neck: number; head: number };
   /** Lying down: height, and every joint's turn (x, y, z). The fourth on each leg is the paw itself. */
-  nap: { lift: number; pitch: number; spine: Turns; chest: Turns; neck: Turns; head: Turns; front: Turns[]; hind: Turns[]; tail: Turns[] };
+  nap: { lift: number; pitch: number; spine: Turns; chest: Turns; neck: Turns; head: Turns; front: Turns[]; hind: Turns[]; tail: { root: Turns; rest: Turns } };
 }
 
 /** A skeleton for the approved movement to drive: joints that only move and turn, unturned at rest. */
@@ -180,7 +187,8 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
   const strideVar: Record<Leg, number> = { hindL: 1, frontL: 1, hindR: 1, frontR: 1 };
   const legWasStance: Record<Leg, boolean> = { hindL: true, frontL: true, hindR: true, frontR: true };
   const contacts = new Map(LEGS.map(leg => [leg, new Contact()]));
-  const secondary = secondaryMotion();
+  const secondary = secondaryMotion(), soft = manner ? softTail(tail.length) : null;
+  let bowV = 0;
   const target = new THREE.Vector3(), parentQ = new THREE.Quaternion(), rootQ = new THREE.Quaternion();
   let turnS = 0, leanS = 0, impulse = 0;
   const q = new THREE.Quaternion(), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
@@ -225,7 +233,13 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     time += dt;
     // Ease the inputs so state changes don't snap.
     const k = 1 - Math.exp(-dt * 8);
-    bowS += ((s.still ? 0 : s.bow) - bowS) * k;
+    if (manner) { // she drops into it with a little bounce
+      for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        bowV += (((s.still ? 0 : s.bow) - bowS) * 170 - bowV * 17) * h;
+        bowS = Math.max(0, bowS + bowV * h);
+      }
+    } else bowS += ((s.still ? 0 : s.bow) - bowS) * k;
     dipS += ((s.dip ?? 0) - dipS) * (1 - Math.exp(-dt * 14));
     petS += ((s.still ? 0 : s.pet ?? 0) - petS) * (1 - Math.exp(-dt * 5));
     wagS += ((s.still ? 0.2 : s.wag) - wagS) * (1 - Math.exp(-dt * 3));
@@ -237,6 +251,9 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     leanS += ((s.still ? 0 : s.lean) - leanS) * k;
     stepS += ((s.still ? 0 : Math.min(1, Math.abs(rawTurn) / 2.5)) - stepS) * k;
     const v = speedS;
+    // Hers is posed below, joint by joint, and every couple of seconds she pops up and drops again: come on, play!
+    const beat = (time % 2.3) / 0.42, pop = beat < 1 ? Math.sin(Math.PI * beat) ** 2 : 0;
+    const bowOld = manner ? 0 : bowS, bowNew = manner ? Math.min(1.03, bowS) * (1 - 0.32 * pop * smooth(0.9, 1, s.bow)) : 0;
     // Velocity already eases in the game. Its lead over our filtered value is
     // a frame-rate independent cue for launch (positive) and braking (negative).
     impulse += (THREE.MathUtils.clamp((s.speed - v) * 1.6, -1, 1) - impulse) * k;
@@ -296,7 +313,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       + mix.trot * 0.016 * at2pi(2 * (cycle - 0.2))
       + mix.canter * (0.095 * at2pi(cycle - 0.14) + 0.02 * at2pi(2 * (cycle - 0.2)))
       + mix.gallop * (0.115 * at2pi(cycle - 0.12) + 0.025 * at2pi(2 * (cycle - 0.18)))
-    )) - 0.3 * bowS;
+    )) - 0.3 * bowOld - (manner?.bow.pitch ?? 0) * bowNew;
     // Travelling spine wave: lumbar (spine) leads thoracic (chest) by ~0.07 cycle during gallop/canter,
     // so the back visibly coils from hips to shoulders instead of hinging rigidly as one unit.
     const flexSpine = pose?.lumbar ?? moving * (mix.canter * 0.13 * at2pi(cycle - 0.88) + mix.gallop * 0.3 * at2pi(cycle - 0.92));
@@ -313,10 +330,10 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     body.rotation.set(leanS + petS * 0.06 + roll, petS * 0.12 * Math.sin(time * 9) + yaw, pitch + petS * 0.05);
     const turned = hip.clone().applyEuler(body.rotation);
     // Lower slightly on the move so straight standing legs have bend room for reach.
-    const crouch = 0.024 * Math.abs(accel) + moving * (0.032 * mix.walk + 0.042 * mix.trot + 0.058 * mix.canter + 0.068 * mix.gallop);
+    const crouch = 0.024 * Math.abs(accel) + (manner?.hind.crouch ?? 1) * moving * (0.032 * mix.walk + 0.042 * mix.trot + 0.058 * mix.canter + 0.068 * mix.gallop);
     body.position.copy(hip).sub(turned)
       .setX(hip.x - turned.x + 0.05 * strS - 0.027 * accel)
-      .setY(hip.y - turned.y + bob + (manner?.bow ?? -0.035) * bowS - crouch)
+      .setY(hip.y - turned.y + bob - 0.035 * bowOld - crouch)
       .setZ(hip.z - turned.z + latShift);
     spine.rotation.set(-0.45 * roll, -1.15 * yaw + 0.55 * turnBend, -0.58 * flexSpine);
     chest.rotation.set(-0.35 * roll, -0.95 * yaw + 0.45 * turnBend, -0.48 * flexChest);
@@ -347,7 +364,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       const stride = Math.min(0.44 / legDuty, (actualV + sideSpeed) / stepFreq);
       const reach = stride * legDuty;
       // Centre the sweep under the load-bearing joint. The resting hock sits well behind the hip.
-      const landing = reach * (front ? 0.51 + 0.03 * run : 0.68 - 0.04 * run)
+      const landing = reach * (front ? 0.51 + 0.03 * run : manner?.hind.ahead ?? 0.68 - 0.04 * run)
         - accel * (front ? 0.035 : 0.018) * moving;
       const inStance = c < legDuty;
       // Subtle per-stride organic variation picked at each swing onset.
@@ -368,7 +385,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
           tilt = (strike + push) * moving;
         } else {
           // Hind hock/paw extends into strong push-off at the end of stance.
-          const push = -0.35 * smooth(0.65, 1, p) * (0.6 + 0.5 * run);
+          const push = -(manner?.hind.push ?? 0.35) * smooth(manner?.hind.from ?? 0.65, 1, p) * (0.6 + 0.5 * run);
           tilt = push * moving;
         }
       } else {
@@ -392,7 +409,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         } else {
           y *= 0.82 + 0.16 * run;
           // Hind paw continues smoothly out of push-off, folds forward mid-swing, then levels for strike.
-          const carryOff = -0.35 * (0.6 + 0.5 * run) * (1 - smooth(0, 0.22, p));
+          const carryOff = -(manner?.hind.push ?? 0.35) * (0.6 + 0.5 * run) * (1 - smooth(0, manner ? 0.4 : 0.22, p));
           const fold = Math.sin(Math.PI * smooth(0, 0.91, p)) * (0.7 + 0.3 * run);
           tilt = (carryOff + 0.52 * fold) * moving;
         }
@@ -418,12 +435,15 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         const pad = at.get(pads.get(leg)!)!;
         const swing = inStance ? 0 : (c - legDuty) / (1 - legDuty);
         const turnReach = THREE.MathUtils.clamp(-turnS * pad.x * legDuty / (2 * stepFreq), -0.08, 0.08);
-        target.set(pad.x + x, padAt.height + y, pad.z + turnReach * (inStance ? 1 - 2 * c / legDuty : 2 * smooth(0, 1, swing) - 1));
+        const middle = (at.get(legs[front ? 'frontL' : 'hindL'][0])!.z + at.get(legs[front ? 'frontR' : 'hindR'][0])!.z) / 2;
+        const padZ = manner ? middle + (left ? -1 : 1) * (front ? manner.track.front : manner.track.hind) : pad.z;
+        target.set(pad.x + x, padAt.height + y, padZ + turnReach * (inStance ? 1 - 2 * c / legDuty : 2 * smooth(0, 1, swing) - 1));
         contacts.get(leg)!.place(root, target, inStance, swing, moving * (1 - bowS) * (1 - (s.sleep ?? 0)), s.treadmill ? actualV * dt : 0);
         // Undo the rotated wrist-to-pad vector, then solve in the actual parent
         // frame. Roll and yaw matter here, particularly on tight turns.
         target.x -= padX * cos - padY * sin;
         target.y -= padX * sin + padY * cos;
+        target.z -= pad.z - at.get(f)!.z; // the paw may sit to one side of the wrist or hock
         u.parent!.getWorldQuaternion(parentQ).invert().multiply(rootQ);
         target.sub(tmp).applyQuaternion(parentQ);
         const dz = at.get(f)!.z - at.get(u)!.z;
@@ -433,28 +453,41 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       } else solve(leg, tx * cs - ty * sn, tx * sn + ty * cs);
       const fz = tilt - parentPitch - ik.u - ik.l; // paw keeps its own angle to the ground
       // Standing pose (bow) when still.
-      const su = front ? bowS * 1.05 : bowS * 0.3 - 0.75 * strS, sl = front ? bowS * 0.25 : 0.35 * strS, sf = front ? bowS * 0.2 : 0.45 * strS;
-      const [tu, tl, tf] = front ? legTurn.front.map((a) => a * bowS) : legTurn.hind.map((a) => a * strS);
+      const su = front ? bowOld * 1.05 : bowOld * 0.3 + (manner?.bow.pitch ?? 0) * bowNew - 0.75 * strS, sl = front ? bowOld * 0.25 : 0.35 * strS, sf = front ? bowOld * 0.2 : 0.45 * strS;
+      const [tu, tl, tf] = front ? legTurn.front.map((a) => a * bowOld) : legTurn.hind.map((a) => a * strS);
       u.rotation.z = su + tu + (ik.u - su - tu) * ik0;
-      u.rotation.x = splay * ik0;
+      // Standing, her hind legs come in from how she was modelled.
+      const hipAt = at.get(u)!, padRest = at.get(pads.get(leg) ?? f)!;
+      const stand = manner && !front ? (left ? -1 : 1) * Math.atan((Math.abs(padRest.z - (at.get(legs.hindL[0])!.z + at.get(legs.hindR[0])!.z) / 2) - manner.stance) / (hipAt.y - padRest.y)) : 0;
+      u.rotation.x = stand + (splay - stand) * ik0;
       l.rotation.z = sl + tl + (ik.l - sl - tl) * ik0;
       f.rotation.z = sf + tf + (fz - sf - tf) * ik0;
       const pad = pads.get(leg);
-      if (pad) pad.rotation.z = -tilt * (inStance ? 0.8 : 0.8 - 0.55 * Math.sin(Math.PI * (c - legDuty) / (1 - legDuty))) * ik0;
+      let paw = 0;
+      if (manner && front && bowNew > 0) {
+        // Bowing: her wrists slide forward along the floor and her elbows go down to it.
+        const b = bowNew, wx = g.foot.x + manner.bow.ahead * b - tmp.x, wy = g.foot.y + (manner.bow.height - g.foot.y) * b + 0.025 * Math.sin(Math.PI * Math.min(1, b)) - tmp.y;
+        paw = manner.bow.paw * b;
+        solve(leg, wx * cs - wy * sn, wx * sn + wy * cs);
+        u.rotation.z += ik.u * (1 - ik0);
+        l.rotation.z += ik.l * (1 - ik0);
+        f.rotation.z += (paw - parentPitch - ik.u - ik.l) * (1 - ik0);
+      }
+      if (pad) pad.rotation.z = -tilt * (inStance ? 0.8 : 0.8 - 0.55 * Math.sin(Math.PI * (c - legDuty) / (1 - legDuty))) * ik0 - paw * (1 - ik0);
     }
 
     // Head: counter the bob, look around, up when carrying or bowing, down to pick up. Walking,
     // she nods as each front paw takes her weight (less at a trot), extends forward/lowers
     // slightly at a gallop, and holds her gaze steady against the trunk's side-to-side snake.
     const headPitchRun = -0.1 * run * moving; // nose stretches forward when running hard
-    const nod = s.still ? 0 : -0.72 * (pitch + 0.3 * bowS) + 0.55 * flexChest * run + headPitchRun
+    const nod = s.still ? 0 : -0.72 * (pitch + 0.3 * bowOld + (manner?.bow.pitch ?? 0) * bowNew) + 0.55 * flexChest * run + headPitchRun
       - moving * (0.065 * mix.walk * at2pi(2 * (cycle - 0.28)) + 0.028 * mix.trot * at2pi(2 * (cycle - 0.08))
         + 0.045 * run * at2pi(cycle - 0.3));
     const lookTarget = THREE.MathUtils.clamp(s.look + turnBend * 0.7, -0.75, 0.75);
     head.rotation.set(
       petS * (0.32 + 0.06 * Math.sin(time * 2.2)) + 0.55 * roll - 0.25 * leanS,
       headYaw + lookTarget + petS * 0.25 + (s.still ? 0 : 0.75 * yaw),
-      nod + (s.carry ? 0.22 : 0) + bowS * 0.45 - dipS * 0.75 + petS * 0.18,
+      nod + (s.carry ? 0.22 : 0) + bowOld * 0.45 - dipS * 0.75 + petS * 0.18,
     );
 
     // Tail: a wave travelling from root to tip, the tip whipping widest. Happier = higher,
@@ -472,22 +505,28 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       -0.3 * w * (1 - run) - 0.55 * runTail + 0.18 * tailPump,
       -0.45 * w * (1 - run) - 0.3 * runTail + 0.12 * tailPump,
     ];
-    if (manner) manner.tail.calm.forEach((c, i) => (tl[i] = c + manner.tail.happy[i] * w + manner.tail.run[i] * run * moving + [0.5, 0.35, 0.25][i] * tailPump));
     const spread = [0.55, 0.9, 1.25];
-    tail.forEach((b, i) => {
+    if (manner && soft) {
+      const n = tail.length, m = manner.tail, sway = 0.8 + 0.2 * Math.sin(time * 0.83) * Math.sin(time * 0.37 + 1); // no two swings alike
+      const rump = body.position.y - 0.3 * Math.sin(body.rotation.z), carried = [0, 1].map((e) => m.calm[e] + m.happy[e] * w + m.run[e] * run * moving);
+      const turns = soft(dt, (u) => 2.7 / n * amp * sway * Math.sin(wagPhase - 1.7 * u), rump, body.rotation.y, turnS * 0.5 * moving, s.still ? 0 : 1);
+      tail.forEach((b, i) => {
+        const [y, z] = turns[i];
+        b.quaternion.setFromAxisAngle(Z, (i ? carried[1] / (n - 1) : carried[0]) + z).multiply(q.setFromAxisAngle(wagAxis[i], y));
+      });
+    } else tail.forEach((b, i) => {
       // Turn counterbalance: tail trails slightly to the outside of a turn.
       const trail = -turnBend * (0.35 + 0.25 * i) * moving;
       q.setFromAxisAngle(wagAxis[i], amp * spread[i] * Math.sin(wagPhase - i * 0.95) + trail);
       qz.setFromAxisAngle(Z, tl[i] + tailTurn[i]);
       b.quaternion.copy(qz).multiply(q);
     });
-    if (neck) secondary(dt, neck, head, ears, tail, moving, run * moving, turnS, accel, bob, pitch, flexSpine, s.still ? 0 : 1 - (s.sleep ?? 0));
+    if (neck) secondary(dt, neck, head, ears, manner ? [] : tail, moving, run * moving, turnS, accel, bob, pitch, flexSpine, s.still ? 0 : 1 - (s.sleep ?? 0));
     if (manner && neck) {
       const low = blend((g) => manner.reach[g]) * moving * (1 - 0.6 * Number(s.carry));
-      // Bowing, she looks level: looking up stretches the fur under her throat. Her front paws lie flat.
-      neck.rotation.z -= low + 0.15 * bowS;
-      head.rotation.z += low * 0.85 - 0.17 * bowS;
-      for (const [leg, p] of pads) if (leg.startsWith('front')) p.rotation.z -= 1.0 * bowS;
+      neck.rotation.z += manner.bow.neck * bowNew - low;
+      head.rotation.z += low * 0.85 + manner.bow.head * bowNew;
+      head.rotation.x += 0.13 * bowNew * Math.sin(time * 2.7); // and cocks her head
     }
     // Keep bones that only rotate at their bind positions.
     for (const b of bones) if (b !== body && !b.name.endsWith('Blade')) b.position.copy(rest.get(b)!);
@@ -505,7 +544,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         if (neck) to(neck, ...n.neck);
         for (const leg of LEGS) legs[leg].forEach((b, i) => { const [x, y, z] = (leg.startsWith('front') ? n.front : n.hind)[i], m = leg.endsWith('R') ? 1 : -1; to(b, x * m, y * m, z); });
         for (const [leg, p] of pads) to(p, ...(leg.startsWith('front') ? n.front : n.hind)[3]);
-        tail.forEach((b, i) => to(b, ...n.tail[i]));
+        tail.forEach((b, i) => to(b, ...(i ? n.tail.rest : n.tail.root)));
         return;
       }
       to(body, NAP.roll, 0, 0);

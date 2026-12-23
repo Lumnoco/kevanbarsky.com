@@ -18,9 +18,9 @@ A = lambda *v: np.array(v, float)
 
 # ---- joints, in the file's own size (multiplied by SCALE below)
 J = {"body": A(0, 0, 0), "spine": A(-0.10, 0.72, 0), "chest": A(0.16, 0.72, 0), "neck": A(0.42, 0.78, 0), "head": A(0.62, 0.98, 0),
-     "tail": A(-0.46, 0.76, 0), "tail2": A(-0.63, 0.82, 0), "tail3": A(-0.75, 0.95, 0)}
-PARENT = {"body": None, "spine": "body", "chest": "spine", "neck": "chest", "head": "neck", "earL": "head", "earR": "head", "tail": "body", "tail2": "tail", "tail3": "tail2"}
-END = {"body": A(-0.46, 0.72, 0), "spine": J["chest"], "chest": J["neck"], "neck": J["head"], "head": A(0.90, 0.92, 0), "tail": J["tail2"], "tail2": J["tail3"], "tail3": A(-0.84, 1.10, 0)}
+     **{n: A(x, y, 0) for n, x, y in (("tail", -0.46, 0.76), ("tail2", -0.56, 0.785), ("tail3", -0.65, 0.835), ("tail4", -0.72, 0.91), ("tail5", -0.775, 0.99), ("tail6", -0.815, 1.06))}}
+PARENT = {"body": None, "spine": "body", "chest": "spine", "neck": "chest", "head": "neck", "earL": "head", "earR": "head", "tail": "body", **{f"tail{i}": f"tail{i - 1}".replace("tail1", "tail") for i in range(2, 7)}}
+END = {"body": A(-0.46, 0.72, 0), "spine": J["chest"], "chest": J["neck"], "neck": J["head"], "head": A(0.90, 0.92, 0), "tail": J["tail2"], **{f"tail{i}": J[f"tail{i + 1}"] for i in range(2, 6)}, "tail6": A(-0.85, 1.13, 0)}
 START = {"body": J["spine"]}                                # the body's own joint is on the floor; it carries her hips
 for s, z, back in (("L", -1, -0.02), ("R", 1, 0)):
     J["ear" + s] = A(0.66, 1.09, 0.10 * z); END["ear" + s] = A(0.68, 1.01, 0.18 * z)

@@ -9,13 +9,16 @@ const HERS: Manner = {
   cadence: { walk: 0.78, trot: 0.8, canter: 0.88, gallop: 0.95 },
   travel: { walk: 0.36, trot: 0.41, canter: 0.42, gallop: 0.43 },
   reach: { walk: 0.3, trot: 0.36, canter: 0.3, gallop: 0.34 },
-  tail: { calm: [-0.38, -0.12, -0.26], happy: [-0.3, -0.12, -0.2], run: [0.16, 0.06, 0.1] },
-  wag: { rate: 9, still: 0.8, moving: 0.45 },
-  bow: 0.004,
+  tail: { calm: [-0.3, -0.55], happy: [-0.25, -0.35], run: [0.16, 0.25] },
+  wag: { rate: 8, still: 2.6, moving: 1.9 },
+  track: { front: 0.072, hind: 0.07 },
+  hind: { ahead: 0.52, push: 1.35, from: 0.3, crouch: 0.45 },
+  stance: 0.074,
+  bow: { pitch: 0.39, ahead: 0.115, height: 0.045, paw: 0.89, neck: 0.3, head: 0.2 },
   nap: {
-    lift: -0.26, pitch: 0.25, spine: [0, -0.12, -0.05], chest: [0, -0.1, -0.05], neck: [0, -0.1, -0.05], head: [-0.08, -0.12, -0.1],
-    front: [[0, 0, 0.15], [0, 0, 1.04], [0, 0, -0.35], [0, 0, -0.9]], hind: [[-0.18, 0, 0.94], [0, 0, -1.45], [0, 0, 1.52], [0, 0, -1.2]],
-    tail: [[0, 0.35, 0.45], [0, 0.45, 0.25], [0, 0.45, 0.05]],
+    lift: -0.246, pitch: 0.25, spine: [0, -0.12, -0.05], chest: [0, -0.1, -0.05], neck: [0, -0.1, -0.05], head: [-0.08, -0.12, -0.1],
+    front: [[0, 0, -0.38], [0, 0, 1.53], [0, 0, -0.41], [0, 0, -0.89]], hind: [[-0.18, 0, 0.94], [0, 0, -1.45], [0, 0, 1.52], [0, 0, -1.2]],
+    tail: { root: [0, 0.3, 0.42], rest: [0, 0.2, 0.07] },
   },
 };
 /** The angles at which the game dog's nearly straight upper and lower legs stand; the Meshy model's joints are bent. */
@@ -42,9 +45,8 @@ export async function loadZoeRig(url: string): Promise<ZoeRig & { mesh: THREE.Sk
   const legs = Object.fromEntries(LEGS.map((l) => [l, [get(l), get(l + '2'), get(l + '3')]])) as ZoeRig['legs'];
   const pads = new Map<Leg, THREE.Bone>(LEGS.map((l) => [l, get(l + 'Pad')]));
   const blades = new Map<Leg, THREE.Bone>((['frontL', 'frontR'] as Leg[]).map((l) => [l, get(l + 'Blade')]));
-  const tail = [get('tail'), get('tail2'), get('tail3')];
-  const [a, b, c] = tail.map((t) => at.get(t)!), end = c.clone().multiplyScalar(2).sub(b);
-  const segments = [b.clone().sub(a), c.clone().sub(b), end.sub(c)];
+  const tail = ['tail', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6'].map(get), spots = tail.map((b) => at.get(b)!);
+  const segments = spots.map((p, i) => (i < 5 ? spots[i + 1].clone().sub(p) : p.clone().sub(spots[4])));
   // Turn each segment by what the joints before it haven't already. Paws stay flat, as both dogs stand.
   const steps = (off: number[]) => off.map((o, i) => o - (off[i - 1] ?? 0));
   const angle = (from: THREE.Vector3, to: THREE.Vector3) => Math.atan2(to.y - from.y, to.x - from.x);
