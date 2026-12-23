@@ -34,7 +34,52 @@ export const HERS: Manner = {
 const STRAIGHT = { front: [-1.484, -1.583], hind: [-1.881, -1.848] };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh }> {
+/** Her lids follow the nap: they start down as she curls up, and are shut before she is fully asleep. */
+export function shutLids(lids: Pick<THREE.Mesh, 'morphTargetInfluences'>, sleep: number) {
+  const shut = THREE.MathUtils.smoothstep(sleep, 0.3, 0.85), at = lids.morphTargetInfluences!;
+  at[0] = 1 - Math.abs(2 * shut - 1); // half shut lies on the ball; straight from open to shut would cut through it
+  at[1] = Math.max(0, 2 * shut - 1);
+  return shut;
+}
+
+/** Warm brown, darker under the upper lid and at the rim, lighter low down where light falls through (IMG_5608, IMG_5290). */
+function irisPicture() {
+  const S = 512, m = S / 2, R = 206, c = document.createElement('canvas'), g = c.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const round = (r0: number, r1: number, stops: [number, string][]) => {
+    const f = g.createRadialGradient(m, m, r0, m, m, r1);
+    for (const [at, color] of stops) f.addColorStop(at, color);
+    g.fillStyle = f;
+    g.fillRect(0, 0, S, S);
+  };
+  c.width = c.height = S;
+  round(60, R + 14, [[0, '#4a230f'], [0.35, '#6b3618'], [0.68, '#5c2c13'], [0.86, '#2f150a'], [1, '#150b08']]);
+  for (let i = 0; i < 700; i++) { // fibres
+    const a = rnd() * 6.2832, r0 = 84 + 26 * rnd(), r1 = Math.min(R - 12, r0 + 24 + 80 * rnd()), turn = (rnd() - 0.5) * 0.09;
+    g.strokeStyle = `rgba(${['168,98,48', '142,78,36', '34,15,7'][Math.floor(rnd() * 3)]},${0.08 + 0.18 * rnd()})`;
+    g.lineWidth = 0.8 + 1.4 * rnd();
+    g.beginPath(); g.moveTo(m + r0 * Math.cos(a), m + r0 * Math.sin(a)); g.lineTo(m + r1 * Math.cos(a + turn), m + r1 * Math.sin(a + turn)); g.stroke();
+  }
+  round(78, 108, [[0, '#050303'], [0.5, 'rgba(6,3,2,0.8)'], [1, 'rgba(6,3,2,0)']]);
+  const lid = g.createLinearGradient(0, m - 170, 0, m + 50);
+  lid.addColorStop(0, 'rgba(6,3,2,0.95)'); lid.addColorStop(0.5, 'rgba(6,3,2,0.55)'); lid.addColorStop(1, 'rgba(6,3,2,0)');
+  g.fillStyle = lid;
+  g.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A ball of radius 1 whose picture faces +z. */
+function eyeball() {
+  const g = new THREE.SphereGeometry(1, 48, 32), uv = g.attributes.uv, p = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + p.getX(i) * 0.6, 0.5 + p.getY(i) * 0.6); // past the picture's edge it stays dark
+  return g;
+}
+
+export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number): void }> {
   const [{ scene }, fur] = await Promise.all([new GLTFLoader().loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
@@ -52,6 +97,26 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, pow(vPaint.rgb, vec3(2.2)) * 0.6, vPaint.a);');
   };
   for (const m of fur.hair) { m.bind(mesh.skeleton, new THREE.Matrix4()); root.add(m); }
+
+  // Her eyes (blender/models/zoe_eyes.py): glossy balls behind lids that slide shut.
+  const lids = root.getObjectByName('lids') as THREE.Mesh;
+  lids.receiveShadow = true;
+  const lidMat = lids.material as THREE.MeshStandardMaterial, shut = { value: 0 };
+  lidMat.onBeforeCompile = (s) => { // the hair on the shut lids fades in as they come down
+    s.uniforms.shut = shut;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 _shut;\nvarying vec2 vShut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShut = _shut;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float shut;\nvarying vec2 vShut;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 closed = texture2D(map, vShut);\ndiffuseColor.rgb = mix(diffuseColor.rgb, closed.rgb, closed.a * shut);');
+  };
+  const ball = eyeball(), eyeMat = new THREE.MeshPhysicalMaterial({ map: irisPicture(), roughness: 0.6, clearcoat: 1, clearcoatRoughness: 0.06 });
+  // Her brow and lids keep most of the room off a real eye; without this its reflection clouds the pupil.
+  eyeMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nclearcoatRadiance *= 0.3;'); };
+  for (const name of ['eyeR', 'eyeL']) {
+    const spot = root.getObjectByName(name)!, eye = new THREE.Mesh(ball, eyeMat);
+    eye.scale.setScalar(spot.userData.radius);
+    eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...(spot.userData.gaze as THREE.Vector3Tuple)));
+    spot.add(eye);
+  }
 
   const bones = mesh.skeleton.bones, named = new Map(bones.map((b) => [b.name, b]));
   const get = (name: string) => {
@@ -71,7 +136,7 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   const legTurn = (l: Leg, like: number[]) => { const [u, k, f] = legs[l].map((x) => at.get(x)!); return steps([wrap(like[0] - angle(u, k)), wrap(like[1] - angle(k, f)), 0]); };
   const ahead = (l: Leg) => at.get(pads.get(l)!)!.x - at.get(legs[l][2])!.x;
   const parts = { root, body: get('body'), spine: get('spine'), chest: get('chest'), head: get('head'), tail, legs };
-  const animate = createMotion({
+  const move = createMotion({
     ...parts, bones, at, blades, pads, v2: true, neck: get('neck'), ears: [get('earL'), get('earR')],
     wagAxis: segments.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize()),
     headYaw: 0,
@@ -79,8 +144,10 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     manner: HERS,
     legTurn: { front: legTurn('frontR', STRAIGHT.front), hind: legTurn('hindR', STRAIGHT.hind) },
   });
+  const closeEyes = (sleep: number) => { shut.value = shutLids(lids, sleep); };
+  const animate: ZoeRig['animate'] = (dt, s) => { move(dt, s); closeEyes(s.sleep ?? 0); };
   const mouth = new THREE.Object3D();
   mouth.position.set(0.57, 0.575, 0).sub(at.get(parts.head)!);
   parts.head.add(mouth);
-  return { ...parts, mesh, mouth, materials: [mat, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); mat.map?.dispose(); mat.dispose(); } };
+  return { ...parts, mesh, lids: closeEyes, mouth, materials: [mat, eyeMat, lidMat, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); } };
 }

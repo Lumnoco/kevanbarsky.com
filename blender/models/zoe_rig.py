@@ -6,12 +6,12 @@
 # Her fur is solid, so points can't simply follow the nearest joint: a lock hanging by a leg would tear. Instead a
 # smooth body is wrapped round her (VOXEL), the joints are worked out on that, and every lock moves with the body
 # under it.
-import json, os, struct, sys
+import json, os, struct, sys, tempfile
 import bmesh, bpy, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import zoe_fur
+import zoe_eyes, zoe_fur
 
 SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 SCALE, YAW, FLOOR = 0.66, 0.039, 0.5768                     # she stands a little crooked in the file; YAW straightens her
@@ -101,6 +101,10 @@ seen = px[(uv[:, 1] * high).astype(int).clip(0, high - 1), (uv[:, 0] * wide).ast
 def held(p):
     h = [tree.find_nearest(Vector(q)) for q in p]; H = np.array([x[0][:] for x in h]); T = polys[[x[2] for x in h]]; a, b, d = Q[T[:, 0]], Q[T[:, 1]], Q[T[:, 2]]
     k = np.stack([area(b - H, d - H), area(a - H, d - H), area(a - H, b - H)], 1) + 1e-12; return (w[T] * (k / k.sum(1, keepdims=True))[..., None]).sum(1)
+# ---- the painted eyes make way for real ones with lids (zoe_eyes.py); all of it rides on her head
+stay, LIDS, LIDN, LIDUV, LIDF, LIDPIC, BALLS = zoe_eyes.make(P, N, F, uv, px)
+for c, _, _ in BALLS.values():                              # her neck may not pull the skin off the lids
+    k = 1 - zoe_eyes.smooth(0.055, 0.105, np.linalg.norm(P - c, axis=1))[:, None]; W = W * (1 - k) + np.eye(len(NAMES))[NAMES.index("head")] * k
 P, N, W, PAINT = zoe_fur.grow(P, N, F, W, NAMES, J, held, seen, SCALE, OUT.replace("-rigged.glb", "-coat.bin"))
 top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 q = np.round(tw * 255).astype(int); q[:, 0] += 255 - q.sum(1)
@@ -113,12 +117,24 @@ def add(data, kind, comp, target=34962, **more):
 G = (P * SCALE).astype("<f4"); at = {n: J[n] * SCALE for n in NAMES}
 prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), max=G.max(0).tolist()), NORMAL=add(N.astype("<f4"), "VEC3", 5126), JOINTS_0=add(top.astype("u1"), "VEC4", 5121), WEIGHTS_0=add(q.astype("u1"), "VEC4", 5121, normalized=True), _PAINT=add(np.round(PAINT * 255).astype("u1"), "VEC4", 5121, normalized=True))
 prim["attributes"].pop("TANGENT", None)
+prim["indices"] = add(F[stay].astype("<u4").ravel(), "SCALAR", 5125, 34963)
+lid = [((v - J["head"]) * SCALE).astype("<f4") for v in LIDS]; ends = lambda v: dict(min=v.min(0).tolist(), max=v.max(0).tolist())
+pic = bpy.data.images.new("lids", LIDPIC.shape[1], LIDPIC.shape[0], alpha=True); pic.alpha_mode = "CHANNEL_PACKED"; pic.pixels.foreach_set(LIDPIC[::-1].astype(np.float32).ravel())
+with tempfile.TemporaryDirectory() as d: pic.filepath_raw = d + "/lids.png"; pic.file_format = "PNG"; pic.save(); png = np.frombuffer(open(d + "/lids.png", "rb").read(), "u1")
+while len(blob) % 4: blob.append(0)
+doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)}); blob.extend(png.tobytes())
+doc["images"].append({"bufferView": len(doc["bufferViews"]) - 1, "mimeType": "image/png"}); doc["textures"].append({"source": len(doc["images"]) - 1}); doc["materials"].append({"name": "lids", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8, "baseColorTexture": {"index": len(doc["textures"]) - 1}}})
+doc["meshes"].append({"name": "lids", "extras": {"targetNames": ["half", "shut"]}, "primitives": [{"material": len(doc["materials"]) - 1, "indices": add(LIDF.astype("<u2").ravel(), "SCALAR", 5123, 34963),
+    "attributes": {"POSITION": add(lid[0], "VEC3", 5126, **ends(lid[0])), "NORMAL": add(LIDN[0].astype("<f4"), "VEC3", 5126), "TEXCOORD_0": add(LIDUV[:, :2].astype("<f4"), "VEC2", 5126), "_SHUT": add(LIDUV[:, 2:].astype("<f4"), "VEC2", 5126)},
+    "targets": [{"POSITION": add(lid[k] - lid[0], "VEC3", 5126, **ends(lid[k] - lid[0])), "NORMAL": add((LIDN[k] - LIDN[0]).astype("<f4"), "VEC3", 5126)} for k in (1, 2)]}]})
 inv = np.tile(np.eye(4), (len(NAMES), 1, 1)); inv[:, 3, :3] = [-at[n] for n in NAMES]
 nodes = [{"name": n, "translation": (at[n] - (at[PARENT[n]] if PARENT[n] else 0)).tolist()} for n in NAMES]
 for i, n in enumerate(NAMES):
     kids = [k for k, x in enumerate(NAMES) if PARENT[x] == n]
     if kids: nodes[i]["children"] = kids
-doc["nodes"] = nodes + [{"name": "zoe", "mesh": 0, "skin": 0}]; doc["scenes"] = [{"nodes": [0, len(nodes)]}]; doc["scene"] = 0
+own = [{"name": "lids", "mesh": len(doc["meshes"]) - 1}] + [{"name": "eye" + k, "translation": ((c - J["head"]) * SCALE).tolist(), "extras": {"radius": r * SCALE, "gaze": g.tolist()}} for k, (c, g, r) in BALLS.items()]
+nodes[NAMES.index("head")].setdefault("children", []).extend(range(len(nodes) + 1, len(nodes) + 1 + len(own)))
+doc["nodes"] = nodes + [{"name": "zoe", "mesh": 0, "skin": 0}] + own; doc["scenes"] = [{"nodes": [0, len(nodes)]}]; doc["scene"] = 0
 doc["skins"] = [{"joints": list(range(len(NAMES))), "inverseBindMatrices": add(inv.reshape(-1, 16).astype("<f4"), "MAT4", 5126, None)}]
 while len(blob) % 4: blob.append(0)
 doc["buffers"][0]["byteLength"] = len(blob); js = json.dumps(doc, separators=(",", ":")).encode(); js += b" " * (-len(js) % 4)
