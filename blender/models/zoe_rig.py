@@ -13,7 +13,7 @@ from mathutils.bvhtree import BVHTree
 
 SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 SCALE, YAW, FLOOR = 0.66, 0.039, 0.5768                     # she stands a little crooked in the file; YAW straightens her
-VOXEL, SOFTEN, COMB, BIG = 0.014, 6, 25, 10                      # BIG: the heat method fails on small shapes
+VOXEL, SOFTEN, COMB, BIG = 0.014, 6, 60, 10                      # BIG: the heat method fails on small shapes
 A = lambda *v: np.array(v, float)
 
 # ---- joints, in the file's own size (multiplied by SCALE below)

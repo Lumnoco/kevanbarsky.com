@@ -121,6 +121,26 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+type PerGait = Record<GaitName, number>;
+type Turns = [number, number, number];
+/** Taken from the videos of the real Zoë (KEV-562). Angles are added to how the model stands. */
+export interface Manner {
+  /** Strides per second, compared with the game dog. */
+  cadence: PerGait;
+  /** The longest a paw stays down for, as ground covered. */
+  travel: PerGait;
+  /** How far she lowers her neck when moving; her head tips back as much, so she still looks ahead. */
+  reach: PerGait;
+  /** Each tail joint: calm, how much higher when excited, and how much lower at a full run. */
+  tail: { calm: Turns; happy: Turns; run: Turns };
+  /** Wag: turns a second (radians), and how much of the game dog's width, standing and moving. */
+  wag: { rate: number; still: number; moving: number };
+  /** Added height when bowing. */
+  bow: number;
+  /** Lying down: height, and every joint's turn (x, y, z). The fourth on each leg is the paw itself. */
+  nap: { lift: number; pitch: number; spine: Turns; chest: Turns; neck: Turns; head: Turns; front: Turns[]; hind: Turns[]; tail: Turns[] };
+}
+
 /** A skeleton for the approved movement to drive: joints that only move and turn, unturned at rest. */
 export interface Skeleton {
   root: THREE.Group;
@@ -144,10 +164,12 @@ export interface Skeleton {
   tailTurn?: number[];
   /** The same for each leg's joints, in the held poses (bow, stretch, nap). Walking and running work out their own. */
   legTurn?: { front: number[]; hind: number[] };
+  /** Her own way of moving, where it differs from the game dog's. */
+  manner?: Manner;
 }
 
 /** The walk, trot, canter, gallop, bow, nap and the rest (KEV-441, KEV-539), for any skeleton with her joints. */
-export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine, chest, neck, head, ears, blades, pads, v2, headYaw = HEAD_STRAIGHT, pad: padAt = { front: 0.018, hind: 0.055, height: 0.03 }, tailTurn = [0, 0, 0], legTurn = { front: [0, 0, 0], hind: [0, 0, 0] } }: Skeleton): ZoeRig['animate'] {
+export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine, chest, neck, head, ears, blades, pads, v2, headYaw = HEAD_STRAIGHT, pad: padAt = { front: 0.018, hind: 0.055, height: 0.03 }, tailTurn = [0, 0, 0], legTurn = { front: [0, 0, 0], hind: [0, 0, 0] }, manner }: Skeleton): ZoeRig['animate'] {
   // ---- procedural animation
   const rest = new Map(bones.map((b) => [b, b.position.clone()]));
   const hip = at.get(legs.hindL[0])!.clone().setZ(0); // the bow pivots about her hips
@@ -231,11 +253,11 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     const blend = (f: (g: GaitName) => number) => GAITS.reduce((sum, g) => sum + mix[g] * f(g), 0);
     // No two real strides are alike: let the cadence drift a few percent (slow, non-repeating).
     const drift = 1 + 0.03 * Math.sin(time * 0.71) + 0.02 * Math.sin(time * 1.93 + 1.3);
-    const freq = blend((g) => GAIT[g].freq(v)) * drift;
+    const freq = blend((g) => GAIT[g].freq(v) * (manner?.cadence[g] ?? 1)) * drift;
     const duty = blend((g) => GAIT[g].duty);
     // Shorten the stance by stepping faster rather than clipping the paw's travel.
     // The straight standing legs have less reach than the crouched running legs.
-    const travel = 0.32 * mix.walk + 0.36 * mix.trot + 0.39 * mix.canter + 0.4 * mix.gallop;
+    const travel = manner ? blend((g) => manner.travel[g]) : 0.32 * mix.walk + 0.36 * mix.trot + 0.39 * mix.canter + 0.4 * mix.gallop;
     const stepFreq = Math.max(freq, 1.6 * stepS, v * duty / travel);
     cycle = wrap01(cycle + dt * stepFreq);
     // Circularly blend target leg offsets so gait transitions take the shortest phase path instead
@@ -287,8 +309,6 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     // Curve the spine into turns so she bends through her body instead of pivoting like a plank.
     const turnBend = THREE.MathUtils.clamp(turnS * 0.075 * (0.35 + 0.65 * moving), -0.26, 0.26);
     const latShift = sway * (0.012 * mix.walk + 0.007 * mix.trot) * Math.cos(2 * Math.PI * (cycle - 0.12));
-    // Subtle idle breathing when standing still.
-    const idleBreath = (1 - moving) * Math.sin(time * 2.1);
 
     body.rotation.set(leanS + petS * 0.06 + roll, petS * 0.12 * Math.sin(time * 9) + yaw, pitch + petS * 0.05);
     const turned = hip.clone().applyEuler(body.rotation);
@@ -296,10 +316,10 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     const crouch = 0.024 * Math.abs(accel) + moving * (0.032 * mix.walk + 0.042 * mix.trot + 0.058 * mix.canter + 0.068 * mix.gallop);
     body.position.copy(hip).sub(turned)
       .setX(hip.x - turned.x + 0.05 * strS - 0.027 * accel)
-      .setY(hip.y - turned.y + bob + 0.003 * idleBreath - 0.035 * bowS - crouch)
+      .setY(hip.y - turned.y + bob + (manner?.bow ?? -0.035) * bowS - crouch)
       .setZ(hip.z - turned.z + latShift);
-    spine.rotation.set(-0.45 * roll, -1.15 * yaw + 0.55 * turnBend, -0.58 * flexSpine + 0.012 * idleBreath);
-    chest.rotation.set(-0.35 * roll, -0.95 * yaw + 0.45 * turnBend, -0.48 * flexChest - 0.008 * idleBreath);
+    spine.rotation.set(-0.45 * roll, -1.15 * yaw + 0.55 * turnBend, -0.58 * flexSpine);
+    chest.rotation.set(-0.35 * roll, -0.95 * yaw + 0.45 * turnBend, -0.48 * flexChest);
 
     // Legs. Standing (and bowing) they hold a pose; moving, each wrist/hock follows a path in her
     // own frame (back along the ground in stance, up and forward in swing) and IK bends the leg to
@@ -428,7 +448,6 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     // slightly at a gallop, and holds her gaze steady against the trunk's side-to-side snake.
     const headPitchRun = -0.1 * run * moving; // nose stretches forward when running hard
     const nod = s.still ? 0 : -0.72 * (pitch + 0.3 * bowS) + 0.55 * flexChest * run + headPitchRun
-      + (1 - moving) * 0.028 * Math.sin(time * 1.7)
       - moving * (0.065 * mix.walk * at2pi(2 * (cycle - 0.28)) + 0.028 * mix.trot * at2pi(2 * (cycle - 0.08))
         + 0.045 * run * at2pi(cycle - 0.3));
     const lookTarget = THREE.MathUtils.clamp(s.look + turnBend * 0.7, -0.75, 0.75);
@@ -442,10 +461,10 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     // faster and wider, with the tip curling up: the sass.
     // Galloping, the tail streams out behind as a counterbalance, pumping opposite the spine flex.
     const w = wagS;
-    const wagFreq = 9 + 9 * w;
+    const wagFreq = manner ? manner.wag.rate * (0.6 + 0.8 * w) : 9 + 9 * w;
     // Advance the wag by its current speed; time * freq would jump whenever the speed changes.
     wagPhase += dt * wagFreq;
-    const amp = s.still ? 0 : (0.18 + 0.32 * w) * (1 - 0.65 * run);
+    const amp = s.still ? 0 : (0.18 + 0.32 * w) * (1 - 0.65 * run) * (manner ? manner.wag.still + (manner.wag.moving - manner.wag.still) * moving : 1);
     const tailPump = moving * (0.28 * flexSpine + 0.05 * mix.trot * at2pi(2 * (cycle - 0.15)));
     const runTail = v2 ? run : 0;
     const tl = [
@@ -453,6 +472,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       -0.3 * w * (1 - run) - 0.55 * runTail + 0.18 * tailPump,
       -0.45 * w * (1 - run) - 0.3 * runTail + 0.12 * tailPump,
     ];
+    if (manner) manner.tail.calm.forEach((c, i) => (tl[i] = c + manner.tail.happy[i] * w + manner.tail.run[i] * run * moving + [0.5, 0.35, 0.25][i] * tailPump));
     const spread = [0.55, 0.9, 1.25];
     tail.forEach((b, i) => {
       // Turn counterbalance: tail trails slightly to the outside of a turn.
@@ -462,17 +482,35 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       b.quaternion.copy(qz).multiply(q);
     });
     if (neck) secondary(dt, neck, head, ears, tail, moving, run * moving, turnS, accel, bob, pitch, flexSpine, s.still ? 0 : 1 - (s.sleep ?? 0));
+    if (manner && neck) {
+      const low = blend((g) => manner.reach[g]) * moving * (1 - 0.6 * Number(s.carry));
+      // Bowing, she looks level: looking up stretches the fur under her throat. Her front paws lie flat.
+      neck.rotation.z -= low + 0.15 * bowS;
+      head.rotation.z += low * 0.85 - 0.17 * bowS;
+      for (const [leg, p] of pads) if (leg.startsWith('front')) p.rotation.z -= 1.0 * bowS;
+    }
     // Keep bones that only rotate at their bind positions.
     for (const b of bones) if (b !== body && !b.name.endsWith('Blade')) b.position.copy(rest.get(b)!);
 
-    // Asleep: every joint eases to the nap pose, and she breathes.
+    // Asleep: every joint eases to the nap pose. She doesn't breathe (Kevan, KEV-562).
     const sl = s.sleep ?? 0;
     if (sl > 0) {
-      const e = sl * sl * (3 - 2 * sl), breath = Math.sin(time * 1.5);
+      const e = sl * sl * (3 - 2 * sl);
       const to = (b: THREE.Bone, x: number, y: number, z: number) => b.quaternion.slerp(qn.setFromEuler(eu.set(x, y, z)), e);
-      to(body, NAP.roll + 0.015 * breath, 0, 0);
-      body.position.lerp(tmp.set(0, NAP.lift + 0.004 * breath, 0), e);
-      to(spine, NAP.spine[0], NAP.spine[1], NAP.spine[2] + 0.02 * breath);
+      if (manner) {
+        const n = manner.nap;
+        to(body, 0, 0, n.pitch);
+        body.position.lerp(tmp.set(0, n.lift, 0), e);
+        to(spine, ...n.spine); to(chest, ...n.chest); to(head, ...n.head);
+        if (neck) to(neck, ...n.neck);
+        for (const leg of LEGS) legs[leg].forEach((b, i) => { const [x, y, z] = (leg.startsWith('front') ? n.front : n.hind)[i], m = leg.endsWith('R') ? 1 : -1; to(b, x * m, y * m, z); });
+        for (const [leg, p] of pads) to(p, ...(leg.startsWith('front') ? n.front : n.hind)[3]);
+        tail.forEach((b, i) => to(b, ...n.tail[i]));
+        return;
+      }
+      to(body, NAP.roll, 0, 0);
+      body.position.lerp(tmp.set(0, NAP.lift, 0), e);
+      to(spine, NAP.spine[0], NAP.spine[1], NAP.spine[2]);
       to(chest, NAP.chest[0], NAP.chest[1], NAP.chest[2]);
       to(head, NAP.head[0], NAP.head[1] + headYaw, NAP.head[2]);
       for (const leg of LEGS) {

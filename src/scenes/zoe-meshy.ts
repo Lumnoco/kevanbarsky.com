@@ -2,11 +2,23 @@
 // as the game's dog (zoe-rig.ts).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createMotion, LEGS, type Leg, type ZoeRig } from './zoe-rig';
+import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
-/** The angles, in her side view, at which the game dog's three tail segments hang. The tail's movement was made on those. */
-const HANGING = [-2.144, -2.144, -2.144];
-/** The same for her upper and lower legs, which are nearly straight; the Meshy model stands with bent joints. */
+/** How the real Zoë moves, from Kevan's videos: tail always up and curled over her back, head low and reaching, long unhurried strides. */
+const HERS: Manner = {
+  cadence: { walk: 0.78, trot: 0.8, canter: 0.88, gallop: 0.95 },
+  travel: { walk: 0.36, trot: 0.41, canter: 0.42, gallop: 0.43 },
+  reach: { walk: 0.3, trot: 0.36, canter: 0.3, gallop: 0.34 },
+  tail: { calm: [-0.38, -0.12, -0.26], happy: [-0.3, -0.12, -0.2], run: [0.16, 0.06, 0.1] },
+  wag: { rate: 9, still: 0.8, moving: 0.45 },
+  bow: 0.004,
+  nap: {
+    lift: -0.26, pitch: 0.25, spine: [0, -0.12, -0.05], chest: [0, -0.1, -0.05], neck: [0, -0.1, -0.05], head: [-0.08, -0.12, -0.1],
+    front: [[0, 0, 0.15], [0, 0, 1.04], [0, 0, -0.35], [0, 0, -0.9]], hind: [[-0.18, 0, 0.94], [0, 0, -1.45], [0, 0, 1.52], [0, 0, -1.2]],
+    tail: [[0, 0.35, 0.45], [0, 0.45, 0.25], [0, 0.45, 0.05]],
+  },
+};
+/** The angles at which the game dog's nearly straight upper and lower legs stand; the Meshy model's joints are bent. */
 const STRAIGHT = { front: [-1.484, -1.583], hind: [-1.881, -1.848] };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -44,7 +56,7 @@ export async function loadZoeRig(url: string): Promise<ZoeRig & { mesh: THREE.Sk
     wagAxis: segments.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize()),
     headYaw: 0,
     pad: { front: ahead('frontR'), hind: ahead('hindR'), height: at.get(pads.get('frontR')!)!.y },
-    tailTurn: steps(segments.map((d, i) => wrap(HANGING[i] - Math.atan2(d.y, d.x)))),
+    manner: HERS,
     legTurn: { front: legTurn('frontR', STRAIGHT.front), hind: legTurn('hindR', STRAIGHT.hind) },
   });
   const mouth = new THREE.Object3D();
