@@ -52,7 +52,7 @@ const rows = {
   /* A box exactly as tall as the capitals. Drawn twice as thick, with the inner half painted over. */
   .row h2 { margin: 0 0 0 calc(var(--stroke) - var(--ink-left) * 1em); height: calc(var(--cap) * 1em); font-size: var(--fs); line-height: var(--cap); white-space: nowrap;
     color: var(--bg); -webkit-text-stroke: calc(2 * var(--stroke)) var(--ink); paint-order: stroke fill; transition: -webkit-text-stroke-color 0.2s ease; }
-  .group:hover h2 { -webkit-text-stroke-color: var(--accent-line); }
+  .group:hover h2 { -webkit-text-stroke-color: var(--accent); }
   /* Reaches 16px past each end (PAD in lineup.ts). Taps go to the link, not the scene. */
   .row canvas { position: absolute; inset: 0 -16px; width: calc(100% + 32px); height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.4s ease; }
   .row canvas:global(.ready) { opacity: 1; }

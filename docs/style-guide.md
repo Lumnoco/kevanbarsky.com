@@ -19,7 +19,7 @@ else against, so the page stays neutral and the objects and words do the talking
 | Ink, small print | `#434443` | `#c6c7c5` | The privacy line |
 | Red | `#b3211a` | `#b3211a` | The main button, and every hover |
 | Red, pressed | `#8c150f` | `#8c150f` | Hovering the main button |
-| Red, thin lines | `#b3211a` | `#ff7a6c` | The hovered drawing on the home page, and the hovered name on Projects |
+| Red, thin lines | `#b3211a` | `#ff7a6c` | The hovered drawing on the home page |
 
 - Red is the only accent. It means "press this" or "you're pointing at this", nothing else.
 - Never set small text in red. It is too weak on either gray.
@@ -57,7 +57,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - Six pieces to a row, three on phones. Every piece in a row is at its true size next to
   the others.
 - Pieces drop in once, left to right. No hover bounce, and no dragging.
-- The whole row is the link. Hovering turns the letters' outline red.
+- The whole row is the link. On hover only the letters' outline turns red (`#b3211a`, light and dark).
 - The pieces and their angles are at the top of `src/scenes/lineup.ts`.
 
 ## Buttons and links
