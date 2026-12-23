@@ -30,3 +30,34 @@ test('on the way down they pass through half shut, so they never cut through the
   let last = 0;
   for (let s = 0; s <= 1; s += 0.01) { const x = at(s); assert.ok(x.shut >= last && x.half >= 0 && x.half + x.full <= 1 + 1e-9); last = x.shut; }
 });
+
+const { createEyes } = await import('../../src/scenes/zoe-eyes.ts');
+const seeded = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
+const watch = (awake, seconds = 300, dt = 1 / 60) => {
+  const step = createEyes(seeded(42)), seen = [];
+  for (let t = 0; t < seconds; t += dt) seen.push({ ...step(dt, awake) });
+  return seen;
+};
+test('awake, she blinks about as often as a dog does, and each blink shuts fully and briefly', () => {
+  const seen = watch(true); let blinks = 0, run = 0, top = 0;
+  for (const { blink } of seen) {
+    if (blink > 0) { run++; top = Math.max(top, blink); }
+    else if (run) { blinks++; assert.ok(top > 0.9, `a blink reached only ${top}`); assert.ok(run / 60 < 0.4, `a blink took ${run / 60} s`); run = top = 0; }
+  }
+  assert.ok(blinks > 300 / 60 * 8 && blinks < 300 / 60 * 25, `${blinks} blinks in five minutes`);
+});
+test('her eyes move, but only a little, and mostly rest', () => {
+  const seen = watch(true), moving = seen.filter((e, i) => i && Math.abs(e.side - seen[i - 1].side) > 1e-6).length;
+  assert.ok(seen.every((e) => Math.abs(e.side) <= 0.15 && Math.abs(e.up) <= 0.06));
+  assert.ok(moving > 100 && moving < seen.length * 0.1);
+});
+test('asleep, or when a visitor asks for less motion, nothing moves', () => {
+  assert.ok(watch(false, 30).every((e) => e.blink === 0 && e.side === 0 && e.up === 0));
+});
+test('nodding off in the middle of a blink never flicks her eyes open', () => {
+  const step = createEyes(seeded(42)); let last = 0;
+  for (let i = 0; i < 6000 && last < 0.9; i++) last = step(1 / 60, true).blink;
+  assert.ok(last >= 0.9);
+  for (let i = 0; i < 120; i++) { const { blink } = step(1 / 60, false); assert.ok(blink <= last && last - blink < 0.2); last = blink; }
+  assert.ok(last < 0.01);
+});

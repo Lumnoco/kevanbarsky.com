@@ -2,6 +2,7 @@
 // as the game's dog (zoe-rig.ts). Her coat (blender/models/zoe_fur.py) is grown by zoe-model.ts and moves on her joints.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createEyes } from './zoe-eyes';
 import { loadZoe } from './zoe-model';
 import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
@@ -115,15 +116,18 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   // Her brow and lids keep most of the room off a real eye; without this its reflection clouds the pupil.
   // One soft glint, above and beside each pupil on the side facing whoever is looking, wherever she turns.
   eyeMat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGaze;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGaze = normalMatrix * vec3(0.0, 0.0, 1.0);');
+    s.uniforms.gaze = glintAt;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 gaze;\nvarying vec3 vGaze;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGaze = normalMatrix * gaze;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGaze;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nclearcoatRadiance *= 0.15;')
       .replace('#include <opaque_fragment>', 'outgoingLight += vec3(1.0, 0.97, 0.92) * 0.8 * smoothstep(0.985, 0.995, dot(normal, normalize(normalize(vViewPosition) + 1.3 * normalize(vGaze) + vec3(0.12, 0.5, 0.0))));\n#include <opaque_fragment>');
   };
+  const eyes: { eye: THREE.Mesh; rest: THREE.Quaternion }[] = [], glintAt = { value: new THREE.Vector3(0, 0, 1) }; // the glint stays put while the eye turns under it
   for (const name of ['eyeR', 'eyeL']) {
     const spot = root.getObjectByName(name)!, eye = new THREE.Mesh(ball, eyeMat);
     eye.scale.setScalar(spot.userData.radius);
     eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...(spot.userData.gaze as THREE.Vector3Tuple)));
     spot.add(eye);
+    eyes.push({ eye, rest: eye.quaternion.clone() });
   }
 
   const bones = mesh.skeleton.bones, named = new Map(bones.map((b) => [b.name, b]));
@@ -153,7 +157,15 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     legTurn: { front: legTurn('frontR', STRAIGHT.front), hind: legTurn('hindR', STRAIGHT.hind) },
   });
   const closeEyes = (sleep: number, ease?: number) => { shut.value = shutLids(lids, sleep, ease); };
-  const animate: ZoeRig['animate'] = (dt, s) => { move(dt, s); closeEyes(s.sleep ?? 0); };
+  const live = createEyes(), turn = new THREE.Quaternion(), tilt = new THREE.Euler();
+  const animate: ZoeRig['animate'] = (dt, s) => { 
+    move(dt, s);
+    const sleep = s.sleep ?? 0, look = live(dt, !s.still && sleep < 0.3);
+    closeEyes(sleep, AT_EASE + (1 - AT_EASE) * look.blink);
+    turn.setFromEuler(tilt.set(-look.up, look.side, 0));
+    for (const { eye, rest } of eyes) eye.quaternion.copy(rest).multiply(turn);
+    glintAt.value.set(0, 0, 1).applyQuaternion(turn.invert());
+  };
   const mouth = new THREE.Object3D();
   mouth.position.set(0.57, 0.575, 0).sub(at.get(parts.head)!);
   parts.head.add(mouth);
