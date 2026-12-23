@@ -196,8 +196,12 @@ FRONT, REAR = (163, -81), (128.4, 163.8)                                        
 def motor(x, y, z):
     lathe("+z", (x, y, z), [(13, 0), (13.4, 0.6), (13.4, 2.8), (12.9, 3), (12.2, 3), (12.2, 4), (13.2, 4), (13.6, 4.4), (13.6, 16.6), (12.8, 17.6), (7.2, 17.8), (6.4, 17.2), (6.4, 19), (0, 19)], MOTOR, 32)
     for w in (7.4, 14.8): lathe("+z", (x, y, z), [(13.72, w), (13.72, w + 0.45)], METAL, 32)
+    global SLOTS; n0 = len(PARTS)
     for i in range(9):                                                                  # cooling slots round the top
         a = TAU * i / 9; move(prism("+z", (0, 0, 0), rrect(4.2, 1.7, 0.8, 2), 0.08, WELL, 0), (x + 10 * math.cos(a), y + 10 * math.sin(a), z + 17.68), 0, a + 0.5)
+    SLOTS = PARTS[n0:]                                                                  # they turn with the propeller; the rest of the motor is round
+
+MOVING = {}                                                                             # name -> (parts, pivot): kept apart for animation (KEV-557)
 
 # (radius, chord, how far the leading edge sits ahead of the pivot line, twist, thickness)
 SPAN = [(9.5, 8, 4, 0.10, 3.4), (15, 9, 4.6, 0.28, 3.0), (21, 14.5, 9, 0.36, 2.6), (28, 20, 13.4, 0.36, 2.3), (36, 22.5, 14.6, 0.32, 2.1), (50, 21.6, 13, 0.27, 1.8),
@@ -258,7 +262,8 @@ def marks(c, ang, hand):
         a = RND.uniform(58, 100); b = a + RND.uniform(1.5, 5); e = [next(l0[2] + (l1[2] - l0[2]) * (q - l0[0]) / (l1[0] - l0[0]) for l0, l1 in zip(SPAN, SPAN[1:]) if l0[0] <= q <= l1[0]) for q in (a, b)]
         patch([on_blade(c, ang, hand, q, t) for q, t in ((a, e[0] - 0.1), ((a + b) / 2, sum(e) / 2 - RND.uniform(0.25, 0.55)), (b, e[1] - 0.1))], NICK)
 
-def propeller(x, y, z, angs, hand):
+def propeller(name, x, y, z, angs, hand):
+    n0 = len(PARTS)
     a = angs[0]; plate = prism("+z", (0, 0, 0), rrect(28, 11, 5.4), 2.2, MOTOR, 0.6); move(plate, (x, y, z + 2.6), 0, a)
     move(prism("+z", (0, 0, 0), rrect(27, 10, 4.9), 1.8, MOTOR, 0.4), (x, y, z - 1.6), 0, a)
     lathe("+z", (x, y, z), [(4.4, -2), (4.4, 5), (3.6, 5.6), (2.2, 5.6), (1.8, 5), (0, 5)], CHROME, 18)
@@ -266,6 +271,7 @@ def propeller(x, y, z, angs, hand):
         px, py = x + s * 9.5 * math.cos(a), y + s * 9.5 * math.sin(a)
         lathe("+z", (px, py, z + 4.6), [(2.9, 0), (2.9, 0.5), (2.2, 0.9), (1.5, 0.9), (1.2, 0.4), (0, 0.4)], CHROME, 14)
     for ang in angs: blade((x, y, z + 1), ang, hand); marks((x, y, z + 1), ang, hand)
+    MOVING[name] = (PARTS[n0:] + SLOTS, (x, y, z))
 
 for sx in (1, -1):
     # front arm: from the shoulder, sloping down to the motor, with the tall landing leg under it
@@ -290,7 +296,7 @@ for sx in (1, -1):
     wear(arm(0.1) + f * 7.6 + Vector((0, 0, 7.4)), arm(0.92) + f * 6.4 + Vector((0, 0, 6.4)), f, (0, 0, 1), 2.0, WORN, 11 + sx, 0.45, 26)
     wear((fx - sx * 9, fy - 4, 0), (fx - sx * 17.5, fy - 4, 1.4), (0, -1, 0), (0, 0, -1), 2.4, WORN, 31 + sx, 0.7, 2)
     motor(fx, fy, 55.4)
-    propeller(fx, fy, 75.4, [math.atan2(-105, -55.7 * sx), math.atan2(102.7, 63.8 * sx)], sx)
+    propeller("prop-front-" + ("left" if sx > 0 else "right"), fx, fy, 75.4, [math.atan2(-105, -55.7 * sx), math.atan2(102.7, 63.8 * sx)], sx)
     # rear arm: hinged low on the body, on a short rounded foot
     rx, ry = sx * REAR[0], REAR[1]
     lathe("+z", (sx * 31, 72, 25), [(0, 0), (8.6, 0), (10, 1.4), (10, 13.6), (8.6, 15), (0, 15)], SHELL, 28)
@@ -310,7 +316,7 @@ for sx in (1, -1):
     strut((sx * 53, 93, 37.6), (sx * 112, 148.4, 29.6), 4.6, 0.9, 3.6, 0.9, SHELL, 0.35, 1)
     wear((sx * 55, 86.5, 37.4), (sx * 118, 145.6, 28.5), (0.69 * sx, -0.73, 0), (0, 0, 1), 2.0, WORN, 41 + sx, 0.45, 26)
     motor(rx, ry, 27.4)
-    propeller(rx, ry, 47.4, [math.atan2(-81, 88 * sx), math.atan2(84, -82 * sx)], -sx)
+    propeller("prop-rear-" + ("left" if sx > 0 else "right"), rx, ry, 47.4, [math.atan2(-81, 88 * sx), math.atan2(84, -82 * sx)], -sx)
 
 # ---- three-lens camera on its gimbal. (u, v) = right and up on the face, centred at C. The face, windows and
 # lens positions are measured off a straight-on photo (52 mm across the top).
@@ -319,6 +325,7 @@ LENS = mat("lens", "686d6d", metal=0.3, rough=0.4)
 PANE = mat("pane", "0a100f", rough=0.12, coat=1.0)
 STEP = mat("step", "3c4041", metal=0.3, rough=0.4)
 MASK = mat("mask", "23282b", rough=0.4)
+CAM0 = len(PARTS)
 COAT = mat("coat", "1f4a37", metal=0.6, rough=0.08, coat=1.0, glow=0.08)   # the faint glow stands in for light passing through
 face = [(19.9, 26.2), (-19.9, 26.2), (-26, 18), (-25.7, 13), (-16.6, -22.5), (-14, -26), (14, -26), (16.6, -22.5), (25.7, 13), (26, 18)]
 def ray(outline, a):
@@ -384,9 +391,11 @@ lens(-12.9, 13, 6.9, FY + 12, 6.8, 1)
 lens(12.7, 12.4, 7.5, FY + 12, 7.6)
 lens(0, -11.2, 6.1, FY + 12, 7)
 loft([pod(FY + 30, 1, 53, 53, 13, -0.04), pod(FY + 30.45, 1, 53, 53, 13, -0.04)], WELL, 0, 2, 40)  # where the housing's halves meet
+n0 = len(PARTS)
 for sx in (1, -1):
     for z in (33, 58): lathe("-y", (sx * 21.5, -37, z), [(3.6, 0), (3.6, 1.6), (2.2, 2.6), (2.2, 4), (3.4, 4.8), (3.4, 6.4), (2.4, 7), (0, 7)], BLACK, 20)  # rubber dampers
     tube([(sx * 9, -57, C[2] + 7), (sx * 13, -62, C[2] + 24), (sx * 17, -48, C[2] + 26), (sx * 14, -38, C[2] + 22)], 1.3, WELL, 8, 14)                       # gimbal cable
+MOUNT = PARTS[n0:]
 for i in range(9):                                                                      # cooling fins, sunk into the top and bottom
     x = -11 + i * 2.6
     box(x, x + 1.2, -109, -97, 60, 62.7, BLACK, 0.4, 1)
@@ -396,20 +405,27 @@ for sx, a in ((1, "+x"), (-1, "-x")):
     pr = [(17.5, 0), (15.4, 2.2), (14, 4.6), (13.4, 7)]
     for i in range(4): pr += [(13.4, 7.2 + i * 1.9), (14, 7.3 + i * 1.9), (14, 8.3 + i * 1.9), (12.6, 8.4 + i * 1.9), (12.6, 9 + i * 1.9)]
     lathe(a, (sx * 22.5, C[1], C[2]), pr + [(13, 15), (12.4, 16.4), (0, 16.4)], BLACK, 40)
+    n0 = len(PARTS)
     # gimbal arm: a rounded ear over the cap, narrowing as it runs back, then turning in behind the housing
     ear = [(C[1] + 11 * math.cos(t), C[2] + 11 * math.sin(t)) for t in [math.pi / 2 + math.pi * i / 12 for i in range(13)]] + [(-73, C[2] - 7.6), (-73, C[2] + 7.6)]
     prism(a, (sx * 38.6, 0, 0), [(sx * y, z) for y, z in ear], 3, BLACK, 0.9, 2)
     hull([(sx * x, y, C[2] + z) for x, y in ((38.6, -75), (41.6, -73.6), (21, -57), (23, -53.6)) for z in (-7.6, 7.6)], BLACK, 0.9, 2)
+    MOUNT += PARTS[n0:]
     for v in (15.5, -15.5): screw(a, (sx * 26.2, -86, C[2] + v), 1.1)
+n0 = len(PARTS)
 box(-22.5, 22.5, -58, -53.8, C[2] - 7.6, C[2] + 7.6, BLACK, 0.9)
 lathe("-y", (0, -38, 41), [(17, 0), (17, 12), (16, 13), (15, 13), (15, 17.6), (0, 17.6)], BLACK, 32)
 lathe("-y", (0, -38, 41), [(17.1, 9.4), (17.1, 10.2)], METAL, 32)
+MOUNT += PARTS[n0:]
+MOVING["camera"] = ([o for o in PARTS[CAM0:] if o not in MOUNT], C)                       # tilts on its two side motors; the arm holding them stays put
+taken = {o for parts, _ in MOVING.values() for o in parts}
+GROUPS = {"drone": ([o for o in PARTS if o not in taken], (0, 0, 0), None), **{n: (parts, at, "drone") for n, (parts, at) in MOVING.items()}}
 
 if arg("--tally"):
     import collections
     t = collections.Counter()
     for o in PARTS: t[(o.data.materials[0].name, len(o.data.polygons))] += sum(len(p.vertices) - 2 for p in o.data.polygons)
     for k, n in t.most_common(28): print("MODEL part", k, n)
-finish("drone", arg("--out"), arg("--renders"), cull=True, views=(
+finish("drone", arg("--out"), arg("--renders"), cull=True, groups=GROUPS, views=(
     ("site", (0.0, -0.62, 0.78)), ("front", (0.18, -1, 0.3)), ("top", (0, -0.001, 1)), ("back", (-0.6, 0.8, 0.45)), ("side", (1, -0.02, 0.06)), ("belly", (0.3, -0.5, -0.9)),
     ("near-camera", (0.5, -1, 0.35), (0, -100, 50), 48), ("cam-front", (0.02, -1, 0.02), (0, -100, 45), 48), ("cam-quarter", (0.55, -1, 0.42), (0, -98, 45), 50), ("cam-side", (1, -0.12, 0.1), (0, -90, 50), 52), ("near-body", (0.5, -0.8, 0.8), (0, -20, 75), 85), ("near-motor", (0.5, -0.8, 0.6), (150, -80, 50), 55), ("near-hinge", (0.4, -0.35, -0.9), (35, 60, 28), 62), ("near-prop", (0.3, -0.5, 1), (150, -95, 78), 48), ("near-nose", (0.55, -0.8, 0.75), (10, -75, 85), 58), ("near-led", (1, -0.75, 0.15), (155, -80, 50), 48), ("near-rled", (0.75, 0.9, 0.1), (125, 160, 28), 42), ("near-vent", (0.25, -1, 0.75), (0, -84, 97), 27), ("near-vtop", (0.001, -0.05, 1), (0, -84, 97), 34), ("near-reye", (-0.2, 1, 1.5), (0, 80, 91), 27), ("near-deye", (0.3, -0.4, -1), (0, 40, 22), 34), ("near-eye", (0.75, -0.8, 0.12), (34, -96, 81), 20), ("near-back", (-0.5, 1, 0.6), (0, 80, 60), 62)))

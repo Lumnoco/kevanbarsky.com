@@ -371,8 +371,9 @@ def keep_colors(path, only=("optic", "innerglass", "picture", "visorinner")):
 def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False, groups=None):
     """Join, trim, scale to metres, and export. groups keeps moving parts apart, for animation:
     {name: (parts, pivot in mm, parent name or None)}, parents first. Each becomes a named node whose origin is its pivot,
-    and each is trimmed on its own, so nothing another part was hiding goes missing once it moves."""
-    made = {}
+    and each is trimmed on its own, so nothing another part was hiding goes missing once it moves. The named node is an empty
+    with the mesh inside it, because the compress step recentres any node that holds a mesh and nothing else."""
+    made, nodes = {}, {}
     for part, (objs, pivot, parent) in (groups or {name: (list(PARTS), (0, 0, 0), None)}).items():
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs: o.select_set(True)
@@ -393,11 +394,13 @@ def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quart
     for part, (_, pivot, parent) in (groups or {}).items():
         o = made[part]; at = Vector(pivot) / 1000; up = Vector(groups[parent][1]) / 1000 if parent else Vector()
         for v in o.data.vertices: v.co -= at
-        o.location = at - up
-        if parent: o.parent = made[parent]
+        o.name = o.data.name = part + "-mesh"
+        e = nodes[part] = bpy.data.objects.new(part, None); bpy.context.collection.objects.link(e)
+        e.location = at - up; o.parent = e
+        if parent: e.parent = nodes[parent]
     bpy.context.view_layer.update()
     bpy.ops.object.select_all(action="DESELECT")
-    for o in all_: o.select_set(True)
+    for o in all_ + list(nodes.values()): o.select_set(True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True, export_texcoords=False)
     keep_colors(out)

@@ -74,11 +74,13 @@ def segment(cx, cy, s, lit):
           [(ax, ay + g), (ax + h, ay + g + h), (bx + h, by - g - h), (bx, by - g), (bx - h, by - g - h), (ax - h, ay + g + h)]
     lean = lambda p: (cx + p[0] + p[1] * 0.05, cy + p[1])      # the digits lean very slightly
     prism("+z", (0, 0, LZ), [lean(p) for p in pts], 0.12, LIT if lit else OFF, 0)
-pair, gap = 24.4, 49.1; cy = (y0 + y1) / 2 + 0.6
+pair, gap = 24.4, 49.1; cy = (y0 + y1) / 2 + 0.6; n0 = len(PARTS)
 for i, ch in enumerate("10241608"):
     cx = x0 + 12.4 + (i // 2) * gap + (i % 2) * pair
     for s in "abcdefg": segment(cx, cy, s, s in SEG[ch])
     disc("+z", (cx + 11.4, cy - DH / 2 + 1.6, LZ), 1.5, 0.12, LIT if i in (1, 3, 5) else OFF, 0, 14)
+DIGITS = PARTS[n0:]                                            # their own part, so the site can count: src/scenes/object-motion.ts sorts the
+                                                               # triangles into segments by place, so keep its layout numbers the same as these
 
 # ---- sticks: hardwood with a black laminate face carrying the colour and grey chips
 SX, SL, SH, ST = -146.0, 287.0, 35.0, 37.4
@@ -171,4 +173,5 @@ prism("+x", (HX, 41.5, ZC), rrect(77, 21.4, 1.4, 3), 1.1, CASE, 0.35)
 prism("+x", (HX + 0.9, 76.5, ZC), rrect(3.4, 15, 1.2, 3), 2.4, CASE, 0.5)
 button("+x", (HX, 127, ZC))
 VIEWS = (("site", (0.0, -0.62, 0.78)), ("right", (0.9, -0.25, 0.35)), ("back", (-0.62, 0.12, -0.78)), ("back2", (0.5, 0.5, -0.75)), ("hingeside", (-1, 0.1, -0.12)), ("top", (0.15, 1, -0.45)))
-finish("slate", arg("--out"), arg("--renders"), VIEWS, cull=True)
+finish("slate", arg("--out"), arg("--renders"), VIEWS, cull=True, groups={
+    "slate": ([o for o in PARTS if o not in DIGITS], (0, 0, 0), None), "digits": (DIGITS, ((x0 + x1) / 2, cy, TOP), "slate")})

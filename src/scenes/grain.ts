@@ -68,8 +68,9 @@ function grainTexture() {
   return (shared = t);
 }
 
-/** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates; `finish` = which row above, when it isn't the material's own name. */
-export function addGrain(material: THREE.Material, unit: number, finish = material.name) {
+/** Adds grain to a loaded model's plastic and rubber. `unit` = metres per unit of the mesh's own coordinates; `finish` = which row above, when it isn't the material's own name.
+ *  `whole`: for one part of a split model, the size of the whole and how far the part sits from its middle, so the grain runs on across parts. */
+export function addGrain(material: THREE.Material, unit: number, finish = material.name, whole?: { size: number; shift: THREE.Vector3 }) {
   if (material.name.startsWith('fabric') && material instanceof THREE.MeshStandardMaterial) return addWeave(material, unit);
   if (material.name.startsWith('wood') && material instanceof THREE.MeshStandardMaterial) return addWood(material, unit);
   const amount = GRAINED[finish];
@@ -77,10 +78,12 @@ export function addGrain(material: THREE.Material, unit: number, finish = materi
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grainMap = { value: grainTexture() };
     shader.uniforms.grainAmount = { value: new THREE.Vector4(...amount) };
+    if (whole) shader.uniforms.grainAmount.value.x *= unit / whole.size; // normalMatrix below makes the bumps deeper the smaller the part's own unit is
     shader.uniforms.grainUnit = { value: unit };
+    shader.uniforms.grainShift = { value: whole?.shift ?? new THREE.Vector3() };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nvarying vec3 vGrainPos;\nvarying vec3 vGrainNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit;\nvGrainNormal = normal;');
+      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nuniform vec3 grainShift;\nvarying vec3 vGrainPos;\nvarying vec3 vGrainNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit + grainShift;\nvGrainNormal = normal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D grainMap;

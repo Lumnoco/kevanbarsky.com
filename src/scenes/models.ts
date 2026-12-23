@@ -1,6 +1,6 @@
 // The realistic objects (KEV-553): modelled in Blender (blender/models/*.py), built and compressed by
 // scripts/build-models.sh. One mesh per object, one draw call per material
-// (the scanner's moving parts are separate meshes, for KEV-557). Units are metres, the
+// (the scanner's, slate's, and drone's moving parts are separate meshes, for KEV-557). Units are metres, the
 // front faces +z, up is +y. Colliders are simple boxes and cylinders in the same units.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -14,6 +14,9 @@ export interface ModelDef {
   colliders: ColliderDef[];
   /** Surface grain for a material when its own name isn't the right row of the table in grain.ts. */
   finish?: Record<string, string>;
+  /** For a model split into moving parts (KEV-557): its middle and size as one piece, copied from the single node of the unsplit,
+   *  approved .glb (translation, scale). Compression gives every part a size of its own; this keeps the grain exactly as approved. */
+  whole?: { at: [number, number, number]; size: number };
 }
 
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): ColliderDef => ({
@@ -47,11 +50,13 @@ export const CINEMA_CAMERA: ModelDef = {
   ],
 };
 
-/** Folding camera drone, arms and propellers open, standing on its feet. */
+/** Folding camera drone, arms and propellers open, standing on its feet. Moving parts: `prop-front-left`, `prop-front-right`,
+ *  `prop-rear-left`, `prop-rear-right` (turn about y; the drone's own left and right), and `camera` (tilts about x). */
 export const DRONE: ModelDef = {
   name: 'drone',
   url: '/models/objects/drone.glb',
   finish: { body: 'shell' },
+  whole: { at: [0, 0.05, -0.0316605], size: 0.228621 },
   colliders: [
     box(-0.043, 0.043, 0.023, 0.1, -0.098, 0.107), // body
     box(-0.038, 0.038, 0.01, 0.062, 0.07, 0.122), // camera
@@ -92,7 +97,7 @@ export const TELEPHOTO: ModelDef = {
   ],
 };
 
-/** Timecode slate lying face up, sticks shut and away from us. */
+/** Timecode slate lying face up, sticks shut and away from us. The display's digits are a part of their own, `digits`. */
 export const SLATE: ModelDef = {
   name: 'slate',
   url: '/models/objects/slate.glb',
@@ -256,8 +261,11 @@ export async function loadModel(def: ModelDef, file?: ArrayBuffer): Promise<THRE
   const { scene } = file ? await loader.parseAsync(file, '') : await loader.loadAsync(def.url);
   scene.updateMatrixWorld(true);
   const plain = import.meta.env.DEV && new URLSearchParams(location.search).has('nograin'); // dev only: compare without grain
+  const used = new Set<THREE.Material>();
   scene.traverse((m) => {
     if (!(m instanceof THREE.Mesh)) return;
+    if (def.whole && used.has(m.material)) m.material = m.material.clone(); // parts share materials, but grain is set up for one part
+    used.add(m.material);
     m.castShadow = m.receiveShadow = true;
     // Compression stores positions in its own units; the mesh's scale turns them back into metres.
     if (['frontglass', 'innerglass', 'visorglass', 'sightglass'].includes(m.material.name)) {
@@ -272,7 +280,7 @@ export async function loadModel(def: ModelDef, file?: ArrayBuffer): Promise<THRE
     if (m.material.name === 'visorglass') addCeilingLights(m.material);
     if (m.material.name === 'visorinner') m.material.color.setScalar(1 / 16); // stored brighter than it is, see BRIGHT in headset.py
     if (m.material.name === 'hexmesh') addHexMesh(m, m.matrixWorld);
-    if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis(), def.finish?.[m.material.name]);
+    if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis(), def.finish?.[m.material.name], def.whole && { size: def.whole.size, shift: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).sub(new THREE.Vector3(...def.whole.at)) });
   });
   return scene;
 }
