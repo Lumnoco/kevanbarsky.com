@@ -30,29 +30,30 @@ interface Piece {
   phone?: boolean;
 }
 
+// Left to right. Build and Film end before the row does, so their tallest piece stands at the right, clear of the letters.
 const ROWS: Record<string, Piece[]> = {
   build: [
-    { model: M.CLIPBOARD, pitch: UP },
-    { model: M.TERMINAL, yaw: 0.3, phone: true },
-    { model: M.MONITOR, yaw: -0.12, phone: true },
-    { model: M.PHONE, yaw: 0.15, pitch: UP },
     { model: M.HEADSET, yaw: 0.35, phone: true },
+    { model: M.PHONE, yaw: 0.15, pitch: UP },
+    { model: M.TERMINAL, yaw: 0.3, phone: true },
+    { model: M.CLIPBOARD, pitch: UP },
     { model: M.SCANNER, yaw: 0.25 },
+    { model: M.MONITOR, yaw: -0.12, phone: true },
   ],
   film: [
     { model: M.TELEPHOTO, yaw: -UP },
     { model: M.CINEMA_CAMERA, yaw: UP, phone: true },
-    { model: M.SLATE, pitch: UP },
-    { model: M.PLASMA_LIGHT, yaw: 0.3, phone: true },
     { model: M.STILL_CAMERA, yaw: 0.45, phone: true },
+    { model: M.SLATE, pitch: UP },
     { model: M.DRONE, yaw: 0.1 },
+    { model: M.PLASMA_LIGHT, yaw: 0.3, phone: true },
   ],
   tinker: [
     { model: M.SPEAKER, yaw: 0.35, phone: true },
-    { model: M.SEWING_MACHINE, phone: true },
     { model: M.PORTAFILTER, yaw: 0.35 },
-    { model: M.SHEARS, yaw: UP + 0.12, pitch: UP, turnFirst: true },
+    { model: M.SEWING_MACHINE, phone: true },
     { model: M.BIKE_COMPUTER, yaw: 0.1, pitch: UP, phone: true },
+    { model: M.SHEARS, yaw: UP + 0.12, pitch: UP, turnFirst: true },
     { model: M.PI_BOARD, pitch: UP },
   ],
 };

@@ -49,8 +49,11 @@ else against, so the page stays neutral and the objects and words do the talking
 
 ## The Projects rows
 
-- Three rows: Build, Film, and Tinker. The name fills the row from edge to edge in outlined letters:
-  a 2px ink line (1.5px on phones), filled with the page gray.
+- Three rows: Build, Film, and Tinker. The names are giant outlined letters: a 2px ink line (1.5px
+  on phones), filled with the page gray.
+- All three names are the same height, and so are the rows. Tinker, the longest, fills its row.
+- The tallest piece in Build and Film stands at the right, where the word has ended. Low pieces stand
+  in front of the letters.
 - The name stands alone, with no subtitle.
 - Real gear stands side by side in front of it, on the row's bottom line. No mat, desk, or board.
 - The gap between the letters and the bottom line is the same in all three rows. The gear covers the

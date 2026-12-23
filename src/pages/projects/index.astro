@@ -1,16 +1,15 @@
 ---
 // KEV-546: the Projects hub. Three big rows, Build, Film and Tinker, each linking to the group's own
-// page (src/pages/projects/[group].astro). KEV-555: the name fills the row in giant outlined letters,
+// page (src/pages/projects/[group].astro). KEV-555: the name in giant outlined letters,
 // with the real gear standing in front of it (src/scenes/lineup.ts).
 import Base from '../../layouts/Base.astro';
 import { chapters, chapterOrder } from '../../data/chapters';
 
-// `ink` and `left`: how wide the word's letters are, and how far in they start, in ems of the title font
-// (measured in Chrome with the site's letter spacing). They let the CSS fit the word to the row exactly.
+// `left`: how far in the word's first letter starts, in ems of the title font, so the CSS can line it up with the row's edge.
 const rows = {
-  tech: { ink: 2.725, left: 0.058, label: 'A line of work tools: a clipboard, a computer terminal, a demo monitor, a phone, a VR headset, and a laser scanner.' },
-  film: { ink: 2.215, left: 0.058, label: 'A line of film gear: a telephoto lens, a cinema camera, a clapperboard, a plasma light, a medium-format still camera, and a camera drone.' },
-  personal: { ink: 3.601, left: 0.016, label: 'A line of things from personal projects: a studio monitor speaker, an industrial sewing machine, an espresso portafilter, fabric shears, a bike computer, and a Raspberry Pi board.' },
+  tech: { left: 0.058, label: 'A line of work tools: a VR headset, a phone, a computer terminal, a clipboard, a laser scanner, and a demo monitor.' },
+  film: { left: 0.058, label: 'A line of film gear: a telephoto lens, a cinema camera, a medium-format still camera, a clapperboard, a camera drone, and a plasma light.' },
+  personal: { left: 0.016, label: 'A line of things from personal projects: a studio monitor speaker, an espresso portafilter, an industrial sewing machine, a bike computer, fabric shears, and a Raspberry Pi board.' },
 } as const;
 ---
 <Base title="Projects" description="What I’ve done: product work at Miris, film and TV production, and what I’m working on now.">
@@ -24,7 +23,7 @@ const rows = {
           return (
             <li>
               <a class="group" href={`/projects/${c.id}/`}>
-                <div class="row" style={`--ink-w: ${rows[k].ink}; --ink-left: ${rows[k].left}`}>
+                <div class="row" style={`--ink-left: ${rows[k].left}`}>
                   <h2>{c.word}</h2>
                   <canvas data-row={c.id} role="img" aria-label={rows[k].label}></canvas>
                 </div>
@@ -42,9 +41,10 @@ const rows = {
   .groups { list-style: none; margin: 56px 0 0; padding: 0; border-bottom: var(--rule); }
   .group { display: block; container-type: inline-size; border-top: var(--rule); text-decoration: none; }
   .group:hover { text-decoration: none; }
-  /* The word is as wide as the row. The gear stands on the bottom line. The gap between the letters and that
+  /* All three words are the same height: the longest, Tinker, is as wide as the row
+     (its letters are 3.601em wide, measured in Chrome with the site's letter spacing). The gear stands on the bottom line. The gap between the letters and that
      line is the same in every row, and grows with the row's width as the gear does. */
-  .row { --stroke: 2px; --gap: 4.2cqw; --fs: calc((100cqw - 2 * var(--stroke)) / var(--ink-w)); --cap: 0.72;
+  .row { --stroke: 2px; --gap: 4.2cqw; --fs: calc((100cqw - 2 * var(--stroke)) / 3.601); --cap: 0.72;
     position: relative;
     padding: 28px 0 var(--gap); }
   /* A box exactly as tall as the capitals. Drawn twice as thick, with the inner half painted over. */
