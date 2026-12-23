@@ -748,10 +748,9 @@ export const monitorMove: MakeMove = (model, stand) => {
 
 // ---- speaker: the woofer pumps to a beat (no sound), and its rubber surround stretches with it
 
-const EIGHTH = 60 / 112 / 2; // seconds; 112 beats a minute
-const DRUM = [1, 0, 0, 0.45, 1, 0, 0.45, 0]; // how hard each eighth note hits
-const KICK = 0.37; // metres a second: pushes the cone out about 10 mm, twice what a real one this size does, or it couldn't be seen on the row
-const RING = TAU * 3.6, DAMP = 0.35; // how fast the cone springs back, and how soon it stops wobbling
+const BEAT = 60 / 80; // seconds; 80 beats a minute
+const PUSH = 0.7; // how much of each beat the cone is moving: out and back in one round push, then a short rest
+const THROW = 0.005; // metres. Kevan found 10 mm at 112 beats a minute too aggressive (KEV-561)
 const FIXED = 0.0615, MOVES_WITH_CONE = 0.0502; // metres from the middle: the surround's two edges
 
 export const speakerMove: MakeMove = (model, stand) => {
@@ -771,18 +770,18 @@ export const speakerMove: MakeMove = (model, stand) => {
     o.geometry.setAttribute('position', at);
     rubber.push({ at, z, give });
   });
-  let on = false, x = 0, v = 0, clock = 0, note = 0;
+  const hold = new Spring();
+  let on = false, clock = 0;
   return {
-    start() { if (!on) { clock = -0.25; note = 0; } on = true; },
+    start() { on = true; },
     stop() { on = false; },
     update(dt) {
       clock += dt;
-      if (on && clock >= note * EIGHTH) v += KICK * DRUM[note++ % DRUM.length];
-      for (let k = 0; k < 8; k++) { v -= (RING * RING * x + 2 * DAMP * RING * v) * (dt / 8); x += v * (dt / 8); }
-      turn.step(on ? 0.2 : 0, 2.4, dt); // more side on, so in and out can be seen
-      let home = !on && turn.settle(0, 1e-4);
-      if (!on && Math.abs(x) < 1e-5 && Math.abs(v) < 3e-4) x = v = 0;
-      else home = false;
+      hold.step(on ? 1 : 0, 3, dt); // the first beats grow, the last ones fade
+      turn.step(on ? 0.14 : 0, 2, dt); // more side on, so in and out can be seen
+      const home = !on && [hold.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) clock = 0;
+      const beat = (clock / BEAT) % 1, x = beat < PUSH ? THROW * hold.x * Math.sin((Math.PI * beat) / PUSH) ** 2 : 0;
       woofer.position.z = home0 + x;
       for (const { at, z, give } of rubber) {
         for (let i = 0; i < z.length; i++) at.array[i * 3 + 2] = z[i] + give[i] * x;

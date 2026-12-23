@@ -229,12 +229,13 @@ test('speaker: the cone goes out and in on the beat, and the surround stays join
   const { move, scene } = await stage('speaker'), woofer = scene.getObjectByName('woofer').position, [ring] = meshes(scene.getObjectByName('surround')), p = ring.geometry.attributes.position;
   const z0 = woofer.z, own = Array.from({ length: p.count }, (_, i) => p.getZ(i)), r = own.map((_, i) => Math.hypot(p.getX(i) * ring.scale.x + ring.position.x, p.getY(i) * ring.scale.y + ring.position.y));
   assert.ok(Math.min(...r) < 0.0502 && Math.max(...r) > 0.0615);
-  let most = 0, beats = 0, up = false;
+  let most = 0, beats = 0, up = false, last = 0;
   move.start();
   for (let i = 0; i < 600; i++) {
     move.update(1 / 60);
     const x = woofer.z - z0;
-    if (x > 0.007 && !up) { beats++; up = true; } else if (x < 0.002) up = false;
+    assert.ok(Math.abs(x - last) < 0.0007, 'no sharp kick'); last = x;
+    if (x > 0.0035 && !up) { beats++; up = true; } else if (x < 0.001) up = false;
     most = Math.max(most, x);
     for (let k = 0; k < p.count; k += 7) {
       const moved = (p.getZ(k) - own[k]) * ring.scale.z;
@@ -242,8 +243,8 @@ test('speaker: the cone goes out and in on the beat, and the surround stays join
       if (r[k] > 0.0615) assert.ok(Math.abs(moved) < 1e-6);
     }
   }
-  assert.ok(most > 0.008 && most < 0.012, `out ${most}`);
-  assert.ok(beats >= 8 && beats <= 10, `${beats} beats in 10 seconds`);
+  assert.ok(most > 0.004 && most < 0.006, `out ${most}`);
+  assert.ok(beats >= 11 && beats <= 14, `${beats} beats in 10 seconds`);
 });
 
 test('portafilter: empty at rest, the heap only grows while coffee falls and ends above the rim, then sinks away', async () => {
