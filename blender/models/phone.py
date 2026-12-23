@@ -82,7 +82,7 @@ TOPC, LEFTC, RIGHTC = lit("ctop", "f0a08e", 0.1), lit("cleft", "e0674f", 0.1), l
 def cube(cx, cy, a, mats, k):
     c, s = a * math.cos(math.pi / 6), a * 0.5
     shape([(cx - c, cy + s), (cx, cy), (cx + c, cy + s), (cx, cy + 2 * s)], mats[0], k); shape([(cx - c, cy + s), (cx - c, cy + s - a), (cx, cy - a), (cx, cy)], mats[1], k); shape([(cx, cy), (cx, cy - a), (cx + c, cy + s - a), (cx + c, cy + s)], mats[2], k)
-cube(-10.4, 4, 12, (TOPC, LEFTC, RIGHTC), 6); cube(10.4, 4, 12, (TOPC, LEFTC, RIGHTC), 6); cube(0, -2, 12, (TOPC, LEFTC, RIGHTC), 7); cube(0, 16, 12, (TOPB, LEFTB, RIGHTB), 8)
+N0 = len(PARTS); cube(-10.4, 4, 12, (TOPC, LEFTC, RIGHTC), 6); cube(10.4, 4, 12, (TOPC, LEFTC, RIGHTC), 6); cube(0, -2, 12, (TOPC, LEFTC, RIGHTC), 7); cube(0, 16, 12, (TOPB, LEFTB, RIGHTB), 8); BLOCKS = PARTS[N0:]      # turned on the site by phoneMove in object-moves.ts, which draws them from the same sizes
 say("10:24", 6.4, -22, SH / 2 - 9, WHITE, 5, BOLD)
 for i in range(4): rr(14.4 + i * 1.7, SH / 2 - 7.8 + i * 0.35, 1.15, 1.6 + i * 0.7, 0.3, WHITE, 5, 2)
 rr(26.4, SH / 2 - 7.2, 7, 3.4, 1.1, WHITE, 5, 4); rr(26.4, SH / 2 - 7.2, 6, 2.4, 0.7, SKY[0], 6, 3); rr(25.5, SH / 2 - 7.2, 3.8, 1.8, 0.5, WHITE, 7, 3)
@@ -92,4 +92,5 @@ say("Building blocks", 6.8, 0, SH / 2 - 24, WHITE, 5, BOLD); say("Drag to turn i
 rr(0, -46, 44, 11.5, 5.75, BLUE, 5, 10); say("View in your room", 4.8, 0, -46, WHITE, 8, BOLD); say("12 MB  -  60 fps", 3.8, 0, -58, DIM, 5)
 rr(0, -SH / 2 + 3.4, 23, 1.1, 0.55, WHITE, 5, 4)
 V = (("site", (0.0, -0.62, 0.78)), ("right", (1, -0.35, 0.4)), ("ckey", (1, -0.25, 0.35), (W / 2, -21, MID), 12), ("band", (0.9, -0.5, 0.45), (W / 2 - 2, -59.7, MID), 9), ("bottom", (0.1, -1, 0.25), (0, BOT, MID), 30), ("isle", (0.2, -0.7, 0.6), (4, SH / 2 - 7, S), 15), ("keys", (-1, -0.3, 0.4), (-W / 2, 30, MID), 24), ("back", (-0.4, -0.7, -0.8)))
-finish("phone", arg("--out"), arg("--renders"), views=V, cull=True)
+finish("phone", arg("--out"), arg("--renders"), views=V, cull=True, groups={
+    "phone": ([o for o in PARTS if o not in BLOCKS], (0, 0, 0), None), "blocks": (BLOCKS, (0, 0, S), "phone")})

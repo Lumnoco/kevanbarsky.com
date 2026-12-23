@@ -111,6 +111,17 @@ for j in range(NA): Fc.append((0, 1 + j, 1 + (j + 1) % NA))
 for i in range(NR - 1):
     for j in range(NA): p, q = 1 + i * NA, 1 + (i + 1) * NA; k = (j + 1) % NA; Fc.append((p + j, q + j, q + k, p + k))
 picture(V, Fc, Q)
+# left, hidden under the blocks until the divider slides away (KEV-557): the same ball, crisp. Its background runs into the right side's at the middle, so there is no seam
+def under(x, z): t = max(0, min(1, (x + 110) / 110)); t = t * t * (3 - 2 * t); return mix(room(x + BX, z), room(x - BX, z), t)
+grid(span(-SW / 2, 0, 26), span(HOR + 0.01, SH / 2, 12), under, 0); grid(span(-SW / 2, 0, 40), span(-SH / 2, HOR, 24), lambda x, z: under(x, z - 0.001), 0)
+V, Fc, Q = [(-BX, S - LV, CZ + BZ)], [], [ball(0, 0)]
+for i in range(1, NR + 1):
+    r = math.sin(math.pi / 2 * i / NR)
+    for j in range(NA): a = TAU * j / NA; u, v = r * math.cos(a), r * math.sin(a); V.append((-BX + BR * u, S - LV, CZ + BZ + BR * v)); Q.append(ball(u * 0.998, v * 0.998))
+for j in range(NA): Fc.append((0, 1 + j, 1 + (j + 1) % NA))
+for i in range(NR - 1):
+    for j in range(NA): p, q = 1 + i * NA, 1 + (i + 1) * NA; k = (j + 1) % NA; Fc.append((p + j, q + j, q + k, p + k))
+picture(V, Fc, Q)
 # left: the same picture as a starved video stream, one colour per block
 NX, NZ = 20, 22; V, Fc, Q = [], [], []
 for i in range(NX):
@@ -118,12 +129,14 @@ for i in range(NX):
         x0, x1, z0, z1 = -SW / 2 + SW / 2 * i / NX, -SW / 2 + SW / 2 * (i + 1) / NX, -SH / 2 + SH * j / NZ, -SH / 2 + SH * (j + 1) / NZ; tot = Vector((0, 0, 0))
         for p in range(4):
             for q in range(4): x, z = x0 + (x1 - x0) * (p + 0.5) / 4 + BX, z0 + (z1 - z0) * (q + 0.5) / 4; u, v = x / BR, (z - BZ) / BR; tot += Vector(ball(u, v) if u * u + v * v < 1 else room(x, z)) / 16
-        w = 1 + (((i // 2) * 7 + (j // 2) * 5) % 5 - 2) * 0.05; n = len(V); V += [(x0, S - LV, CZ + z0), (x1, S - LV, CZ + z0), (x1, S - LV, CZ + z1), (x0, S - LV, CZ + z1)]; Q += [tuple(tot * w)] * 4; Fc.append((n, n + 1, n + 2, n + 3))
-picture(V, Fc, Q)
+        w = 1 + (((i // 2) * 7 + (j // 2) * 5) % 5 - 2) * 0.05; n = len(V); V += [(a, S - 2 * LV, CZ + b) for a, b in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]; Q += [tuple(tot * w)] * 4; Fc.append((n, n + 1, n + 2, n + 3))
+BLOCKY = [picture(V, Fc, Q)]; N0 = len(PARTS)
 rect(-1.6, 1.6, -SH / 2, SH / 2, WHITE, 4); shape([(15 * math.cos(TAU * j / 40), 8 + 15 * math.sin(TAU * j / 40)) for j in range(40)], WHITE, 5)
 for s in (-1, 1): shape([(s * 10, 8), (s * 3.6, 8 + s * 5.4), (s * 3.6, 8 - s * 5.4)], BAR, 6)
+DIVIDER = PARTS[N0:]; N0 = len(PARTS)
 for x, s, w in ((-SW / 2 + 16, "VIDEO", 84), (SW / 2 - 16 - 84, "MODEL", 84)):
     shape([(x + w / 2 + a, SH / 2 - 31 + b) for a, b in rrect(w, 30, 15, 8)], BAR, 3); label(s, 18, WHITE, "-y", (x + w / 2, S - 4 * LV, CZ + SH / 2 - 31), font=BOLD)
+VIDEO = PARTS[N0:N0 + 2]
 for o in kit.PARTS: o.data.transform(TILT)
 
 # ---- the stand: one bent aluminium blade, 151.6 wide and 9.4 thick, rolled round the hinge at the top, on a flat foot
@@ -151,4 +164,6 @@ prism("+z", (0, FC, 1.2), rrect(152, FD, 7, 8), 6.0, ALU, 2.2, 3); prism("+z", (
 def at(x, y, z): p = TILT @ Vector((x, y, z)); return (p.x, p.y, p.z)
 finish("monitor", arg("--out"), arg("--renders"), views=(("site", (0.0, -0.62, 0.78)), ("front", (0.0, -1, 0.03)), ("back", (-0.55, 0.75, 0.3)),
     ("behind", (0.0, 1, 0.02)), ("side", (-1, 0, 0.0)), ("ports", (-0.25, 1, 0.12), at(196, BY, PZ), 40), ("vent", (-0.35, 0.55, -0.75), at(-270, BY - 6, BOT), 48),
-    ("hinge", (-0.8, 0.6, 0.15), (-40, 25, 175), 95), ("camera", (0.1, -1, 0.1), at(0, FY, TOPZ), 22)), cull=False)
+    ("hinge", (-0.8, 0.6, 0.15), (-40, 25, 175), 95), ("camera", (0.1, -1, 0.1), at(0, FY, TOPZ), 22)), cull=False, groups={
+    "monitor": ([o for o in PARTS if o not in BLOCKY + DIVIDER + VIDEO], (0, 0, 0), None), "blocky": (BLOCKY, (0, 0, 0), "monitor"),
+    "divider": (DIVIDER, (0, 0, 0), "monitor"), "video-label": (VIDEO, (0, 0, 0), "monitor")})

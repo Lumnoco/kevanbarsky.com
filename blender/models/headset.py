@@ -155,11 +155,12 @@ for s in (-1, 1):                                              # downward camera
     spot(s * CAM, 8.4, oval(3.3, 3.1, 28), ((0.2, 1), (0.36, 1), (0.36, 0.5)), VENT); spot(s * CAM, 8.4, oval(2.2, 2.1, 24), ((0.3, 1), (0.46, 1), (0.56, 0.6), (0.58, 0.3)), GLASS)
     for a, dy in ((CAM - 9, 9.5), (CAM + 8.6, 6.6), (CAM + 9.6, 10.6)): spot(s * a, dy, oval(0.7, 0.7, 10), ((-0.2, 1), (0.1, 1)), LINE)
 turned([(5.75, -1.35), (0, -1.35)], LINE, CROWN, 56)           # digital crown: low, with a fluted, sloping edge round a wide flat face
+N0 = len(PARTS)
 bm = bmesh.new(); T = 60; V = [[bm.verts.new((r * math.cos(TAU * (i + f) / T), r * math.sin(TAU * (i + f) / T), w)) for i in range(T) for f, r in ((0.05, a), (0.45, a), (0.6, b), (0.9, b))] for a, b, w in ((5.5, 5.2, -1.4), (5.5, 5.2, 1.15), (5.3, 5.0, 1.5), (4.55, 4.4, 1.95))]
 for a, b in zip(V, V[1:]):
     for i in range(4 * T): bm.faces.new((a[i], a[(i + 1) % (4 * T)], b[(i + 1) % (4 * T)], b[i]))
 o = _obj(bm, ALU, angle=25, recalc=False); o.data.transform(CROWN)
-turned([(4.6, 1.7), (4.6, 1.98), (4.45, 2.1), (4.2, 2.12), (0, 2.16)], ALU, CROWN, 56)
+turned([(4.6, 1.7), (4.6, 1.98), (4.45, 2.1), (4.2, 2.12), (0, 2.16)], ALU, CROWN, 56); TURNS = PARTS[N0:]
 floor_of([[(q, 9 - w, -0.75), (q, 9 + w, -0.75)] for q, w in slot_rows(B - 7.4, B + 7.4, 9.0, 3.07, 8)], LINE)      # top button: a smooth low pill that follows the metal
 rows = slot_rows(B - 7.25, B + 7.25, 9.0, 2.9, 12); top = [0.55 * min(1, 0.45 + w / 2.2) for q, w in rows]
 loft([[skin(q, 9 + v * w, h)[0] for v, h in ((-1, -0.85), (-1, t - 0.22), (-0.95, t - 0.06), (-0.85, t), (-0.4, t + 0.04), (0, t + 0.05), (0.4, t + 0.04), (0.85, t), (0.95, t - 0.06), (1, t - 0.22), (1, -0.85))] for (q, w), t in zip(rows, top)], ALU, 40)
@@ -308,4 +309,6 @@ tilt = Matrix.Rotation(-math.atan2(32.0, 194.0), 4, "X")
 for o in kit.PARTS: o.data.transform(tilt)
 low = min(v.co.z for o in kit.PARTS for v in o.data.vertices); mid = 115 * math.cos(math.atan2(32.0, 194.0))
 for o in kit.PARTS: o.data.transform(Matrix.Translation((0, -mid, -low)))
-finish("headset", arg("--out"), arg("--renders"), cull=True)
+SEAT = Matrix.Translation((0, -mid, -low)) @ tilt @ CROWN; ax = SEAT.to_3x3() @ Vector((0, 0, 1)); print('MODEL crown axis on the site:', round(ax.x, 4), round(ax.z, 4), round(-ax.y, 4))
+finish("headset", arg("--out"), arg("--renders"), cull=True, groups={
+    "headset": ([o for o in kit.PARTS if o not in TURNS], (0, 0, 0), None), "crown": (TURNS, tuple(SEAT.translation), "headset")})

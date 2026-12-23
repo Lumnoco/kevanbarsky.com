@@ -17,6 +17,8 @@ export interface ModelDef {
   /** For a model split into moving parts (KEV-557): its middle and size as one piece, copied from the single node of the unsplit,
    *  approved .glb (translation, scale). Compression gives every part a size of its own; this keeps the grain exactly as approved. */
   whole?: { at: [number, number, number]; size: number };
+  /** Parts that only appear during its move, so they are hidden at rest. */
+  hidden?: string[];
 }
 
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): ColliderDef => ({
@@ -178,10 +180,11 @@ export const SEWING_MACHINE: ModelDef = {
 /** Kraft sewing pattern the Tinker pieces sit on: scenery, so no colliders of its own. */
 export const PATTERN_SHEET: ModelDef = { name: 'pattern sheet', url: '/models/objects/pattern-sheet.glb', colliders: [] };
 
-/** Mixed-reality headset resting on its glass and band. Boxes leave the head space open. */
+/** Mixed-reality headset resting on its glass and band. Boxes leave the head space open. Moving part: `crown` (turns about its own slanted axis). */
 export const HEADSET: ModelDef = {
   name: 'headset',
   url: '/models/objects/headset.glb',
+  whole: { at: [0, 0.0509169586, -0.009101253], size: 0.115165222 },
   colliders: [
     box(-0.088, 0.088, 0, 0.12, -0.02, 0.115), // glass, frame and seal
     box(-0.09, -0.077, 0.03, 0.08, -0.07, -0.02), // arms
@@ -190,14 +193,16 @@ export const HEADSET: ModelDef = {
   ],
 };
 
-/** 1980s desk terminal with its keyboard in front. */
+/** 1980s desk terminal with its keyboard in front. Moving parts: `cursor`, and the letters it types, `type-0` to `type-7` (4 is the space, so there is none). */
 export const TERMINAL: ModelDef = {
   name: 'terminal',
   url: '/models/objects/terminal.glb',
+  hidden: [0, 1, 2, 3, 5, 6, 7].map((i) => `type-${i}`),
   colliders: [box(-0.151, 0.151, 0, 0.29, -0.24, 0.025), box(-0.165, 0.165, 0, 0.033, 0.049, 0.187)],
 };
 
-/** Desk monitor showing the demo: blocky video on the left, the crisp model on the right. */
+/** Desk monitor showing the demo: blocky video on the left, the crisp model on the right.
+ *  Moving parts: `blocky` (lies over a crisp copy), `divider`, and `video-label`. */
 export const MONITOR: ModelDef = {
   name: 'monitor',
   url: '/models/objects/monitor.glb',
@@ -208,8 +213,8 @@ export const MONITOR: ModelDef = {
   ],
 };
 
-/** Clipboard lying flat, clip at the back. */
-export const CLIPBOARD: ModelDef = { name: 'clipboard', url: '/models/objects/clipboard.glb', finish: { kraft: 'hardboard' }, colliders: [box(-0.1145, 0.1145, 0, 0.012, -0.165, 0.159)] };
+/** Clipboard lying flat, clip at the back. Moving part: `tick`, for the last box. */
+export const CLIPBOARD: ModelDef = { name: 'clipboard', url: '/models/objects/clipboard.glb', hidden: ['tick'], finish: { kraft: 'hardboard' }, colliders: [box(-0.1145, 0.1145, 0, 0.012, -0.165, 0.159)] };
 
 /** Tripod laser scanner standing on its base. Its nodes stay separate so they can move: `base`, `housing` (turns about y),
  *  and inside the housing `drum` (the mirror, turns about x). Each node's origin is its pivot. */
@@ -224,7 +229,7 @@ export const SCANNER: ModelDef = {
   ],
 };
 
-/** Phone lying face up. */
+/** Phone lying face up. Moving part: `blocks`, the picture on its screen. */
 export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb', colliders: [box(-0.036, 0.036, 0, 0.0121, -0.075, 0.075)] };
 
 /** Cutting mat the Film pieces sit on: scenery, so no colliders of its own. */
@@ -291,5 +296,6 @@ export async function loadModel(def: ModelDef, file?: ArrayBuffer): Promise<THRE
     if (m.material.name === 'hexmesh') addHexMesh(m, m.matrixWorld);
     if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis(), def.finish?.[m.material.name], def.whole && { size: def.whole.size, shift: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).sub(new THREE.Vector3(...def.whole.at)) });
   });
+  def.hidden?.forEach((name) => { scene.getObjectByName(name)!.visible = false; });
   return scene;
 }

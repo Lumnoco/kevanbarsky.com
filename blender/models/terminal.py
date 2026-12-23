@@ -29,6 +29,12 @@ for r, s in enumerate(lines):
         x, z = x0 + c * AD, z0 - r * 13.2; o = label(ch, FS, HOT if r == 7 else PHOS, "-y", (x, 0, AZ + z), font=MONO)
         for v in o.data.vertices: v.co.y = bulge(v.co.x, v.co.z - AZ) - 0.75
 x, z = x0 + len(lines[-1]) * AD, z0 - 9 * 13.2; box(x - 3.2, x + 3.2, bulge(x, z) - 0.6, bulge(x, z) + 0.6, AZ + z - 5.6, AZ + z + 5.6, PHOS, 0)      # block cursor
+CURSOR = [PARTS[-1]]; TYPED = []; cell = lambda i: (x + i * AD, bulge(x + i * AD, z) - 0.75, AZ + z)
+for i, ch in enumerate("walk zoë"):                            # hidden at rest; typed one by one on the site (KEV-557). Space included as an empty cell
+    if ch == " ": TYPED.append([]); continue
+    o = label(ch, FS, PHOS, "-y", (x + i * AD, 0, AZ + z), font=MONO); TYPED.append([o])
+    for v in o.data.vertices: v.co.y = bulge(v.co.x, v.co.z - AZ) - 0.75
+CELLS = [cell(i) for i in range(len(TYPED) + 1)]
 # ---- front trim: badge plate with no name, power light, brightness wheel, side and top vents
 prism("-y", (-108, 1.6, -106), rrect(46, 9, 2), 2, SURR, 0.4); disc("-y", (112, 1.4, -106), 2.6, 1.8, LEDM, 0.6, 24)
 for i in range(16): box(-W / 2 + 40 + i * 14, -W / 2 + 49 + i * 14, 24, 62, H / 2 - 0.4, H / 2 + 0.12, WELL, 0)
@@ -46,6 +52,7 @@ for s, x in (("AC IN", -66), ("HOST", 8), ("PRINTER", 62)): label(s, 6, KEYC, "+
 for i in range(15): back(-84 + i * 12, 22, 5, 30, 2, BY - 0.4, WELL, 0.6)
 M = Matrix.Translation((0, 0, 164)) @ Matrix.Rotation(math.radians(-7), 4, "X")
 for o in kit.PARTS: o.data.transform(M)
+CELLS = [tuple(M @ kit.Vector(c)) for c in CELLS]
 loft([[(x, 130 + y, z) for x, y in rrect(w, d, r, 6)] for w, d, r, z in ((206, 190, 14, 0), (208, 192, 15, 2), (208, 192, 15, 13), (196, 180, 14, 17), (150, 140, 20, 26), (140, 130, 20, 46))], CASE, 40)
 # ---- keyboard: wedge, rows of caps with real legends
 KY, KW, KD = -118.0, 330.0, 138.0; h = lambda y: 13 + 15 * (y + KD / 2) / KD
@@ -62,4 +69,6 @@ for y, ks in rows:
     x = -15.1 * U / 2
     for s, w in ks: cap(x + w * U / 2, y, w * U, KEYG if len(s) != 1 and w < 8 else KEYC, s); x += w * U
 tube([(118, KY + KD / 2 - 2, 9), (120, KY + KD / 2 + 14, 4), (124, 30, 3.2), (112, 60, 3.4), (100, 74, 6)], 2.8, RUB, 10, 26)
-finish("terminal", arg("--out"), arg("--renders"), cull=True)
+finish("terminal", arg("--out"), arg("--renders"), cull=True, groups={
+    "terminal": ([o for o in PARTS if o not in CURSOR + sum(TYPED, [])], (0, 0, 0), None), "cursor": (CURSOR, CELLS[0], "terminal"),
+    **{f"type-{i}": (t, CELLS[i], "terminal") for i, t in enumerate(TYPED) if t}})

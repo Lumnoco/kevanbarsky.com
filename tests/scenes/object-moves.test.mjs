@@ -9,7 +9,7 @@ import { OBJECT_MOVES, timecode, strokeAt } from '../../src/scenes/object-moves.
 import { takeTurns } from '../../src/scenes/take-turns.ts';
 
 globalThis.self ??= globalThis; // the loader expects a browser
-const FILES = { 'telephoto lens': 'telephoto' }; // where the file isn't simply the model's name
+const FILES = { 'telephoto lens': 'telephoto', 'laser scanner': 'scanner' }; // where the file isn't simply the model's name
 async function stage(name) {
   const file = fs.readFileSync(new URL(`../../public/models/objects/${FILES[name] ?? name.replaceAll(' ', '-')}.glb`, import.meta.url));
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
@@ -127,6 +127,102 @@ test('drone: lights are off at rest, then steady red in front and green at the b
   for (let i = 0; i < 400; i++) { move.update(1 / 60); if (i > 120) { assert.ok(red.r > 0.95 && red.g < 0.1); assert.ok(green.g > 0.7 && green.r < 0.1); } }
   move.stop(); rest(move);
   off();
+});
+
+const meshes = (o) => { const out = []; o.traverse((x) => x.isMesh && out.push(x)); return out; };
+
+test('phone: every cube always shows a top and two solid sides facing us, whichever way it is turned', async () => {
+  const { move, scene } = await stage('phone'), [mesh] = meshes(scene.getObjectByName('blocks')), p = mesh.geometry.attributes.position;
+  const ACROSS = 0.012 * Math.cos(Math.PI / 6);
+  move.start();
+  for (let i = 0; i < 420; i++) {
+    move.update(1 / 60);
+    for (let cube = 0; cube < 4; cube++) {
+      const sides = [0, 1, 2].map((face) => { // area on the screen, minus when it faces away
+        const q = (cube < 3 ? face * 3 + cube : 9 + face) * 4;
+        let a = 0;
+        for (let k = 0; k < 4; k++) { const n = q + ((k + 1) % 4); a += (p.getZ(q + k) * p.getX(n) - p.getX(q + k) * p.getZ(n)) / 2; }
+        return a;
+      });
+      assert.ok(Math.abs(sides[0] - ACROSS * 0.012) < 1e-7, `top ${sides[0]}`);
+      assert.ok(sides[1] > -1e-9 && sides[2] > -1e-9, `sides ${sides}`);
+      assert.ok(sides[1] + sides[2] > ACROSS * 0.012 * 1.4, `sides ${sides}`);
+    }
+  }
+});
+
+test('terminal: types one letter at a time with the cursor ahead of it, then backspaces to the prompt', async () => {
+  const { move, scene } = await stage('terminal'), letters = [0, 1, 2, 3, 5, 6, 7].map((i) => scene.getObjectByName(`type-${i}`)), cursor = scene.getObjectByName('cursor');
+  const count = () => letters.filter((o) => o.visible).length, start = cursor.position.x;
+  assert.equal(count(), 0);
+  let was = 0, blinked = false;
+  move.start();
+  for (let i = 0; i < 240; i++) {
+    move.update(1 / 60);
+    const n = count();
+    assert.ok(n === was || n === was + 1);
+    for (const o of letters) if (o.visible) assert.ok(cursor.position.x > o.position.x + 0.005);
+    if (n < 7) assert.ok(cursor.visible || !was); else blinked ||= !cursor.visible;
+    was = n;
+  }
+  assert.equal(was, 7);
+  assert.ok(blinked);
+  move.stop();
+  while (move.update(1 / 60)) { const n = count(); assert.ok(n === was || n === was - 1); was = n; }
+  assert.equal(was, 0);
+  assert.ok(cursor.visible && cursor.position.x === start);
+});
+
+test('clipboard: the tick is drawn from its short stroke to its flick, and only fades', async () => {
+  const { move, scene } = await stage('clipboard'), node = scene.getObjectByName('tick'), [{ geometry, material }] = meshes(node);
+  assert.equal(node.visible, false);
+  let was = 0;
+  move.start();
+  for (let i = 0; i < 120; i++) { move.update(1 / 60); assert.ok(geometry.drawRange.count >= was); was = geometry.drawRange.count; }
+  assert.equal(was, geometry.index.count);
+  const x = (i) => geometry.attributes.position.getX(geometry.index.getX(i));
+  assert.ok(x(0) < x(geometry.index.count - 1));
+  move.stop();
+  for (let o = 1; move.update(1 / 60); o = material.opacity) assert.ok(material.opacity <= o + 1e-9);
+  assert.equal(node.visible, false);
+});
+
+test('laser scanner: the mirror is up to speed before the housing turns, the housing stays within half a turn, and the base stands still', async () => {
+  const { move, scene, stand } = await stage('laser scanner'), drum = scene.getObjectByName('drum').rotation, housing = scene.getObjectByName('housing').rotation;
+  let turned = 0;
+  for (const stopAt of [120, 900]) {
+    move.start();
+    for (let i = 0; i < 1500; i++) {
+      if (i === stopAt) move.stop();
+      const was = drum.x, at = housing.y;
+      move.update(1 / 60);
+      const step = (drum.x - was + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      assert.ok(step > -2e-3, `mirror stepped back ${step}`);
+      if (!at && housing.y > 1e-6) assert.ok(step > 0.12, `mirror at ${step} when the housing starts`);
+      assert.ok(housing.y >= 0 && housing.y <= Math.PI && Math.abs(housing.y - at) < 0.02);
+      assert.equal(stand.rotation.y, 0);
+      turned = Math.max(turned, housing.y);
+    }
+    assert.equal(housing.y, 0);
+  }
+  assert.ok(turned > 3);
+});
+
+test('monitor: no blocks to the right of the divider, and the VIDEO label is gone before it gets there', async () => {
+  const { move, scene } = await stage('monitor'), [blocks] = meshes(scene.getObjectByName('blocky')), divider = scene.getObjectByName('divider').position, label = meshes(scene.getObjectByName('video-label'));
+  const edge = Math.max(...label.map((m) => new THREE.Box3().setFromObject(m).max.x)), p = blocks.geometry.attributes.position;
+  let least = 0;
+  move.start();
+  for (let i = 0; i < 700; i++) {
+    if (i === 500) move.stop();
+    move.update(1 / 60);
+    let right = -1;
+    for (let k = 0; k < p.count; k++) right = Math.max(right, p.getX(k) * blocks.scale.x + blocks.position.x);
+    assert.ok(Math.abs(right - divider.x) < 1e-4, `${right} ${divider.x}`);
+    if (divider.x - 0.016 < edge) assert.ok(label.every((m) => !m.visible));
+    least = Math.min(least, divider.x);
+  }
+  assert.ok(least < -0.25);
 });
 
 test('timecode rolls over like a real one', () => {

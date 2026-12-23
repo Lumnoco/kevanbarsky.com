@@ -197,4 +197,9 @@ tube([(-41.5 * K, Yc(23.5), T + 8.4), (-14, Yc(23.5), T + 8.4), (14, Yc(23.5), T
 V = [("site", (0.0, -0.62, 0.78)), ("top", (0.0, -0.001, 1)), ("clip", (0.0, -0.45, 0.9), (0, 135, 6), 75), ("side", (1, -0.02, 0.09), (0, 137, 8), 46),
      ("hinge", (0.75, -0.35, 0.55), (22, 143, 8), 40), ("left", (1, -0.12, 0.3)), ("corner", (0.75, -0.65, 0.22), (88, -128, 5), 48), ("tick", (0.0, -0.25, 1), (-55, 8, 5), 40),
      ("hand", (0.0, -0.1, 1), (70, -82, 5), 34), ("back", (0.0, -0.25, -1))]
-finish("clipboard", arg("--out"), arg("--renders"), views=V, cull=True)
+# the last box's tick, hidden at rest and drawn on the site (KEV-557). Last of all, so the random numbers above stay as approved
+N0 = len(PARTS); y = top - 82 - 4 * 33
+stroke([(-90.4, y + 1.2), (-87.8, y - 1.8), (-85.4, y - 5.0)], (1.2, 2.1, 2.7), TICK, step=9)
+stroke([(-85.7, y - 5.2), (-83.4, y - 2.2), (-78.6, y + 5.4), (-71.0, y + 13.0)], (2.7, 2.4, 1.8, 1.1, 0.3), TICK, step=14)
+finish("clipboard", arg("--out"), arg("--renders"), views=V, cull=True, groups={
+    "clipboard": (PARTS[:N0], (0, 0, 0), None), "tick": (PARTS[N0:], (-81, y, surf(-81, y)), "clipboard")})
