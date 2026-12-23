@@ -15,15 +15,13 @@ import { MOVES, type Move } from './moves';
 const UP = Math.PI / 2; // tips something that lies flat up onto its edge
 const PX = 100;
 const PAD = 16; // CSS pixels the canvas reaches past each end of the row, so edges and shadows aren't cut
-const MAX_SCALE = 5.3; // world units per metre, before a piece's own size
+const MAX_SCALE = 5.3; // world units per metre; every piece in a row is true to size next to the others
 const GAP = 0.06; // least space between pieces
 const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
 
 interface Piece {
   model: M.ModelDef;
-  /** Size next to the others. 1 = true to scale; small things are enlarged so they read. */
-  size: number;
   yaw?: number;
   pitch?: number;
   /** Turn before tipping up, instead of after. */
@@ -34,28 +32,28 @@ interface Piece {
 
 const ROWS: Record<string, Piece[]> = {
   build: [
-    { model: M.CLIPBOARD, size: 0.85, pitch: UP },
-    { model: M.TERMINAL, size: 1.05, yaw: 0.3, phone: true },
-    { model: M.MONITOR, size: 0.8, yaw: -0.12, phone: true },
-    { model: M.PHONE, size: 1.35, yaw: 0.15, pitch: UP },
-    { model: M.HEADSET, size: 1.5, yaw: 0.35, phone: true },
-    { model: M.SCANNER, size: 0.85, yaw: 0.25 },
+    { model: M.CLIPBOARD, pitch: UP },
+    { model: M.TERMINAL, yaw: 0.3, phone: true },
+    { model: M.MONITOR, yaw: -0.12, phone: true },
+    { model: M.PHONE, yaw: 0.15, pitch: UP },
+    { model: M.HEADSET, yaw: 0.35, phone: true },
+    { model: M.SCANNER, yaw: 0.25 },
   ],
   film: [
-    { model: M.TELEPHOTO, size: 1.25, yaw: -UP },
-    { model: M.CINEMA_CAMERA, size: 1, yaw: UP, phone: true },
-    { model: M.SLATE, size: 1, pitch: UP },
-    { model: M.PLASMA_LIGHT, size: 1, yaw: 0.3, phone: true },
-    { model: M.STILL_CAMERA, size: 1.25, yaw: 0.45, phone: true },
-    { model: M.DRONE, size: 0.9, yaw: 0.1 },
+    { model: M.TELEPHOTO, yaw: -UP },
+    { model: M.CINEMA_CAMERA, yaw: UP, phone: true },
+    { model: M.SLATE, pitch: UP },
+    { model: M.PLASMA_LIGHT, yaw: 0.3, phone: true },
+    { model: M.STILL_CAMERA, yaw: 0.45, phone: true },
+    { model: M.DRONE, yaw: 0.1 },
   ],
   tinker: [
-    { model: M.SPEAKER, size: 1, yaw: 0.35, phone: true },
-    { model: M.SEWING_MACHINE, size: 1, phone: true },
-    { model: M.PORTAFILTER, size: 1.5, yaw: 0.35 },
-    { model: M.SHEARS, size: 1.15, yaw: UP + 0.12, pitch: UP, turnFirst: true },
-    { model: M.BIKE_COMPUTER, size: 1.8, yaw: 0.1, pitch: UP, phone: true },
-    { model: M.PI_BOARD, size: 2.1, pitch: UP },
+    { model: M.SPEAKER, yaw: 0.35, phone: true },
+    { model: M.SEWING_MACHINE, phone: true },
+    { model: M.PORTAFILTER, yaw: 0.35 },
+    { model: M.SHEARS, yaw: UP + 0.12, pitch: UP, turnFirst: true },
+    { model: M.BIKE_COMPUTER, yaw: 0.1, pitch: UP, phone: true },
+    { model: M.PI_BOARD, pitch: UP },
   ],
 };
 
@@ -155,7 +153,6 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
       const inner = new THREE.Group(), stand = new THREE.Group(), group = new THREE.Group();
       inner.add(models[i]);
       inner.rotation.set(p.pitch ?? 0, p.yaw ?? 0, 0, p.turnFirst ? 'XYZ' : 'YXZ');
-      inner.scale.setScalar(p.size);
       stand.add(inner);
       group.add(stand);
       const b = new THREE.Box3().setFromObject(group, true);

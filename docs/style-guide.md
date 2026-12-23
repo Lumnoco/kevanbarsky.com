@@ -53,11 +53,11 @@ else against, so the page stays neutral and the objects and words do the talking
   a 2px ink line (1.5px on phones), filled with the page gray.
 - Real gear stands side by side in front of it, on the row's bottom line. No mat, desk, or board.
 - The gear covers about the lower 40% of the letters, never more, so the word stays readable.
-- Six pieces to a row, three on phones. They're near true size next to each other, with small things
-  enlarged so they read.
+- Six pieces to a row, three on phones. Every piece in a row is at its true size next to
+  the others.
 - Pieces drop in once, left to right. No hover bounce, and no dragging.
 - The whole row is the link. Hovering turns the letters' outline red.
-- The pieces, sizes, and angles are at the top of `src/scenes/lineup.ts`.
+- The pieces and their angles are at the top of `src/scenes/lineup.ts`.
 
 ## Buttons and links
 
