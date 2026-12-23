@@ -100,12 +100,18 @@ const scenes = {
   function boot() {
     if (!canRun3D()) return;
     const reducedMotion = params.get('motion') === 'reduce';
-    document.querySelectorAll<HTMLCanvasElement>('.art canvas').forEach((cv) => {
-      loaders[cv.dataset.scene!]?.()
-        .then((start) => start(cv, { reducedMotion }))
-        .then((d) => d.setActive(true))
+    // A card starts when it is about to scroll into view, and they start one at a time: all three at once froze phones (KEV-553).
+    let queue = Promise.resolve();
+    const near = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      near.unobserve(e.target);
+      const cv = e.target as HTMLCanvasElement;
+      queue = queue.then(() => loaders[cv.dataset.scene!]?.())
+        .then((start) => start?.(cv, { reducedMotion }))
+        .then((d) => d?.setActive(true))
         .catch((err) => console.warn(`Diorama ${cv.dataset.scene} unavailable.`, err));
-    });
+    }), { rootMargin: '300px 0px' });
+    document.querySelectorAll<HTMLCanvasElement>('.art canvas').forEach((cv) => near.observe(cv));
   }
   const idle = (cb: () => void) =>
     'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200);

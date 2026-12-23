@@ -233,8 +233,27 @@ function addCeilingLights(material: THREE.Material) {
   material.customProgramCacheKey = () => 'visor';
 }
 
-export async function loadModel(def: ModelDef): Promise<THREE.Group> {
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.url);
+/** Loads a card's models: downloads together, but unpacked one per frame so the page stays responsive while it happens. */
+export async function loadModels(defs: ModelDef[]): Promise<THREE.Group[]> {
+  const files = defs.map((d) => new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(d.url) as Promise<ArrayBuffer>);
+  files.forEach((f) => f.catch(() => {})); // a failure is reported below, when its turn comes
+  const out: THREE.Group[] = [];
+  for (const [i, d] of defs.entries()) {
+    out.push(await loadModel(d, await files[i]));
+    await breathe();
+  }
+  return out;
+}
+
+/** Lets the browser draw a frame and handle scrolling before the next piece of work. (Hidden tabs get no frames, hence the timer.) */
+export const breathe = () => new Promise<void>((done) => {
+  const t = setTimeout(done, 100);
+  requestAnimationFrame(() => { clearTimeout(t); setTimeout(done, 0); });
+});
+
+export async function loadModel(def: ModelDef, file?: ArrayBuffer): Promise<THREE.Group> {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = file ? await loader.parseAsync(file, '') : await loader.loadAsync(def.url);
   scene.updateMatrixWorld(true);
   const plain = import.meta.env.DEV && new URLSearchParams(location.search).has('nograin'); // dev only: compare without grain
   scene.traverse((m) => {

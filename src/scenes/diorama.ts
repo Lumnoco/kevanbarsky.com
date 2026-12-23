@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { loadModel, type ModelDef } from './models';
+import { breathe, loadModels, type ModelDef } from './models';
 import { INK, builder, initRapier, toonRamp, type Kind } from './pile';
 
 export const T_WORLD = 0.016; // ink thickness in world units, matched by eye to the hero pile
@@ -107,7 +107,8 @@ export interface Diorama {
 }
 
 export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, opts: { reducedMotion?: boolean } = {}): Promise<Diorama> {
-  const [loaded] = await Promise.all([Promise.all((def.models ?? []).map(loadModel)), initRapier()]);
+  await initRapier();
+  const loaded = await loadModels(def.models ?? []);
   const real = loaded.length > 0;
   const reducedMotion = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
@@ -135,11 +136,13 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   let envMap: THREE.WebGLRenderTarget | null = null;
   const surface = real ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }) : fill;
   if (real) {
+    await breathe();
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     envMap = pmrem.fromScene(room, 0.03);
     room.dispose();
     pmrem.dispose();
+    await breathe();
     scene.environment = envMap.texture;
     scene.environmentIntensity = 0.75;
     renderer.shadowMap.enabled = true;
@@ -473,6 +476,23 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     if (!raf && live()) raf = requestAnimationFrame(frame);
   }
 
+  /** Gets the graphics work done before anything moves (KEV-553). Left alone, each piece is prepared the moment it first
+   *  appears, in the middle of the drop, and phones freeze every time. So: compile the shaders in the background, then draw
+   *  the pieces one per frame (the canvas is still hidden), which spreads out sending them to the graphics chip. */
+  async function warmUp() {
+    const soon = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), soon(6000)]);
+    for (const o of objs) o.group.visible = false;
+    for (const o of objs) {
+      await breathe();
+      o.group.visible = true;
+      renderer.render(scene, camera);
+      o.group.visible = false;
+    }
+    await breathe();
+    show();
+  }
+
   const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; request(); });
   io.observe(canvas);
   const onVis = () => request();
@@ -482,6 +502,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
 
   settleNow();
   fit();
+  if (real) await warmUp();
   canvas.classList.add('ready');
   if (import.meta.env.DEV) {
     // Dev only: advance the animation by hand (a hidden browser pane gets no animation frames).
