@@ -16,10 +16,18 @@ const HERS: Manner = {
   hind: { ahead: 0.52, push: 1.35, from: 0.3, crouch: 0.45 },
   stance: 0.074,
   bow: { pitch: 0.39, ahead: 0.115, height: 0.045, paw: 0.89, neck: 0.3, head: 0.2 },
+  // Curled up with her chin on the floor and her tail round her, as she sleeps on the chair (IMG_5669, IMG_4610).
+  // Worked out from where her chin, paws and tail should lie, not by hand: reference/zoe/tools/curl.js.
   nap: {
-    lift: -0.246, pitch: 0.25, spine: [0, -0.12, -0.05], chest: [0, -0.1, -0.05], neck: [0, -0.1, -0.05], head: [-0.08, -0.12, -0.1],
-    front: [[0, 0, -0.38], [0, 0, 1.53], [0, 0, -0.41], [0, 0, -0.89]], hind: [[-0.18, 0, 0.94], [0, 0, -1.45], [0, 0, 1.52], [0, 0, -1.2]],
-    tail: { root: [0, 0.3, 0.42], rest: [0, 0.2, 0.07] },
+    at: [0, -0.315, -0.02],
+    turns: {
+      body: [-0.6, 0.85, 0.2], spine: [0.2, -0.65, -0.12], chest: [0.3, -0.7, -0.22], neck: [0.57, -0.673, -0.176], head: [0.254, -0.24, 0.782],
+      tail: [0.203, -0.579, 1.149], tail2: [0.078, 0.302, 0.514], tail3: [0.326, 0.395, 0.265], tail4: [0.354, 0.293, 0.177], tail5: [0.283, 0.269, 0.479], tail6: [0.223, 0.206, 0.452],
+      frontL: [-2.385, -0.197, 0.729], frontL2: [0.437, -0.755, -0.07], frontL3: [0.471, -0.655, -0.094], frontLPad: [0.482, -0.682, -0.799],
+      frontR: [-2.158, 0.183, 0.353], frontR2: [0.547, -0.656, 0.567], frontR3: [0.109, -0.792, -0.494], frontRPad: [0.549, -0.675, -0.741],
+      hindL: [-1.089, -1.08, -0.036], hindL2: [-0.105, -0.309, -0.011], hindL3: [0.483, -0.176, -0.105], hindLPad: [0.221, -0.117, -1.186],
+      hindR: [-0.857, -0.748, -0.267], hindR2: [-0.196, -0.293, -0.395], hindR3: [0.708, 0.337, 0.665], hindRPad: [0.059, -0.469, -1.07],
+    },
   },
 };
 /** The angles at which the game dog's nearly straight upper and lower legs stand; the Meshy model's joints are bent. */

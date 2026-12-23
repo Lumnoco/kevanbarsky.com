@@ -144,8 +144,8 @@ export interface Manner {
   stance: number;
   /** Play bow: how far her trunk tips, where her wrists go (ahead of standing, height), her paws' turn, and her neck's and head's. */
   bow: { pitch: number; ahead: number; height: number; paw: number; neck: number; head: number };
-  /** Lying down: height, and every joint's turn (x, y, z). The fourth on each leg is the paw itself. */
-  nap: { lift: number; pitch: number; spine: Turns; chest: Turns; neck: Turns; head: Turns; front: Turns[]; hind: Turns[]; tail: { root: Turns; rest: Turns } };
+  /** Asleep: where her body goes, and how far every joint turns from rest. */
+  nap: { at: THREE.Vector3Tuple; turns: Record<string, Turns> };
 }
 
 /** A skeleton for the approved movement to drive: joints that only move and turn, unturned at rest. */
@@ -537,14 +537,15 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       const e = sl * sl * (3 - 2 * sl);
       const to = (b: THREE.Bone, x: number, y: number, z: number) => b.quaternion.slerp(qn.setFromEuler(eu.set(x, y, z)), e);
       if (manner) {
-        const n = manner.nap;
-        to(body, 0, 0, n.pitch);
-        body.position.lerp(tmp.set(0, n.lift, 0), e);
-        to(spine, ...n.spine); to(chest, ...n.chest); to(head, ...n.head);
-        if (neck) to(neck, ...n.neck);
-        for (const leg of LEGS) legs[leg].forEach((b, i) => { const [x, y, z] = (leg.startsWith('front') ? n.front : n.hind)[i], m = leg.endsWith('R') ? 1 : -1; to(b, x * m, y * m, z); });
-        for (const [leg, p] of pads) to(p, ...(leg.startsWith('front') ? n.front : n.hind)[3]);
-        tail.forEach((b, i) => to(b, ...(i ? n.tail.rest : n.tail.root)));
+        body.position.lerp(tmp.set(...manner.nap.at), e);
+        for (const b of bones) to(b, ...(manner.nap.turns[b.name] ?? [0, 0, 0]));
+        // Her body comes down only as fast as her legs fold, or her paws would go through the floor.
+        let low = 0;
+        for (const leg of LEGS) for (const b of [legs[leg][1], legs[leg][2], pads.get(leg)!]) {
+          b.updateWorldMatrix(true, false);
+          low = Math.min(low, root.worldToLocal(tmp.setFromMatrixPosition(b.matrixWorld)).y - (b === legs[leg][1] ? 0.005 : 0.02));
+        }
+        body.position.y -= low;
         return;
       }
       to(body, NAP.roll, 0, 0);
