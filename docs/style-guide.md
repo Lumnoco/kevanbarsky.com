@@ -19,7 +19,7 @@ else against, so the page stays neutral and the objects and words do the talking
 | Ink, small print | `#434443` | `#c6c7c5` | The privacy line |
 | Red | `#b3211a` | `#b3211a` | The main button, and every hover |
 | Red, pressed | `#8c150f` | `#8c150f` | Hovering the main button |
-| Red, thin lines | `#b3211a` | `#ff7a6c` | The hovered drawing on the home page |
+| Red, thin lines | `#b3211a` | `#ff7a6c` | The hovered drawing on the home page, and the hovered name on Projects |
 
 - Red is the only accent. It means "press this" or "you're pointing at this", nothing else.
 - Never set small text in red. It is too weak on either gray.
@@ -34,6 +34,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - Body text is 18px. Nothing goes below 16px except the footer's one line of small print.
 - Lines of text stop at about 40em wide.
 - One loud title per page. The home page's is huge; the rest are normal size.
+- Projects is the exception: Build, Film, and Tinker are giant outlined letters. See below.
 
 ## The home page
 
@@ -46,14 +47,25 @@ else against, so the page stays neutral and the objects and words do the talking
 - No labels on the objects. Every object is gear Kevan has really used or built.
 - Settings are at the top of `src/scenes/hero-grid.ts`.
 
+## The Projects rows
+
+- Three rows: Build, Film, and Tinker. The name fills the row from edge to edge in outlined letters:
+  a 2px ink line (1.5px on phones), filled with the page gray.
+- Real gear stands side by side in front of it, on the row's bottom line. No mat, desk, or board.
+- The gear covers about the lower 40% of the letters, never more, so the word stays readable.
+- Six pieces to a row, three on phones. They're near true size next to each other, with small things
+  enlarged so they read.
+- Pieces drop in once, left to right. No hover bounce, and no dragging.
+- The whole row is the link. Hovering turns the letters' outline red.
+- The pieces, sizes, and angles are at the top of `src/scenes/lineup.ts`.
+
 ## Buttons and links
 
 - Main button: solid red, white text. One per group.
 - Second button: ink outline. It fills red on hover.
 - 48px tall, 5px corners, 2px border.
 - Links: a 2px underline on hover, in red. The words stay in ink, because red words nearly
-  disappear on the dark gray. In the menu, an ink underline marks the page you're on. The huge
-  Projects titles get a line in proportion.
+  disappear on the dark gray. In the menu, an ink underline marks the page you're on.
 - Buttons say what happens ("Download PDF"), with no arrows. Links that open a new tab get a small
   drawn arrow automatically.
 
@@ -61,7 +73,6 @@ else against, so the page stays neutral and the objects and words do the talking
 
 - Rules, not boxes. A 1.5px ink line separates things; space does the rest.
 - Label on the left, content on the right (resume, case studies, film). One column on phones.
-- Projects is three wide rows with huge titles. The whole row is the link.
 - Corners are 5px everywhere.
 - Everything lines up on the same left edge.
 

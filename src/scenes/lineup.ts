@@ -1,0 +1,307 @@
+// The Projects rows (KEV-555): real gear standing side by side on the row's bottom line, in front of the
+// group's name in giant outlined letters (the letters are plain HTML, see src/pages/projects/index.astro).
+// Pieces drop in once, left to right, when the row scrolls into view. After that a piece moves only while
+// the pointer is on it (each one's move is in moves.ts), and nothing draws in between.
+//
+// One 3D renderer serves all three rows and copies its picture into each row's own flat canvas. So the
+// reflections and materials are prepared once, and phones hold one 3D context instead of three.
+//
+// World units: 1 = 100 CSS pixels. x runs along the row, y is up from the line, z = 0 is the front edge.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import * as M from './models';
+import { MOVES, type Move } from './moves';
+
+const UP = Math.PI / 2; // tips something that lies flat up onto its edge
+const PX = 100;
+const PAD = 16; // CSS pixels the canvas reaches past each end of the row, so edges and shadows aren't cut
+const MAX_SCALE = 5.3; // world units per metre, before a piece's own size
+const GAP = 0.06; // least space between pieces
+const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
+const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
+
+interface Piece {
+  model: M.ModelDef;
+  /** Size next to the others. 1 = true to scale; small things are enlarged so they read. */
+  size: number;
+  yaw?: number;
+  pitch?: number;
+  /** Turn before tipping up, instead of after. */
+  turnFirst?: boolean;
+  /** Also shown on phones, where only three fit. */
+  phone?: boolean;
+}
+
+const ROWS: Record<string, Piece[]> = {
+  build: [
+    { model: M.CLIPBOARD, size: 0.85, pitch: UP },
+    { model: M.TERMINAL, size: 1.05, yaw: 0.3, phone: true },
+    { model: M.MONITOR, size: 0.8, yaw: -0.12, phone: true },
+    { model: M.PHONE, size: 1.35, yaw: 0.15, pitch: UP },
+    { model: M.HEADSET, size: 1.5, yaw: 0.35, phone: true },
+    { model: M.SCANNER, size: 0.85, yaw: 0.25 },
+  ],
+  film: [
+    { model: M.TELEPHOTO, size: 1.25, yaw: -UP },
+    { model: M.CINEMA_CAMERA, size: 1, yaw: UP, phone: true },
+    { model: M.SLATE, size: 1, pitch: UP },
+    { model: M.PLASMA_LIGHT, size: 1, yaw: 0.3, phone: true },
+    { model: M.STILL_CAMERA, size: 1.25, yaw: 0.45, phone: true },
+    { model: M.DRONE, size: 0.9, yaw: 0.1 },
+  ],
+  tinker: [
+    { model: M.SPEAKER, size: 1, yaw: 0.35, phone: true },
+    { model: M.SEWING_MACHINE, size: 1, phone: true },
+    { model: M.PORTAFILTER, size: 1.5, yaw: 0.35 },
+    { model: M.SHEARS, size: 1.15, yaw: UP + 0.12, pitch: UP, turnFirst: true },
+    { model: M.BIKE_COMPUTER, size: 1.8, yaw: 0.1, pitch: UP, phone: true },
+    { model: M.PI_BOARD, size: 2.1, pitch: UP },
+  ],
+};
+
+/** Height above the line after landing: a bounce, then a smaller one. */
+const landBounce = (s: number) => (s < 0.58 ? 0.2 * Math.sin((Math.PI * s) / 0.58) : 0.07 * Math.sin((Math.PI * (s - 0.58)) / 0.42));
+
+/** The renderer every row shares. */
+async function makeStudio() {
+  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.setPixelRatio(1); // sizes below are in real pixels
+  await M.breathe();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const env = pmrem.fromScene(room, 0.03).texture;
+  room.dispose();
+  pmrem.dispose();
+  await M.breathe();
+
+  // Print and edges thinner than a pixel flash as they move. Drawing at exactly twice the size and shrinking
+  // it removes about two thirds of that (KEV-553). Slow computers fall back to the normal size, see judge().
+  let sharp = true, frames = 0, slow = 0;
+  const size = new THREE.Vector2();
+  return {
+    renderer, env, mobile,
+    ratio: () => Math.min(devicePixelRatio, mobile ? 1.5 : 2),
+    /** Draws a scene and copies it into a row's canvas. */
+    draw(scene: THREE.Scene, camera: THREE.Camera, out: CanvasRenderingContext2D) {
+      const { width, height } = out.canvas;
+      const w = width * (sharp ? 2 : 1), h = height * (sharp ? 2 : 1);
+      renderer.getSize(size);
+      // Only ever grows: resizing between rows on every frame would be slow.
+      if (size.x < w || size.y < h) { size.set(Math.max(size.x, w), Math.max(size.y, h)); renderer.setSize(size.x, size.y, false); }
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(0, 0, w, h);
+      renderer.setScissorTest(true);
+      renderer.render(scene, camera);
+      out.clearRect(0, 0, width, height);
+      out.drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, width, height);
+      // The last piece's shadow runs past the end of the row: fade it out there instead of cutting it off.
+      const edge = PAD * (width / out.canvas.clientWidth || 1), fade = out.createLinearGradient(width - edge, 0, width, 0);
+      fade.addColorStop(0, 'transparent');
+      fade.addColorStop(1, 'black');
+      out.globalCompositeOperation = 'destination-out';
+      out.fillStyle = fade;
+      out.fillRect(width - edge, 0, edge, height);
+      out.globalCompositeOperation = 'source-over';
+    },
+    /** Takes the time between two moving frames. Judges 30 at a time: mostly under 45 a second = too slow. */
+    judge(ms: number) {
+      if (!sharp || ++frames <= 10) return;
+      if (ms > 22) slow++;
+      if (frames < 40) return;
+      if (slow > 15) { sharp = false; renderer.setSize(1, 1, false); }
+      frames = 10;
+      slow = 0;
+    },
+  };
+}
+let studio: ReturnType<typeof makeStudio> | undefined;
+
+interface Item { group: THREE.Group; w: number; h: number; d: number; move?: Move; moving: boolean }
+
+/** Starts one row. Resolves once it is ready to drop in. */
+export async function startLineup(canvas: HTMLCanvasElement, name: string, opts: { reducedMotion?: boolean } = {}) {
+  const pieces = ROWS[name];
+  const still = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const phone = matchMedia(PHONE);
+  const { renderer, env, mobile, ratio, draw, judge } = await (studio ??= makeStudio());
+  const out = canvas.getContext('2d')!;
+
+  const scene = new THREE.Scene();
+  scene.environment = env;
+  scene.environmentIntensity = 0.75;
+  const camera = new THREE.OrthographicCamera();
+  const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+  sun.castShadow = true;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 1024 : 2048);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.32 }));
+  floor.rotation.x = -UP;
+  floor.receiveShadow = true;
+  scene.add(sun, sun.target, new THREE.AmbientLight(0xffffff, 0.3), floor);
+
+  // Pieces are loaded the first time they're needed, so phones download only their three.
+  const items = new Map<Piece, Item>();
+  const shown = () => pieces.filter((p) => !phone.matches || p.phone);
+  async function load() {
+    const need = shown().filter((p) => !items.has(p));
+    const models = await M.loadModels(need.map((p) => p.model));
+    need.forEach((p, i) => {
+      if (items.has(p)) return;
+      // group: its place in the row, with its front edge at z = 0. stand: turns or lifts it there (moves.ts).
+      const inner = new THREE.Group(), stand = new THREE.Group(), group = new THREE.Group();
+      inner.add(models[i]);
+      inner.rotation.set(p.pitch ?? 0, p.yaw ?? 0, 0, p.turnFirst ? 'XYZ' : 'YXZ');
+      inner.scale.setScalar(p.size);
+      stand.add(inner);
+      group.add(stand);
+      const b = new THREE.Box3().setFromObject(group, true);
+      inner.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+      stand.position.z = -(b.max.z - b.min.z) / 2;
+      const move = still ? undefined : MOVES[p.model.name]?.(models[i], stand);
+      items.set(p, { group, w: b.max.x - b.min.x, h: b.max.y - b.min.y, d: b.max.z - b.min.z, move, moving: false });
+    });
+  }
+
+  let row: Item[] = [];
+  let top = 0; // how high a piece starts, just out of sight
+  function layout() {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!cw || !ch) return;
+    const r = ratio();
+    canvas.width = Math.round(cw * r);
+    canvas.height = Math.round(ch * r);
+    const w = (cw - 2 * PAD) / PX, h = ch / PX, pad = PAD / PX;
+    top = h + 1;
+
+    // Share the width: every piece at one scale, and the spare room split evenly between them.
+    row.forEach((o) => scene.remove(o.group));
+    row = shown().flatMap((p) => items.get(p) ?? []);
+    const sum = row.reduce((n, o) => n + o.w, 0);
+    const k = Math.min(MAX_SCALE, (w - GAP * (row.length - 1)) / sum);
+    const gap = (w - sum * k) / (row.length - 1);
+    let x = 0;
+    for (const o of row) {
+      o.group.scale.setScalar(k);
+      o.group.position.set(x + (o.w * k) / 2, 0, 0);
+      x += o.w * k + gap;
+      scene.add(o.group);
+    }
+
+    // Nearly level, and no perspective, so every piece is seen from the same angle.
+    Object.assign(camera, { left: -w / 2 - pad, right: w / 2 + pad, top: h / 2, bottom: -h / 2, near: 0.1, far: 100 });
+    camera.position.set(w / 2, h / 2 + Math.sin(0.1) * 30, Math.cos(0.1) * 30);
+    camera.lookAt(w / 2, h / 2, 0);
+    camera.updateProjectionMatrix();
+
+    // The shadow picture covers exactly the gear, whatever the row's width, so shadows stay equally fine.
+    sun.position.set(w / 2 - 4, 9, 6);
+    sun.target.position.set(w / 2, 0, 0);
+    const s = sun.shadow.camera, deep = Math.max(...row.map((o) => o.d)) * k;
+    s.position.copy(sun.position);
+    s.lookAt(sun.target.position);
+    s.updateMatrixWorld();
+    const seen = new THREE.Box3(), v = new THREE.Vector3(), inv = s.matrixWorld.clone().invert();
+    for (const px of [0, w]) for (const py of [0, 3]) for (const pz of [-deep, 0]) seen.expandByPoint(v.set(px, py, pz).applyMatrix4(inv));
+    Object.assign(s, { left: seen.min.x - 0.2, right: seen.max.x + 0.2, bottom: seen.min.y - 0.2, top: seen.max.y + 0.2, near: 0.5, far: 30 });
+    s.updateProjectionMatrix();
+    sun.shadow.radius = Math.min(8, (5 * sun.shadow.mapSize.x) / (s.right - s.left) / 227); // same softness at any size
+  }
+
+  /** Puts every piece where it is `t` seconds into the drop. Returns whether anything is still moving. */
+  function pose(t: number) {
+    let busy = false;
+    row.forEach((o, i) => {
+      const s = t - i * STAGGER;
+      let y = 0, tilt = 0;
+      if (s < FALL) {
+        const u = Math.max(0, s / FALL);
+        y = top * (1 - u * u);
+        tilt = (i % 2 ? 1 : -1) * 0.25 * (1 - u);
+      } else if (s < FALL + LAND) y = landBounce((s - FALL) / LAND);
+      if (s < FALL + LAND) busy = true;
+      o.group.position.y = y;
+      o.group.rotation.z = tilt;
+    });
+    return busy;
+  }
+
+  // ---- drawing: only while the row is on screen and something is moving
+  let state: 'waiting' | 'dropping' | 'home' = still ? 'home' : 'waiting';
+  let clock = 0, last = 0, raf = 0, onScreen = false, ready = false;
+  function frame(now: number) {
+    raf = 0;
+    if (last) judge(now - last);
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    if (state === 'dropping') {
+      clock += dt;
+      if (!pose(clock)) state = 'home';
+    }
+    for (const o of row) if (o.moving) o.moving = o.move!.update(dt);
+    draw(scene, camera, out);
+    run();
+  }
+  function run() {
+    if (onScreen && !document.hidden && (state === 'dropping' || row.some((o) => o.moving))) raf ||= requestAnimationFrame(frame);
+    else last = 0;
+  }
+  function refresh() {
+    layout();
+    pose(state === 'home' ? Infinity : clock);
+    draw(scene, camera, out);
+  }
+
+  // ---- hover: one piece at a time plays its move. A mouse only; a tap opens the link.
+  let over: Item | undefined;
+  function point(o: Item | undefined) {
+    if (o === over) return;
+    over?.move?.stop();
+    over = o;
+    if (o?.move) { o.move.start(); o.moving = true; }
+    run();
+  }
+  const link = canvas.closest('a')!;
+  link.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || state !== 'home') return;
+    const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left - PAD) / PX, y = (b.bottom - e.clientY) / PX;
+    point(row.find((o) => Math.abs(x - o.group.position.x) < (o.w * o.group.scale.x) / 2 && y < o.h * o.group.scale.x));
+  });
+  link.addEventListener('pointerleave', () => point(undefined));
+
+  await load();
+  layout();
+  // Get the graphics work done while the canvas is still hidden, one piece per frame. Left alone, each piece
+  // is prepared the moment it first appears, and phones freeze in the middle of the drop (KEV-553).
+  pose(Infinity);
+  await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+  for (const o of row) o.group.visible = false;
+  for (const o of row) {
+    await M.breathe();
+    o.group.visible = true;
+    draw(scene, camera, out);
+    o.group.visible = false;
+  }
+  await M.breathe();
+  for (const o of row) o.group.visible = true;
+  ready = true;
+  refresh();
+  canvas.classList.add('ready');
+
+  new IntersectionObserver(([e]) => {
+    onScreen = e.isIntersecting;
+    if (state === 'waiting' && e.intersectionRatio >= 0.4) state = 'dropping';
+    run();
+  }, { threshold: [0, 0.4] }).observe(canvas);
+  document.addEventListener('visibilitychange', run);
+  new ResizeObserver(() => { if (ready) refresh(); }).observe(canvas);
+  phone.addEventListener('change', () => { load().then(refresh).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err)); });
+
+  if (import.meta.env.DEV) {
+    // Dev only: __build.at(0.6) shows the drop at 0.6 seconds, __build.at(9) shows it finished.
+    (window as unknown as Record<string, unknown>)[`__${name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; } };
+  }
+}
