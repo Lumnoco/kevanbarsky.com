@@ -6,10 +6,12 @@
 # Her fur is solid, so points can't simply follow the nearest joint: a lock hanging by a leg would tear. Instead a
 # smooth body is wrapped round her (VOXEL), the joints are worked out on that, and every lock moves with the body
 # under it.
-import json, struct, sys
+import json, os, struct, sys
 import bmesh, bpy, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import zoe_fur
 
 SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 SCALE, YAW, FLOOR = 0.66, 0.039, 0.5768                     # she stands a little crooked in the file; YAW straightens her
@@ -91,6 +93,15 @@ fe = one[F]; fe = np.unique(np.sort(np.concatenate([fe[:, :2], fe[:, 1:], fe[:, 
 for _ in range(COMB):
     t = np.zeros_like(X); np.add.at(t, fe[:, 0], X[fe[:, 1]]); np.add.at(t, fe[:, 1], X[fe[:, 0]]); X = 0.4 * X + 0.6 * t / np.maximum(deg, 1)
 W = X[one]
+# ---- her solid clumps come off and soft hair is rooted instead (zoe_fur.py)
+image = doc["images"][doc["textures"][doc["materials"][prim["material"]]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]]; v = doc["bufferViews"][image["bufferView"]]
+pic = bpy.data.images.new("coat", 1, 1); pic.pack(data=source[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]], data_len=v["byteLength"]); pic.source = "FILE"
+wide, high = pic.size; px = np.empty(wide * high * 4, np.float32); pic.pixels.foreach_get(px); px = px.reshape(high, wide, 4)[::-1, :, :3]; uv = read(prim["attributes"]["TEXCOORD_0"], "<f4", 2) % 1
+seen = px[(uv[:, 1] * high).astype(int).clip(0, high - 1), (uv[:, 0] * wide).astype(int).clip(0, wide - 1)]; print("PICTURE", wide, high, seen.mean(0).round(2))
+def held(p):
+    h = [tree.find_nearest(Vector(q)) for q in p]; H = np.array([x[0][:] for x in h]); T = polys[[x[2] for x in h]]; a, b, d = Q[T[:, 0]], Q[T[:, 1]], Q[T[:, 2]]
+    k = np.stack([area(b - H, d - H), area(a - H, d - H), area(a - H, b - H)], 1) + 1e-12; return (w[T] * (k / k.sum(1, keepdims=True))[..., None]).sum(1)
+P, N, W, PAINT = zoe_fur.grow(P, N, F, W, NAMES, J, held, seen, SCALE, OUT.replace("-rigged.glb", "-coat.bin"))
 top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 q = np.round(tw * 255).astype(int); q[:, 0] += 255 - q.sum(1)
 
@@ -100,7 +111,7 @@ def add(data, kind, comp, target=34962, **more):
     doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes, **({"target": target} if target else {})}); blob.extend(data.tobytes())
     doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp, "count": len(data), "type": kind, **more}); return len(doc["accessors"]) - 1
 G = (P * SCALE).astype("<f4"); at = {n: J[n] * SCALE for n in NAMES}
-prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), max=G.max(0).tolist()), NORMAL=add(N.astype("<f4"), "VEC3", 5126), JOINTS_0=add(top.astype("u1"), "VEC4", 5121), WEIGHTS_0=add(q.astype("u1"), "VEC4", 5121, normalized=True))
+prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), max=G.max(0).tolist()), NORMAL=add(N.astype("<f4"), "VEC3", 5126), JOINTS_0=add(top.astype("u1"), "VEC4", 5121), WEIGHTS_0=add(q.astype("u1"), "VEC4", 5121, normalized=True), _PAINT=add(np.round(PAINT * 255).astype("u1"), "VEC4", 5121, normalized=True))
 prim["attributes"].pop("TANGENT", None)
 inv = np.tile(np.eye(4), (len(NAMES), 1, 1)); inv[:, 3, :3] = [-at[n] for n in NAMES]
 nodes = [{"name": n, "translation": (at[n] - (at[PARENT[n]] if PARENT[n] else 0)).tolist()} for n in NAMES]

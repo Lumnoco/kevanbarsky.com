@@ -1,7 +1,8 @@
 // The approved Zoë (KEV-562): the Meshy model with joints from blender/models/zoe_rig.py, driven by the same movement
-// as the game's dog (zoe-rig.ts).
+// as the game's dog (zoe-rig.ts). Her coat (blender/models/zoe_fur.py) is grown by zoe-model.ts and moves on her joints.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadZoe } from './zoe-model';
 import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
 /** How the real Zoë moves, from Kevan's videos: tail always up and curled over her back, head low and reaching, long unhurried strides. */
@@ -25,8 +26,8 @@ const HERS: Manner = {
 const STRAIGHT = { front: [-1.484, -1.583], hind: [-1.881, -1.848] };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export async function loadZoeRig(url: string): Promise<ZoeRig & { mesh: THREE.SkinnedMesh }> {
-  const { scene } = await new GLTFLoader().loadAsync(url);
+export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh }> {
+  const [{ scene }, fur] = await Promise.all([new GLTFLoader().loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
   root.add(...scene.children);
@@ -34,6 +35,15 @@ export async function loadZoeRig(url: string): Promise<ZoeRig & { mesh: THREE.Sk
   const mesh = root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
   mesh.frustumCulled = false; // she moves beyond the shape she was built in
   mesh.castShadow = mesh.receiveShadow = true;
+
+  // The picture still shows the solid clumps; under the hair, her skin takes the hair's colours instead.
+  const mat = mesh.material as THREE.MeshStandardMaterial;
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _paint;\nvarying vec4 vPaint;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = _paint;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPaint;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, pow(vPaint.rgb, vec3(2.2)) * 0.6, vPaint.a);');
+  };
+  for (const m of fur.hair) { m.bind(mesh.skeleton, new THREE.Matrix4()); root.add(m); }
 
   const bones = mesh.skeleton.bones, named = new Map(bones.map((b) => [b.name, b]));
   const get = (name: string) => {
@@ -64,6 +74,5 @@ export async function loadZoeRig(url: string): Promise<ZoeRig & { mesh: THREE.Sk
   const mouth = new THREE.Object3D();
   mouth.position.set(0.57, 0.575, 0).sub(at.get(parts.head)!);
   parts.head.add(mouth);
-  const mat = mesh.material as THREE.MeshStandardMaterial;
-  return { ...parts, mesh, mouth, materials: [mat], animate, dispose() { mesh.geometry.dispose(); mat.map?.dispose(); mat.dispose(); } };
+  return { ...parts, mesh, mouth, materials: [mat, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); mat.map?.dispose(); mat.dispose(); } };
 }

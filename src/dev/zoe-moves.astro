@@ -70,7 +70,7 @@
       };
       const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 40), controls = new OrbitControls(camera, canvas);
       Object.assign(controls, { minDistance: 0.25, maxDistance: 7, maxPolarAngle: Math.PI * 0.52 });
-      const dog = await loadZoeRig('/models/zoe-rigged.glb');
+      const dog = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin');
       scene.add(dog.root);
 
       let move = 'walk', speed = 0, sleep = 0, held = false;
@@ -109,7 +109,7 @@
       go('walk');
       let last = performance.now();
       renderer.setAnimationLoop((now) => {
-        const dt = Math.min(0.05, (now - last) / 1000);
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); // after a slow load the first frame can be stamped before `last`
         last = now;
         if (held) return;
         step(dt);

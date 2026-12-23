@@ -18,6 +18,8 @@ export interface ZoeModel {
   bones: Record<string, THREE.Bone>;
   materials: THREE.Material[];
   triangles: number;
+  /** The hair alone, to put on another body with the same joints (zoe-meshy.ts). */
+  hair: THREE.SkinnedMesh[];
   dispose(): void;
 }
 /** Which part a skin point or tuft belongs to; matches zoe.py. */
@@ -330,9 +332,10 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; 
   // ---- put together
   const root = new THREE.Group(), skeleton = new THREE.Skeleton(h.bones.map(([n]) => bones[n]));
   root.name = 'zoe';
-  root.add(bones.body);
+  root.add(...h.bones.filter(([, parent]) => !parent).map(([n]) => bones[n]));
   root.updateMatrixWorld(true);
   skeleton.calculateInverses();
+  const hair: THREE.SkinnedMesh[] = [];
   for (const [g, m] of [[skin, skinMat], [fur, furMat], [pile, pileMat]] as const) {
     const mesh = new THREE.SkinnedMesh(g, m);
     mesh.frustumCulled = false; // she moves beyond the shape she was built in
@@ -340,6 +343,7 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; 
     mesh.receiveShadow = true;
     mesh.bind(skeleton, new THREE.Matrix4());
     root.add(mesh);
+    if (m !== skinMat) hair.push(mesh);
   }
   const ball = new THREE.SphereGeometry(h.eyeR, 32, 24), uv = ball.attributes.uv, bp = ball.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (bp.getX(i) / h.eyeR) * 0.5, 0.5 + (bp.getY(i) / h.eyeR) * 0.5); // the picture faces +z
@@ -352,7 +356,7 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; 
   }
   const materials = [skinMat, furMat, pileMat, eyeMat];
   return {
-    root, bones, materials, triangles: skin.index!.count / 3 + M * 4 + (furry.length / 3) * layers,
+    root, bones, materials, hair, triangles: skin.index!.count / 3 + M * 4 + (furry.length / 3) * layers,
     dispose() {
       for (const g of [skin, fur, pile, ball]) g.dispose();
       for (const m of [furMat, eyeMat]) m.map?.dispose();
