@@ -25,6 +25,8 @@ export default defineConfig({
             injectRoute({ pattern: '/dev/zoe', entrypoint: './src/dev/zoe.astro' });
             // KEV-433: renders the Min couch still (sleeping Zoë on Polly's pixel couch).
             injectRoute({ pattern: '/dev/couch', entrypoint: './src/dev/couch.astro' });
+            // KEV-553: turntable for the realistic 3D models.
+            injectRoute({ pattern: '/dev/models', entrypoint: './src/dev/models.astro' });
           }
         },
       },

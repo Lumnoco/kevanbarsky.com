@@ -6,9 +6,9 @@ import Base from '../../layouts/Base.astro';
 import { chapters, chapterOrder } from '../../data/chapters';
 
 const scenes = {
-  tech: { scene: 'hub', label: 'A kanban board of index cards and sticky notes at the centre of a desk among a terminal, test clipboard, docs, demo monitor, phone, and VR headset.' },
+  tech: { scene: 'hub', label: 'A kanban board of index cards and sticky notes at the centre of a desk among a terminal, test clipboard, laser scanner, demo monitor, phone, and VR headset.' },
   film: { scene: 'film', label: 'Camera and lighting gear knolled on a cutting mat: a plasma light, a camera drone, a medium-format still camera, a cinema camera, a clapperboard, and a telephoto lens.' },
-  personal: { scene: 'projects', label: 'Personal projects knolled on kraft pattern paper: a studio monitor speaker, a zip pouch, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears.' },
+  personal: { scene: 'projects', label: 'Personal projects knolled on kraft pattern paper: a studio monitor speaker, an industrial sewing machine, a bike computer, an espresso portafilter, a Raspberry Pi board and fabric shears.' },
 } as const;
 ---
 <Base title="Projects" description="What I’ve done: product work at Miris, film and TV production, and what I’m working on now.">
@@ -88,12 +88,18 @@ const scenes = {
   function boot() {
     if (!canRun3D()) return;
     const reducedMotion = params.get('motion') === 'reduce';
-    document.querySelectorAll<HTMLCanvasElement>('.art canvas').forEach((cv) => {
-      loaders[cv.dataset.scene!]?.()
-        .then((start) => start(cv, { reducedMotion }))
-        .then((d) => d.setActive(true))
+    // A card starts when it is about to scroll into view, and they start one at a time: all three at once froze phones (KEV-553).
+    let queue = Promise.resolve();
+    const near = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      near.unobserve(e.target);
+      const cv = e.target as HTMLCanvasElement;
+      queue = queue.then(() => loaders[cv.dataset.scene!]?.())
+        .then((start) => start?.(cv, { reducedMotion }))
+        .then((d) => d?.setActive(true))
         .catch((err) => console.warn(`Diorama ${cv.dataset.scene} unavailable.`, err));
-    });
+    }), { rootMargin: '300px 0px' });
+    document.querySelectorAll<HTMLCanvasElement>('.art canvas').forEach((cv) => near.observe(cv));
   }
   const idle = (cb: () => void) =>
     'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200);

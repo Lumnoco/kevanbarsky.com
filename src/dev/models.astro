@@ -1,0 +1,139 @@
+---
+// KEV-553: turntable for the realistic models, dev server only (see astro.config.mjs). It uses the site's own
+// loader, surface grain and light levels, so what you see here is what the cards get. /dev/models#drone opens one.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Model viewer</title>
+    <style is:global>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b4538; color: #eef5f1; font: 500 15px/1.4 'Inter Variable', system-ui, sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+      canvas:active { cursor: grabbing; }
+      h1 { position: fixed; top: 24px; left: 28px; margin: 0; font-size: 24px; font-weight: 650; pointer-events: none; }
+      p { position: fixed; top: 60px; left: 28px; margin: 0; color: #b5cfc3; pointer-events: none; }
+      nav { position: fixed; bottom: 16px; left: 0; right: 0; display: grid; gap: 6px; padding: 0 12px; pointer-events: none; }
+      nav div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+      nav button { pointer-events: auto; }
+      nav button:first-child { font-weight: 700; }
+      button { font: inherit; color: inherit; background: #12332acc; border: 1px solid #ffffff26; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+      button:hover { background: #235746; }
+      button[aria-pressed='true'] { background: #8cc7a5; color: #10261e; border-color: transparent; }
+      button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <h1>Loading…</h1>
+    <p>Drag to turn, scroll or pinch to zoom, right-drag to move. Arrow keys switch, space stops the spin.</p>
+    <nav aria-label="Models"></nav>
+    <script>
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+      import { BIKE_COMPUTER, CINEMA_CAMERA, CLIPBOARD, DRONE, HEADSET, MONITOR, PHONE, PI_BOARD, PLASMA_LIGHT, PORTAFILTER, SCANNER, SEWING_MACHINE, SHEARS, SLATE, SPEAKER, STILL_CAMERA, TELEPHOTO, TERMINAL, loadModel } from '../scenes/models';
+
+      // One row per card: [id, label, model, size on the card, place in the group view (x, z), turn]
+      const LIST = [
+        ['still', 'Still camera', STILL_CAMERA, 6.4, 1.75, -0.95, 0], ['cinema', 'Cinema camera', CINEMA_CAMERA, 2.75, -1.75, 1.65, Math.PI / 2],
+        ['drone', 'Drone', DRONE, 4.1, 0, -0.95, 0], ['plasma', 'Plasma light', PLASMA_LIGHT, 3.0, -1.75, -0.95, 0], ['telephoto', 'Telephoto', TELEPHOTO, 6.4, 1.75, 1.65, -Math.PI / 2],
+        ['slate', 'Slate', SLATE, 4.6, 0, 2.09, 0],
+        ['speaker', 'Speaker', SPEAKER, 4.3, -1.75, -0.78, 0], ['sewing', 'Sewing machine', SEWING_MACHINE, 4.3, 0, -0.78, 0], ['bike', 'Bike computer', BIKE_COMPUTER, 9.6, 1.75, -0.22, 0],
+        ['portafilter', 'Portafilter', PORTAFILTER, 6.4, -2.25, 1.38, 0], ['pi', 'Pi 5', PI_BOARD, 14, -0.55, 1.77, 0], ['shears', 'Shears', SHEARS, 5.4, 1.78, 1.38, 0],
+        ['terminal', 'Terminal', TERMINAL, 3.5, -1.85, -1, 0.15], ['headset', 'Headset', HEADSET, 6.1, 0.05, -1, 0], ['monitor', 'Monitor', MONITOR, 2.6, 1.9, -1, -0.15],
+        ['clipboard', 'Clipboard', CLIPBOARD, 3.5, -1.85, 1.4, 0.1], ['scanner', 'Laser scanner', SCANNER, 3.3, 0.05, 1.4, 0], ['phone', 'Phone', PHONE, 8.1, 1.9, 1.4, -0.15],
+      ] as const;
+      const CARDS = [['film', 'Film', 0, 6], ['tinker', 'Tinker', 6, 12], ['build', 'Build', 12, 18]] as const; // the rows each card holds
+
+      const canvas = document.querySelector('canvas')!, title = document.querySelector('h1')!, nav = document.querySelector('nav')!;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.toneMapping = THREE.NeutralToneMapping; // light levels match diorama.ts
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b4538);
+      scene.fog = new THREE.Fog(0x1b4538, 12, 34);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.75;
+      const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+      sun.position.set(-3, 7, 4);
+      sun.castShadow = true;
+      sun.shadow.mapSize.setScalar(2048);
+      sun.shadow.radius = 5;
+      sun.shadow.normalBias = 0.02;
+      Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 });
+      scene.add(new THREE.AmbientLight(0xffffff, 0.3), sun);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1a5745, roughness: 0.85 }));
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
+      const controls = new OrbitControls(camera, canvas);
+      Object.assign(controls, { enableDamping: true, autoRotate: !matchMedia('(prefers-reduced-motion: reduce)').matches, autoRotateSpeed: 1.2, minDistance: 0.35, maxDistance: 26 });
+      controls.addEventListener('start', () => (controls.autoRotate = false));
+
+      const groups = LIST.map(() => { const g = new THREE.Group(); g.visible = false; scene.add(g); return g; });
+      const loading: Promise<void>[] = []; // each model loads the first time it is shown
+      const need = (k: number) => (loading[k] ??= loadModel(LIST[k][2]).then((m) => { groups[k].add(m); }));
+      const names = [...CARDS.map((c) => c[0]), ...LIST.map((l) => l[0])] as string[];
+      const G = CARDS.length;
+      const shown = (k: number) => (current < G ? k >= CARDS[current][2] && k < CARDS[current][3] : k === current - G);
+      let current = 0;
+      function fit() {
+        const w = innerWidth, h = innerHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      async function show(i: number) {
+        current = (i + names.length) % names.length;
+        const mine = current;
+        await Promise.allSettled(LIST.map((_, k) => (shown(k) ? need(k) : null)));
+        if (mine !== current) return;
+        const box = new THREE.Box3();
+        groups.forEach((g, k) => {
+          const [, , def, size, x, z, yaw] = LIST[k], together = current < G, alone = current === k + G;
+          g.visible = shown(k);
+          g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1);
+          if (together) { g.scale.setScalar(size); g.rotation.y = yaw; g.position.set(x, 0, z); }
+          else if (alone) { if (def === TELEPHOTO || def === CINEMA_CAMERA) g.rotation.y = -0.75; if (def === SLATE) g.rotation.x = Math.PI / 2; /* stood up, so its back can be seen */ const s = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere()).radius; g.scale.setScalar(1.1 / s); }
+          if (!g.visible) return;
+          const b = new THREE.Box3().setFromObject(g);
+          g.position.y -= b.min.y; // stand it on the floor
+          if (alone) { const c = b.getCenter(new THREE.Vector3()); g.position.x -= c.x; g.position.z -= c.z; }
+          box.union(new THREE.Box3().setFromObject(g));
+        });
+        const ball = box.getBoundingSphere(new THREE.Sphere());
+        const half = THREE.MathUtils.degToRad(camera.fov / 2), narrow = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
+        controls.target.copy(ball.center);
+        camera.position.copy(ball.center).add(new THREE.Vector3(0.62, 0.5, 0.95).normalize().multiplyScalar(Math.min((ball.radius / Math.sin(narrow)) * (current < G ? 0.9 : 0.88), 25)));
+        controls.maxPolarAngle = Math.PI * 0.495;
+        controls.update();
+        title.textContent = current < G ? `${CARDS[current][1]} models` : LIST[current - G][1];
+        nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === names[current])));
+        history.replaceState(null, '', '#' + names[current]);
+      }
+      const button = (i: number, label: string) => { const b = document.createElement('button'); b.textContent = label; b.dataset.id = names[i]; b.onclick = () => show(i); return b; };
+      CARDS.forEach(([, label, from, to], c) => { // a row of buttons per card: the group, then its pieces
+        const row = document.createElement('div');
+        row.append(button(c, `${label}: all`), ...LIST.slice(from, to).map((l, k) => button(from + k + G, l[1])));
+        nav.append(row);
+      });
+      addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') show(current + 1);
+        else if (e.key === 'ArrowLeft') show(current - 1);
+        else if (e.key === ' ') { e.preventDefault(); controls.autoRotate = !controls.autoRotate; }
+      });
+      addEventListener('resize', fit);
+      addEventListener('hashchange', () => show(Math.max(0, names.indexOf(location.hash.slice(1)))));
+      Object.assign(window, { __models: { THREE, camera, controls, renderer, scene, sun } }); // for close-ups and flicker checks
+      fit();
+      await show(Math.max(0, names.indexOf(location.hash.slice(1))));
+      renderer.setAnimationLoop((() => { let last = performance.now(); return () => { const t = performance.now(); controls.update((t - last) / 1000); last = t; renderer.render(scene, camera); canvas.classList.add('ready'); }; })());
+    </script>
+  </body>
+</html>

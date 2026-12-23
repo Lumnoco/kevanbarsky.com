@@ -10,12 +10,15 @@
 | [vite-plugin-wasm](https://github.com/Menci/vite-plugin-wasm) | 3.6.0 | MIT | Build-time: lets Vite bundle Rapier's `.wasm` |
 | [Special Gothic Expanded One](https://github.com/google/fonts/tree/main/ofl/specialgothicexpandedone) via @fontsource/special-gothic-expanded-one | 5.3.1 | SIL OFL 1.1 | Titles. Self-hosted, no Google Fonts request |
 | [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) via @fontsource-variable/atkinson-hyperlegible-next | 5.3.1 | SIL OFL 1.1 | All other text. Self-hosted |
+| [Permanent Marker](https://github.com/google/fonts/tree/main/apache/permanentmarker) | 1.001 | Apache-2.0 | Handwriting on the cinema camera's tape label, turned into 3D shapes when the model is built (`blender/fonts/`); the font itself is not served |
+| [Barlow](https://github.com/jpt/barlow) Bold, Medium | 1.408, 1.422 | SIL OFL 1.1 | Lettering on the plasma light and telephoto, turned into 3D shapes when the model is built (`blender/fonts/`); the font itself is not served |
 
 ## 3D models
 
-None. Every object in the hero (camera, drone, scanner, point cloud) is generated in code
-from three.js primitives in `src/scenes/` (`bike.ts`, `kit.ts`). If a downloaded model is added later, list it
-here with its source URL and license (CC0 preferred).
+None. Every object is our own: most are built in code from three.js primitives in `src/scenes/`,
+and the realistic ones (KEV-553) are modelled by our Blender scripts in `blender/models/` and built
+with `scripts/build-models.sh`. Photos and manuals used for measuring are not in the repo. If a
+downloaded model is ever shipped, list it here with its source URL and license (CC0 preferred).
 
 ## Embedded projects
 

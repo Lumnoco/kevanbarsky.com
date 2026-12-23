@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { breathe, loadModels, type ModelDef } from './models';
 import { INK, builder, initRapier, toonRamp, type Kind } from './pile';
 
 export const T_WORLD = 0.016; // ink thickness in world units, matched by eye to the hero pile
@@ -59,8 +61,8 @@ export function bake(kind: Kind, choose: Record<string, number>, fill: THREE.Mat
   return group;
 }
 
-/** Lowest point of a kind, from its colliders (local units). */
-function bottomOf(kind: Kind) {
+/** Lowest point of an object, from its colliders (local units). */
+function bottomOf(kind: Pick<Kind, 'colliders'>) {
   let lo = Infinity;
   for (const c of kind.colliders) {
     const ext = c.kind === 'box' ? c.half[1] : c.axis === 'y' ? c.halfH : c.r;
@@ -73,10 +75,14 @@ export interface BuildCtx {
   scene: THREE.Scene;
   /** A fixed (non-physics) piece of scenery, e.g. the board itself. */
   bakeStatic(kind: Kind, choose?: Record<string, number>): THREE.Group;
+  /** A fixed piece of scenery made in Blender, with its underside on the desk. */
+  addScenery(model: ModelDef, scale: number, x: number, z: number): void;
   /** A fixed physics box (world units, centre p). */
   solid(hx: number, hy: number, hz: number, p: THREE.Vector3): void;
   /** A piece whose home is world (x, baseY, z), resting on its lowest point, turned by yaw. */
   add(make: (t: number) => Kind, scale: number, x: number, z: number, choose?: Record<string, number>, baseY?: number, yaw?: number): void;
+  /** The same, for a Blender-made model listed in the def's `models` (KEV-553). */
+  addModel(model: ModelDef, scale: number, x: number, z: number, baseY?: number, yaw?: number): void;
 }
 
 export interface DioramaDef {
@@ -89,6 +95,8 @@ export interface DioramaDef {
   /** The camera keeps all of these in view. */
   frame: THREE.Vector3[];
   look: THREE.Vector3;
+  /** Realistic models to load first (KEV-553). Any turns on reflections, soft shadows and real materials for the scenery. */
+  models?: ModelDef[];
   build(ctx: BuildCtx): void;
 }
 
@@ -100,12 +108,19 @@ export interface Diorama {
 
 export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, opts: { reducedMotion?: boolean } = {}): Promise<Diorama> {
   await initRapier();
+  const loaded = await loadModels(def.models ?? []);
+  const real = loaded.length > 0;
   const reducedMotion = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
   const DESK = def.desk;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+  // The realistic pieces have print and edges thinner than a pixel, which flash as they move. Drawing at exactly
+  // twice the size and letting the browser shrink it removes about two thirds of that (KEV-553; 3x is worse,
+  // since the browser then skips pixels). Slow computers fall back to the normal size, see frame().
+  const ratio = Math.min(devicePixelRatio, mobile ? 1.5 : 2);
+  let sharp = real;
+  renderer.setPixelRatio(sharp ? ratio * 2 : ratio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
 
@@ -117,7 +132,27 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   ink.toneMapped = false;
   const sun = new THREE.DirectionalLight(0xffffff, 2.6);
   sun.position.set(-4, 7, 6);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.25), sun);
+  scene.add(new THREE.AmbientLight(0xffffff, real ? 0.3 : 1.25), sun);
+  let envMap: THREE.WebGLRenderTarget | null = null;
+  const surface = real ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }) : fill;
+  if (real) {
+    await breathe();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    envMap = pmrem.fromScene(room, 0.03);
+    room.dispose();
+    pmrem.dispose();
+    await breathe();
+    scene.environment = envMap.texture;
+    scene.environmentIntensity = 0.75;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+    sun.shadow.radius = 5;
+    sun.shadow.normalBias = 0.02;
+    Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 0.5, far: 22 });
+  }
   if (DESK.color !== undefined) {
     const b = builder(T_WORLD);
     // Bleeds well off the panel on every side, so taller panels (KEV-417: the chapters fill the
@@ -145,7 +180,15 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
 
   function add(make: (t: number) => Kind, scale: number, x: number, z: number, choose: Record<string, number> = {}, baseY = 0, yaw = 0) {
     const kind = make(T_WORLD / scale);
-    const group = bake(kind, choose, fill, ink);
+    place(bake(kind, choose, fill, ink), kind, scale, x, z, baseY, yaw);
+  }
+  function addModel(model: ModelDef, scale: number, x: number, z: number, baseY = 0, yaw = 0) {
+    // The loaded scene moves as a whole, inside a group that physics drives.
+    const group = new THREE.Group();
+    group.add(loaded[def.models!.indexOf(model)].clone());
+    place(group, model, scale, x, z, baseY, yaw);
+  }
+  function place(group: THREE.Group, kind: Pick<Kind, 'colliders'>, scale: number, x: number, z: number, baseY: number, yaw: number) {
     group.scale.setScalar(scale);
     scene.add(group);
     const home = new THREE.Vector3(x, baseY - bottomOf(kind) * scale, z);
@@ -169,9 +212,25 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   }
   def.build({
     scene,
-    bakeStatic: (kind, choose = {}) => { const g = bake(kind, choose, fill, ink); scene.add(g); return g; },
+    bakeStatic: (kind, choose = {}) => { const g = bake(kind, choose, surface, ink);
+      if (real) { // no ink outline; catch the shadows
+        const [body, outline] = g.children as THREE.Mesh[];
+        body.receiveShadow = true;
+        if (outline) { g.remove(outline); outline.geometry.dispose(); }
+      }
+      scene.add(g);
+      return g;
+    },
     solid,
     add,
+    addModel,
+    addScenery(model, scale, x, z) {
+      const g = loaded[def.models!.indexOf(model)];
+      g.scale.setScalar(scale);
+      g.position.set(x, 0, z);
+      g.traverse((m) => { m.castShadow = false; }); // flat on the desk: it only catches shadows
+      scene.add(g);
+    },
   });
 
   // KEV-535: invisible walls at the edge of what the camera frames (widened only where a piece's
@@ -203,6 +262,8 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     let lo = 2, hi = 60;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
     for (let i = 0; i < 24; i++) {
       const d = (lo + hi) / 2;
       camera.position.copy(dir).multiplyScalar(d).add(look);
@@ -213,6 +274,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     }
     camera.position.copy(dir).multiplyScalar(hi).add(look);
     camera.lookAt(look);
+    if (real) { camera.near = hi * 0.1; camera.updateProjectionMatrix(); } // finer depth, so close layers don't fight
     request();
   }
 
@@ -385,10 +447,21 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
   let raf = 0;
   let last = 0;
   let acc = 0;
+  let frames = 0, slow = 0; // for the fallback: moving frames in a row, and how many were late
   const live = () => active && onScreen && !document.hidden;
   function frame(now: number) {
     raf = 0;
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : STEP);
+    const gap = last ? now - last : 0;
+    const dt = Math.min(0.05, last ? gap / 1000 : STEP);
+    // Skip the first frames (shaders are still compiling), then judge 30 at a time: mostly under 45 a second = too slow.
+    if (sharp && gap && ++frames > 10) {
+      if (gap > 22) slow++;
+      if (frames === 40) {
+        if (slow > 15) { sharp = false; renderer.setPixelRatio(ratio); }
+        frames = 10;
+        slow = 0;
+      }
+    }
     last = now;
     if (awake()) {
       acc = Math.min(acc + dt, 3 * STEP);
@@ -403,6 +476,23 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
     if (!raf && live()) raf = requestAnimationFrame(frame);
   }
 
+  /** Gets the graphics work done before anything moves (KEV-553). Left alone, each piece is prepared the moment it first
+   *  appears, in the middle of the drop, and phones freeze every time. So: compile the shaders in the background, then draw
+   *  the pieces one per frame (the canvas is still hidden), which spreads out sending them to the graphics chip. */
+  async function warmUp() {
+    const soon = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), soon(6000)]);
+    for (const o of objs) o.group.visible = false;
+    for (const o of objs) {
+      await breathe();
+      o.group.visible = true;
+      renderer.render(scene, camera);
+      o.group.visible = false;
+    }
+    await breathe();
+    show();
+  }
+
   const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; request(); });
   io.observe(canvas);
   const onVis = () => request();
@@ -412,6 +502,7 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
 
   settleNow();
   fit();
+  if (real) await warmUp();
   canvas.classList.add('ready');
   if (import.meta.env.DEV) {
     // Dev only: advance the animation by hand (a hidden browser pane gets no animation frames).
@@ -442,8 +533,8 @@ export async function startDiorama(canvas: HTMLCanvasElement, def: DioramaDef, o
       document.removeEventListener('visibilitychange', onVis);
       canvas.removeEventListener('click', poke);
       world.free();
-      scene.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); });
-      fill.dispose(); ink.dispose(); ramp.dispose();
+      scene.traverse((m) => { if (m instanceof THREE.Mesh) { m.geometry.dispose(); if (m.material !== fill && m.material !== ink) (m.material as THREE.Material).dispose(); } });
+      fill.dispose(); ink.dispose(); surface.dispose(); envMap?.dispose(); ramp.dispose();
       renderer.dispose();
     },
   };
