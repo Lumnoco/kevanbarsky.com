@@ -122,8 +122,8 @@ export const SLATE: ModelDef = {
 export const MINI_RACK: ModelDef = {
   name: 'mini rack',
   url: '/models/objects/mini-rack.glb',
-  whole: { at: [0, 0.268, 0.015], size: 0.268 },
-  colliders: [box(-0.127, 0.127, 0, 0.477, -0.116, 0.146), box(-0.106, 0.106, 0.477, 0.503, -0.058, 0.074)], // rack with its cables, router
+  whole: { at: [0, 0.26, 0.011], size: 0.26 },
+  colliders: [box(-0.14, 0.14, 0, 0.478, -0.116, 0.146), box(-0.134, 0.134, 0.478, 0.511, -0.068, 0.064), box(-0.0585, 0.0585, 0.478, 0.5204, -0.0505, 0.0665)], // rack with its cables, handles, router
 };
 
 /** Drop bars on a display stand, tipped toward us, with a bike computer. Moving parts: `lever-left` and `lever-right` (the brakes, turn about x), and on `computer`
@@ -151,7 +151,7 @@ export const SPEAKER: ModelDef = {
 };
 
 /** Black home espresso machine with an iPad on its stand; the front faces +z. The stream and the coffee are made in object-moves.ts. Parts for its move:
- *  `glass` (its inside floor), `chart` (the four lines), `playhead`, and the figures `clock` and `grams` with their stand-ins `figure-0` to `figure-9` and `figure-dot`. */
+ *  `cup` (its inside floor), `chart` (the four lines), `playhead`, and the figures `clock` and `grams` with their stand-ins `figure-0` to `figure-9` and `figure-dot`. */
 export const ESPRESSO_MACHINE: ModelDef = {
   name: 'espresso machine',
   url: '/models/objects/espresso-machine.glb',

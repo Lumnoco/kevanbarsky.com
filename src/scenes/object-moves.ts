@@ -757,7 +757,7 @@ export const monitorMove: MakeMove = (model, stand) => {
 
 const BEAT = 60 / 80; // seconds; 80 beats a minute
 const PUSH = 0.7; // how much of each beat the cone is moving: out and back in one round push, then a short rest
-const THROW = 0.005; // metres. Kevan found 10 mm at 112 beats a minute too aggressive (KEV-561)
+const THROW = 0.002; // metres, about what a real one does. Kevan found 10 mm at 112 beats a minute too aggressive, and 5 mm still too far (KEV-561)
 const FIXED = 0.0615, MOVES_WITH_CONE = 0.0502; // metres from the middle: the surround's two edges
 
 export const speakerMove: MakeMove = (model, stand) => {
@@ -800,17 +800,19 @@ export const speakerMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- espresso machine: a shot pours into the glass while the iPad draws its chart and counts; when you leave, the glass empties again
+// ---- espresso machine: a shot pours into the cup while the iPad draws its chart and counts; when you leave, the cup empties again
 
 // Metres and seconds of the shot, from blender/models/espresso_machine.py.
 const SHOT = 28, YIELD = 36, FIRST_DROP = 5; // the shot on the screen: seconds, grams, and when coffee starts to fall
 const POUR = 3.4; // seconds here for the whole shot, so it is done within a turn on phones
 const WIPE = 0.35; // seconds for the last shot's lines to fade before the new ones are drawn
-const SPOUT = 0.2035, FULL_GLASS = 0.027, CREMA = 0.005; // where it leaves the basket; 36 grams in this glass, foam included
+const SPOUT = 0.2035, FULL_CUP = 0.028; // where it leaves the basket; 36 grams in this cup, foam included
+/** The cup's inner radius, `h` above its floor. */
+const inside = (h: number) => 0.014 + 0.015 * Math.sqrt(h / 0.04);
 const CELL = 0.005296; // from one figure to the next
 const STREAM_ROUND = 14, STREAM_LONG = 30;
 
-/** How full the glass is (0 to 1), `t` seconds into the shot: slow first drops, then steady. */
+/** How full the cup is (0 to 1), `t` seconds into the shot: slow first drops, then steady. */
 export function poured(t: number) {
   const x = THREE.MathUtils.clamp((t - FIRST_DROP) / (SHOT - FIRST_DROP), 0, 1), slow = 0.12;
   return x < slow ? (x * x) / (2 * slow) / (1 - slow / 2) : (x - slow / 2) / (1 - slow / 2);
@@ -835,8 +837,8 @@ function counter(model: THREE.Object3D, name: string) {
 }
 
 export const espressoMove: MakeMove = (model, stand) => {
-  const glass = part(model, 'glass'), chart = part(model, 'chart'), playhead = part(model, 'playhead'), clock = counter(model, 'clock'), grams = counter(model, 'grams');
-  const inside = (node: THREE.Object3D) => {
+  const cup = part(model, 'cup'), chart = part(model, 'chart'), playhead = part(model, 'playhead'), clock = counter(model, 'clock'), grams = counter(model, 'grams');
+  const sheet = (node: THREE.Object3D) => {
     let mesh!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     node.traverse((o) => { if (o instanceof THREE.Mesh) mesh = o; });
     mesh.material = mesh.material.clone();
@@ -844,7 +846,7 @@ export const espressoMove: MakeMove = (model, stand) => {
     return mesh;
   };
   // Time runs to the right, so with the triangles in that order the lines can be drawn bit by bit.
-  const lines = inside(chart), head = inside(playhead), g = lines.geometry, x = g.attributes.position, triangles: [number, number[]][] = [];
+  const lines = sheet(chart), head = sheet(playhead), g = lines.geometry, x = g.attributes.position, triangles: [number, number[]][] = [];
   for (let i = 0; i < g.index!.count; i += 3) {
     const t = [0, 1, 2].map((k) => g.index!.getX(i + k));
     triangles.push([Math.max(...t.map((v) => x.getX(v))) * lines.scale.x + lines.position.x, t]);
@@ -852,10 +854,8 @@ export const espressoMove: MakeMove = (model, stand) => {
   g.setIndex(triangles.sort((a, b) => a[0] - b[0]).flatMap(([, t]) => t));
   const long = triangles[triangles.length - 1][0], from = playhead.position.x;
 
-  // Coffee and the foam on it: two plain discs, stretched to the level.
-  const round = new THREE.CylinderGeometry(1, 0.985, 1, 40).translate(0, 0.5, 0);
-  const brew = new THREE.Mesh(round, new THREE.MeshStandardMaterial({ color: new THREE.Color(0.045, 0.016, 0.006), roughness: 0.25 }));
-  const foam = new THREE.Mesh(round, new THREE.MeshStandardMaterial({ color: new THREE.Color(0.42, 0.2, 0.07), roughness: 0.6 }));
+  // The coffee: only its foam shows in the cup, a thin disc that widens as it rises.
+  const foam = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.96, 1, 48).translate(0, -0.5, 0), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.42, 0.2, 0.07), roughness: 0.5 }));
   // The stream: the drops under the basket draw together into one thread.
   const at = new THREE.BufferAttribute(new Float32Array(STREAM_ROUND * STREAM_LONG * 3), 3), index: number[] = [];
   at.setUsage(THREE.DynamicDrawUsage);
@@ -870,7 +870,7 @@ export const espressoMove: MakeMove = (model, stand) => {
   thread.setIndex(index);
   const stream = new THREE.Mesh(thread, new THREE.MeshStandardMaterial({ color: new THREE.Color(0.2, 0.075, 0.02), roughness: 0.3 }));
   stream.frustumCulled = false;
-  for (const o of [brew, foam, stream]) { o.position.copy(glass.position); o.castShadow = o.receiveShadow = true; glass.parent!.add(o); }
+  for (const o of [foam, stream]) { o.position.copy(cup.position); o.castShadow = o.receiveShadow = true; cup.parent!.add(o); }
 
   const level = new Spring(), flow = new Spring(), turn = new Spring(), mark = new Spring();
   let on = false, drawing = false, shot = SHOT, ink = 1, fallen = 0, time = 0, read = 0;
@@ -884,15 +884,14 @@ export const espressoMove: MakeMove = (model, stand) => {
     head.material.opacity = mark.x;
     playhead.visible = mark.x > 0;
 
-    const high = level.x * FULL_GLASS, cap = Math.min(CREMA, high * 0.45), wide = 0.0223 + high * 0.02;
-    brew.visible = foam.visible = high > 1e-5;
-    brew.scale.set(wide, Math.max(1e-6, high - cap), wide);
-    foam.position.y = glass.position.y + high - cap;
-    foam.scale.set(wide * 1.002, Math.max(1e-6, cap), wide * 1.002);
+    const high = level.x * FULL_CUP, wide = inside(high) + 0.0004; // just into the wall, so no gap shows
+    foam.visible = high > 1e-5;
+    foam.position.y = cup.position.y + high;
+    foam.scale.set(wide, Math.max(1e-6, Math.min(0.001, high)), wide);
 
     stream.visible = flow.x > 0.02 && fallen > 0;
     if (!stream.visible) return;
-    const top = SPOUT - glass.position.y, drop = Math.min(fallen, top - Math.max(0.0004, high - 0.0005));
+    const top = SPOUT - cup.position.y, drop = Math.min(fallen, top - Math.max(0.0004, high - 0.0005));
     for (let i = 0; i < STREAM_LONG; i++) {
       const share = i / (STREAM_LONG - 1), d = drop * share ** 1.6, wave = 1 + 0.12 * Math.sin(d * 260 - time * 21);
       const r = flow.x * (0.0016 * wave + 0.0095 * Math.max(0, 1 - d / 0.017) ** 2.2) * (fallen < top ? Math.min(1, (1 - share) * 6 + 0.15) : 1);
@@ -1101,7 +1100,7 @@ const PANEL_Y = 0.33315, LIGHT = 0.0022; // metres: the panel's middle, and from
 const TROT = 24, HURRY = 46; // lights a second
 const LAMP_KINDS: [string, THREE.Color][] = [
   ['lamps-link-green', new THREE.Color(0.1, 1.5, 0.3)], ['lamps-busy-amber', new THREE.Color(1.9, 0.75, 0.06)],
-  ['lamps-steady-green', new THREE.Color(0.1, 1.5, 0.3)], ['lamps-breathe-white', new THREE.Color(1.5, 1.6, 1.8)],
+  ['lamps-steady-blue', new THREE.Color(0.2, 0.75, 1.9)], ['lamps-breathe-white', new THREE.Color(1.5, 1.6, 1.8)],
 ];
 /** The same "random" number between 0 and 1 every time for the same two whole numbers. */
 const chance = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -1187,7 +1186,7 @@ export const rackMove: MakeMove = (model, stand) => {
     update(dt) {
       clock += dt;
       wake(true);
-      turn.step(on ? 0.1 : 0, 2.2, dt);
+      turn.step(on ? -0.15 : 0, 2.2, dt); // shows the wiring on its side
       power.step(on ? 1 : 0, on ? 3 : 2.4, dt);
       const left = target - gone;
       walk.step(on ? TROT : THREE.MathUtils.clamp(left * 2.4, 6, HURRY), 4, dt);

@@ -235,8 +235,8 @@ test('speaker: the cone goes out and in on the beat, and the surround stays join
   for (let i = 0; i < 600; i++) {
     move.update(1 / 60);
     const x = woofer.z - z0;
-    assert.ok(Math.abs(x - last) < 0.0007, 'no sharp kick'); last = x;
-    if (x > 0.0035 && !up) { beats++; up = true; } else if (x < 0.001) up = false;
+    assert.ok(Math.abs(x - last) < 0.0003, 'no sharp kick'); last = x;
+    if (x > 0.0014 && !up) { beats++; up = true; } else if (x < 0.0004) up = false;
     most = Math.max(most, x);
     for (let k = 0; k < p.count; k += 7) {
       const moved = (p.getZ(k) - own[k]) * ring.scale.z;
@@ -244,13 +244,13 @@ test('speaker: the cone goes out and in on the beat, and the surround stays join
       if (r[k] > 0.0615) assert.ok(Math.abs(moved) < 1e-6);
     }
   }
-  assert.ok(most > 0.004 && most < 0.006, `out ${most}`);
+  assert.ok(most > 0.0016 && most < 0.0024, `out ${most}`);
   assert.ok(beats >= 11 && beats <= 14, `${beats} beats in 10 seconds`);
 });
 
-test('espresso machine: coffee falls before the glass fills, chart and figures only run forward, and it is all done within a turn on phones', async () => {
+test('espresso machine: coffee falls before the cup fills, chart and figures only run forward, and it is all done within a turn on phones', async () => {
   const { move, scene } = await stage('espresso machine'), [lines] = meshes(scene.getObjectByName('chart')), all = lines.geometry.index.count;
-  const made = meshes(scene).filter((o) => !o.material.name), stream = made.find((o) => !o.frustumCulled), brew = made.find((o) => o !== stream);
+  const made = meshes(scene).filter((o) => !o.material.name), stream = made.find((o) => !o.frustumCulled), foam = made.find((o) => o !== stream);
   const read = (name) => { // the figures over `name`, or undefined when the modelled ones show
     const own = scene.getObjectByName(name);
     if (own.visible) return undefined;
@@ -258,12 +258,13 @@ test('espresso machine: coffee falls before the glass fills, chart and figures o
     assert.equal(places.length, 4);
     return +places.map((o) => o.children.findIndex((g) => g.visible)).map((k) => (k < 0 ? '' : '0123456789.'[k])).join('');
   };
-  assert.ok(!brew.visible && !stream.visible && read('clock') === undefined);
+  const floor = scene.getObjectByName('cup').position.y;
+  assert.ok(!foam.visible && !stream.visible && read('clock') === undefined);
   let drawn = 0, level = 0, fell = false, seconds = 0, weight = 0, started = false;
   move.start();
   for (let i = 0; i < 270; i++) { // 4.5 seconds: a turn on phones
     move.update(1 / 60);
-    const n = lines.geometry.drawRange.count, h = brew.visible ? brew.scale.y : 0;
+    const n = lines.geometry.drawRange.count, h = foam.visible ? foam.position.y - floor : 0;
     if (!started) started = n < 200; else { assert.ok(n >= drawn); assert.ok(h >= level - 1e-9); }
     if (h) assert.ok(fell, 'something fell first');
     fell ||= stream.visible;
@@ -274,8 +275,8 @@ test('espresso machine: coffee falls before the glass fills, chart and figures o
   assert.ok(started && fell && seconds > 26 && weight > 33);
   assert.ok(drawn === all && read('clock') === undefined && level > 0.018, `level ${level}`);
   move.stop();
-  while (move.update(1 / 60)) { const h = brew.visible ? brew.scale.y : 0; assert.ok(h <= level + 1e-9); level = h; }
-  assert.ok(!brew.visible && !stream.visible);
+  while (move.update(1 / 60)) { const h = foam.visible ? foam.position.y - floor : 0; assert.ok(h <= level + 1e-9); level = h; }
+  assert.ok(!foam.visible && !stream.visible);
   assert.equal(poured(5), 0);
   assert.equal(poured(28), 1);
 });

@@ -1,7 +1,8 @@
-"""Wendougee Lita LA in black (KEV-561) with a 13-inch iPad Pro on its tablet stand, an oak-handled bottomless portafilter locked in, and an empty glass.
+"""Wendougee Lita LA in black (KEV-561) with a 13-inch iPad Pro on its tablet stand, an oak-handled bottomless portafilter locked in, and an empty ceramic cup.
 Body 260 W x 386 D x 334 H mm (retailer's figures); everything else is read off the product photos in reference/lita-la, scaled by those, about +-4 mm.
 iPad 281.6 x 215.5 x 5.1 mm (Apple). Its screen is Kevan's Exact Extract app, laid out after a real capture: small print is bars.
-Guesses: the back below the photos' edge, the two nozzles under the group, and the small post behind the tray (left out: its use isn't clear).
+Where the maker's drawings and the photo of a real one differ (8069791: cap, wand, wooden handle, steel lip), the real one wins.
+The steam wand turns on a ball in a round socket on the front (Kevan, who owns one). Guesses: the back below the photos' edge; the cup is our own design.
 Front faces -Y, z is up. The stream and the coffee are made in object-moves.ts. Units mm."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
@@ -9,8 +10,8 @@ from kit import _obj
 from mathutils import Matrix
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts"); BOLD, MED = f"{F}/Barlow-Bold.ttf", f"{F}/Barlow-Medium.ttf"
 BLACK = mat("satin", "1c1d1f", metal=0.25, rough=0.42); GLOSS = mat("gloss", "08090a", rough=0.12); CHROME = mat("steel", "cfd0d1", metal=1.0, rough=0.14); RUBBER = mat("rubber", "141517", rough=0.7)
-DARK = mat("well", "050506", rough=0.8); GRID = mat("grid", "232527", metal=0.6, rough=0.4); OAK = mat("wood", "b9814e", rough=0.5); PRINT = mat("print", "d3d4d6", rough=0.5)
-GLASS = mat("frontglass", "1b1f20", rough=0.05); next(n for n in GLASS.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.13
+DARK = mat("well", "050506", rough=0.8); GRID = mat("grid", "7d7f82", metal=1.0, rough=0.34); OAK = mat("wood", "d0a874", rough=0.5); PRINT = mat("print", "d3d4d6", rough=0.5)
+CERAMIC = mat("ceramic", "e9e4da", rough=0.24, coat=0.35); CLAY = mat("clay", "a98a6c", rough=0.85); CAP = mat("satin2", "151618", metal=0.2, rough=0.3)
 FACE, GX, GY = -71.0, -34.0, -113.0                              # the body's front face; the group's centre
 
 # ===== base: four legs, arches between them, a drawer front =====
@@ -21,19 +22,18 @@ cut(base, hull([(x * s, y, z) for x, z in ((94, 0), (90, 14)) for s in (-1, 1) f
 for x in (-111, 111):
     for y in (-172, 172): lathe("-z", (x, y, 4), [(10, 0), (10, 3.4), (9.4, 4), (0, 4)], RUBBER, 24)
 for x in (-98, 98): box(x - 0.45, x + 0.45, -193.3, -190, 15, 52, DARK, 0)             # the drawer's joints
-label("on·off", 9, PRINT, "+x", (129.3, 40, 38), font=MED, res=1)
 
 # ===== drip tray: steel rim, slotted grid, and the steel lip that climbs the body behind it =====
 def rim(g, z): return [(x, y - 126, z) for x, y in rrect(252 - 2 * g, 134 - 2 * g, 12 - g, 6)]
 loft([rim(0, 53.5), rim(0, 75.5), rim(0.6, 76.7), rim(1.8, 77), rim(3.4, 77), rim(3.8, 76.4), rim(3.8, 74)], CHROME, 30, caps=(True, False))
 loft([rim(3.7, 74), rim(3.7, 74.8)], GRID, 30)
 slots = bmesh.new()
-for j in range(9):
-    for i in range(24):
-        x, y = -115 + i * 10 + (5 if j % 2 else 0), -183 + j * 13
-        if abs(x) < 118: slots.faces.new([slots.verts.new((x + u, y + v, 75.0)) for u, v in ((-1.9, -4.6), (1.9, -4.6), (1.9, 4.6), (-1.9, 4.6))])
+for j in range(13):                                              # rows of short slots, set like bricks
+    for i in range(30):
+        x, y = -116 + i * 8 + (4 if j % 2 else 0), -186 + j * 8
+        if abs(x) < 118: slots.faces.new([slots.verts.new((x + u, y + v, 75.0)) for u, v in ((-2.6, -1.5), (-1.7, -2.5), (1.7, -2.5), (2.6, -1.5), (2.6, 1.5), (1.7, 2.5), (-1.7, 2.5), (-2.6, 1.5))])
 _obj(slots, DARK, recalc=False)
-hull([(s * 122, y, z) for s in (-1, 1) for y, z in ((-60, 70), (-66, 76.5), (-59, 98), (-52, 98), (-52, 70))], CHROME, 1.2)
+hull([(s * 118, y, z) for s in (-1, 1) for y, z in ((-91, 75.5), (-89.6, 77.6), (-70.6, 99.6), (-66, 99.6), (-66, 75.5))], CHROME, 0.5)      # leans back until it meets the body
 
 # ===== body: a wrapped shell over a narrower lower part =====
 box(-103, 103, -58, 181, 50, 140, BLACK, 5, 3)
@@ -45,8 +45,9 @@ def shell_outline():
 body = prism("+z", (0, 0, 80), shell_outline(), 254, BLACK, 0)
 cut(body, hull([(x, y, z) for x in (-140, 140) for y, z in ((-100, 60), (-100, 99.0), (220, 139), (220, 60))], BLACK, 0))      # its lower edge climbs toward the back
 top = prism("+z", (0, 0, 333.6), [(x * 0.988, (y - 58) * 0.99 + 58) for x, y in shell_outline()], 1.2, BLACK, 0.6, 2)
-label("wendougee", 13.6, PRINT, "-y", (108 - 60 / 2 - 12, FACE - 0.15, 124), font=MED, res=2)
-# ----- round display: 92 degrees over a blue glow
+for c in (box(-114, -111.3, FACE + 8, FACE + 9.3, 60, 340, DARK, 0), box(111.3, 114, FACE + 8, FACE + 9.3, 60, 340, DARK, 0)): cut(body, c)      # the joint between the front and the sheet that wraps sides and top
+cut(top, box(-114, 114, FACE + 8, FACE + 9.3, 333.9, 340, DARK, 0))
+# ----- round display: a red glow (Kevan's machine; no figures or names anywhere on the machine, as asked)
 RX, RZ = 82.0, 283.0
 lathe("-y", (RX, FACE + 0.5, RZ), [(23.6, 0), (23.6, 1.2), (22.8, 1.9), (0, 1.9)], GLOSS, 56)
 def tilt_none(p): return p
@@ -54,37 +55,39 @@ def lin(h): return srgb(h)
 def dial():
     V, C, Fc = [], [], []; rows = [(-20.5 + i * 41 / 12) for i in range(13)]
     for z in rows:
-        w = math.sqrt(max(0, 21.0 ** 2 - z * z)); t = max(0, min(1, (2 - z) / 20)); c = [a * t ** 1.4 + b * (1 - t ** 1.4) for a, b in zip(lin("2b8cf0"), lin("060709"))]
+        w = math.sqrt(max(0, 21.0 ** 2 - z * z)); t = max(0, min(1, (2 - z) / 20)); c = [a * t ** 1.4 + b * (1 - t ** 1.4) for a, b in zip(lin("f0301c"), lin("060709"))]
         for u in (-1, -0.5, 0, 0.5, 1): V.append((RX + w * u, FACE - 1.55, RZ + z)); C.append(c)
     for i in range(12):
         for k in range(4): a = i * 5 + k; Fc.append((a, a + 1, a + 6, a + 5))
     picture(V, Fc, C)
-dial(); label("92", 17, PRINT, "-y", (RX - 1.5, FACE - 1.75, RZ + 1.5), font=BOLD, res=2)
+dial()
 
 # ===== brew group: steel underside, black drum, glossy cap =====
 g = (GX, GY, 0)
 lathe("+z", g, [(36, 229), (47, 229), (54.5, 233), (57.2, 239), (57.6, 246.5), (56, 247)], CHROME, 72, 35)
 lathe("+z", g, [(0, 231), (30, 231), (30, 229), (36, 229)], DARK, 40)
-lathe("+z", g, [(56, 246.6), (58.6, 246.6), (59, 247.2), (59, 307.4), (58.4, 308), (57, 308)], BLACK, 72, 35)
-lathe("+z", g, [(57, 307.8), (57.6, 308.2), (57.6, 334), (56.2, 337.6), (53, 339), (47, 339), (45, 337), (44, 330), (0, 330)], GLOSS, 72, 35)
+lathe("+z", g, [(56, 246.6), (58.6, 246.6), (59, 247.2), (59, 315.4), (58.4, 316), (56.8, 316)], BLACK, 72, 35)
+lathe("+z", g, [(56.8, 315.6), (56.8, 316.9), (58.2, 317), (58.8, 317.6), (58.8, 325.4), (58, 327.8), (56.2, 329.2), (53.6, 329.6), (51.4, 329.3), (50.4, 328.2), (50, 326.4), (0, 326)], CAP, 72, 40)      # a thin dark joint, then the cap
 box(GX - 58, GX + 72, GY + 12, FACE + 3, 247, 308, BLACK, 3, 3)                       # the block that carries it
-box(GX - 45, GX + 45, GY + 20, FACE + 3, 308, 333, BLACK, 3, 2)
+box(GX - 45, GX + 45, GY + 20, FACE + 3, 308, 325, BLACK, 3, 2)
 
 # ===== portafilter: a steel ring with the basket showing below, neck, oak handle toward the front =====
 P0 = 201.0
 lathe("+z", (GX, GY, P0), [(28.5, 0.6), (30.6, 0), (33.6, 0), (34.6, 0.9), (34.8, 17), (35.4, 18), (35.4, 25), (33, 27), (33, 30)], CHROME, 64, 35)
 lathe("+z", (GX, GY, P0), [(0, 5.0), (25.5, 5.0), (27, 4.0), (28.5, 0.6)], CHROME, 48, 40)      # the basket's underside
 for s in (0, 1): prism("+z", (GX, GY, P0 + 18.5), [(r * math.cos(a), r * math.sin(a)) for r, q in ((41, (-13, -6, 0, 6, 13)), (34, (15, 0, -15))) for a in (math.radians(180 * s + k) for k in q)], 5, CHROME, 0.6)
-TURN = math.radians(-90 + 9); DOWN = math.radians(-7)            # toward the front, a touch to the right, sloping down a little
+TURN = math.radians(-90 + 9); DOWN = math.radians(-10)            # toward the front, a touch to the right, sloping down a little
 def along(profile, m, seg=48, angle=35):
     o = lathe("+x", (0, 0, 0), profile, m, seg, angle); M = Matrix.Translation((GX, GY, P0 + 13)) @ Matrix.Rotation(TURN, 4, "Z") @ Matrix.Rotation(-DOWN, 4, "Y"); o.data.transform(M); return o
-along([(11, 30), (9.2, 36), (7.6, 44), (7.2, 56), (7.8, 60), (10.8, 60.5), (11.2, 62), (11.2, 66)], CHROME)
-along([(0, 64), (11.0, 64), (12.4, 66), (13.2, 84), (14.2, 118), (15.2, 150), (15.4, 160), (14.6, 164.5), (12.4, 167), (0, 167.6)], OAK, 48, 40)
+along([(11, 30), (9.6, 35), (9.0, 40)], CHROME)
+along([(7.4, 38), (6.8, 46), (7.4, 56), (10.6, 60), (12.2, 61), (12.2, 64)], CAP)
+along([(0, 63.6), (12.0, 63.6), (12.7, 64.4), (13.0, 90), (13.9, 130), (14.6, 168.6), (14.2, 169.7), (13.2, 170.2), (0, 170.2)], OAK, 48, 40)
 
 # ===== steam wand on the left: round flange, bent tube, black sleeve, steel tip =====
 WX, WZ = -92.0, 281.0
-lathe("-y", (WX, FACE + 0.5, WZ), [(12, 0), (12, 2.5), (10.5, 4), (6, 4.4)], CHROME, 36)
-P1 = (-130.0, -112.0)                                            # where it hangs, x and y
+lathe("-y", (WX, FACE + 0.5, WZ), [(14.6, 0), (14.6, 2.2), (13.6, 3.2), (11.6, 3.4), (10.6, 6.2), (8.9, 7.6), (8.3, 7.0)], CHROME, 40, 35)      # the socket's collar
+BALL = Vector((WX, FACE - 9.0, WZ)); lathe("-y", tuple(BALL), [(9.4 * math.cos(a), 9.4 * math.sin(a)) if a < 1.57 else (0, 9.4) for a in (math.radians(k) for k in range(-40, 91, 10))], CHROME, 36, 60)
+P1 = (-101.0, -146.0)                                            # where it hangs, x and y
 def pipe(pts, r, m, seg=16, caps=True):
     """A tube through many points, with one radius each or one for all."""
     Q = [Vector(p) for p in pts]; R = r if isinstance(r, (list, tuple)) else [r] * len(Q); rings, side = [], None
@@ -93,14 +96,24 @@ def pipe(pts, r, m, seg=16, caps=True):
         rings.append([q + (side * math.cos(TAU * j / seg) + up * math.sin(TAU * j / seg)) * R[i] for j in range(seg)])
     return loft(rings, m, 50, caps=(caps, caps))
 def bez(p, n): p = [Vector(q) for q in p]; return [p[0] * (1 - t) ** 3 + p[1] * 3 * t * (1 - t) ** 2 + p[2] * 3 * t * t * (1 - t) + p[3] * t ** 3 for t in (i / n for i in range(n + 1))]
-bend = bez([(WX, FACE - 2, WZ), (WX - 8, FACE - 24, WZ + 5), (P1[0], P1[1] + 4, WZ + 6), (P1[0], P1[1], WZ - 24)], 18)
-pipe(bend[:7], 4.6, CHROME); pipe(bend[5:] + [Vector((*P1, WZ - 60)), Vector((*P1, WZ - 64))], [7.2] + [7.8] * 12 + [7.8] * (len(bend) - 5 - 13) + [7.8, 6.6], RUBBER)
-pipe([(*P1, WZ - 62), (*P1, 120), (*P1, 112), (*P1, 108), (*P1, 107)], [3.6, 3.6, 4.4, 4.4, 3.0], CHROME)
+bend = bez([BALL, BALL + Vector((-3, -34, 13)), (P1[0], P1[1] - 4, WZ + 10), (P1[0], P1[1], WZ - 42)], 26)
+pipe(bend, 4.7, CHROME, caps=False); low = Vector((*P1, 88.0)); pipe([bend[-1], low + Vector((0, 0, 9)), low + Vector((0, 0, 7)), low + Vector((0, 0, 1)), low], [4.7, 4.7, 5.2, 5.0, 3.4], CHROME)
+grip = bend[15:] + [Vector((*P1, z)) for z in (WZ - 54, WZ - 66, WZ - 78, WZ - 84, WZ - 86)]; pipe(grip, [6.4, 7.4] + [7.8] * (len(grip) - 5) + [8.0, 7.6, 6.0], RUBBER, 20)
+a_, b_ = bend[15], bend[21]; hull([(a_.x + s, y, z) for s in (-2.6, 2.6) for y, z in ((a_.y - 2, a_.z + 4), (a_.y - 13, a_.z + 13), (a_.y - 17, a_.z + 11), (b_.y - 7, b_.z - 8), (b_.y, b_.z - 6))], RUBBER, 1.6)      # the tab to push it by
 
-# ===== the glass, standing on the tray under the basket =====
-n0 = len(PARTS); TRAY = 75.2
-lathe("+z", (GX, GY, TRAY), [(0, 0.2), (21, 0), (22.8, 1.2), (24.2, 10), (27.4, 76), (27.3, 77.4), (26.4, 77.8), (25.4, 77.2), (25.1, 76), (22.4, 9.4), (20.5, 7), (0, 6.6)], GLASS, 64, 40)
-CUP = PARTS[n0:]; FLOOR = (GX, GY, TRAY + 6.8)
+# ===== the cup, standing on the tray under the basket =====
+n0 = len(PARTS); TRAY = 75.2; DEEP = 40.0
+def inside(h): return 14 + 15 * math.sqrt(max(0, h) / DEEP)          # the cup's inner radius, h above its floor: also in object-moves.ts
+CZ = TRAY + 6.5; bowl = [(inside(DEEP * k / 10), CZ + DEEP * k / 10) for k in range(11)]
+lathe("+z", (GX, GY, 0), [(0, TRAY + 1.2), (14.5, TRAY + 1.2), (15.5, TRAY), (17.6, TRAY), (18.2, TRAY + 1), (18.4, TRAY + 3.4)], CLAY, 56, 40)      # the bare foot ring
+lathe("+z", (GX, GY, 0), [(18.4, TRAY + 3.4), (19.0, TRAY + 4.0)] + [(inside(h) + 3.2 - 0.5 * h / DEEP, CZ + h) for h in (0.6, 2, 4, 7, 11, 16, 22, 28, 34, 38)] + [(31.5, CZ + 40.4), (30.9, CZ + 41.3), (30.0, CZ + 41.4), (29.3, CZ + 40.9)] + bowl[::-1][:-1] + [(14, CZ), (0, CZ)], CERAMIC, 64, 60)
+def handle():
+    path = bez([(0, 0, 33), (17, 0, 36), (19, 0, 13), (-2.5, 0, 10)], 18); turn = Matrix.Rotation(math.radians(-24), 3, "Z"); n = len(path); rings = []; at = Vector((GX, GY, CZ))
+    for i, q in enumerate(path):
+        d = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized(); side = Vector((0, 1, 0)); up = d.cross(side); f = 1 + 0.35 * (2 * i / (n - 1) - 1) ** 4
+        rings.append([at + turn @ (q + Vector((inside(q.z) + 1.2, 0, 0)) + side * (4.1 * f * math.cos(TAU * k / 14)) + up * (2.3 * f * math.sin(TAU * k / 14))) for k in range(14)])
+    loft(rings, CERAMIC, 60)
+handle(); CUP = PARTS[n0:]; FLOOR = (GX, GY, CZ)
 
 # ===== iPad: built flat (x right, y up, z out of the screen), then stood up on the machine =====
 n0 = len(PARTS); IW, IH, IT = 281.6, 215.5, 5.1
@@ -193,10 +206,10 @@ for o in PARTS[n1:]: o.data.transform(STAND)
 box(-40, 40, -52, 40, 334, 338.5, BLACK, 1.2); hull([(s * 24, y, z) for s in (-1, 1) for y, z in ((-30, 337), (32, 337), (4, 394), (0, 394))], BLACK, 1.2)
 
 MOVING = CHART + HEAD + CLOCK + GRAMS + CUP + sum(GLYPHS.values(), [])
-print("MODEL espresso, mm: clock starts", [round(v, 2) for v in on_pad(CLOCK_X, NUM_Y)], "grams start", [round(v, 2) for v in on_pad(GRAMS_X, NUM_Y)], "cell", round(CELL * U, 3), "chart from", round(X(PX(0)), 2), "to", round(X(PX(SHOT)), 2), "glass floor", FLOOR, "basket underside", P0)
+print("MODEL espresso, mm: clock starts", [round(v, 2) for v in on_pad(CLOCK_X, NUM_Y)], "grams start", [round(v, 2) for v in on_pad(GRAMS_X, NUM_Y)], "cell", round(CELL * U, 3), "chart from", round(X(PX(0)), 2), "to", round(X(PX(SHOT)), 2), "cup floor", FLOOR, "basket underside", P0)
 AT = {"clock": on_pad(CLOCK_X, NUM_Y), "grams": on_pad(GRAMS_X, NUM_Y), "head": on_pad(PX(0), B)}
 V = (("site", (0.0, -0.62, 0.78)), ("photo", (0.42, -0.95, 0.32)), ("level", (0.36, -1, 0.1)), ("back", (-0.6, 1, 0.3)), ("screen", (0, -math.cos(LEAN), math.sin(LEAN)), (0, -5, 440), 150),
-     ("group", (0.35, -1, 0.15), (GX, GY, 190), 130), ("wand", (-0.7, -1, 0.3), (-90, -90, 220), 130), ("low", (0.5, -1, -0.12), (0, -60, 80), 190))
+     ("group", (0.35, -1, 0.15), (GX, GY, 190), 130), ("wand", (-0.5, -1, 0.3), (-90, -100, 220), 110), ("cup", (0.3, -1, 0.3), (GX, GY, 110), 80), ("low", (0.5, -1, -0.12), (0, -60, 80), 190))
 M = "espresso-machine"
-finish(M, arg("--out"), arg("--renders"), views=V, cull=True, groups={M: ([o for o in PARTS if o not in MOVING], (0, 0, 0), None), "glass": (CUP, FLOOR, M), "chart": (CHART, AT["head"], M), "playhead": (HEAD, AT["head"], M),
+finish(M, arg("--out"), arg("--renders"), views=V, cull=True, groups={M: ([o for o in PARTS if o not in MOVING], (0, 0, 0), None), "cup": (CUP, FLOOR, M), "chart": (CHART, AT["head"], M), "playhead": (HEAD, AT["head"], M),
     "clock": (CLOCK, AT["clock"], M), "grams": (GRAMS, AT["grams"], M), **{n: (p, AT["clock"], M) for n, p in GLYPHS.items()}})
