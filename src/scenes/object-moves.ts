@@ -43,6 +43,20 @@ const part = (model: THREE.Object3D, name: string) => {
   return o;
 };
 
+/** A strip or a disc that fades out from its start (to black) or its middle (to clear): no picture to download. */
+function falloff(size: number, round: boolean) {
+  const h = round ? size : 1, data = new Uint8Array(size * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < size; x++) {
+    const d = round ? Math.min(1, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2)) : x / (size - 1);
+    const v = round ? (1 - d) ** 2.5 : 0.12 + 0.88 * (1 - d) ** 1.6;
+    data.set(round ? [255, 255, 255, 255 * v] : [255 * v, 255 * v, 255 * v, 255], (y * size + x) * 4);
+  }
+  const t = new THREE.DataTexture(data, size, h);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 // ---- slate: the sticks open and the timecode counts up while you point at it; when you leave, they clap shut and it
 //      freezes on that frame, as on a real slate. It never counts down: the next time, it goes on from there
 
@@ -166,12 +180,13 @@ export const slateMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- drone: motors spin up, it lifts into a low hover, and the camera looks about; then it lands and the motors run down
+// ---- drone: its lights come on, motors spin up, it lifts into a low hover, and the camera looks about; then it lands and the motors run down
 
 const PROPS: [string, number][] = [['prop-front-left', 1], ['prop-front-right', -1], ['prop-rear-left', -1], ['prop-rear-right', 1]]; // and which way each turns
 const FULL = 60; // radians a second
 const LIFT = 0.03; // metres
 const TAU = Math.PI * 2;
+const BLINK = 1.6; // seconds from red to green and back
 
 /** What a spinning propeller looks like: each ring of the circle covered by the share of it the two blades sweep, orange at the tips. */
 function blurDisc(blade: THREE.MeshStandardMaterial, tip: THREE.MeshStandardMaterial) {
@@ -219,6 +234,38 @@ export const droneMove: MakeMove = (model, stand) => {
     return disc;
   });
 
+  // Lights, as in the manual (p. 44-45): front solid red while the motors are off, then red and green in turn, and the rear blinks green.
+  const lamps = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();
+  model.updateWorldMatrix(true, true);
+  model.traverse((o) => { if (o instanceof THREE.Mesh && ['led-red', 'led-green'].includes(o.material.name)) lamps.set(o.material.name, o); });
+  const front = lamps.get('led-red')!, rear = lamps.get('led-green')!;
+  const RED = front.material.emissive.clone(), GREEN = rear.material.emissive.clone();
+  for (const m of [front, rear]) m.material.color.multiplyScalar(0.15); // unlit
+  const shine = new THREE.SpriteMaterial({ map: falloff(64, true), transparent: true, opacity: 0, depthWrite: false });
+  const toModel = model.matrixWorld.clone().invert().multiply(front.matrixWorld), points = front.geometry.attributes.position, p = new THREE.Vector3();
+  const glows = [-1, 1].map((side) => { // one round each front light
+    const box = new THREE.Box3();
+    for (let i = 0; i < points.count; i++) if (Math.sign(p.fromBufferAttribute(points, i).applyMatrix4(toModel).x) === side) box.expandByPoint(p);
+    const s = new THREE.Sprite(shine);
+    box.getCenter(s.position);
+    s.position.x += side * 0.002;
+    s.position.z += 0.012;
+    s.scale.setScalar(0.075);
+    model.add(s);
+    return s;
+  });
+  const power = new Spring();
+  let blink = 0;
+  const light = (flying: number) => {
+    const wave = Math.cos((TAU * blink) / BLINK), red = power.x * (1 + (Math.max(0, wave) - 1) * flying), green = power.x * flying * Math.max(0, -wave);
+    front.material.emissive.setRGB(RED.r * red + GREEN.r * green, RED.g * red + GREEN.g * green, RED.b * red + GREEN.b * green);
+    rear.material.emissive.copy(GREEN).multiplyScalar(green);
+    shine.color.copy(red > green ? RED : GREEN);
+    shine.opacity = 0.9 * Math.max(red, green);
+    glows.forEach((s) => { s.visible = power.x > 0; });
+  };
+  light(0);
+
   const speed = new Spring(), angle = new Spring(), lift = new Spring(), turn = new Spring();
   let on = false, stopping = false, target = 0, clock = 0;
   return {
@@ -241,15 +288,18 @@ export const droneMove: MakeMove = (model, stand) => {
         speed.v = 0;
       } else {
         const before = speed.x;
-        speed.step(FULL, 3.2, dt);
+        speed.step(on && power.x < 0.8 ? 0 : FULL, 3.2, dt); // lights first, then the motors
         angle.x += ((before + speed.x) / 2) * dt;
       }
 
-      const home = stopping && [angle.settle(target, 1e-3), lift.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
-      if (home) { speed.x = angle.x = clock = 0; }
+      power.step(on || speed.x > 6 ? 1 : 0, 7, dt); // off once it has landed and the blades have nearly stopped
+      const home = stopping && [power.settle(0, 1e-3), angle.settle(target, 1e-3), lift.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) { speed.x = angle.x = clock = blink = 0; }
       props.forEach(({ node, way }) => { node.rotation.y = way * angle.x; });
       const fade = THREE.MathUtils.smoothstep(speed.x, 9, 30);
       fading.forEach((m) => { m.opacity = 1 - fade; });
+      if (fade > 0) blink += dt;
+      light(fade);
       blades.forEach((m) => { m.visible = fade < 1; m.castShadow = fade < 0.5; });
       blur.opacity = fade;
       discs.forEach((d) => { d.visible = fade > 0; });
@@ -287,13 +337,22 @@ export const telephotoMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- cinema camera: the magazine's two knobs turn with the film spools behind them
+// ---- cinema camera: the magazine's two knobs turn with the film spools behind them, while the lens motors pull focus and iris
 
-const SPOOLS: [string, number][] = [['spool-top', 5], ['spool-bottom', 6.5]]; // radians a second; the emptier spool turns faster, as film does
+// Radians a second, + is clockwise seen from the row. The feed (top) and take-up turn opposite ways, because film joins both on the same
+// side: the Millennium manual's "99" loading, p. 51. The emptier spool turns faster.
+const SPOOLS: [string, number][] = [['spool-top', -5], ['spool-bottom', 6.5]];
+
+// Each motor's gear drives a toothed ring on the lens: [gear, ring, teeth on the ring for each on the gear, how far the ring turns, pace].
+const PULLS: [string, string, number, number, number][] = [
+  ['focus-motor', 'focus-ring', 47.4 / 17.5, 0.42, 1.3], ['iris-motor', 'iris-ring', 43.6 / 21.2, 0.3, 0.8],
+];
 
 export const cinemaMove: MakeMove = (model, stand) => {
-  const turn = new Spring();
-  const spools = SPOOLS.map(([name, full]) => ({ node: part(model, name), full, angle: 0, target: 0, speed: new Spring() }));
+  const turn = new Spring(), hold = new Spring();
+  const pulls = PULLS.map(([gear, ring, ratio, far, pace]) => ({ gear: part(model, gear), ring: part(model, ring), ratio, far, pace }));
+  let clock = 0;
+  const spools = SPOOLS.map(([name, rate]) => ({ node: part(model, name), full: Math.abs(rate), way: Math.sign(rate), angle: 0, target: 0, speed: new Spring() }));
   let on = false;
   return {
     start() { on = true; },
@@ -301,45 +360,57 @@ export const cinemaMove: MakeMove = (model, stand) => {
       if (!on) return;
       on = false;
       // Run on to a whole turn, so each ends as it was modelled, or ease back if it had barely started.
-      for (const s of spools) s.target = s.angle < 0.6 ? 0 : Math.ceil((s.angle + s.speed.x / 2) / TAU) * TAU;
+      for (const s of spools) s.target = s.angle < 0.6 ? 0 :
+        Math.ceil((s.angle + s.speed.x / 2) / TAU) * TAU;
     },
     update(dt) {
       turn.step(on ? -0.2 : 0, 2.2, dt); // lens a little toward us
-      let home = !on && turn.settle(0, 1e-4);
+      clock += dt;
+      hold.step(on ? 1 : 0, 2.6, dt);
+      let home = !on && [turn.settle(0, 1e-4), hold.settle(0, 1e-4)].every(Boolean);
+      for (const p of pulls) {
+        const x = hold.x * p.far * Math.sin(clock * p.pace);
+        p.ring.rotation.z = x;
+        p.gear.rotation.z = -x * p.ratio; // gears turn against each other
+      }
       for (const s of spools) {
         const before = s.speed.x, left = s.target - s.angle;
         s.speed.step(on ? s.full : THREE.MathUtils.clamp(left * 2, -s.full, s.full), on ? 2.5 : 16, dt);
         s.angle += ((before + s.speed.x) / 2) * dt;
         if (!on && Math.abs(s.target - s.angle) < 1e-3 && Math.abs(s.speed.x) < 1e-2) s.angle = s.target = s.speed.x = s.speed.v = 0;
         else home = false;
-        s.node.rotation.x = s.angle % TAU; // clockwise, seen from the row
+        s.node.rotation.x = s.way * (s.angle % TAU);
       }
+      if (home) clock = 0;
       stand.rotation.y = turn.x;
       return !home;
     },
   };
 };
 
-// ---- still camera: the crank winds the film on, one full turn a frame, with a breath in between
+// ---- still camera: the crank's handle folds out, then winds the film on, one full turn a frame; then it folds away again
 
-const BREATH = 0.35; // seconds
+const BREATH = 0.35; // seconds between turns
+const HINGE = new THREE.Vector3(0, Math.cos(0.09), -Math.sin(0.09)); // the handle lies a little off level
 
 export const stillMove: MakeMove = (model, stand) => {
-  const crank = part(model, 'crank'), angle = new Spring(), turn = new Spring();
+  const crank = part(model, 'crank'), handle = part(model, 'crank-handle'), fold = new Spring(), angle = new Spring(), turn = new Spring();
   let on = false, winding = false, wait = 0;
   return {
     start() { on = true; },
     stop() { on = false; }, // a turn that has begun is finished, as you would with the real one
     update(dt) {
-      if (!winding && on && (wait -= dt) <= 0) winding = true;
+      fold.step(on || winding ? 1 : 0, 4.5, dt);
+      if (!winding && on && fold.x > 0.985 && (wait -= dt) <= 0) winding = true;
       if (winding) {
         angle.step(TAU, 3.4, dt);
         if (angle.settle(TAU, 2e-3)) { angle.x = 0; winding = false; wait = BREATH; }
       }
       turn.step(on ? 0.26 : 0, 2.4, dt); // brings the crank's side into view
-      const home = !on && !winding && turn.settle(0, 1e-4);
+      const home = !on && !winding && [fold.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
       if (home) wait = 0;
-      crank.rotation.x = angle.x; // clockwise, seen from its side
+      handle.quaternion.setFromAxisAngle(HINGE, Math.PI * fold.x);
+      crank.rotation.x = angle.x; // clockwise, as the manual's arrows show
       stand.rotation.y = turn.x;
       return !home;
     },
@@ -350,20 +421,6 @@ export const stillMove: MakeMove = (model, stand) => {
 
 const BULB = new THREE.Vector3(0, 0.184, 0.06); // metres, from blender/models/plasma_light.py
 const GLOW = new THREE.Color(0.05, 0.3, 1);
-
-/** A strip or a disc that fades out from its start or middle: no picture to download. */
-function falloff(size: number, round: boolean) {
-  const h = round ? size : 1, data = new Uint8Array(size * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < size; x++) {
-    const d = round ? Math.min(1, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2)) : x / (size - 1);
-    const v = round ? (1 - d) ** 2.5 : 0.12 + 0.88 * (1 - d) ** 1.6;
-    data.set([255 * v, 255 * v, 255 * v, 255], (y * size + x) * 4);
-  }
-  const t = new THREE.DataTexture(data, size, h);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
 
 export const plasmaMove: MakeMove = (model, stand) => {
   const materials = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>();

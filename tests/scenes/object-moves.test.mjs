@@ -22,7 +22,7 @@ async function stage(name) {
     stand.updateMatrixWorld(true);
     stand.traverse((o) => {
       out.push(...o.matrixWorld.elements, +o.visible);
-      if (o.isMesh) for (const m of [o.material].flat()) out.push(m.opacity, m.emissiveIntensity ?? 0, ...(m.color?.toArray() ?? []));
+      if (o.isMesh) for (const m of [o.material].flat()) out.push(m.opacity, m.emissiveIntensity ?? 0, ...(m.color?.toArray() ?? []), ...(m.emissive?.toArray() ?? []));
     });
     return out.map((n) => n + 0); // -0 is 0
   };
@@ -90,17 +90,45 @@ test('film pieces: the parts that should move do, and nothing turns back on itse
   };
   const [zoom, focus] = await turned('telephoto lens', ['zoom-ring', 'focus-ring']);
   assert.ok(zoom[2] > 0.2 && focus[2] < -0.2);
-  for (const n of ['spool-top', 'spool-bottom']) assert.notEqual((await turned('cinema camera', [n]))[0][0], 0);
-  for (const [name, node] of [['cinema camera', 'spool-top'], ['still camera', 'crank']]) {
+  const [feed, takeUp] = await turned('cinema camera', ['spool-top', 'spool-bottom'], 0.4);
+  assert.ok(feed[0] < 0 && takeUp[0] > 0, 'feed and take-up turn opposite ways, see SPOOLS');
+  const [gear, ring] = await turned('cinema camera', ['focus-motor', 'focus-ring'], 1);
+  assert.ok(ring[2] > 0.05 && gear[2] < -2 * ring[2], 'the motor drives the ring, so they turn against each other');
+  for (const [name, node, way] of [['cinema camera', 'spool-top', -1], ['cinema camera', 'spool-bottom', 1], ['still camera', 'crank', 1]]) {
     const { move, scene } = await stage(name), o = scene.getObjectByName(node);
     move.start();
     for (let i = 0; i < 700; i++) {
       if (i === 400) move.stop();
       const was = o.rotation.x; move.update(1 / 60);
-      const step = (o.rotation.x - was + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+      const step = (way * (o.rotation.x - was) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
       assert.ok(step > -2e-3 && step < 0.2, `${name} stepped ${step}`);
     }
   }
+});
+
+test('still camera: the handle is out before the crank turns, and folds away only after it stops', async () => {
+  const { move, scene } = await stage('still camera'), crank = scene.getObjectByName('crank'), handle = scene.getObjectByName('crank-handle');
+  const out = () => (2 * Math.acos(Math.min(1, Math.abs(handle.quaternion.w)))) / Math.PI;
+  let turned = false;
+  for (const stopAt of [20, 90, 200]) {
+    move.start();
+    for (let i = 0; i < 700; i++) { if (i === stopAt) move.stop(); move.update(1 / 60); if (crank.rotation.x) { turned = true; assert.ok(out() > 0.95, `handle ${out()}`); } }
+    assert.equal(out(), 0);
+  }
+  assert.ok(turned);
+});
+
+test('drone: lights are off at rest, red first, then red and green in turn', async () => {
+  const { move, scene } = await stage('drone');
+  let lamp; scene.traverse((o) => { if (o.isMesh && o.material.name === 'led-red') lamp = o.material.emissive; });
+  assert.equal(lamp.r + lamp.g, 0);
+  move.start();
+  let first = '', green = 0, red = 0;
+  for (let i = 0; i < 400; i++) { move.update(1 / 60); const c = lamp.g > 0.3 ? 'green' : lamp.r > 0.5 ? 'red' : ''; first ||= c; if (i > 150) { green += c === 'green'; red += c === 'red'; } }
+  assert.equal(first, 'red');
+  assert.ok(green > 40 && red > 40, `${red} ${green}`);
+  move.stop(); rest(move);
+  assert.equal(lamp.r + lamp.g, 0);
 });
 
 test('timecode rolls over like a real one', () => {

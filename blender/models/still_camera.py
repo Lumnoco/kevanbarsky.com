@@ -189,10 +189,17 @@ for sgn in (1, -1):                                            # the two ribbed 
         u = -17 + i * 2.27
         if abs(u) < 5: continue
         prism("-x", c + Vector((-4.9, 0, 0)), turned([(u - 0.45, -1.1), (u + 0.45, -1.1), (u + 0.45, 1.1), (u - 0.45, 1.1)]), 0.6, GRIP, 0)
+along = lambda u, w: f(u * math.cos(0.09), u * math.sin(0.09), w)
+prism("-x", along(-1, 12.5), turned(rrect(40, 10.2, 3)), 0.2, GRIP, 0)      # the bed under the handle, seen once it is folded out (crank AC401 photo)
+disc("-x", along(-17.5, 12.6), 4.2, 0.2, WELL, 0, 32)                       # the well its knob rests in
+for u in (-7, 1): disc("-x", along(u, 12.6), 1.5, 0.35, STEEL, 0.1, 16)
+CRANK = PARTS[n0:]; n0 = len(PARTS)                            # turns on the drum, which is plain and round
 prism("-x", f(1.5, 0.1, 12), turned(rrect(46, 10.6, 3)), 6.2, BODY, 1.2, 3)
 prism("-x", f(1.5, 0.1, 18.1), turned(rrect(40, 7, 2)), 0.5, GRIP, 0.3)
 disc("-x", f(-17.5, -1.5, 18.1), 1.5, 0.9, CHROME, 0.3, 20)
-CRANK = PARTS[n0:]                                             # turns on the drum, which is plain and round
+lathe("+x", along(-16, 12.2), [(3.4, 0), (3.4, 6.6), (2.9, 7.2), (1.7, 7.2)], GRIP, 32)      # the knob you wind with, on the hidden side while folded
+lathe("+x", along(-16, 12.2), [(1.75, 7.1), (0, 7.1)], CHROME, 24)
+HANDLE = PARTS[n0:]                                            # folds out over its front end, half a turn (manual p. 21)
 prism("-x", f(0, -22.6, 1), rrect(10, 5, 2), 4, PRISM, 0.8)    # crank lock lever, under the drum
 box(-49, -48, -29.5, -28.5, 72, 75, WHITE, 0)
 
@@ -351,6 +358,6 @@ def round_text(s, r, a0, size, m):
 round_text("80 mm   1:2.8", 26.6, 0.0, 3.4, WHITE)
 round_text("LENS  MADE  IN  JAPAN", 26.6, math.pi, 3.0, WHITE)
 
-finish("still-camera", arg("--out"), arg("--renders"), cull=True, groups={"still-camera": ([o for o in PARTS if o not in CRANK], (0, 0, 0), None), "crank": (CRANK, K, "still-camera")}, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3)),
+finish("still-camera", arg("--out"), arg("--renders"), cull=True, groups={"still-camera": ([o for o in PARTS if o not in CRANK + HANDLE], (0, 0, 0), None), "crank": (CRANK, K, "still-camera"), "crank-handle": (HANDLE, along(14, 15.1), "crank")}, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3)),
     ("shop", (0.62, -0.75, 0.42), (2, 8, 110), 72), ("profile", (1, 0, 0.02), (2, 8, 110), 72), ("rear", (0.35, 1, 0.35), (2, 40, 95), 75), ("switch", (0.3, 0.8, 0.9), (2, 60, 122), 17), ("cushion", (-0.6, 0.9, 0.3), (2, 66, 106), 48), ("slide", (1, 0.75, 0.3), (40, 40, 48), 62),
     ("back", (0.4, 1, 0.25)), ("dials", (0.15, 0.7, 1), (2, 38, 128), 30), ("link", (0.35, -1, 0.12), (12, -66, 84), 16), ("linktop", (0.1, -0.8, 0.5), (8, -68, 84), 28)))

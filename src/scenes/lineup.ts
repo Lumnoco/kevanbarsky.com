@@ -44,8 +44,8 @@ const ROWS: Record<string, Piece[]> = {
     { model: M.MONITOR, yaw: -0.12, phone: true },
   ],
   film: [
-    { model: M.TELEPHOTO, yaw: -UP },
-    { model: M.CINEMA_CAMERA, yaw: UP, phone: true },
+    { model: M.TELEPHOTO, yaw: 0.5 - UP },
+    { model: M.CINEMA_CAMERA, yaw: UP - 0.3, phone: true },
     { model: M.STILL_CAMERA, yaw: 0.45, phone: true },
     { model: M.SLATE, pitch: UP },
     { model: M.DRONE, yaw: 0.1 },

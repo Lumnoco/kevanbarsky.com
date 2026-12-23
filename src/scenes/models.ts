@@ -23,7 +23,8 @@ const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
   kind: 'box', half: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
 });
 
-/** Medium-format film camera with a prism finder. Moving part: `crank` (film advance, turns about x). */
+/** Medium-format film camera with a prism finder. Moving parts: `crank` (film advance, turns about x)
+ *  and on it `crank-handle` (folds out over its front end). */
 export const STILL_CAMERA: ModelDef = {
   name: 'still camera',
   url: '/models/objects/still-camera.glb',
@@ -37,7 +38,8 @@ export const STILL_CAMERA: ModelDef = {
 };
 
 /** 35 mm film camera: rear magazine, short viewfinder, prime lens, matte box. The lens points along +z.
- *  Moving parts: `spool-top` and `spool-bottom` (the magazine's knobs, turn about x). */
+ *  Moving parts: `spool-top` and `spool-bottom` (the magazine's knobs, turn about x);
+ *  `focus-motor`, `iris-motor`, and the lens rings they drive, `focus-ring` and `iris-ring` (turn about z). */
 export const CINEMA_CAMERA: ModelDef = {
   name: 'cinema camera',
   url: '/models/objects/cinema-camera.glb',

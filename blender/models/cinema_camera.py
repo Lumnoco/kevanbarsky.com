@@ -532,11 +532,11 @@ for a in (0.5, 2.1, 3.7, 5.3):                                 # the mount ring'
     g = frame("-y", L); d, e = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
     prism("-y", g(0, 0, 12), [(d[0] * r + e[0] * s, d[1] * r + e[1] * s) for r, s in ((40, -11), (50, -8), (52, -3), (52, 5), (49, 9), (40, 11))], 7, STEEL, 0.8)
 lathe("-y", L, [(37, 20), (37, 26), (42, 29), (42, 36)], LENS, 80)
-knurl("-y", L, 43.6, 1.1, 90, 35, 45, GRIP)                  # iris ring
+IRIS_RING = [knurl("-y", L, 43.6, 1.1, 90, 35, 45, GRIP)]                  # iris ring
 lathe("-y", L, [(42.4, 45), (43, 46), (43, 62)], LENS, 80)
-knurl("-y", L, 47.4, 2, 110, 62, 74, LENS, 0.5)               # geared focus ring
+FOCUS_RING = [knurl("-y", L, 47.4, 2, 110, 62, 74, LENS, 0.5)]               # geared focus ring
 lathe("-y", L, [(45.4, 74), (46, 75), (46, 108), (47, 109)], LENS, 80)
-knurl("-y", L, 48.4, 1, 72, 108, 122, GRIP)
+FOCUS_RING.append(knurl("-y", L, 48.4, 1, 72, 108, 122, GRIP))
 lathe("-y", L, [(47, 122), (51, 126), (51, 146), (50, 147.4), (47, 147.4), (46, 142), (38, 134), (36, 134)], LENS, 88)
 dome("-y", L, 37, 132, 11.6, CLEAR, 72, 16)
 lathe("-y", L, [(37, 132.2), (35.4, 119)], WELL, 56); lathe("-y", L, [(35.5, 119), (32.6, 118), (32.3, 114)], SLEEVE, 56); lathe("-y", L, [(32.4, 114), (31.2, 106)], WELL, 56)
@@ -559,9 +559,13 @@ def ticks(rows, m, r):
 IRIS, FEET = ["1.9", "2.8", "4", "5.6", "8", "11", "16", "22"], ["2", "2.5", "3", "4", "5", "7", "12", "\u221e"]
 for mid in (0, math.pi / 2):                                   # the operator side is left bare: the finder hides it
     at_ = [mid + (i - 3.5) * 0.19 for i in range(8)]
-    for a, i_, f_ in zip(at_, IRIS, FEET): figure(i_, 4.4, WHITE, 52, 43.12, a); figure(f_, 6 if f_ == "\u221e" else 5.4, YELLOW, 97, 46.12, a)
+    n0 = len(PARTS)                                            # each scale turns with its ring
+    for a, i_ in zip(at_, IRIS): figure(i_, 4.4, WHITE, 52, 43.12, a)
     ticks([(a, 56, 60.5, 0.45) for a in at_] + [(a + 0.095, 58.2, 60.5, 0.35) for a in at_[:-1]], WHITE, 43.12)
+    IRIS_RING += PARTS[n0:]; n0 = len(PARTS)
+    for a, f_ in zip(at_, FEET): figure(f_, 6 if f_ == "\u221e" else 5.4, YELLOW, 97, 46.12, a)
     ticks([(a, 84, 91.5, 0.5) for a in at_] + [(a + 0.0475 * k, 84, 89 if k == 2 else 87, 0.35) for a in at_[:-1] for k in (1, 2, 3)], WHITE, 46.12)
+    FOCUS_RING += PARTS[n0:]
 figure("50 mm   T1.9", 5.6, WHITE, 136, 51.12, 0)
 
 # ---- iris rod bracket, rods and lens clamp, on the assistant's side
@@ -600,8 +604,9 @@ def elbow_(c, up):
     k = frame("-x", c)(0, 0, 9.2); lathe("-x", c, [(5.6, 6), (5.9, 6.3), (5.9, 13.7), (5.2, 14.6), (0, 14.6)], STEEL, 40)
     a = "+z" if up else "-z"; lathe(a, k, [(5, 0), (5, 7), (4.8, 7.2)], STEEL, 32); nut_(a, k, 6.4); relief(a, k, 12.4, 5, 4.1, 3)
     disc("-y", (c[0] - 4, c[1] - 5.75, c[2]), 0.85, 0.3, RED, 0.1, 14)
+MOTORS = []                                                     # their gears: (parts, pivot)
 def motor(cx, cz, gy, gr, y0_, y1_, rod, path, up):
-    knurl("-y", (cx, gy, cz), gr, 1.8, round(gr * 2.3), 0, 9, STEEL, 0.5); lathe("-y", (cx, gy, cz), [(0, 0.1), (gr - 1.8, 0.1)], STEEL, 40); lathe("-y", (cx, gy, cz), [(gr - 2.5, 0), (gr - 2.5, 9.6), (5, 9.8), (4, 11), (0, 11)], BLACK, 40)
+    MOTORS.append(([knurl("-y", (cx, gy, cz), gr, 1.8, round(gr * 2.3), 0, 9, STEEL, 0.5)], (cx, gy, cz))); lathe("-y", (cx, gy, cz), [(0, 0.1), (gr - 1.8, 0.1)], STEEL, 40); lathe("-y", (cx, gy, cz), [(gr - 2.5, 0), (gr - 2.5, 9.6), (5, 9.8), (4, 11), (0, 11)], BLACK, 40)
     lathe("-y", (cx, y0_, cz), [(0, 0), (12.4, 0), (13.6, 1.2), (13.6, y0_ - y1_ - 9), (13, y0_ - y1_ - 8), (13, y0_ - y1_ - 7), (13.6, y0_ - y1_ - 6), (13.6, y0_ - y1_ - 1.2), (12.4, y0_ - y1_), (0, y0_ - y1_)], BLACK, 48)
     ym = (y0_ + y1_) / 2
     hull([(x, y, z) for y in (ym - 7, ym + 7) for x, z in ((cx - 7, cz - 8), (cx - 7, cz + 8), (RX + 2, rod - 9), (RX + 2, rod + 9))], BLACK, 1.4)
@@ -692,8 +697,9 @@ for y in range(-140, 150, 20): box(-62.3, -61.9, y - 0.4, y + 0.4, B + 3, B + 10
 if arg("--tally"):                                             # which parts cost the most triangles
     for o in sorted(PARTS, key=lambda o: -len(o.data.loop_triangles) if not o.data.calc_loop_triangles() else 0)[:25]: print("MODEL part", len(o.data.loop_triangles), o.data.materials[0].name, [round(sum(v.co[i] for v in o.data.vertices) / len(o.data.vertices)) for i in range(3)])
 def tipped(c): a, y, z = math.radians(10), c[1] - y0, c[2] - z0; return (c[0], y0 + y * math.cos(a) - z * math.sin(a), z0 + y * math.sin(a) + z * math.cos(a))       # as the magazine is
-moving = [o for q, _ in SPOOLS for o in q]
+TURNING = dict(zip(("spool-top", "spool-bottom", "focus-motor", "iris-motor", "focus-ring", "iris-ring"), [(q, tipped(c)) for q, c in SPOOLS] + MOTORS + [(FOCUS_RING, L), (IRIS_RING, L)]))
+moving = [o for q, _ in TURNING.values() for o in q]
 finish("cinema-camera", arg("--out"), arg("--renders"), cull=True, groups={"cinema-camera": ([o for o in PARTS if o not in moving], (0, 0, 0), None),
-    **{n: (q, tipped(c), "cinema-camera") for n, (q, c) in zip(("spool-top", "spool-bottom"), SPOOLS)}}, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
+    **{n: (q, c, "cinema-camera") for n, (q, c) in TURNING.items()}}, views=(("site", (-0.8, -0.1, 0.62)), ("operator", (0.85, -0.55, 0.32)), ("assistant", (-0.85, -0.55, 0.3)), ("rear", (-0.62, 0.78, 0.42)), ("door", (1, 0.12, 0.12)),
     ("near-door", (1, -0.35, 0.3), (40, 45, 95), 105), ("near-finder", (1, -0.3, 0.35), (140, -90, 190), 95), ("near-front", (-0.5, -1, 0.35), (0, -170, 95), 130),
     ("near-right", (-1, -0.35, 0.45), (-110, 40, 100), 120), ("near-back", (-0.75, 0.9, 0.45), (-90, 190, 110), 150), ("near-lens", (-0.75, -0.75, 0.75), (-40, -120, 105), 95), ("eye", (0.22, 1, 0.5), (146, 0, 233), 55), ("near-tape", (-0.45, 0.05, 0.9), (-5, 245, 268), 80), ("near-seam", (-0.5, 1, 0.5), (0, 320, 150), 125), ("near-glass", (-0.15, -1, 0.1), (0, -180, 90), 62), ("near-joint", (-0.8, -0.1, 0.62), (100, -140, 172), 75), ("near-joint2", (-0.8, -0.6, 0.1), (100, -140, 172), 75), ("near-hinge", (1, 0.3, 0.15), (40, 105, 110), 55), ("join-left", (1, 0.05, 0.05), (0, 165, 90), 80), ("join-right", (-0.8, 0.1, -0.12), (0, 165, 70), 90), ("join-top", (-0.5, 0.1, 0.9), (0, 165, 120), 90), ("near-top", (-0.2, -0.15, 1), (-20, 30, 180), 105), ("his", (-0.72, 0.68, 0.16), (-100, 100, 100), 105), ("side", (-1, 0, 0), (-110, 48, 100), 110), ("strip", (-1, 0.15, 0.12), (-130, 73, 32), 52), ("sock", (-1, 0.3, 0.25), (-133, 88, 31), 24), ("low", (-0.8, 0.6, 0.1), (-60, 140, 46), 46), ("op", (1, 0, 0), (41, 50, 88), 118), ("hing", (0.9, 0.5, 0.2), (40, 128, 66), 52), ("lev", (0.85, -0.3, 0.45), (50, 14, -38), 42), ("mounta", (-0.6, -0.55, 0.3), (-20, -52, 95), 62), ("mounto", (0.75, -0.6, -0.1), (30, -50, 88), 62), ("dlatch", (1, 0.1, 0.35), (43, 51, 109), 36), ("mlatch", (1, 0.15, 0.35), (32, 265, 118), 74), ("cables", (-0.85, -0.45, 0.35), (-85, -110, 112), 82), ("cables2", (-0.8, 0.1, -0.3), (-85, -110, 112), 82), ("lock", (0.45, -0.5, 0.75), (-4, 8, 180), 42), ("topdown", (-0.05, -0.02, 1), (-45, 35, 180), 100), ("va", (-0.8, 0.75, 0.55), (-85, 60, 180), 72), ("panel", (0, 1, 0), (-57, 140, 88), 74), ("assist", (-1, 0.1, 0.25), (-75, 28, 182), 30), ("near-focus", (1, -0.25, 0.25), (90, -80, 26), 52)))
