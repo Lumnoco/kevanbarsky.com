@@ -90,8 +90,8 @@ else against, so the page stays neutral and the objects and words do the talking
 ## Motion
 
 - Things move only on the home grid, in the 3D scenes, and in the dogs' games.
-- Whatever moves eases in and out. Nothing snaps, except the slate's sticks clapping shut
-  and the terminal's letters and cursor.
+- Whatever moves eases in and out. Nothing snaps, except the slate's sticks clapping shut,
+  the terminal's letters and cursor, the bike computer's speed, and the Raspberry Pi's flickering lights.
 - People who ask their device for less motion get still pictures.
 
 ## Leave these out

@@ -1,5 +1,6 @@
 """Draws the bike computer's map (KEV-553): the Fremont Bridge, Seattle, from US Census TIGER/Line 2025 (public domain).
-Writes fremont.json, flat triangles per layer in screen pixels (246 wide, y down), which bike_computer.py reads.
+Writes fremont.json, flat triangles per layer in screen pixels (246 wide, y down), which bike_computer.py reads,
+and fremont-far.json, the same map wide enough for the screen to follow the whole ride (KEV-557).
 The ride shown is made up: up Westlake, right over the bridge, right on N 34th St to Gas Works Park.
   uv run --with pyshp --with shapely --with networkx python blender/maps/fremont.py DIR
 DIR holds, from www2.census.gov/geo/tiger/TIGER2025: ROADS/tl_2025_53033_roads.zip, AREAWATER/tl_2025_53033_areawater.zip, AREALM/tl_2025_53_arealm.zip"""
@@ -11,9 +12,9 @@ D = sys.argv[1]; LON, LAT, M = -122.3424, 47.6474, 6.6                        # 
 X0, Y0, X1, Y1 = 0, 78, 246, 268                                              # the map's place on the 246 x 405 screen
 KX, KY = 111320 * math.cos(math.radians(LAT)) / M, 111190 / M
 px = lambda p: ((p[0] - LON) * KX + (X0 + X1) / 2, (Y0 + Y1) / 2 - (p[1] - LAT) * KY)
-view = box(X0, Y0, X1, Y1); far = view.buffer(60)
+view = box(X0, Y0, X1, Y1); WIDE = box(-26, 5, 400, 270); far = WIDE.buffer(60)
 def read(f):
-    for s in shapefile.Reader(os.path.join(D, f)).iterShapeRecords(bbox=(LON - 0.02, LAT - 0.015, LON + 0.02, LAT + 0.015)):
+    for s in shapefile.Reader(os.path.join(D, f)).iterShapeRecords(bbox=(LON - 0.04, LAT - 0.03, LON + 0.04, LAT + 0.03)):
         g = s.shape.__geo_interface__; yield g, s.record["FULLNAME"], s.record["MTFCC"]
 def area(f, want): return unary_union([shape(dict(type=g["type"], coordinates=[[px(p) for p in r] for r in g["coordinates"]] if g["type"] == "Polygon" else [[[px(p) for p in r] for r in q] for q in g["coordinates"]])).buffer(0) for g, n, c in read(f) if want(n, c)])
 water = area("tl_2025_53033_areawater.zip", lambda n, c: True); park = area("tl_2025_53_arealm.zip", lambda n, c: c == "K2180")
@@ -38,11 +39,16 @@ line = lambda ls, w: unary_union([l.buffer(w / 2, quad_segs=2) for l in ls]) if 
 W = 246 / 48                                                                  # screen pixels in a millimetre
 layers = dict(water=water.simplify(0.35), park=park.simplify(0.35), small=line(roads["small"], 0.42 * W), big=line(roads["big"], 0.85 * W), trail=line(roads["trail"], 0.35 * W), route=line([route.simplify(4)], 1.5 * W))
 out = dict(rider=[at.x, at.y], heading=math.degrees(math.atan2(ahead.y - at.y, ahead.x - at.x)))
-for k, g in layers.items():
+def flat(g, window):
     V, T = {}, []
-    for t in constrained_delaunay_triangles(g.simplify(0.12).intersection(view)).geoms: T.append([V.setdefault((round(x, 2), round(y, 2)), len(V)) for x, y in list(t.exterior.coords)[:3]])
-    out[k] = dict(v=list(V), t=[t for t in T if len(set(t)) == 3]); print(k, len(out[k]["t"]), "triangles")
+    for t in constrained_delaunay_triangles(g.simplify(0.12).intersection(window)).geoms: T.append([V.setdefault((round(x, 2), round(y, 2)), len(V)) for x, y in list(t.exterior.coords)[:3]])
+    return dict(v=list(V), t=[t for t in T if len(set(t)) == 3])
+for k, g in layers.items(): out[k] = flat(g, view); print(k, len(out[k]["t"]), "triangles")
 json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fremont.json"), "w"), separators=(",", ":"))
+ahead = [route.interpolate(d) for d in [route.project(at) + 4 * i for i in range(int((route.length - route.project(at)) / 4) + 1)]]
+wide = dict(path=[(round(p.x, 2), round(p.y, 2)) for p in ahead], **{k: flat(layers[k], WIDE) for k in ("water", "park", "small", "big", "route")})
+print("far:", {k: len(v["t"]) for k, v in wide.items() if k != "path"}, "path", len(ahead), ahead[-1])
+json.dump(wide, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fremont-far.json"), "w"), separators=(",", ":"))
 col = dict(water="#5387a8", park="#6f9460", small="#aaa899", big="#c2c1b8", trail="#4d7a45", route="#6f16c8")
 svg = "".join(f'<path fill="{col[k]}" d="' + "".join("M" + "L".join(f"{out[k]['v'][i][0]},{out[k]['v'][i][1]}" for i in t) + "Z" for t in out[k]["t"]) + '"/>' for k in layers)
 open(os.path.join(D, "preview.svg"), "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 78 246 190" width="984" height="760"><rect y="78" width="246" height="190" fill="#8f8c7a"/>{svg}<circle cx="{at.x}" cy="{at.y}" r="5" fill="#fff"/></svg>')

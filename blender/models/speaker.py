@@ -26,13 +26,15 @@ def hexbolt(x, z, r, y, turn=0.3):
 # ---- woofer: trim ring, half-roll surround, paper cone with faint press rings, dust cap
 c = (0, F, WF); a = lambda t0, t1, n: [t0 + (t1 - t0) * i / n for i in range(n + 1)]
 lathe("-y", c, [(66.5, -14), (72.6, -0.2), (72.6, 1.6), (71.4, 2.6), (66.8, 2.8), (65, 1.6), (64.4, -1.2), (63.4, -1.6)], TRIM, 96, 32)
-lathe("-y", c, [(63.6, -1.5), (62.6, -1.3)] + [(56.4 + 5.9 * math.cos(t), -1.0 + 5.4 * math.sin(t)) for t in a(0, math.pi, 12)] + [(50, -1.6), (49.2, -2.2)], SUR, 96, 60)
+n0 = len(PARTS); lathe("-y", c, [(63.6, -1.5), (62.6, -1.3)] + [(56.4 + 5.9 * math.cos(t), -1.0 + 5.4 * math.sin(t)) for t in a(0, math.pi, 12)] + [(50, -1.6), (49.2, -2.2)], SUR, 96, 60)
+SURROUND = PARTS[n0:]; n0 = len(PARTS)                          # stretches between the frame and the cone: speakerMove in object-moves.ts bends it
 cone = []
 for i in range(25):
     t = i / 24; r = 49.6 - 31.6 * t; cone.append((r, -2.1 - 21 * t ** 0.88 + (0.28 if i in (5, 6, 11, 12, 17, 18) else 0)))
 lathe("-y", c, cone, CONE, 96, 60)
 lathe("-y", c, [(19.4, -24.0), (19.2, -22.4)] + [(18.8 * math.cos(t), -22.2 + 7.4 * math.sin(t)) for t in a(0, math.pi / 2, 12)], CAP, 72, 60)
 lathe("-y", c, [(20.6, -23.4), (20.1, -21.9), (19.2, -21.8), (18.7, -22.4)], SUR, 72, 60)
+WOOFER = PARTS[n0:]                                             # moves in and out along its axis (KEV-557)
 for i in range(4): q = math.radians(45 + 90 * i); hexbolt(68.9 * math.cos(q), WF + 68.9 * math.sin(q), 2.6, F - 2.6, 0.3 + i)
 # ---- tweeter: shallow waveguide, dome, guard
 c = (0, F, TW)
@@ -179,4 +181,5 @@ V = (("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("left", (1,
      ("back", (0, 1, 0.08)), ("rear", (-0.55, 0.8, 0.35)),
      ("xlr", (-0.3, 1, 0.2), (-XU, B, XZ), 21), ("jack", (-0.4, 1, 0.25), (-JU, B, JZ), 15), ("controls", (-0.3, 1, 0.3), (-45, B, 160), 40),
      ("switches", (-0.3, 1, 0.3), (-48, B, 80), 30), ("power", (-0.35, 1, 0.4), (-IU, B, 40), 40), ("label", (0, 1, 0.1), (36, B, 65), 60))
-finish("speaker", arg("--out"), arg("--renders"), views=V, cull=True)
+finish("speaker", arg("--out"), arg("--renders"), views=V, cull=True, groups={"speaker": ([o for o in PARTS if o not in WOOFER + SURROUND], (0, 0, 0), None),
+    "woofer": (WOOFER, (0, F, WF), "speaker"), "surround": (SURROUND, (0, F, WF), "speaker")})

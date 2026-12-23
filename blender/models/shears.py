@@ -82,7 +82,7 @@ def blade(spine, back_run, edge, ridge, up):
         _obj(bm, STEEL, angle=60, recalc=False)
     wall(round_ + [ep[0]], face)
     wall(ep, lambda x: face(x) - d * drop(x))
-blade(SPINE_T, BACK_T, EDGE_T, RIDGE_T, True); blade(SPINE_U, BACK_U, EDGE_U, RIDGE_U, False)
+blade(SPINE_T, BACK_T, EDGE_T, RIDGE_T, True); OVER = PARTS[:]; blade(SPINE_U, BACK_U, EDGE_U, RIDGE_U, False)
 
 # ---- handles: one soft moulding each, shaped by distance from its outline and its opening
 THUMB = P("925,417 955,410 976,410 995,418 1022,439 1042,460 1059,483 1072,507 1084,537 1087,560 1083,571 1072,583 1045,599 999,620 948,635 943,645 946,651 943,656.6 920,656.6 912,646 904,644 887,646 865,651 840,659 808,671 776,689 747,705 732,710 722,702 704,686 689,666 698,652 752,588 815,494 846,461 865,446 890,431")
@@ -165,7 +165,8 @@ def handle(out_px, hole_px, collar, peak, entry):
                 if Vector((face.normal.x, face.normal.y)).dot(ns[i] + ns[j]) < 0: face.normal_flip()
         o = _obj(bm, LIP if hole else SOFT, angle=180, recalc=False); n = len(loop)
         o.data.normals_split_custom_set_from_vertices([Vector((ns[k % n].x, ns[k % n].y, 0.4 * steps[k // n])).normalized() for k in range(n * len(steps))])     # meets the faces' own shading at both edges
-handle(THUMB, THUMB_HOLE, 5.2, HALF, [(689, 666), (704, 686), (722, 702), (732, 710)])
+n0 = len(PARTS); handle(THUMB, THUMB_HOLE, 5.2, HALF, [(689, 666), (704, 686), (722, 702), (732, 710)])
+OVER += PARTS[n0:]
 handle(FINGER, FINGER_HOLE, 3.9, HALF - 0.2, [(653, 816), (663, 798), (688, 771), (719, 745)])
 
 # ---- pivot: coin-edged washer both sides; domed cap in front, ringed nut with a centre punch behind
@@ -176,8 +177,8 @@ def washer(axis, z):
     for a, b in zip(R, R[1:]):
         for i in range(2 * n): j = (i + 1) % (2 * n); bm.faces.new((a[i], a[j], b[j], b[i]))
     _obj(bm, NICKEL, angle=25, recalc=False)
-washer("+z", MID + T); washer("-z", MID - T)
-lathe("+z", (0, 0, MID + T), [(4.3, 0), (4.15, 1.15), (3.85, 1.6), (3.0, 1.98), (1.7, 2.24), (0, 2.32)], NICKEL, 48, 40)
+n0 = len(PARTS); washer("+z", MID + T); OVER += PARTS[n0:]; washer("-z", MID - T); n0 = len(PARTS)
+lathe("+z", (0, 0, MID + T), [(4.3, 0), (4.15, 1.15), (3.85, 1.6), (3.0, 1.98), (1.7, 2.24), (0, 2.32)], NICKEL, 48, 40); OVER += PARTS[n0:]
 nut = lathe("-z", (0, 0, MID - T), [(4.3, 0), (4.2, 0.85), (3.85, 1.15), (2.7, 1.15), (2.45, 0.75), (2.1, 0.75), (1.85, 1.25), (1.0, 1.25), (0.7, 0.8), (0, 0.8)], NICKEL, 48, 30)
 disc("-z", (0, 0, MID - T - 0.8), 0.45, 0.12, DARK, 0.05, 20)
 cut(nut, box(-2.85, -2.15, -5, 5, MID - T - 3, MID - T - 0.45, DARK, 0))        # the screwdriver slot, cut beside the centre
@@ -186,5 +187,6 @@ if not FRONT_UP:                                                    # turned ove
     lo = min((o.matrix_world @ v.co).z for o in PARTS for v in o.data.vertices); hi = max(v.co.z for o in PARTS for v in o.data.vertices)
     for o in PARTS: o.data.transform(Matrix.Translation((0, 0, lo + hi)) @ Matrix.Rotation(math.pi, 4, "X"))
 jx, jy = mm(712, 690)
-finish("shears", arg("--out"), arg("--renders"), cull=True, views=(("top", (0, -0.001, 1)), ("site", (0.0, -0.62, 0.78)), ("side", (0.05, -1, 0.1)), ("pivot", (0.15, -0.55, 0.8), (0, 0, 8), 17),
+# the two halves turn on the pivot (KEV-557): `over` ends in the round thumb bow, `under` in the long finger bow
+finish("shears", arg("--out"), arg("--renders"), cull=True, groups={"over": (OVER, (0, 0, 0), None), "under": ([o for o in PARTS if o not in OVER], (0, 0, 0), None)}, views=(("top", (0, -0.001, 1)), ("site", (0.0, -0.62, 0.78)), ("side", (0.05, -1, 0.1)), ("pivot", (0.15, -0.55, 0.8), (0, 0, 8), 17),
     ("joint", (-0.1, -0.5, 0.8), (jx, jy, 7), 24), ("under", (0, -0.001, -1)), ("low", (-0.7, -0.6, 0.35)), ("bows", (-0.05, -0.35, 0.9), (-90, -25, 8), 46), ("nut", (0.1, -0.3, -0.95), (0, 0, 2), 11), ("tip", (0.1, -0.35, 0.9), (68, 0, 6), 24)))

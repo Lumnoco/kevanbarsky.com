@@ -620,4 +620,5 @@ VIEWS = (("site", (0.0, -0.62, 0.78)), ("top", (0.0, -0.001, 1.0)), ("ports", (1
          ("cooler", (-0.3, -0.62, 0.72), (33, 29, 8), 33), ("coolerside", (0.0, -1.0, 0.16), (33, 26, 7), 33), ("jack", (1.0, -0.07, 0.1), (86, 10.2, 11), 10), ("tiny", (0.0, -0.12, 1.0), (11.5, 17, 4), 9),
          ("traces", (0.0, -0.001, 1.0), (40, 34, 4), 17), ("graze", (-0.45, -0.85, 0.24)), ("near", (0.25, -0.85, 0.42), (60, 14, 6), 26))
 if arg("--renders"): sys.argv += ["--size", "1100"]
-finish("pi-board", arg("--out"), arg("--renders"), views=VIEWS, cull=True)
+finish("pi-board", arg("--out"), arg("--renders"), views=VIEWS, cull=True, groups=None if os.environ.get("PI_BARE") else {
+    "pi-board": ([o for o in PARTS if o not in ROTOR_PARTS], (0, 0, 0), None), "rotor": (ROTOR_PARTS, (*FC, Z0), "pi-board")})

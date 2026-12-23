@@ -118,10 +118,11 @@ export const SLATE: ModelDef = {
   ],
 };
 
-/** Raspberry Pi 5 lying flat, ports to the right and toward us. */
+/** Raspberry Pi 5 lying flat, ports to the right and toward us. Moving part: `rotor` (the cooler's fan, turns about y). */
 export const PI_BOARD: ModelDef = {
   name: 'pi board',
   url: '/models/objects/pi-board.glb',
+  whole: { at: [0.04325, 0.01022, -0.02695], size: 0.04525 },
   colliders: [
     box(-0.002, 0.085, 0, 0.0065, -0.056, 0.002), // board
     box(0.0668, 0.0885, 0.0065, 0.019, -0.054, -0.002), // USB and Ethernet
@@ -130,14 +131,17 @@ export const PI_BOARD: ModelDef = {
   ],
 };
 
-/** Bike computer lying on its back, screen up. */
+/** Bike computer lying on its back, screen up. Moving parts: `rider` (the arrow, turns about y). While it rides, `map-far` takes the place of `map`,
+ *  and the digits `speed-0` to `speed-9` and `speed-dot` that of `speed`. */
 export const BIKE_COMPUTER: ModelDef = {
   name: 'bike computer',
   url: '/models/objects/bike-computer.glb',
+  whole: { at: [0, 0.01023, -0.0588], size: 0.0588 },
+  hidden: ['map-far', 'speed-dot', ...Array.from({ length: 10 }, (_, i) => `speed-${i}`)],
   colliders: [box(-0.0297, 0.0297, 0, 0.02, -0.1176, 0)],
 };
 
-/** Bottomless lie-flat portafilter with an empty basket, handle along +x, level with the base. */
+/** Bottomless lie-flat portafilter with an empty basket, handle along +x, level with the base. The coffee that falls into it is made in object-moves.ts. */
 export const PORTAFILTER: ModelDef = {
   name: 'portafilter',
   url: '/models/objects/portafilter.glb',
@@ -147,17 +151,19 @@ export const PORTAFILTER: ModelDef = {
   ],
 };
 
-/** Two-way studio monitor speaker. */
+/** Two-way studio monitor speaker. Moving parts: `woofer` (in and out along z) and `surround`, the rubber ring that stretches with it. */
 export const SPEAKER: ModelDef = {
   name: 'speaker',
   url: '/models/objects/speaker.glb',
+  whole: { at: [0, 0.144, -0.00497], size: 0.144 },
   colliders: [box(-0.0925, 0.0925, 0, 0.288, -0.12, 0.111)],
 };
 
-/** Dressmaking shears lying closed, blades along +x, pivot at the origin. */
+/** Dressmaking shears lying closed, blades along +x, pivot at the origin. Moving parts: its halves, `over` and `under` (turn about y). */
 export const SHEARS: ModelDef = {
   name: 'shears',
   url: '/models/objects/shears.glb',
+  whole: { at: [-0.01718, 0.0055, 0.02377], size: 0.108 },
   finish: { prism: 'softgrip' },
   colliders: [
     box(-0.026, 0.092, 0, 0.012, -0.012, 0.012), // blades
@@ -165,10 +171,12 @@ export const SHEARS: ModelDef = {
   ],
 };
 
-/** Industrial lockstitch sewing machine on its cast bed. Boxes leave the space under the arm open. */
+/** Industrial lockstitch sewing machine on its cast bed. Boxes leave the space under the arm open.
+ *  Moving parts: `needle-bar` (up and down), `take-up` (the thread lever, turns about x), and `handwheel` (turns about x). */
 export const SEWING_MACHINE: ModelDef = {
   name: 'sewing machine',
   url: '/models/objects/sewing-machine.glb',
+  whole: { at: [0.01827, 0.1572, 0.00003], size: 0.25683 },
   colliders: [
     box(-0.2385, 0.2385, 0, 0.045, -0.089, 0.089), // bed
     box(0.09, 0.275, 0.045, 0.261, -0.051, 0.067), // pillar, dial, reverse lever, and handwheel

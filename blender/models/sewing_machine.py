@@ -244,12 +244,14 @@ for x in (60, 350): disc("-z", (x, -40, -44), 5, 0.9, RUBBER, 0.3, 24)
 
 # ---- needle bar, presser bar, foot, finger guard
 lathe("-z", (0, 0, FOOT + 2), [(6, 0), (6, 2.4), (4.9, 11), (4.6, 11.6), (3.7, 11.6)], BRASS, 48)                    # tapered bronze bush
+n0 = len(PARTS)
 wire([(-3.6, 3.8, 53.2), (-5.4, 0.6, 53.1), (-4, -3.9, 53), (0, -5.6, 53), (4, -4, 53), (6.6, -1.2, 53.2), (9.6, 0.6, 53.7), (13, 1.8, 54.4), (15.6, 1.2, 54.7), (16, -0.8, 54.6), (13.8, -1.8, 54.3), (11.4, -1, 53.9)], 0.62, CHROME, 8, 5)
-lathe("-z", (0, 0, 53), [(3.62, 0), (3.62, 15), (3, 15.6), (0, 15.6)], CHROME, 36)
+lathe("-z", (0, 0, 87), [(3.62, 0), (3.62, 49), (3, 49.6), (0, 49.6)], CHROME, 36)                                  # runs on up inside the head, so it is long enough at the bottom of its stroke
 lathe("-z", (0, 0, 48.6), [(3.6, 0), (4.4, 0), (4.75, 0.35), (4.75, 8.6), (4.3, 9.6), (3.4, 10.2)], CHROME, 44)         # needle clamp
 cut(prism("-y", (0, -4.35, 40.2), [(-2, 2.4), (2, 2.4), (1.9, -1), (1.2, -2.2), (-1.2, -2.2), (-1.9, -1)], 0.7, CHROME, 0.2), lathe("-y", (0, -3, 39.7), [(0, 0), (0.8, 0), (0.8, 4), (0, 4)], CHROME, 16))
 lathe("+x", (4.2, 0, 43.6), [(1.7, 0), (1.7, 1.8), (0, 1.8)], BLACK, 20); star("+x", (5.8, 0, 43.6), 2.7, BLACK, 2.8, 0.5)
 lathe("-z", (0, 0, 39), [(1.0, 0), (1.0, 7.4), (0.58, 9), (0.55, 21), (0.34, 23), (0, 24.4)], CHROME, 18)              # needle
+NEEDLE = PARTS[n0:]                                            # goes up and down (KEV-557)
 PY = 14.5
 lathe("-z", (0, PY, FOOT + 2), [(6.2, 0), (6.2, 5.4), (5.7, 6), (4.3, 6)], INK, 40)
 bar = lathe("-z", (0, PY, 58), [(0, 0), (4.4, 0), (4.4, 38), (4, 38.5), (0, 38.5)], CHROME, 40)
@@ -324,10 +326,12 @@ g = prism("-y", (19.4, FY - 0.9, GZ), stadium(22, 9.4), 1.4, CHROME, 0.35); cut(
 ribbon([(12.4, FY - 1.95), (8, FY - 1.95), (4.6, FY - 2.4), (2.6, FY - 4.6), (3, FY - 7.4), (5.4, FY - 8.8), (9, FY - 8.8), (12, FY - 8.2), (13.2, FY - 7)], GZ, 4.7, 1.3, CHROME)
 lathe("-y", (20.4, FY - 0.6, GZ), [(2.1, 0), (2.1, 2)], BLACK, 20); screw("-y", (20.4, FY - 2.2, GZ), 4, BLACK, False, math.pi / 2 + 0.25, 2.6)
 # take-up lever: flat steel arm out of the slot, its eye turned part way toward the operator
+n0 = len(PARTS)
 bar_along([(-16, 181, SX, 2.6, 7), (-30, 187, SX, 2.6, 6.4), (-41, 193, SX, 2.4, 5.4), (-46, 196, SX, 2.4, 5)], CHROME, 0.5); n1 = len(PARTS)
 lathe("+x", (SX - 1.3, -48.6, 197.4), [(2, 0), (4, 0), (4.5, 0.5), (4.5, 2.1), (4, 2.6), (2, 2.6), (2, 0)], CHROME, 32)
 lathe("+x", (SX - 1.7, -48.6, 197.4), [(1.3, 0), (2.4, 0), (2.7, 0.3), (2.7, 3.1), (2.4, 3.4), (1.3, 3.4), (1.3, 0)], GLOSS, 28)       # hard bushing the thread runs through
 spun(PARTS[n1:], (SX, -45, 197), 42)
+TAKEUP = PARTS[n0:]                                            # swings in its slot, from a pivot inside the head
 # guard: one thick painted bar, up from the top, over, down in front of the slot, and square back into the casting
 bar_along([(-27, 214, SX, 11.4, 3.6), (-27.4, 224, SX, 11.4, 3.6), (-27.8, 235, SX, 11.6, 3.8), (-30, 241, SX, 12, 4.4), (-36, 243.6, SX, 12.4, 5), (-50, 244, SX, 12.8, 6), (-58, 242, SX, 13, 6.4), (-62.6, 236, SX, 13, 6.6), (-64.6, 222, SX, 13, 6.8),
     (-65.6, 200, SX, 12.6, 6.8), (-65, 178, SX, 11.4, 6.6), (-63.4, 160, SX, 10, 6.2), (-61.6, 149, SX, 9, 5.8), (-57.6, 142.6, SX, 8.4, 5.2), (-50, 140.6, SX, 8, 4.6), (-42, 140.4, SX, 8, 4.4), (-34, 140.4, SX, 8.4, 4.4)], PAINT, 0.5, 20)
@@ -438,6 +442,7 @@ for v, s_ in ((-7, "1"), (-23, "2")): label(s_, 5, INK, "-y", (LX - 17.4, FY - 0
 # ---- handwheel: a V-belt groove next to the casting and a deep open cup outside
 WY, WZ = 5, 156
 lathe("+x", (392, WY, WZ), [(41, 0), (41, 5), (39, 6.5), (0, 6.5)], PAINT, 72); lathe("+x", (396, WY, WZ), [(22, 0), (22, 6), (0, 6)], BLACK, 40)
+n0 = len(PARTS)
 wheel = lathe("+x", (400.5, WY, WZ), [(0, 0), (40, 0), (43.2, 0.8), (43.8, 2), (43.8, 4), (43, 5), (34.5, 9.4), (34.5, 12), (43, 16.4), (46.4, 17.2), (48.6, 18.4), (49, 20), (49, 41), (48.2, 42.6), (47, 43), (45.6, 42.4), (45, 41),
       (44, 35), (43, 33.6), (40, 32.6), (38.6, 31), (36.4, 22), (34.6, 20), (32.4, 19.4), (15, 19.4), (12.6, 20.4), (11.8, 23), (11.4, 31), (10.4, 32), (7.4, 32), (7.2, 31), (7.2, 14), (0, 14)], TRIM, 96, 28)
 def arc_slot(a0, a1, r, w, k=8):
@@ -451,6 +456,8 @@ weighted(cut(wheel, *[prism("+x", (400.5 + 12.5, WY, WZ), h, 14, DARK, 0) for h 
 for h in HOLES: prism("+x", (400.5 + 12.6, WY, WZ), h, 0.2, DARK, 0)
 lathe("+x", (400.5, WY, WZ), [(7.1, 14.1), (7.1, 30.6), (6.6, 31.2), (4, 31.2), (3.6, 30.6), (3.6, 16), (0, 16)], CAST, 40)       # steel hub
 prism("+x", (400.5 + 19.2, WY, WZ), [(-8, -18), (-4, -19), (1, -18.6), (6, -16.8), (6.6, -13.8), (13.6, -16), (9.6, -22), (8.4, -19.8), (2, -22), (-3, -22.8), (-8, -22)], 0.6, TRIM, 0.25)       # turning-direction arrow, cast in
+
+WHEEL = PARTS[n0:]
 
 # ---- back: cover plate, hand lifter, plugs
 cover = [(391, 203), (391, 142), (388, 139), (312, 119), (305, 119), (301, 123), (300, 134), (296, 138), (229, 140), (225, 144), (225, 199), (229, 203)]
@@ -489,11 +496,14 @@ def chip(p, n, size, m=CHIP):
     if f.normal.dot(n) < 0: f.normal_flip()
     _obj(bm, m, recalc=False)
 WORN = mat("worn", "77726a", metal=0.4, rough=0.5)
+n0 = len(PARTS)
 for i, deg in enumerate((14, 52, 58, 97, 131, 204, 209, 247, 283, 318, 322, 351)):                       # handwheel rim, where hands and tools knock it
     t = math.radians(deg); q = Vector((0, math.cos(t), math.sin(t))); z = rnd.uniform(0.8, 1.5)
     if i % 2: chip(Vector((400.5 + 41.8, WY, WZ)) + q * 48.6, Vector((1, 0, 0)) + q * 2, z, WORN)
     else: chip(Vector((400.5 + 42.8, WY, WZ)) + q * 47.6, Vector((1, 0, 0)) + q * 0.33, z * 0.8, WORN)
+WHEEL += PARTS[n0:]
 for o in PARTS: o.data.transform(Matrix.Translation((-168.5, 3, 45)))
 C = lambda x, y, z: (x - 168.5, y + 3, z + 45)
-finish("sewing-machine", arg("--out"), arg("--renders"), cull=True, views=(("site", (0, -0.62, 0.78)), ("front", (0.02, -1, 0.1)), ("juki", (-0.62, -1, 0.42)), ("above", (0.95, -1, 0.62)), ("rear", (-0.55, 1, 0.5)), ("end", (-1, -0.02, 0.05)),
+finish("sewing-machine", arg("--out"), arg("--renders"), cull=True, groups={"sewing-machine": ([o for o in PARTS if o not in NEEDLE + TAKEUP + WHEEL], (0, 0, 0), None),
+    "needle-bar": (NEEDLE, C(0, 0, 53), "sewing-machine"), "take-up": (TAKEUP, C(SX, 5, 172), "sewing-machine"), "handwheel": (WHEEL, C(400.5, WY, WZ), "sewing-machine")}, views=(("site", (0, -0.62, 0.78)), ("front", (0.02, -1, 0.1)), ("juki", (-0.62, -1, 0.42)), ("above", (0.95, -1, 0.62)), ("rear", (-0.55, 1, 0.5)), ("end", (-1, -0.02, 0.05)),
     ("head", (-0.62, -1, 0.22), C(-8, -35, 165), 62), ("headfront", (0.03, -1, 0.2), C(0, -40, 165), 68), ("tension", (-0.5, -1, 0.35), C(8, -45, 128), 34), ("needle", (0.75, -0.8, 0.62), C(4, 0, 22), 42), ("foot", (-0.7, -1, 0.28), C(0, 2, 28), 40), ("plate", (0.05, -1, 0.75), C(8, -4, 10), 40), ("face", (-1, -0.45, 0.1), C(-40, 0, 140), 95), ("dial", (0.05, -1, 0.1), C(335, -38, 90), 95), ("label", (0.02, -1, 0.05), C(300, -38, 124), 36), ("wheel", (1, -0.25, 0.12), C(420, 5, 156), 62), ("window", (-0.25, -1, 0.42), C(297, 5, 217), 30), ("top", (0.3, -0.7, 1), C(30, 0, 216), 75)))

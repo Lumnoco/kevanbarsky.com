@@ -746,8 +746,398 @@ export const monitorMove: MakeMove = (model, stand) => {
   };
 };
 
+// ---- speaker: the woofer pumps to a beat (no sound), and its rubber surround stretches with it
+
+const EIGHTH = 60 / 112 / 2; // seconds; 112 beats a minute
+const DRUM = [1, 0, 0, 0.45, 1, 0, 0.45, 0]; // how hard each eighth note hits
+const KICK = 0.37; // metres a second: pushes the cone out about 10 mm, twice what a real one this size does, or it couldn't be seen on the row
+const RING = TAU * 3.6, DAMP = 0.35; // how fast the cone springs back, and how soon it stops wobbling
+const FIXED = 0.0615, MOVES_WITH_CONE = 0.0502; // metres from the middle: the surround's two edges
+
+export const speakerMove: MakeMove = (model, stand) => {
+  const woofer = part(model, 'woofer'), home0 = woofer.position.z, turn = new Spring();
+  const rubber: { at: THREE.BufferAttribute; z: Float32Array; give: Float32Array }[] = [];
+  part(model, 'surround').traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const p = o.geometry.attributes.position, own = new Float32Array(p.count * 3), z = new Float32Array(p.count), give = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      own.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
+      z[i] = p.getZ(i);
+      const r = Math.hypot(p.getX(i) * o.scale.x + o.position.x, p.getY(i) * o.scale.y + o.position.y);
+      give[i] = (1 - THREE.MathUtils.smoothstep(r, MOVES_WITH_CONE, FIXED)) / o.scale.z;
+    }
+    const at = new THREE.BufferAttribute(own, 3);
+    at.setUsage(THREE.DynamicDrawUsage);
+    o.geometry.setAttribute('position', at);
+    rubber.push({ at, z, give });
+  });
+  let on = false, x = 0, v = 0, clock = 0, note = 0;
+  return {
+    start() { if (!on) { clock = -0.25; note = 0; } on = true; },
+    stop() { on = false; },
+    update(dt) {
+      clock += dt;
+      if (on && clock >= note * EIGHTH) v += KICK * DRUM[note++ % DRUM.length];
+      for (let k = 0; k < 8; k++) { v -= (RING * RING * x + 2 * DAMP * RING * v) * (dt / 8); x += v * (dt / 8); }
+      turn.step(on ? 0.2 : 0, 2.4, dt); // more side on, so in and out can be seen
+      let home = !on && turn.settle(0, 1e-4);
+      if (!on && Math.abs(x) < 1e-5 && Math.abs(v) < 3e-4) x = v = 0;
+      else home = false;
+      woofer.position.z = home0 + x;
+      for (const { at, z, give } of rubber) {
+        for (let i = 0; i < z.length; i++) at.array[i * 3 + 2] = z[i] + give[i] * x;
+        at.needsUpdate = true;
+      }
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- portafilter: ground coffee falls into the empty basket and heaps up over the rim; when you leave, it sinks away again
+
+// Metres, from blender/models/portafilter.py. The row is seen almost level, so only what stands above the rim shows: hence the heap.
+const BASKET = 0.0292, BOTTOM = 0.0012, RIM = 0.0268, SLOPE = 0.5, HEAP = 0.0125; // SLOPE: ground coffee piles up at about 27 degrees
+const DROP = 0.075, PULL = 0.9; // it falls from this far above the rim, slower than real gravity so it can be seen
+const FILL = 3.2; // seconds
+const CRUMBS = 90;
+
+/** How high the heap's tip stands above the basket's floor for a share (0 to 1) of all the coffee: first a cone, then the basket fills. */
+export function heapTip(share: number) {
+  const cone = SLOPE * BASKET, top = RIM + HEAP - BOTTOM, whole = cone / 3 + (top - cone), v = share * whole;
+  return v < cone / 3 ? Math.cbrt(v * 3 * cone * cone) : v - cone / 3 + cone;
+}
+
+export const portafilterMove: MakeMove = (model, stand) => {
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const brown = () => new THREE.Color(0.075, 0.036, 0.018).multiplyScalar(0.65 + 0.8 * rnd());
+  const RINGS = 16, ROUND = 56, n = 1 + RINGS * ROUND, at = new Float32Array(n * 3), color = new Float32Array(n * 3), bump = new Float32Array(n), index: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = i ? (BASKET * Math.ceil(i / ROUND)) / RINGS : 0, a = (TAU * ((i - 1) % ROUND)) / ROUND;
+    at.set([r * Math.cos(a), 0, r * Math.sin(a)], i * 3);
+    brown().toArray(color, i * 3);
+    bump[i] = (rnd() - 0.5) * 0.0016;
+    if (!i) continue;
+    const next = i % ROUND ? i + 1 : i - ROUND + 1;
+    if (i <= ROUND) index.push(0, next, i);
+    else index.push(i - ROUND, next, i, i - ROUND, next - ROUND, next);
+  }
+  const g = new THREE.BufferGeometry(), place = new THREE.BufferAttribute(at, 3);
+  place.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('position', place);
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  g.setIndex(index);
+  const coffee = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+  const heap = new THREE.Mesh(g, coffee);
+  heap.frustumCulled = false;
+  heap.receiveShadow = true;
+  const crumbs = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), CRUMBS);
+  crumbs.frustumCulled = false;
+  // Each crumb: where it lands, its size, and the seconds until it starts falling.
+  const grains = Array.from({ length: CRUMBS }, (_, i) => {
+    const r = 0.013 * Math.sqrt(rnd()), a = TAU * rnd();
+    crumbs.setColorAt(i, brown());
+    return { x: r * Math.cos(a), z: r * Math.sin(a), size: 0.0007 + 0.0011 * rnd(), wait: 0, t: -1 };
+  });
+  model.add(heap, crumbs);
+
+  const full = new Spring(), turn = new Spring(), m = new THREE.Matrix4();
+  let on = false, filling = 0;
+  const height = (r: number) => Math.max(0, heapTip(full.x) - SLOPE * r);
+  const show = () => {
+    heap.visible = full.x > 0;
+    if (heap.visible) {
+      for (let i = 0; i < n; i++) {
+        const h = height(Math.hypot(at[i * 3], at[i * 3 + 2]));
+        at[i * 3 + 1] = h ? BOTTOM + h + bump[i] * Math.min(1, h / 0.003) : BOTTOM - 0.0004;
+      }
+      place.needsUpdate = true;
+    }
+    crumbs.visible = false;
+    grains.forEach((c, i) => {
+      const y = RIM + DROP - 0.5 * PULL * c.t * c.t, s = c.t < 0 ? 0 : c.size * Math.min(1, c.t / 0.12); // grows out of nothing
+      if (s) crumbs.visible = true;
+      crumbs.setMatrixAt(i, m.makeScale(s, s, s).setPosition(c.x, y, c.z));
+    });
+    crumbs.instanceMatrix.needsUpdate = true;
+  };
+  show();
+  return {
+    start() { on = true; for (const c of grains) if (c.t < 0) c.wait = 0.15 + 0.45 * rnd(); },
+    stop() { on = false; },
+    update(dt) {
+      let falling = false;
+      for (const c of grains) {
+        if (c.t < 0) {
+          if (on && filling < 0.94 && (c.wait -= dt) <= 0) c.t = 0;
+        } else if ((c.t += dt) && RIM + DROP - 0.5 * PULL * c.t * c.t < BOTTOM + height(Math.hypot(c.x, c.z))) { c.t = -1; c.wait = 0.1 * rnd(); }
+        if (c.t >= 0) falling = true;
+      }
+      if (on) {
+        if (falling && grains.some((c) => c.t > 0.3) || filling) filling = Math.min(1, filling + dt / FILL);
+        full.step(filling, 9, dt);
+      } else {
+        full.step(0, 3, dt);
+        filling = full.x; // comes back from where it is
+      }
+      turn.step(on ? 0.2 : 0, 2.4, dt);
+      const home = !on && !falling && [full.settle(0, 1e-5), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) filling = 0;
+      show();
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- sewing machine: the handwheel spins, and drives the needle and the thread take-up lever as the real shaft does
+
+const STITCHES = 19; // radians a second, 3 stitches: far slower than the real 5,500 a minute, which would only be a blur
+const STROKE = 0.0307; // metres the needle bar travels
+const SWING = 0.82; // radians the take-up lever does
+
+/** Where needle and lever are for an angle of the shaft: metres below the needle's highest point, and radians below the lever's modelled place.
+ *  The lever peaks just after the needle does, sinks slowly, and comes up quickly to pull the stitch tight. */
+export function stitch(angle: number) {
+  const lever = (t: number) => { const p = t - deg(35); return (SWING * (1 - Math.cos(p - deg(38.5) * ((1 - Math.cos(p)) / 2)))) / 2; };
+  return { needle: (STROKE * (1 - Math.cos(angle))) / 2, lever: lever(angle) - lever(0) };
+}
+
+export const sewingMove: MakeMove = (model, stand) => {
+  const wheel = part(model, 'handwheel'), needle = part(model, 'needle-bar'), lever = part(model, 'take-up'), top = needle.position.y;
+  const shaft = new Wheel(), turn = new Spring();
+  let on = false;
+  return {
+    start() { on = true; },
+    stop() { if (on) shaft.aim(true); on = false; }, // stops with the needle up
+    update(dt) {
+      turn.step(on ? -0.2 : 0, 2.2, dt); // brings the handwheel's face round
+      let home = !on && turn.settle(0, 1e-4);
+      if (on) shaft.run(STITCHES, 1.8, dt);
+      else home = shaft.home(STITCHES, dt) && home;
+      const now = stitch(shaft.angle % TAU);
+      wheel.rotation.x = shaft.angle % TAU; // the top comes toward the operator: counterclockwise from the wheel's side (Juki's manual, p. 14)
+      needle.position.y = top - now.needle;
+      lever.rotation.x = now.lever;
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- bike computer: the map runs under the rider along the route, over the Fremont Bridge to Gas Works Park, and the speed follows
+
+// Everything on the map is in the app's own screen pixels, as in blender/maps/fremont.py: 246 across the screen, y down.
+const RIDE: [number, number][] = [ // from the rider's place to the end of the route, every 4 pixels
+  [63.04, 205.77], [59.69, 203.59], [56.34, 201.41], [53.11, 199.05], [50.16, 196.37], [47.66, 193.25], [45.22, 190.08], [43.24, 186.64], [42.5, 182.74],
+  [40.15, 179.68], [39.44, 176.01], [39.44, 172.01], [39.46, 168.01], [39.56, 164.01], [39.57, 160.01], [39.56, 156.01], [39.55, 152.01], [39.54, 148.01],
+  [39.53, 144.01], [39.51, 140.01], [39.98, 136.62], [43.88, 137.49], [47.79, 138.35], [51.69, 139.23], [55.59, 140.12], [59.49, 141.02], [63.39, 141.91],
+  [67.3, 142.7], [71.2, 143.6], [75.1, 144.49], [79, 145.38], [82.9, 146.25], [86.81, 147.09], [90.73, 147.93], [94.64, 148.77], [98.54, 149.64],
+  [102.44, 150.53], [106.34, 151.41], [110.24, 152.29], [114.15, 153.16], [118.05, 154.03], [118.62, 157.51], [119.66, 160.72], [123.45, 161.99], [127.35, 162.87],
+  [131.25, 163.75], [135.15, 164.63], [139.03, 165.64], [142.84, 166.82], [146.49, 168.46], [150.05, 170.28], [153.4, 172.46], [156.56, 174.91], [159.7, 177.38],
+  [162.81, 179.9], [166.45, 181.53], [170.36, 182.26], [174.36, 182.35], [178.36, 182.37], [182.36, 182.42], [186.36, 182.47], [190.36, 182.52], [194.36, 182.55],
+  [198.36, 182.56], [202.36, 182.58], [206.36, 182.59], [210.36, 182.58], [214.36, 182.57],
+];
+const PIXEL_X = 0.048 / 246, PIXEL_Y = 0.079 / 405; // metres
+const MAP_EDGE = [0, 78, 246, 268]; // left, top, right, bottom
+const FAR_SCALE = 0.4; // how much smaller than life `map-far` is stored
+const PACE = 30; // pixels a second, about 25 times as fast as a bike
+// Millimetres from each character's start to the next one's, printed by blender/models/bike_computer.py.
+const ADVANCE: Record<string, number> = { 0: 7.051, 1: 4.379, 2: 6.927, 3: 6.68, 4: 7.484, 5: 6.667, 6: 6.643, 7: 6.136, 8: 6.692, 9: 6.568, '.': 3.34 };
+const SHOWN = 28.4; // km/h, as modelled
+
+export const bikeMove: MakeMove = (model, stand) => {
+  const near = part(model, 'map'), far = part(model, 'map-far'), rider = part(model, 'rider'), speed = part(model, 'speed');
+  // Which way the route runs at each point, evened out over its neighbours and never jumping a whole turn.
+  const step = 4, end = (RIDE.length - 1) * step;
+  const bend = RIDE.map((_, i) => { const a = RIDE[Math.max(0, i - 2)], b = RIDE[Math.min(RIDE.length - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); });
+  for (let i = 1; i < bend.length; i++) bend[i] -= TAU * Math.round((bend[i] - bend[i - 1]) / TAU);
+  const along = (s: number, f: (i: number) => number) => { const i = Math.min(RIDE.length - 2, Math.floor(s / step)), t = s / step - i; return f(i) * (1 - t) + f(i + 1) * t; };
+
+  // The wide map is cut off at the edges of the map's place on the screen.
+  const middle = far.position.clone(), [rx, ry] = RIDE[0], edge = new THREE.Vector4(
+    middle.x + (MAP_EDGE[0] - rx) * PIXEL_X, middle.z + (MAP_EDGE[1] - ry) * PIXEL_Y, middle.x + (MAP_EDGE[2] - rx) * PIXEL_X, middle.z + (MAP_EDGE[3] - ry) * PIXEL_Y);
+  far.scale.set(1 / FAR_SCALE, 1, 1 / FAR_SCALE);
+  const sheets: { inFar: THREE.Matrix4; at: THREE.Matrix4 }[] = [];
+  far.updateWorldMatrix(true, true);
+  const toFar = far.matrixWorld.clone().invert();
+  far.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const material = (o.material as THREE.MeshStandardMaterial).clone(), at = new THREE.Matrix4();
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { mapAt: { value: at }, mapEdge: { value: edge } });
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 mapAt;\nvarying vec2 vMap;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMap = (mapAt * vec4(position, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 mapEdge;\nvarying vec2 vMap;')
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (any(lessThan(vMap, mapEdge.xy)) || any(greaterThan(vMap, mapEdge.zw))) discard;');
+    };
+    material.customProgramCacheKey = () => 'map';
+    o.material = material;
+    o.castShadow = false; // its shadow wouldn't be cut off
+    o.frustumCulled = false;
+    sheets.push({ inFar: toFar.clone().multiply(o.matrixWorld), at });
+  });
+
+  // The speed: one copy of every digit for each place, showing one at a time.
+  const glyphs = [...'0123456789.'].map((c) => part(model, `speed-${c === '.' ? 'dot' : c}`));
+  const places = Array.from({ length: 4 }, () => {
+    const place = new THREE.Group();
+    place.position.copy(speed.position);
+    for (const g of glyphs) { const copy = g.clone(); copy.position.set(0, 0, 0); place.add(copy); }
+    speed.parent!.add(place);
+    return place;
+  });
+  const write = (text: string) => {
+    let x = 0;
+    places.forEach((place, i) => {
+      place.children.forEach((g, k) => { g.visible = '0123456789.'[k] === text[i]; });
+      place.position.x = speed.position.x + x / 1000;
+      x += ADVANCE[text[i]] ?? 0;
+    });
+  };
+
+  const turn = new Spring(), kmh = new Spring(), ride = new Spring(); // ride: pixels along the route
+  let on = false, clock = 0, read = 0;
+  kmh.x = SHOWN;
+  const show = (moving: boolean) => {
+    near.visible = speed.visible = !moving;
+    far.visible = moving;
+    for (const p of places) p.visible = moving;
+    const s = THREE.MathUtils.clamp(ride.x, 0, end);
+    far.position.set(middle.x - (along(s, (i) => RIDE[i][0]) - rx) * PIXEL_X, middle.y, middle.z - (along(s, (i) => RIDE[i][1]) - ry) * PIXEL_Y);
+    rider.rotation.y = bend[0] - along(s, (i) => bend[i]);
+    far.updateMatrix();
+    for (const { inFar, at } of sheets) at.multiplyMatrices(far.matrix, inFar);
+  };
+  write(SHOWN.toFixed(1));
+  show(false);
+  return {
+    start() { on = true; clock = 0; },
+    stop() { on = false; },
+    update(dt) {
+      clock += dt;
+      if (on) {
+        const s = Math.min(ride.x, end), corner = Math.abs(along(Math.min(end, s + 14), (i) => bend[i]) - along(s, (i) => bend[i]));
+        const want = PACE * (1 - 0.55 * Math.min(1, corner / 0.9)) * THREE.MathUtils.clamp((end - s) / 22, 0, 1); // brakes for corners, and stops at the park
+        const v = want + (ride.v - want) * Math.exp(-3 * dt);
+        ride.x = Math.min(end, ride.x + ((ride.v + v) / 2) * dt);
+        ride.v = v;
+        const going = ride.v / PACE;
+        if (clock > 0.6) kmh.step(going < 0.02 ? 0 : 30.6 * going + 1.7 * Math.sin(clock * 1.3) * going, 5, dt);
+      } else {
+        ride.step(0, 2.6, dt);
+        kmh.step(SHOWN, 3, dt);
+      }
+      turn.step(on ? 0.2 : 0, 2.4, dt);
+      const home = !on && [ride.settle(0, 0.02), turn.settle(0, 1e-4), kmh.settle(SHOWN, 0.02)].every(Boolean);
+      if (home || (read -= dt) <= 0) { read = 0.4; write(Math.max(0, kmh.x).toFixed(1)); } // a new number now and then, like the real one
+      show(!home);
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- shears: one slow snip. They stand on their handles, so they sink a little as the handles spread, and stay on the line
+
+const GAPE = 0.3; // radians each half opens
+
+export const shearsMove: MakeMove = (model, stand) => {
+  const over = part(model, 'over'), under = part(model, 'under'), open = new Spring(), turn = new Spring(), at0 = model.position.clone();
+  // How low they reach for each angle, measured on the model itself. `up` is the row's up, seen from the model.
+  model.updateWorldMatrix(true, true);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion()).invert()), p = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0);
+  const toModel = model.matrixWorld.clone().invert(), halves = [over, under].map((half) => {
+    const points: THREE.Vector3[] = [], m = new THREE.Matrix4();
+    half.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const q = o.geometry.attributes.position;
+      m.multiplyMatrices(toModel, o.matrixWorld);
+      for (let i = 0; i < q.count; i += 3) points.push(new THREE.Vector3().fromBufferAttribute(q, i).applyMatrix4(m));
+    });
+    const least = Math.min(...points.map((v) => v.dot(up)));
+    return points.filter((v) => v.dot(up) < least + 0.035); // only the ends of the handles can touch the line
+  });
+  const STEPS = 24, low = Array.from({ length: STEPS + 1 }, (_, k) => Math.min(...halves.map((points, h) => {
+    const a = ((h ? -1 : 1) * GAPE * k) / STEPS;
+    return points.reduce((least, v) => Math.min(least, p.copy(v).applyAxisAngle(axis, a).dot(up)), Infinity);
+  })));
+  let on = false, clock = 0;
+  return {
+    start() { if (!on) clock = 0; on = true; },
+    stop() { on = false; },
+    update(dt) {
+      clock += dt;
+      open.step(on && clock < 1.5 ? 1 : 0, on && clock < 1.5 ? 3.4 : 2.8, dt);
+      turn.step(on ? 0.2 : 0, 2.4, dt);
+      const home = !on && [open.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
+      over.rotation.y = GAPE * open.x;
+      under.rotation.y = -GAPE * open.x;
+      const k = THREE.MathUtils.clamp(open.x, 0, 1) * STEPS, i = Math.min(STEPS - 1, Math.floor(k));
+      model.position.copy(at0).addScaledVector(up, low[0] - THREE.MathUtils.lerp(low[i], low[i + 1], k - i)); // the model isn't turned inside its holder, so its up is the holder's
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
+// ---- Raspberry Pi: the cooler's fan spins up, and the status and network lights flicker. The board turns so the network socket's lights show
+
+// [material, colour, how often it changes a second, how much of the time it is lit]. Which of the socket's lights does what on a Pi 5 isn't documented; this is a guess.
+const LAMPS: [string, THREE.Color, number, number][] = [
+  ['ledlens', new THREE.Color(0.12, 1, 0.2), 9, 0.6], ['green', new THREE.Color(0.12, 1, 0.2), 5, 0.85], ['amber', new THREE.Color(1, 0.5, 0.05), 11, 0.5],
+];
+const FAN = 24; // radians a second
+
+export const piMove: MakeMove = (model, stand) => {
+  const rotor = part(model, 'rotor'), wheel = new Wheel(), power = new Spring(), turn = new Spring(), p = new THREE.Vector3();
+  model.updateWorldMatrix(true, true);
+  const toModel = model.matrixWorld.clone().invert(), round = falloff(64, true);
+  const lamps = LAMPS.map(([name, color, rate, share], n) => {
+    let lamp!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    model.traverse((o) => { if (o instanceof THREE.Mesh && o.material.name === name) lamp = o; });
+    lamp.material = lamp.material.clone();
+    lamp.material.emissive.copy(color);
+    lamp.material.emissiveIntensity = 0;
+    const box = new THREE.Box3(), points = lamp.geometry.attributes.position, m = toModel.clone().multiply(lamp.matrixWorld);
+    for (let i = 0; i < points.count; i++) box.expandByPoint(p.fromBufferAttribute(points, i).applyMatrix4(m));
+    const shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: round, color, transparent: true, opacity: 0, depthWrite: false }));
+    box.getCenter(shine.position).add(n ? p.set(0.0025, 0.002, 0) : p.set(0, 0.002, 0));
+    shine.scale.setScalar(n ? 0.011 : 0.013);
+    shine.visible = false;
+    model.add(shine);
+    return { lamp, shine, rate, share, n, lit: 0 };
+  });
+  let on = false, clock = 0;
+  return {
+    start() { on = true; },
+    stop() { if (on) wheel.aim(true); on = false; },
+    update(dt) {
+      clock += dt;
+      turn.step(on ? -0.28 : 0, 2.4, dt);
+      power.step(on ? 1 : 0, 5, dt);
+      let home = !on && [turn.settle(0, 1e-4), power.settle(0, 1e-3)].every(Boolean);
+      if (on) wheel.run(FAN, 1.6, dt);
+      else home = wheel.home(FAN, dt) && home;
+      if (home) clock = 0;
+      for (const l of lamps) {
+        const dice = Math.sin(Math.floor(clock * l.rate) * 127.1 + l.n * 311.7) * 43758.5453, want = dice - Math.floor(dice) < l.share ? 1 : 0.12;
+        l.lit = home ? 0 : want + (l.lit - want) * Math.exp(-35 * dt);
+        l.lamp.material.emissiveIntensity = l.lit * power.x;
+        l.shine.material.opacity = 0.9 * l.lit * power.x;
+        l.shine.visible = l.shine.material.opacity > 0;
+      }
+      rotor.rotation.y = wheel.angle % TAU; // its blades lean back, so they trail
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
 /** By the model's name in models.ts. */
 export const OBJECT_MOVES: Record<string, MakeMove> = {
   slate: slateMove, drone: droneMove, 'telephoto lens': telephotoMove, 'cinema camera': cinemaMove, 'still camera': stillMove, 'plasma light': plasmaMove,
   headset: headsetMove, phone: phoneMove, terminal: terminalMove, clipboard: clipboardMove, 'laser scanner': scannerMove, monitor: monitorMove,
+  speaker: speakerMove, portafilter: portafilterMove, 'sewing machine': sewingMove, 'bike computer': bikeMove, shears: shearsMove, 'pi board': piMove,
 };

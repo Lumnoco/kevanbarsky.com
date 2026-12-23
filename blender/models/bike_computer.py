@@ -62,13 +62,20 @@ def say(s, px, x, y, m, k=3, align="CENTER", font=BOLD): label(s, px / 246 * 48,
 rect(0, 0, 246, 405, LAND)
 # map: the real streets, water and park round the Fremont Bridge, from US Census data (blender/maps/fremont.py); the route is made up
 MAP = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../maps/fremont.json")))
-def layer(name, m, k):
-    bm = bmesh.new(); V_ = [bm.verts.new((U(x), V(y), ZG + L * k)) for x, y in MAP[name]["v"]]
-    for t in MAP[name]["t"]:
+FAR = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../maps/fremont-far.json")))
+def layer(name, m, k, src=MAP, to=lambda x, y: (x, y)):
+    bm = bmesh.new(); V_ = [bm.verts.new((U(x), V(y), ZG + L * k)) for x, y in (to(*p) for p in src[name]["v"])]
+    for t in src[name]["t"]:
         f = bm.faces.new([V_[i] for i in t]); f.normal_update()
         if f.normal.z < 0: f.normal_flip()
     return _obj(bm, m, recalc=False)
-for name, m, k in (("water", WATER, 2), ("park", PARK, 2), ("small", LANE, 3), ("big", ROAD, 4), ("route", ROUTE, 5)): layer(name, m, k)
+LAYERS = (("water", WATER, 2), ("park", PARK, 2), ("small", LANE, 3), ("big", ROAD, 4), ("route", ROUTE, 5)); n0 = len(PARTS)
+for name, m, k in LAYERS: layer(name, m, k)
+NEAR_MAP = PARTS[n0:]; n0 = len(PARTS)
+# For the ride (KEV-557): the same map, wide enough to follow the route to its end. Drawn at 0.4 of its size round the rider, so it stays
+# inside the case (the row measures the whole file); bikeMove in object-moves.ts brings it back to size and cuts it off at the screen's edge.
+for name, m, k in LAYERS: layer(name, m, k, FAR, lambda x, y: tuple(c + (v - c) * 0.4 for v, c in zip((x, y), MAP["rider"])))
+FAR_MAP = PARTS[n0:]
 def stroke(pts, w, m, k):
     for _ in range(2 if len(pts) > 4 or k == 3 else 0):          # round the bends off
         pts = [pts[0]] + [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(pts, pts[1:]) for t in (0.25, 0.75)] + [pts[-1]]
@@ -81,7 +88,7 @@ def stroke(pts, w, m, k):
 def arrow(pts, k, m):                                          # where the rider is, pointing along the route
     a = math.radians(MAP["heading"] + 90); (rx, ry), c, s = MAP["rider"], math.cos(a), math.sin(a)
     flat([(U(rx + x * c - y * s), V(ry + x * s + y * c)) for x, y in pts], ZG + L * k, m)
-arrow(((0, -16), (-12, 16), (0, 8), (12, 16)), 6, PAPER); arrow(((0, -10), (-8, 11), (0, 5), (8, 11)), 7, TURN)
+n0 = len(PARTS); arrow(((0, -16), (-12, 16), (0, 8), (12, 16)), 6, PAPER); arrow(((0, -10), (-8, 11), (0, 5), (8, 11)), 7, TURN); RIDER = PARTS[n0:]
 # radar ribbon: clear road, one car well back; then the turn banner
 rect(0, 0, 246, 12, GREEN, 2); rect(58, 0, 84, 12, AMBER, 3)
 rect(0, 12, 246, 78, PAPER, 5)
@@ -90,10 +97,21 @@ say("NEXT TURN", 11, 64, 24, MUTED, 6, "LEFT"); say("350", 40, 62, 52, INK, 6, "
 rect(0, 77, 246, 79, RULE, 6)
 # strip: one hero number, heart-rate zone bar, gear, and the reference rail
 rect(0, 268, 246, 405, PAPER, 5); rect(0, 267, 246, 270, INK, 6)
-say("28.4", 84, 8, 312, INK, 6, "LEFT"); say("km/h", 15, 154, 296, MUTED, 6, "LEFT", MED); say("17", 34, 208, 325, INK, 6, "LEFT"); say("GEAR", 11, 208, 349, MUTED, 6, "LEFT")
+n0 = len(PARTS); say("28.4", 84, 8, 312, INK, 6, "LEFT"); SPEED = PARTS[n0:]; say("km/h", 15, 154, 296, MUTED, 6, "LEFT", MED); say("17", 34, 208, 325, INK, 6, "LEFT"); say("GEAR", 11, 208, 349, MUTED, 6, "LEFT")
 rect(8, 353, 194, 372, RULE, 6); rect(8, 353, 132, 372, GREEN, 7); say("148", 18, 112, 363, PAPER, 8); say("3", 13, 20, 363, PAPER, 8)
 say("42.7 km", 19, 8, 390, INK, 6, "LEFT", MED); say("1:31", 19, 142, 390, INK, 6, "CENTER", MED); say("10:24", 19, 240, 390, INK, 6, "RIGHT", MED)
 flat([edge(p, 2.55) for p in PH], ZG + 0.95, COVER)
+
+# every digit in the speed's place, shown in turn while it rides
+def width(s):                                                    # of a line of text, to the right edge of its last letter
+    say(s, 84, 8, 312, INK, 6, "LEFT"); o = PARTS[-1]; w = max(v.co.x for v in o.data.vertices) - U(8); PARTS.remove(o); bpy.data.objects.remove(o); return w
+print("MODEL speed, mm: next letter after", {c: round(width(c + "1") - width("1"), 3) for c in "0123456789."}, "| 28.4 is", round(width("28.4"), 3), "wide, 4 is", round(width("4"), 3))
+DIGITS = {}
+for ch in "0123456789.":
+    n0 = len(PARTS); say(ch, 84, 8, 312, INK, 6, "LEFT"); DIGITS["speed-" + ("dot" if ch == "." else ch)] = PARTS[n0:]
+moving = NEAR_MAP + FAR_MAP + RIDER + SPEED + sum(DIGITS.values(), []); AT = (U(MAP["rider"][0]), V(MAP["rider"][1]), ZG); NUM = (U(8), V(312), ZG)
+GROUPS = {"bike-computer": (lambda: [o for o in PARTS if o not in moving], (0, 0, 0), None), "map": (NEAR_MAP, AT, "bike-computer"), "map-far": (FAR_MAP, AT, "bike-computer"), "rider": (RIDER, AT, "bike-computer"),
+    "speed": (SPEED, NUM, "bike-computer"), **{n: (p, NUM, "bike-computer") for n, p in DIGITS.items()}}
 
 # ---- bottom edge: two bronze buttons either side of the port cover, and the lower rim that dips round it
 def band(a0, a1, prof, m, n=26):
@@ -126,4 +144,5 @@ lathe("-z", c, [(16.5, 0), (16.5, 0.5), (15.6, 1.1), (11.5, 1.1)], STEEL, 56); l
 for s in (-1, 1): prism("-z", (0, 56, Z0 + 0.4 - 1.5), [(r * math.cos(a), r * math.sin(a)) for r, q in ((14, range(-6, 7)), (11.2, range(6, -7, -1))) for a in (math.radians(90 * s + 4.5 * i) for i in q)], 1.4, STEEL, 0.25)
 for x, y in ((-20, 24), (20, 24), (-20, 94), (20, 94)): lathe("-z", (x, y, Z0 + 0.9), [(2.1, 0), (2.1, 1.0), (1.2, 1.0), (1.2, 0.2), (0, 0.2)], STEEL, 20)
 prism("-z", (0, 14, Z0 + 0.35), rrect(11, 3, 1.4), 0.5, GAP, 0.1)
-finish("bike-computer", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42), ("foot", (0.25, -1, 0.25), (0, 4, 9), 32), ("corner", (0.9, -0.8, 0.3), (24, 10, 9), 20), ("side", (-1, -0.15, 0.2), (-28, 60, 10), 62), ("end", (0.3, 1, 0.3), (0, 112, 9), 34), ("bottom", (0.15, -0.3, -1))))
+GROUPS["bike-computer"] = (GROUPS["bike-computer"][0](), *GROUPS["bike-computer"][1:])
+finish("bike-computer", arg("--out"), arg("--renders"), cull=True, groups=GROUPS, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42), ("foot", (0.25, -1, 0.25), (0, 4, 9), 32), ("corner", (0.9, -0.8, 0.3), (24, 10, 9), 20), ("side", (-1, -0.15, 0.2), (-28, 60, 10), 62), ("end", (0.3, 1, 0.3), (0, 112, 9), 34), ("bottom", (0.15, -0.3, -1))))
