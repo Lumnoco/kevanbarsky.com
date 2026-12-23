@@ -83,10 +83,11 @@ def body_d(p):                                              # each leg blends in
 
 # Her head, measured from the middle of the skull. Everything below is in that frame.
 EYE_R = 0.0127
-EYES = {1: A(0.0485, 0.0085, 0.0315), -1: A(0.0485, 0.0085, -0.0315)}
-GAZE = {z: unit(A(1, 0.05, 0.42 * z)) for z in (1, -1)}
+EYES = {1: A(0.0515, 0.0088, 0.0312), -1: A(0.0515, 0.0088, -0.0312)}
+GAZE = {z: unit(A(1, 0.05, 0.34 * z)) for z in (1, -1)}
+LOOK = {z: unit(A(1, 0.05, 0.50 * z)) for z in (1, -1)}                 # her lids sit on the sides of the head, her pupils look ahead
 def frame_of(z): g = GAZE[z]; side = unit(np.cross(A(0, 1, 0), g)) * z; return g, side, np.cross(g, side) * z    # forward, outward, up
-MOUTH = [A(0.1330, -0.0320, 0), A(0.1240, -0.0345, 0.0135), A(0.0980, -0.0375, 0.0232), A(0.0700, -0.0365, 0.0292), A(0.0540, -0.0315, 0.0325)]
+MOUTH = [A(0.1290, -0.0345, 0), A(0.1220, -0.0385, 0.0115), A(0.1000, -0.0430, 0.0205), A(0.0740, -0.0440, 0.0270), A(0.0520, -0.0390, 0.0330)]
 def seg(p, a, b): t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); return np.linalg.norm(p - a - t[:, None] * (b - a), axis=1)
 def mouth_d(p):                                             # along the front lip, then wherever the line crosses the side of the muzzle
     q = p * [1, 1, 0] + np.abs(p) * [0, 0, 1]; f = [1, 1, 0]
@@ -94,31 +95,34 @@ def mouth_d(p):                                             # along the front li
     return np.minimum(np.min([seg(q, MOUTH[i], MOUTH[i + 1]) for i in range(4)], axis=0), np.where(q[:, 2] > 0.012, side, 1))
 both = lambda f: [f(1), f(-1)]
 face = [
-    (ball((-0.004, 0.008, 0), (0.073, 0.053, 0.055)), 0.02), (ball((-0.040, 0.020, 0), (0.040, 0.036, 0.040)), 0.03),
-    *both(lambda z: (ball((0.004, -0.016, 0.033 * z), (0.050, 0.036, 0.027)), 0.025)),
+    (ball((-0.004, 0.008, 0), (0.073, 0.050, 0.057)), 0.02), (ball((-0.040, 0.020, 0), (0.040, 0.036, 0.040)), 0.03),
+    *both(lambda z: (ball((0.006, -0.016, 0.034 * z), (0.052, 0.035, 0.027)), 0.028)),
     *both(lambda z: (ball((0.044, 0.0245, 0.0245 * z), (0.022, 0.0120, 0.0175), -0.35), 0.016)),
     (limb((0.040, -0.004, 0), (0.1220, -0.0115, 0), 0.0330, 0.0215, 1.0), 0.022),
     (limb((0.060, 0.004, 0), (0.1330, -0.0035, 0), 0.0165, 0.0125, 0.95), 0.012),
-    *both(lambda z: (ball((0.100, -0.0215, 0.0110 * z), (0.0390, 0.0150, 0.0135), -0.03), 0.010)),
+    *both(lambda z: (ball((0.0980, -0.0240, 0.0115 * z), (0.0390, 0.0185, 0.0135), 0.05), 0.010)),
     *both(lambda z: (ball((0.054, -0.0190, 0.0215 * z), (0.034, 0.0190, 0.0135)), 0.014)),
-    (limb((0.010, -0.036, 0), (0.1130, -0.0415, 0), 0.0290, 0.0110, 1.05), 0.008),
+    (limb((0.010, -0.036, 0), (0.1020, -0.0430, 0), 0.0290, 0.0095, 0.95), 0.008),
     (limb((-0.020, -0.012, 0), (-0.075, -0.075, 0), 0.056, 0.058, 0.92), 0.035)]                                  # stub of neck, so the head also stands alone
 def head_d(p):
     d = total(face, p)
     for z in (1, -1):
         c = EYES[z]; g, side, up = frame_of(z); q = p - c; f, u, v = q @ g, q @ side, q @ up; r = np.linalg.norm(q, axis=1)
-        d = carve(d, r - (EYE_R + 0.0002), 0.0015); d = join(d, np.maximum(r - (EYE_R + 0.0030), -(r - EYE_R - 0.0002)), 0.004)       # socket, then lids round it
-        t = np.clip(u / 0.0118, -1, 1); top, low = 0.0075 * np.sqrt(1 - np.abs(t) ** 2.1), 0.0066 * np.sqrt(1 - np.abs(t) ** 2.1)
+        d = carve(d, r - (EYE_R + 0.0002), 0.0015); d = join(d, np.maximum(r - (EYE_R + 0.0025), -(r - EYE_R - 0.0002)), 0.004)       # socket, then lids round it
+        t = np.clip(u / 0.0118, -1, 1); top, low = 0.0070 * (1 - np.abs(t) ** 2.0) ** 0.75, 0.0054 * (1 - np.abs(t) ** 2.0) ** 0.8
         gap = np.maximum(np.maximum(v - 0.10 * u - top, -(v - 0.10 * u) - low), np.maximum(np.abs(u) - 0.0118, -f))
         d = np.maximum(d, -np.maximum(gap, r - EYE_R - 0.008))
+    d = carve(d, nose_d(p, True) + 0.0008, 0.001)                                                                          # room for the nose
     return carve(d, np.maximum(mouth_d(p) - 0.0014, -d - 0.004), 0.0022)
 NOSE = A(0.1395, -0.0015, 0)
-def nose_d(p):
+def nose_d(p, solid=False):
     q = (p - NOSE) / 0.90; a = q * [1, 1, 0] + np.abs(q) * [0, 0, 1]
-    d = total([(ball((0, 0.0015, 0), (0.0135, 0.0105, 0.0142)), 0.004), (ball((0.0015, -0.0015, 0.0098), (0.0115, 0.0088, 0.0072)), 0.005), (ball((0, -0.0085, 0), (0.0105, 0.0085, 0.0080)), 0.006)], a)
-    d = carve(d, ball((0.0125, -0.0018, 0.0072), (0.0068, 0.0036, 0.0036))(a), 0.0016)                               # nostril, with its slit at the side
-    d = carve(d, limb((0.0085, -0.0035, 0.0105), (0.0030, -0.0050, 0.0180), 0.0016, 0.0010)(a), 0.0014)
-    return 0.90 * carve(d, limb((0.0150, -0.0020, 0), (0.0105, -0.0170, 0), 0.0009, 0.0009)(a), 0.0012)
+    d = total([(ball((-0.001, 0.0022, 0), (0.0130, 0.0092, 0.0128)), 0.004), (ball((0.0005, -0.0020, 0.0102), (0.0100, 0.0078, 0.0066)), 0.0045), (ball((0.0010, -0.0080, 0), (0.0095, 0.0085, 0.0062)), 0.005)], a)
+    d = carve(d, 0.0085 - q[:, 0] - 0.30 * (q[:, 1] + 0.002), 0.0045)                                                # the flat front, leaning back at the top
+    if solid: return 0.90 * d
+    d = carve(d, limb((0.0100, -0.0017, 0.0073), (-0.0060, 0.0008, 0.0062), 0.0030, 0.0020)(a), 0.0010)                               # nostril
+    d = carve(d, limb((0.0080, -0.0030, 0.0090), (0.0030, -0.0058, 0.0145), 0.0017, 0.0007)(a), 0.0012)              # and the slit that curls out from it
+    return 0.90 * carve(d, limb((0.0105, 0.0010, 0), (0.0098, -0.0170, 0), 0.0008, 0.0010)(a), 0.0012)
 
 def skin(field, lo, hi, step, faces, name):
     """Turn a blended shape into a mesh with about `faces` triangles."""
@@ -137,8 +141,8 @@ def skin(field, lo, hi, step, faces, name):
 
 # ---------------------------------------------------------------- ears: folded flaps, a flat sweep that bends over and down
 def ear(z):
-    c = np.array([(-0.020, 0.032, 0.034), (-0.020, 0.051, 0.046), (-0.013, 0.056, 0.060), (-0.002, 0.048, 0.0715), (0.006, 0.022, 0.0745), (0.008, -0.008, 0.0725), (0.006, -0.030, 0.069)])
-    w = np.array([0.028, 0.033, 0.035, 0.034, 0.029, 0.018, 0.004]); T = np.linspace(0, 6, 25); U = 14; P, F = [], []
+    c = np.array([(-0.020, 0.032, 0.034), (-0.020, 0.051, 0.046), (-0.013, 0.056, 0.060), (-0.002, 0.049, 0.0705), (0.004, 0.034, 0.0740), (0.007, 0.016, 0.0735), (0.007, 0.002, 0.0715)])
+    w = np.array([0.028, 0.033, 0.035, 0.034, 0.029, 0.018, 0.004]); T = np.linspace(0, 6, 25); U = 14; P, F, path = [], [], c
     at = lambda a, t: np.array([np.interp(t, range(7), a[:, i]) for i in range(3)]) if a.ndim > 1 else np.interp(t, range(7), a)
     sm = lambda a, t: (at(a, max(t - .45, 0)) + at(a, t) * 2 + at(a, min(t + .45, 6))) / 4
     for t in T:
@@ -147,12 +151,12 @@ def ear(z):
         for k in range(U): a = 2 * np.pi * k / U; P.append(m + wide * hw * np.cos(a) + out * (0.0032 * np.sin(a) - 0.010 * np.cos(a) ** 2 * (1 - t / 7)))
     for r in range(len(T) - 1):
         for k in range(U): a, b = r * U + k, r * U + (k + 1) % U; F += [(a, b, a + U), (b, b + U, a + U)]
-    P = np.array(P) * [1, 1, z]; F = np.array(F); n = np.zeros_like(P); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    P = np.array(P) * [1, 1, 0.94 * z]; F = np.array(F); n = np.zeros_like(P); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
     ring = P.reshape(len(T), U, 3); mid = ring.mean(1, keepdims=True).repeat(U, 1).reshape(-1, 3)
     for i in range(3): np.add.at(n, F[:, i], c)
     n = unit(n)
     if (np.einsum("ij,ij->i", n, P - mid)).mean() < 0: n, F = -n, F[:, ::-1]
-    return P, n, F, np.repeat(T / 6, U)
+    return P, n, F, np.repeat(T / 6, U), np.repeat([unit(sm(path, min(t + .3, 6)) - sm(path, max(t - .3, 0))) * [1, 1, z] for t in T], U, 0)
 
 # ---------------------------------------------------------------- noise, for ragged edges
 class Noise:
@@ -165,8 +169,8 @@ noise = Noise(); fbm = lambda p, s: noise(p * s) * 0.6 + noise(p * s * 2.3 + 7) 
 
 # ---------------------------------------------------------------- her markings (sRGB)
 hexc = lambda h: A(*[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
-BLACK, SLATE, SILVER, PALE, WHITE, CREAM = map(hexc, ("18181b", "565a63", "9da0a8", "c9cbd0", "e9e5dd", "dccbb2"))
-COPPER, RUST, LIP, LEATHER = map(hexc, ("a97b56", "7a5238", "1a1617", "1b191b"))
+BLACK, SLATE, SILVER, PALE, WHITE, CREAM = map(hexc, ("18181b", "5f626a", "9c9fa7", "c4c6cb", "e9e5dd", "dccbb2"))
+COPPER, RUST, LIP, LEATHER = map(hexc, ("a97b56", "7a5238", "1c1718", "262122"))
 coat = json.load(open(os.path.join(HERE, "..", "maps", "zoe-coat.json")))
 MAP = {k: np.frombuffer(base64.b64decode(coat[k]), np.uint8).reshape(coat["h"], coat["w"]) / 255 for k in coat if "_" in k}
 def sample(k, x, y):
@@ -179,10 +183,10 @@ def back_y(x): return np.interp(x, [-0.32, -0.27, -0.2, -0.05, 0.1, 0.17, 0.2], 
 def coat_color(p, group):
     x, y, z = p.T; e = fbm(p, 26) ; e2 = fbm(p + 5, 55)
     my, mx = np.clip(np.minimum(y, back_y(x) - 0.004), 0.265, 0.70), np.clip(x, -0.295, 0.275)
-    right, left = (np.clip((sample(k + "_lum", mx, my) - a) / b, 0, 1) for k, a, b in (("right", 0.13, 0.53), ("left", 0.15, 0.54)))
+    right, left = (np.clip((sample(k + "_lum", mx, my) - a) / b, 0, 1) for k, a, b in (("right", 0.14, 0.47), ("left", 0.15, 0.49)))
     m = lerp(left, right, smooth(-0.022, 0.022, z + 0.02 * e))
-    m = m * (1 - 0.22 * smooth(0.035, 0.0, np.abs(z)) * smooth(0.45, 0.52, y) * (x < 0.2)) + 0.05 * e2                 # darker along the spine
-    m = np.minimum(m, np.interp(x, [-0.15, 0.0], [0.64, 0.72]) + 0.08 * e2)                                            # her haunches are pale grey, not white
+    m = m * (1 - 0.22 * smooth(0.035, 0.0, np.abs(z)) * smooth(0.45, 0.52, y) * (x < 0.2)) + 0.02 * e2                 # darker along the spine
+    m = np.minimum(m, np.interp(x, [-0.15, 0.0], [0.66, 0.72]) + 0.03 * e2)                                            # her haunches are pale grey, not white
     c = ramp(m)
     # white: collar right round the neck, chest, belly
     along = ((p - NECK) @ UPNECK) / NECKLEN; front = (p - NECK) @ unit(A(0.164, -0.133, 0))
@@ -198,9 +202,57 @@ def coat_color(p, group):
     h = lerp(h, np.tile(BLACK * 1.4, (len(p), 1)), smooth(0.02, 0.25, e2 + 0.1) * smooth(0.20, 0.25, y) * smooth(0.31, 0.27, y) * (np.abs(z) > 0.07) * 0.9)
     h = lerp(h, WHITE, smooth(0.092, 0.070, y + 0.012 * e)); c[hl] = h[hl]
     u = np.clip((0.505 - y) / 0.30, 0, 1); under = smooth(-0.004, 0.012, (p - TAIL[0]) @ unit(A(0.88, -0.47, 0)) - 0.02 * e)
-    tc = ramp(np.clip(0.10 + 0.62 * smooth(0.10, 0.45, u + 0.16 * e) + 0.13 * e2, 0, 0.82)); c[t] = lerp(tc, lerp(CREAM, PALE, u), 0.65 * under)[t]
+    tc = ramp(np.clip(0.10 + 0.62 * smooth(0.10, 0.45, u + 0.16 * e) + 0.04 * e2, 0, 0.76)); c[t] = lerp(tc, lerp(CREAM, PALE, u), 0.85 * under)[t]
     return np.clip(c, 0, 1)
 def spots(p, lst): return np.max([smooth(1.15, 0.8, np.linalg.norm((p - A(*c)) / A(*r), axis=1)) for c, r in lst], axis=0)
+# Her face is traced from three photos (--trace FOLDER, upright copies): landmarks on the model and in the picture give where
+# the camera stood; what is left over is stretched to fit. Kept as a small map, x along the head by angle round it.
+FX, FT, AXIS, FILE = np.linspace(-0.05, 0.15, 101), np.linspace(-np.pi, np.pi, 193), -0.014, os.path.join(HERE, "..", "maps", "zoe-face.json")
+MARK = lambda z: {"eye": EYES[z] + EYE_R * unit(A(1, 0.05, 0.3 * z)), "brow": A(0.053, 0.032, 0.0225 * z), "nostril": NOSE + A(0.0075, -0.0015, 0.0065 * z), "wing": NOSE + A(0.001, -0.002, 0.0150 * z), "ear": A(0.006, 0.042, 0.046 * z), "corner": A(0.052, -0.038, 0.034 * z), "jaw": A(-0.035, -0.045, 0.047 * z), "lip": A(0.100, -0.040, 0.023 * z)}
+MID = {"tip": NOSE + A(0.0076, -0.001, 0), "nosetop": NOSE + A(0.004, 0.0100, 0), "nosebase": NOSE + A(0.0065, -0.0145, 0), "mouth": A(0.1290, -0.0355, 0), "crown": A(-0.012, 0.0580, 0)}
+SHOTS = [  # file, how far away, first guess at the angle, how far back along the head to trust it, landmarks as fractions of the picture
+    ("IMG_5290.jpg", 0.55, 0.0, 0.012, 1.0, lambda x, y: (0.12 + (x - 62) / 775 * 0.62, 0.17 + (y - 700) / 700 * 0.42),
+        {"tip": (487, 1190), "nosetop": (487, 1122), "nosebase": (490, 1262), "mouth": (508, 1312), "crown": (500, 775), "eye+": (362, 1003), "eye-": (636, 979), "brow+": (395, 922), "brow-": (592, 915), "nostril+": (430, 1196), "nostril-": (545, 1190), "wing+": (406, 1180), "wing-": (567, 1175), "ear+": (300, 850), "ear-": (690, 815)}),
+    ("IMG_3345.jpg", 1.6, 1.0, -0.015, 0.7, lambda x, y: (0.62 + (x - 956) / 788 * 0.30, 0.29 + y / 700 * 0.20),
+        {"tip": (1655, 365), "nosetop": (1598, 322), "nosebase": (1632, 428), "crown": (1370, 68), "eye+": (1372, 243), "brow+": (1400, 194), "brow-": (1505, 178), "wing+": (1585, 358), "ear+": (1240, 125), "corner+": (1318, 425), "jaw+": (1140, 480)}),
+    ("IMG_5669.jpg", 1.0, -0.8, -0.015, 0.7, lambda x, y: (0.55 + (x - 900) / 900 * 0.42, 0.40 + (y - 793) / 514 * 0.18),
+        {"tip": (1062, 1118), "nosetop": (1098, 1062), "eye-": (1395, 938), "brow-": (1365, 886), "eye+": (1182, 860), "brow+": (1222, 822), "wing-": (1146, 1115), "ear-": (1475, 850), "lip-": (1235, 1190), "corner-": (1375, 1150)})]
+def camera(q, dist):
+    yaw, pitch, roll, f, cx, cy = q; d = A(np.cos(pitch) * np.cos(yaw), np.sin(pitch), np.cos(pitch) * np.sin(yaw)); right = unit(np.cross(-d, A(0, 1, 0))); up = np.cross(right, -d); c, s = np.cos(roll), np.sin(roll)
+    right, up = right * c + up * s, up * c - right * s; mid = A(0.05, 0, 0); eye = mid + d * dist
+    def look(p): e = p - eye; z = -(e @ d); return np.stack([cx + f * (e @ right) / z, cy - f * (e @ up) / z], 1)
+    return look, eye
+def trace(folder):
+    X, T = np.meshgrid(FX, FT, indexing="ij"); x, t = X.ravel(), T.ravel(); axis = np.stack([x, np.full_like(x, AXIS), 0 * x], 1); ray = np.stack([0 * t, np.cos(t), np.sin(t)], 1); lo, hi = np.full(len(x), 0.0), np.full(len(x), 0.085)
+    for _ in range(12): m = (lo + hi) / 2; ins = head_d(axis + ray * m[:, None]) < 0; lo, hi = np.where(ins, m, lo), np.where(ins, hi, m)
+    P = axis + ray * lo[:, None]; e = 0.0012; N = unit(np.stack([head_d(P + e * np.eye(3)[i]) - head_d(P - e * np.eye(3)[i]) for i in range(3)], 1)); col, tot = np.zeros((len(P), 3)), np.zeros(len(P))
+    for name, dist, yaw, back, trust, where, marks in SHOTS:
+        im = bpy.data.images.load(os.path.join(folder, name)); W, H = im.size; a = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(H, W, 4)[::-1, :, :3]
+        pts = np.array([MID[k] if k in MID else MARK(1 if k[-1] == "+" else -1)[k[:-1]] for k in marks]); uv = np.array([where(*v) for v in marks.values()]) * [1, H / W]
+        q = np.r_[yaw, 0.2, 0.0, 1.5, uv.mean(0)]; lam = 1e-2; err = lambda q: (camera(q, dist)[0](pts) - uv).ravel(); cur = err(q)
+        for _ in range(200):
+            Jm = np.stack([(err(q + 1e-5 * np.eye(6)[i]) - cur) / 1e-5 for i in range(6)], 1); B = Jm.T @ Jm; step = np.linalg.solve(B + lam * np.diag(np.diag(B) + 1e-9), -Jm.T @ cur); new = err(q + step)
+            if new @ new < cur @ cur: q, cur, lam = q + step, new, lam * 0.5
+            else: lam *= 3
+        look, eye = camera(q, dist); m = look(pts); size = np.ptp(uv, axis=0).max(); U = lambda r2: np.where(r2 > 0, r2 * np.log(np.maximum(r2, 1e-12)), 0); n = len(m)
+        K = U((((m[:, None] - m[None]) / size) ** 2).sum(-1)) + np.eye(n) * 0.02; Q = np.c_[np.ones(n), m / size]; w = np.linalg.solve(np.block([[K, Q], [Q.T, np.zeros((3, 3))]]), np.r_[uv - m, np.zeros((3, 2))])
+        g = look(P); g = g + U((((g[:, None] - m[None]) / size) ** 2).sum(-1)) @ w[:n] + np.c_[np.ones(len(g)), g / size] @ w[n:]
+        k = 0
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1): k = k + a[np.clip((g[:, 1] * W + dy * W * 0.0008).astype(int), 0, H - 1), np.clip((g[:, 0] * W + dx * W * 0.0008).astype(int), 0, W - 1)] / 9
+        face = np.einsum("ij,ij->i", N, unit(eye - P)); ww = trust * smooth(0.12, 0.65, face) ** 2 * smooth(back, back + 0.018, x) * (1 if "3345" not in name else smooth(-0.034, -0.026, P[:, 1]))
+        k = k / lerp(0.50, 1.0, smooth(-0.95, 0.20, N[:, 1]))[:, None]                                          # undersides were in shade in the photo
+        ww = ww * smooth(-0.036, -0.029, P[:, 1] - 0.25 * np.clip(0.05 - x, 0, 0.1)) * smooth(0.0010, 0.0050, nose_d(P, True))
+        whites = k[(ww > 0.3) & (np.abs(P[:, 2]) < 0.008) & (P[:, 0] > 0.06) & (P[:, 0] < 0.115) & (P[:, 1] > 0)]; white = np.median(whites, 0); k = k * (np.array([0.93, 0.915, 0.885]) / white)
+        print("TRACE", name, "angle", q[:3].round(2), "miss", (np.linalg.norm(cur.reshape(-1, 2), axis=1).mean() / size).round(3), "white", white.round(2)); col += k * ww[:, None]; tot += ww
+    col = np.clip(col / np.maximum(tot, 1e-6)[:, None], 0, 1); json.dump({"col": base64.b64encode((col * 255).astype(np.uint8).tobytes()).decode(), "w": base64.b64encode((np.clip(tot * 1.6, 0, 1) * 255).astype(np.uint8).tobytes()).decode()}, open(FILE, "w"))
+def face_map():
+    j = json.load(open(FILE)); g = (len(FX), len(FT)); C = np.frombuffer(base64.b64decode(j["col"]), np.uint8).reshape(*g, 3) / 255; W = np.frombuffer(base64.b64decode(j["w"]), np.uint8).reshape(*g, 1) / 255; M = np.concatenate([C, W], 2)
+    def f(p):
+        u = np.clip((p[:, 0] - FX[0]) / (FX[1] - FX[0]), 0, len(FX) - 1.01); v = np.clip((np.arctan2(p[:, 2], p[:, 1] - AXIS) - FT[0]) / (FT[1] - FT[0]), 0, len(FT) - 1.01); i, k = u.astype(int), v.astype(int); a, b = (u - i)[:, None], (v - k)[:, None]
+        r = (M[i, k] * (1 - a) + M[i + 1, k] * a) * (1 - b) + (M[i, k + 1] * (1 - a) + M[i + 1, k + 1] * a) * b; return r[:, :3], r[:, 3]
+    return f
+FACEMAP = None
 def head_color(p):
     """p from the middle of the skull."""
     x, y, z = p.T; a = np.abs(z); e = fbm(p + 3, 70); e2 = fbm(p + 11, 150); R = z > 0; q = np.stack([x, y, a], 1)
@@ -217,7 +269,10 @@ def head_color(p):
     chin = smooth(-0.036, -0.041, y + 0.003 * e) * smooth(0.020, 0.050, x); throat = smooth(-0.045, -0.060, y + 0.25 * np.clip(x, -0.1, 0.03) + 0.006 * e)
     nape = smooth(-0.052, -0.066, x + 0.10 * y + 0.006 * e)
     c = lerp(c, WHITE, np.clip(np.maximum.reduce([blaze, chin, throat, nape]), 0, 1))
-    fleck = smooth(0.42, 0.55, noise(p * 420)) * smooth(0.075, 0.095, x) * smooth(0.0, -0.012, y); c = lerp(c, SLATE, 0.55 * fleck)
+    if FACEMAP is not None:                                 # her real face, where a photo saw it
+        k, w = FACEMAP(p); ring = np.min([np.linalg.norm(p - EYES[z], axis=1) for z in (1, -1)], axis=0) - EYE_R; c = lerp(c, k, w * smooth(0.0045, 0.0085, ring)); c = lerp(c, np.tile(BLACK * 1.2, (len(p), 1)), 0.85 * smooth(0.0100, 0.0050, ring))
+        grey = 1 - np.ptp(c, axis=1) / np.maximum(c.max(1), 0.05); c = lerp(c, WHITE, 0.92 * smooth(0.48, 0.62, grey) * smooth(0.066, 0.082, x) * smooth(0.010, 0.018, ring))    # what is grey on her muzzle in the photos is mostly shade
+        c = lerp(c, SLATE, 0.40 * smooth(0.0050, 0.0012, nose_d(p, True)) * smooth(-0.006, -0.014, y))
     return np.clip(c, 0, 1)
 def ear_color(p, t, inner):
     e = fbm(p + 9, 60); c = ramp(np.clip(0.07 + 0.35 * smooth(0.15, 0.5, e) * (t < 0.55), 0, 0.5)); cop = lerp(np.tile(COPPER, (len(p), 1)), RUST, np.clip(0.4 + 0.6 * e, 0, 0.8))
@@ -236,7 +291,7 @@ def carry(p):
         lo = smooth(y1 + k, y1 - k, q); ft = np.minimum(lo, smooth(y2 + 0.022, y2 - 0.022, y)); pad = ft * smooth(0.060, 0.030, y)
         for b, v in ((n, 1 - lo), (n + "2", lo - ft), (n + "3", ft - pad), (n + "Pad", pad)): W[:, BI[b]] += w * v
         left -= w
-    u = np.clip(((p - TAIL[0]) @ unit(TAIL[4] - TAIL[0])) / np.linalg.norm(TAIL[4] - TAIL[0]), -1, 1); w = left * smooth(0.012, -0.012, total(tail, p) - dt) * smooth(-0.245, -0.275, x)
+    u = np.clip(((p - TAIL[0]) @ unit(TAIL[4] - TAIL[0])) / np.linalg.norm(TAIL[4] - TAIL[0]), -1, 1); w = left * smooth(0.022, -0.014, total(tail, p) - dt) * smooth(-0.225, -0.290, x)
     a, b = smooth(0.24, 0.42, u), smooth(0.57, 0.75, u)
     for n, v in (("tail", 1 - a), ("tail2", a - b), ("tail3", b)): W[:, BI[n]] += w * v
     left = np.clip(left - w, 0, 1); ws, wc = smooth(-0.17, 0.07, x), smooth(0.02, 0.20, x)
@@ -247,36 +302,37 @@ def one(n, k): W = np.zeros((n, len(BONES))); W[:, BI[k]] = 1; return W
 
 # ---------------------------------------------------------------- how the coat lies: direction, length, clump width, lift
 def flow(p, n, g):
-    x, y, z = p.T; N = len(p); s = np.clip(z / 0.05, -1, 1); wob = np.stack([fbm(p + 21, 18), fbm(p + 31, 18), fbm(p + 41, 18)], 1) * 0.35
+    x, y, z = p.T; N = len(p); s = np.clip(z / 0.05, -1, 1); wob = np.stack([fbm(p + 21, 18), fbm(p + 31, 18), fbm(p + 41, 18)], 1) * 0.12
     side = np.clip(np.abs(z) / 0.08, 0, 1)
     d = np.stack([-np.ones(N), -0.15 - 0.95 * side * smooth(0.52, 0.36, y), 0.25 * s * side], 1)                           # back, turning down the sides
     along = ((p - NECK) @ UPNECK) / NECKLEN; nk = smooth(0.0, 0.5, along)
     d = lerp(d, np.stack([-0.45 + 0.5 * smooth(0.0, 0.08, x - 0.27 - 0.4 * (y - 0.5)), -np.ones(N), 0.35 * s], 1), nk)     # the ruff falls down the neck
     d = lerp(d, np.stack([-0.25 * np.ones(N), -np.ones(N), 0.1 * s], 1), smooth(0.24, 0.29, x) * (1 - nk))                 # chest
     L = 0.044 + 0.046 * smooth(0.40, 0.26, y) + 0.030 * nk + 0.030 * smooth(0.25, 0.30, x) * smooth(0.55, 0.45, y)
-    lift = np.full(N, 0.30); wd = np.full(N, 0.0125)
+    lift = np.full(N, 0.18); wd = np.full(N, 0.0105)
     fr, hi, t = np.isin(g, ("frontL", "frontR")), np.isin(g, ("hindL", "hindR")), g == "tail"
     low = smooth(0.33, 0.25, y)
     d[fr] = lerp(d, np.stack([-0.15 * np.ones(N), -np.ones(N), 0 * z], 1), low)[fr]; back = smooth(-0.2, -0.8, n[:, 0])
-    L[fr] = (lerp(L, 0.016, low) + 0.058 * back * smooth(0.10, 0.17, y) * low)[fr]; d[fr, 0] -= (0.7 * back * low)[fr]; lift[fr] += (0.30 * back * low)[fr]          # feathers behind the front legs
+    L[fr] = (lerp(L, 0.016, low) + 0.058 * back * smooth(0.10, 0.17, y) * low)[fr]; d[fr, 0] -= (0.7 * back * low)[fr]; lift[fr] += (0.12 * back * low)[fr]          # feathers behind the front legs
     lo = smooth(0.30, 0.24, y)
-    d[hi] = lerp(d, np.stack([-0.35 * np.ones(N), -np.ones(N), 0 * z], 1), smooth(0.44, 0.34, y))[hi]; L[hi] = (lerp(L, 0.016, lo) + 0.052 * back * smooth(0.20, 0.27, y) + 0.018 * back * smooth(0.13, 0.17, y))[hi]; lift[hi] += (0.18 * back)[hi]   # breeches
+    d[hi] = lerp(d, np.stack([-0.35 * np.ones(N), -np.ones(N), 0 * z], 1), smooth(0.44, 0.34, y))[hi]; L[hi] = (lerp(L, 0.016, lo) + 0.052 * back * smooth(0.20, 0.27, y) + 0.018 * back * smooth(0.13, 0.17, y))[hi]; lift[hi] += (0.06 * back)[hi]   # breeches
     foot = smooth(0.10, 0.05, y); fast = fr | hi; lift[fast] = lerp(lift, 0.13, foot)[fast]; lift[fast] = lerp(lift, np.minimum(lift, 0.16 + 0.35 * back), np.maximum(low, lo))[fast]; L[fast] = lerp(L, 0.0105, foot)[fast]; wd[fast] = lerp(wd, 0.0052, np.maximum(low * 0.8, foot))[fast]
     toe = fast & (y < 0.045); d[toe] = np.stack([np.ones(N), -0.75 * np.ones(N), 0.1 * s], 1)[toe]
     u = np.clip((0.505 - y) / 0.30, 0, 1); ax = unit(np.stack([np.interp(u, [0, .5, 1], [-0.8, -0.45, -0.35]), np.interp(u, [0, .5, 1], [-0.7, -0.95, -1]), 0 * u], 1))
     un = np.clip(n @ unit(A(0.88, -0.47, 0)), -1, 1); hang = smooth(-0.5, 0.6, un); ends = np.sin(np.pi * np.clip(0.12 + 0.70 * u, 0, 1))
-    d[t] = (ax + n * (0.5 + 0.7 * hang)[:, None])[t]; L[t] = (0.050 + (0.038 + 0.062 * hang) * ends)[t]; lift[t] = (0.45 + 0.30 * hang)[t]; wd[t] = 0.0175            # the plume: long hair falls from its underside
+    d[t] = (ax + n * (0.40 + 0.55 * hang)[:, None])[t]; L[t] = (0.050 + (0.038 + 0.062 * hang) * ends)[t]; lift[t] = (0.20 + 0.16 * hang)[t]; wd[t] = 0.0075            # the plume: long hair falls from its underside
     return d + wob, L, wd, lift
 def head_flow(p, n):
-    x, y, z = p.T; N = len(p); s = np.sign(z); a = np.abs(z); wob = np.stack([fbm(p + 21, 45), fbm(p + 31, 45), fbm(p + 41, 45)], 1) * 0.30
+    x, y, z = p.T; N = len(p); s = np.sign(z); a = np.abs(z); wob = np.stack([fbm(p + 21, 45), fbm(p + 31, 45), fbm(p + 41, 45)], 1) * 0.12
     d = np.stack([-np.ones(N), 0.25 * smooth(0.03, 0.06, x) * smooth(-0.02, 0.0, y) - 0.7 * smooth(0.0, -0.03, y) * smooth(0.09, 0.03, x), 0.55 * s * smooth(0.012, 0.03, a)], 1)
     L = np.interp(x, [-0.08, -0.05, 0.0, 0.035, 0.06, 0.10, 0.14], [0.050, 0.030, 0.0185, 0.0125, 0.0092, 0.0070, 0.0055])
-    cheek = smooth(0.0, -0.03, y) * smooth(0.055, 0.0, x); L += 0.020 * cheek; wd = np.interp(L, [0.006, 0.012, 0.03, 0.05], [0.0026, 0.0040, 0.0085, 0.0125]); lift = 0.11 + 0.16 * cheek
+    cheek = smooth(0.0, -0.03, y) * smooth(0.055, 0.0, x); L += 0.030 * cheek + 0.014 * smooth(0.012, -0.015, x) * smooth(0.018, 0.035, a); wd = np.interp(L, [0.006, 0.012, 0.03, 0.05], [0.0044, 0.0056, 0.0095, 0.0130]); lift = 0.15 + 0.06 * cheek
+    for z in (1, -1):                                       # hair fans out from the eye, never across it
+        q = p - EYES[z]; r = np.linalg.norm(q, axis=1); near = smooth(0.030, 0.016, r); d = lerp(d + wob * 0, unit(d) * 0.6 + q / r[:, None] * 1.1, near); wob = wob * (1 - near)[:, None]
     return d + wob, L, wd, lift
-def ear_flow(p, n, t, z):
-    N = len(p); down = np.stack([-0.35 + 0.0 * t, np.where(t < 0.22, 0.25, -1.0), np.where(t < 0.4, 1.0, 0.12) * z], 1); edge = np.abs(n[:, 0])
-    wob = np.stack([fbm(p + 21, 60), fbm(p + 31, 60), fbm(p + 41, 60)], 1) * 0.55
-    return down + wob, 0.018 + 0.010 * smooth(0.2, 0.4, t) + 0.014 * edge * smooth(0.25, 0.5, t) + 0.020 * smooth(0.3, 0.9, t), np.full(N, 0.0090), 0.14 + 0.22 * edge
+def ear_flow(p, n, t, run):
+    N = len(p); edge = np.abs(n[:, 0]); wob = np.stack([fbm(p + 21, 60), fbm(p + 31, 60), fbm(p + 41, 60)], 1) * 0.15
+    return run + A(-0.30, -0.10, 0) + wob, 0.014 + 0.005 * smooth(0.2, 0.5, t) + 0.010 * edge * smooth(0.35, 0.6, t), np.full(N, 0.0062), np.full(N, 0.06)
 
 def roots(P, N, F, density):
     """Scatter roots over the triangles, evenly: a candidate too close to a kept one is dropped. density(p) = spacing."""
@@ -290,34 +346,54 @@ def roots(P, N, F, density):
                 if ((p[j] - q) ** 2).sum() < r[i] ** 2: ok = False; break
             if not ok: break
         if ok: seen.setdefault(key, []).append(i); keep.append(i)
-    return p[keep], n[keep], v[keep]
+    return p[keep], n[keep], v[keep], np.c_[k, b[:, 1:]][keep]          # last: triangle, and where in it
 
 # ---------------------------------------------------------------- build
 bpy.ops.wm.read_factory_settings(use_empty=True)
-SKIN, FUR = [], []; base = 0                                # rows of arrays
-def add(P, N, F, C, rough, W, tag):
-    global base
-    SKIN.append((P, N, C, np.broadcast_to(rough, len(P)), W, np.full(len(P), tag), F + base)); base += len(P); return base - len(P)
-def comb(p, n, d, L, wd, lift, C, v, tag, jitter=0.16):
-    d = unit(d - n * np.einsum("ij,ij->i", d, n)[:, None]); d = unit(d + n * lift[:, None]); k = 1 + (jitter * (1 - 0.7 * C.min(1)) * rng.normal(size=len(p)))[:, None]
+if "--trace" in argv: trace(argv[argv.index("--trace") + 1])
+if os.path.exists(FILE): FACEMAP = face_map()
+SKIN, FUR = [], []; base = tris = 0                              # rows of arrays
+def add(P, N, F, C, rough, W, tag, pile=None):                # pile = (direction, length) of the short dense fur that covers the skin
+    global base, tris
+    pile = pile or (N, np.zeros(len(P))); tris += len(F)
+    SKIN.append((P, N, C, np.broadcast_to(rough, len(P)), W, np.full(len(P), tag), F + base, *pile)); base += len(P); return tris - len(F)
+def lay(n, d, lift): d = unit(d - n * np.einsum("ij,ij->i", d, n)[:, None]); return unit(d + n * np.broadcast_to(lift, len(n))[:, None])
+def comb(p, n, d, L, wd, lift, C, v, t0, tag, jitter=0.06):
+    d = lay(n, d, lift); v = v + [t0, 0, 0]; k = 1 + (jitter * (1 - 0.7 * C.min(1)) * rng.normal(size=len(p)))[:, None]
     FUR.append((p, d, L * rng.uniform(0.75, 1.2, len(p)), wd, np.clip(C * k, 0, 1), v, np.full(len(p), tag)))
 BODY, FACE, EARS, SNOUT = 0, 1, 2, 3
 P, N, F = skin(body_d, A(-0.46, -0.004, -0.13), A(0.44, 0.76, 0.13), 0.004, 13000, "body")
-g = groups(P); b0 = add(P, N, F, coat_color(P, g) * np.where(P[:, 1:2] < 0.25, 0.9, 0.72), 0.9, carry(P), BODY)
-near = lambda p: np.where(total(tail, p) < 0.012, 0.0052, np.where((p[:, 1] < 0.24) & (p[:, 0] > -0.3), 0.0066, np.where(p[:, 0] < -0.3, 0.0062, 0.0096)))
+g = groups(P); d, L, wd, lift = flow(P, N, g); t0 = add(P, N, F, coat_color(P, g), 0.9, carry(P), BODY, (lay(N, d, lift + 0.35), np.minimum(L * 0.6, 0.0080) * smooth(0.001, 0.008, P[:, 1])))
+near = lambda p: np.where(total(tail, p) < 0.012, 0.0034, np.where((p[:, 1] < 0.24) & (p[:, 0] > -0.3), 0.0066, np.where(p[:, 0] < -0.3, 0.0058, 0.0072)))
 hide = lambda p: np.linalg.norm((p - HEAD) / [1, 1, 1], axis=1) > 0.050 * HS
-p, n, v = roots(P, N, F, near); k = (p[:, 1] > 0.004) & hide(p); p, n, v = p[k], n[k], v[k]; g = groups(p); comb(p, n, *flow(p, n, g), coat_color(p, g), v + b0, BODY)
-P, N, F = skin(head_d, A(-0.125, -0.13, -0.075), A(0.155, 0.075, 0.075), 0.0017, 11000, "head")
-d = mouth_d(P); snout = smooth(0.004, 0.0015, nose_d(P)); lids = np.min([np.linalg.norm(P - EYES[z], axis=1) for z in (1, -1)], axis=0) - EYE_R; dark = np.maximum(smooth(0.0034, 0.0020, d), smooth(0.0050, 0.0034, lids)); C = lerp(head_color(P) * 0.80, np.tile(LIP, (len(P), 1)), np.maximum(dark, snout))
-b0 = add(seat(P), N, F, C, lerp(0.85, 0.55, dark), one(len(P), "head"), FACE)
-p, n, v = roots(P, N, F, lambda p: np.interp(p[:, 0], [-0.07, -0.02, 0.04, 0.09], [0.0082, 0.0058, 0.0037, 0.0031]))
-lid = np.min([np.linalg.norm(p - EYES[z], axis=1) for z in (1, -1)], axis=0) - EYE_R; k = (mouth_d(p) > 0.0036) & (lid > 0.0042) & (nose_d(p) > 0.0015); p, n, v = p[k], n[k], v[k]; d, L, wd, lift = head_flow(p, n)
-L = np.minimum(L, np.interp(lid[k], [0.004, 0.02], [0.0060, 0.05])); comb(seat(p), n, d, L * HS, wd * HS, lift, head_color(p), v + b0, FACE, 0.08)
-P, N, F = skin(nose_d, NOSE - 0.024, NOSE + 0.024, 0.0007, 2600, "nose"); q = (P - NOSE) / 0.90; q[:, 2] = np.abs(q[:, 2]); hole = smooth(1.0, 1.35, np.linalg.norm((q - A(0.0105, -0.0018, 0.0072)) / A(0.0075, 0.0036, 0.0036), axis=1)); add(seat(P), N, F, np.tile(LEATHER, (len(P), 1)) * hole[:, None], 1 - 0.58 * hole, one(len(P), "head"), SNOUT)
+p, n, v, at = roots(P, N, F, near); g = groups(p); d, L, wd, lift = flow(p, n, g); k = (L > 0.0185) & hide(p)                   # long hair only where hers is long
+comb(p[k], n[k], d[k], L[k], wd[k], lift[k], coat_color(p[k], g[k]), at[k], t0, BODY)
+P, N, F = skin(head_d, A(-0.125, -0.13, -0.075), A(0.155, 0.075, 0.075), 0.0016, 17000, "head"); HP, HN = P, N
+d = mouth_d(P); snout = smooth(0.0010, -0.0002, nose_d(P, True)); lids = np.min([np.linalg.norm(P - EYES[z], axis=1) for z in (1, -1)], axis=0) - EYE_R; dark = np.maximum(smooth(0.0022, 0.0010, d), smooth(0.0040, 0.0028, lids)); C = lerp(head_color(P), np.tile(LIP, (len(P), 1)), np.maximum(dark, snout))
+fd, L, wd, lift = head_flow(P, N); short = np.minimum(L * 0.85, 0.0105) * smooth(0.0020, 0.0085, lids) * smooth(0.0008, 0.0036, d) * smooth(0.0004, 0.0050, nose_d(P, True))       # nothing at the lids, lips and nose
+t0 = add(seat(P), N, F, C, lerp(0.85, 0.62, dark), one(len(P), "head"), FACE, (lay(N, fd, lift + 0.30), short * HS))
+p, n, v, at = roots(P, N, F, lambda p: np.interp(p[:, 0], [-0.07, -0.02, 0.04, 0.09], [0.0066, 0.0050, 0.0050, 0.0060])); d, L, wd, lift = head_flow(p, n)
+lid = np.min([np.linalg.norm(p - EYES[z], axis=1) for z in (1, -1)], axis=0) - EYE_R; k = (L > 0.0165) & (lid > 0.016) & (mouth_d(p) > 0.004); comb(seat(p[k]), n[k], d[k], L[k] * HS, wd[k] * HS, lift[k], head_color(p[k]), at[k], t0, FACE, 0.05)
+P, N, F = skin(nose_d, NOSE - 0.024, NOSE + 0.024, 0.0006, 4200, "nose"); q = (P - NOSE) / 0.90; q[:, 2] = np.abs(q[:, 2]); hole = np.maximum(smooth(1.0, 1.35, seg(q, A(0.0070, -0.0017, 0.0073), A(-0.0060, 0.0008, 0.0062)) / 0.0031), 0); add(seat(P), N, F, np.tile(LEATHER, (len(P), 1)) * hole[:, None], 1 - 0.60 * hole, one(len(P), "head"), SNOUT)
+def whisker(root, d, sag, length, w, col):                    # a thin three-sided hair that bends back and tapers to nothing
+    T = np.linspace(0, 1, 8); c = root + length * (T[:, None] * d + (T ** 2)[:, None] * sag); u = unit(np.cross(d, A(0.1, 1, 0.2))); v = np.cross(d, u); P = []
+    for t, q in zip(T, c): P += [q + (w * (1 - 0.88 * t)) * (u * np.cos(a) + v * np.sin(a)) for a in (0, 2.094, 4.189)]
+    F = [f for i in range(7) for k in range(3) for a, b in ((i * 3 + k, i * 3 + (k + 1) % 3),) for f in ((a, b, a + 3), (b, b + 3, a + 3))]
+    P = np.array(P); add(seat(P), unit(P - np.repeat(c, 3, 0)), np.array(F), np.tile(col, (len(P), 1)), 0.45, one(len(P), "head"), FACE)
+def on_face(x, y, z): k = np.argmin(((HP - A(x, y, 0)) ** 2)[:, :2].sum(1) + 9 * (HP[:, 2] * z < 0.008)); return HP[k], HN[k]
+for z in (1, -1):
+    for row, (y, xs) in enumerate(((-0.0100, (0.082, 0.093, 0.104)), (-0.0165, (0.076, 0.087, 0.098, 0.109)), (-0.0235, (0.080, 0.091, 0.102, 0.112)))):
+        for x in xs:
+            q, m = on_face(x + rng.normal() * 0.0012, y + rng.normal() * 0.0008, z); L = rng.uniform(0.75, 1.15) * np.interp(x, [0.076, 0.112], [0.058, 0.030])
+            whisker(q, unit(m * 0.9 + A(-0.10, -0.10 - 0.14 * row, 0) + rng.normal(size=3) * 0.10), A(-0.42, -0.16, 0), L, 0.00036, hexc("2a2627") if rng.random() < 0.22 else hexc("f4f1ea"))
+    for x, y, L in ((0.050, 0.030, 0.026), (0.044, 0.033, 0.031), (0.057, 0.029, 0.020)):          # brows
+        q, m = on_face(x, y, z); whisker(q, unit(m * 0.8 + A(0.05, 0.9, 0) + rng.normal(size=3) * 0.10), A(-0.45, 0.05, 0.1 * z), L * 0.8, 0.00018, hexc("4a4446"))
+    for x, y in ((0.018, -0.026), (0.024, -0.034), (0.085, -0.050)):                                # cheek and chin
+        q, m = on_face(x, y, z); whisker(q, unit(m + A(-0.1, -0.2, 0)), A(-0.3, -0.3, 0), 0.034, 0.00030, hexc("e8e2d8"))
 for z, name in ((1, "earR"), (-1, "earL")):
-    P, N, F, t = ear(z); inner = lambda p, n: smooth(0.2, -0.5, n @ A(0, 0.5, 0.85 * z)); W = one(len(P), "head") * (1 - smooth(0.05, 0.4, t))[:, None] + one(len(P), name) * smooth(0.05, 0.4, t)[:, None]
-    b0 = add(seat(P), N, F, ear_color(P, t, inner(P, N)) * 0.8, 0.85, W, EARS); p, n, v = roots(P, N, F, lambda p: np.full(len(p), 0.0056)); tt = t[v]; k = head_d(p) > -0.001; p, n, v, tt = p[k], n[k], v[k], tt[k]
-    comb(seat(p), n, *ear_flow(p, n, tt, z), ear_color(p, tt, inner(p, n)), v + b0, EARS)
+    P, N, F, t, run = ear(z); inner = lambda p, n: smooth(-0.1, -0.7, n @ A(0, 0.5, 0.85 * z)); W = one(len(P), "head") * (1 - smooth(0.05, 0.4, t))[:, None] + one(len(P), name) * smooth(0.05, 0.4, t)[:, None]
+    fd, L, wd, lift = ear_flow(P, N, t, run); t0 = add(seat(P), N, F, ear_color(P, t, inner(P, N)), 0.85, W, EARS, (lay(N, fd, lift + 0.3), np.full(len(P), 0.0075) * smooth(-0.002, 0.003, head_d(P)))); p, n, v, at = roots(P, N, F, lambda p: np.full(len(p), 0.0046)); tt = t[v]; k = (head_d(p) > 0.001) & (tt > 0.34); p, n, v, tt, at = p[k], n[k], v[k], tt[k], at[k]
+    comb(seat(p), n, *ear_flow(p, n, tt, run[v]), ear_color(p, tt, inner(p, n)), at, t0, EARS)
 for nm, x0 in (("front", 0.211), ("hind", -0.210)):           # claws: small dark cones at the toes
     for s, z in (("L", -1), ("R", 1)):
         w = 0.068 if nm == "front" else 0.066
@@ -334,10 +410,10 @@ u8 = lambda a: np.round(np.clip(a, 0, 1) * 255).astype("u1")
 P, N, C, Ro, W, T = (np.concatenate([s[i] for s in SKIN]) for i in range(6)); F = np.concatenate([s[6] for s in SKIN])
 o = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, o, 1); w = w / w.sum(1, keepdims=True); wi = np.round(w * 255); wi[:, 0] += 255 - wi.sum(1)
 f = [np.concatenate([s[i] for s in FUR]) for i in range(7)]; mix = rng.permutation(len(f[0])); f = [a[mix] for a in f]        # shuffled, so the first half is an even, thinner coat
-parts = {"pos": u16(P), "nrm": oct8(N), "col": u8(C), "rough": u8(Ro), "tag": T.astype("u1"), "joint": o.astype("u1"), "weight": wi.astype("u1"), "index": F.astype("<u2"),
-         "fpos": u16(f[0]), "fdir": oct8(f[1]), "flen": np.round(f[2] / 0.16 * 65535).clip(0, 65535).astype("<u2"), "fwid": u8(f[3] / 0.03), "fcol": u8(f[4]), "fvert": f[5].astype("<u2"), "ftag": f[6].astype("u1")}
+parts = {"pos": u16(P), "nrm": oct8(N), "col": u8(C), "rough": u8(Ro), "tag": T.astype("u1"), "joint": o.astype("u1"), "weight": wi.astype("u1"), "index": F.astype("<u2"), "pdir": oct8(np.concatenate([s[7] for s in SKIN])), "plen": u8(np.concatenate([s[8] for s in SKIN]) / 0.02),
+         "fpos": u16(f[0]), "fdir": oct8(f[1]), "flen": np.round(f[2] / 0.16 * 65535).clip(0, 65535).astype("<u2"), "fwid": u8(f[3] / 0.03), "fcol": u8(f[4]), "ftri": f[5][:, 0].astype("<u2"), "fbar": u8(f[5][:, 1:]), "ftag": f[6].astype("u1")}
 head = {"lo": LO.tolist(), "hi": HI.tolist(), "verts": len(P), "tris": len(F), "strands": len(f[0]), "bones": [[n, PARENT[n], [round(float(v), 4) for v in J[n]]] for n in BONES],
-        "eyes": [[(HEAD + HS * EYES[z]).round(5).tolist(), GAZE[z].round(5).tolist()] for z in (1, -1)], "eyeR": EYE_R * HS, "nose": seat(NOSE[None])[0].round(4).tolist(), "parts": {}}
+        "eyes": [[(HEAD + HS * EYES[z]).round(5).tolist(), LOOK[z].round(5).tolist()] for z in (1, -1)], "eyeR": EYE_R * HS, "nose": seat(NOSE[None])[0].round(4).tolist(), "parts": {}}
 blob = b""
 for k, a in parts.items():
     blob += b"\0" * (-len(blob) % 4); head["parts"][k] = [len(blob), a.dtype.kind + str(a.dtype.itemsize), a.shape[1] if a.ndim > 1 else 1]; blob += a.tobytes()
