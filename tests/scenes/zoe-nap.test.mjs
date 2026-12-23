@@ -1,0 +1,57 @@
+// Zoë gets up from a nap with nothing of it left in her legs (KEV-562). Her real model isn't in the repo, so this
+// drives her movement on a stick-figure skeleton with the same joints.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import * as THREE from 'three';
+
+// The site's own files import each other without ".ts", which Node doesn't do by itself.
+registerHooks({
+  resolve(id, context, next) {
+    try { return next(id, context); } catch (e) { if (id.startsWith('.')) return next(`${id}.ts`, context); throw e; }
+  },
+});
+const { createMotion, LEGS } = await import('../../src/scenes/zoe-rig.ts');
+const { HERS } = await import('../../src/scenes/zoe-meshy.ts');
+
+function stickDog() {
+  const root = new THREE.Group(), bones = [], at = new Map(), named = {};
+  const joint = (name, parent, x, y, z = 0) => {
+    const b = new THREE.Bone(), p = new THREE.Vector3(x, y, z);
+    b.name = name;
+    b.position.copy(p).sub(at.get(named[parent]) ?? new THREE.Vector3());
+    (named[parent] ?? root).add(b);
+    bones.push(b); at.set(b, p); named[name] = b;
+  };
+  joint('body', null, 0, 0);
+  joint('spine', 'body', -0.07, 0.47); joint('chest', 'spine', 0.12, 0.47);
+  joint('neck', 'chest', 0.27, 0.52); joint('head', 'neck', 0.4, 0.62);
+  joint('earL', 'head', 0.38, 0.7, -0.06); joint('earR', 'head', 0.38, 0.7, 0.06);
+  for (const [side, z] of [['L', -0.08], ['R', 0.08]]) {
+    joint(`front${side}Blade`, 'chest', 0.2, 0.48, z);
+    [['front', 0.2, 0.4], ['front', 0.17, 0.25], ['front', 0.18, 0.09], ['front', 0.21, 0.03]].forEach(([l, x, y], i) => joint(l + side + ['', '2', '3', 'Pad'][i], i ? l + side + ['', '2', '3'][i - 1] : `front${side}Blade`, x, y, z));
+    [['hind', -0.25, 0.42], ['hind', -0.2, 0.27], ['hind', -0.33, 0.14], ['hind', -0.28, 0.03]].forEach(([l, x, y], i) => joint(l + side + ['', '2', '3', 'Pad'][i], i ? l + side + ['', '2', '3'][i - 1] : 'body', x, y, z));
+  }
+  const tail = ['tail', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6'];
+  tail.forEach((t, i) => joint(t, i ? tail[i - 1] : 'body', -0.36 - 0.06 * i, 0.46));
+  const by = (end) => new Map(LEGS.filter((l) => named[l + end]).map((l) => [l, named[l + end]]));
+  const { body, spine, chest, neck, head, earL, earR } = named;
+  const animate = createMotion({
+    root, bones, at, body, spine, chest, neck, head, ears: [earL, earR], v2: true, headYaw: 0, manner: HERS,
+    legs: Object.fromEntries(LEGS.map((l) => [l, [named[l], named[`${l}2`], named[`${l}3`]]])),
+    tail: tail.map((t) => named[t]), wagAxis: tail.map(() => new THREE.Vector3(0, 1, 0)), blades: by('Blade'), pads: by('Pad'),
+  });
+  const run = (seconds, how) => { for (let i = 0; i < seconds * 60; i++) animate(1 / 60, { treadmill: true, speed: 0, wag: 0.5, bow: 0, carry: false, look: 0, lean: 0, still: false, ...how }); };
+  return { run, legs: bones.filter((b) => /front|hind/.test(b.name)) };
+}
+
+test('after a nap she stands exactly as if she had never lain down', () => {
+  const napped = stickDog(), awake = stickDog();
+  napped.run(4, { sleep: 1 });
+  awake.run(4, {});
+  const apart = () => Math.max(...napped.legs.map((b, i) => b.quaternion.angleTo(awake.legs[i].quaternion)));
+  assert.ok(apart() > 0.5, `asleep, her legs should be folded; furthest joint is only ${apart()} away`);
+  napped.run(4, {});
+  awake.run(4, {});
+  assert.ok(apart() < 0.03, `a leg joint is still turned ${apart().toFixed(3)} radians from the nap`);
+});

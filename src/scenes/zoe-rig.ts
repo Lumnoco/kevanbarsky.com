@@ -231,6 +231,8 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
 
   function animate(dt: number, s: Motion) {
     time += dt;
+    // Moving only sets each leg's forward swing, so clear every joint first, or the nap's sideways turns would stay in her legs.
+    if (manner) for (const b of bones) b.quaternion.identity();
     // Ease the inputs so state changes don't snap.
     const k = 1 - Math.exp(-dt * 8);
     if (manner) { // she drops into it with a little bounce

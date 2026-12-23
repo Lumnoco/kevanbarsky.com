@@ -6,7 +6,7 @@ import { loadZoe } from './zoe-model';
 import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
 /** How the real Zoë moves, from Kevan's videos: tail always up and curled over her back, head low and reaching, long unhurried strides. */
-const HERS: Manner = {
+export const HERS: Manner = {
   cadence: { walk: 0.78, trot: 0.8, canter: 0.88, gallop: 0.95 },
   travel: { walk: 0.36, trot: 0.41, canter: 0.42, gallop: 0.43 },
   reach: { walk: 0.3, trot: 0.36, canter: 0.3, gallop: 0.34 },
