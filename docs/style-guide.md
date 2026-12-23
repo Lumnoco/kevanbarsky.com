@@ -34,6 +34,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - Body text is 18px. Nothing goes below 16px except the footer's one line of small print.
 - Lines of text stop at about 40em wide.
 - One loud title per page. The home page's is huge; the rest are normal size.
+- Projects is the exception: Build, Film, and Tinker are giant outlined letters. See below.
 
 ## The home page
 
@@ -46,14 +47,30 @@ else against, so the page stays neutral and the objects and words do the talking
 - No labels on the objects. Every object is gear Kevan has really used or built.
 - Settings are at the top of `src/scenes/hero-grid.ts`.
 
+## The Projects rows
+
+- Three rows: Build, Film, and Tinker. The names are giant outlined letters: a 2px ink line (1.5px
+  on phones), filled with the page gray.
+- All three names are the same height, and so are the rows. Tinker, the longest, fills its row.
+- The tallest piece in Build and Film stands at the right, where the word has ended. Low pieces stand
+  in front of the letters.
+- The name stands alone, with no subtitle.
+- Real gear stands side by side in front of it, on the row's bottom line. No mat, desk, or board.
+- The gap between the letters and the bottom line is the same in all three rows. The gear covers the
+  lower part of the letters, up to about half, so the word stays readable.
+- Six pieces to a row, three on phones. Every piece in a row is at its true size next to
+  the others.
+- Pieces drop in once, left to right. No hover bounce, and no dragging.
+- The whole row is the link. On hover only the letters' outline turns red (`#b3211a`, light and dark).
+- The pieces and their angles are at the top of `src/scenes/lineup.ts`.
+
 ## Buttons and links
 
 - Main button: solid red, white text. One per group.
 - Second button: ink outline. It fills red on hover.
 - 48px tall, 5px corners, 2px border.
 - Links: a 2px underline on hover, in red. The words stay in ink, because red words nearly
-  disappear on the dark gray. In the menu, an ink underline marks the page you're on. The huge
-  Projects titles get a line in proportion.
+  disappear on the dark gray. In the menu, an ink underline marks the page you're on.
 - Buttons say what happens ("Download PDF"), with no arrows. Links that open a new tab get a small
   drawn arrow automatically.
 
@@ -61,7 +78,6 @@ else against, so the page stays neutral and the objects and words do the talking
 
 - Rules, not boxes. A 1.5px ink line separates things; space does the rest.
 - Label on the left, content on the right (resume, case studies, film). One column on phones.
-- Projects is three wide rows with huge titles. The whole row is the link.
 - Corners are 5px everywhere.
 - Everything lines up on the same left edge.
 
