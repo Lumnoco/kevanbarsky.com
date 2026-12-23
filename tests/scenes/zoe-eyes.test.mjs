@@ -61,3 +61,26 @@ test('nodding off in the middle of a blink never flicks her eyes open', () => {
   for (let i = 0; i < 120; i++) { const { blink } = step(1 / 60, false); assert.ok(blink <= last && last - blink < 0.2); last = blink; }
   assert.ok(last < 0.01);
 });
+
+const { createHeadCock, COCK } = await import('../../src/scenes/zoe-eyes.ts');
+test('standing, she cocks her head to both sides now and then, and is level most of the time', () => {
+  const step = createHeadCock(seeded(7)), seen = [];
+  for (let i = 0; i < 60 * 300; i++) seen.push(step(1 / 60, true));
+  const tips = seen.filter((a, i) => i && Math.abs(a) > 0.12 && Math.abs(seen[i - 1]) <= 0.12).length;
+  assert.ok(tips >= 18 && tips <= 60, `${tips} in five minutes`);
+  assert.ok(Math.max(...seen) > 0.6 * COCK && Math.min(...seen) < -0.6 * COCK);
+  assert.ok(seen.every((a) => Math.abs(a) < COCK * 1.15));
+  assert.ok(seen.filter((a) => Math.abs(a) < 0.03).length > seen.length / 2);
+  for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i] - seen[i - 1]) < 0.04, 'her head jumped');
+});
+test('as soon as she does something else her head comes back, and stays', () => {
+  const step = createHeadCock(seeded(7)); let a = 0;
+  for (let i = 0; i < 6000 && Math.abs(a) < 0.2; i++) a = step(1 / 60, true);
+  assert.ok(Math.abs(a) >= 0.2);
+  for (let i = 0; i < 60; i++) a = step(1 / 60, false);
+  for (let i = 0; i < 1200; i++) assert.ok(Math.abs(step(1 / 60, false)) < 0.01);
+});
+test('a slow first frame does not throw her head about', () => {
+  const step = createHeadCock(seeded(7));
+  for (let i = 0; i < 400; i++) assert.ok(Math.abs(step(0.05, true)) < COCK * 1.15);
+});

@@ -41,3 +41,29 @@ export function createEyes(random: () => number = Math.random) {
     return now;
   };
 }
+
+/** How far she cocks her head, radians: about 19 degrees at most. */
+export const COCK = 0.33;
+
+/**
+ * Standing about, she cocks her head to one side now and then, holds it as if she heard something, and brings it back.
+ * Returns the tilt in radians, + to her right. `idle`: she's only standing; anything else brings her head back at once.
+ */
+export function createHeadCock(random: () => number = Math.random) {
+  const between = (a: number, b: number) => a + (b - a) * random();
+  let wait = between(2.5, 4.5), hold = 0, want = 0, side = random() < 0.5 ? -1 : 1, at = 0, speed = 0;
+
+  return function step(dt: number, idle: boolean): number {
+    if (!idle) { want = 0; hold = 0; wait = Math.max(wait, between(1.5, 3)); }
+    else if (hold > 0) { if ((hold -= dt) <= 0) { want = 0; wait = between(5, 11); } }
+    else if ((wait -= dt) <= 0) {
+      if (random() < 0.65) side = -side; // mostly the other side from last time
+      want = side * between(0.7, 1) * COCK;
+      hold = between(1.3, 2.8);
+    }
+    // A slightly loose spring: quick to tip over, then it settles. Small steps keep it steady after a slow frame.
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    for (let i = 0; i < n; i++) { speed += ((want - at) * 90 - speed * 14.5) * h; at += speed * h; }
+    return at;
+  };
+}

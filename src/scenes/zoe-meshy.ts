@@ -2,7 +2,7 @@
 // as the game's dog (zoe-rig.ts). Her coat (blender/models/zoe_fur.py) is grown by zoe-model.ts and moves on her joints.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createEyes } from './zoe-eyes';
+import { createEyes, createHeadCock } from './zoe-eyes';
 import { loadZoe } from './zoe-model';
 import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
@@ -154,8 +154,9 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   const legTurn = (l: Leg, like: number[]) => { const [u, k, f] = legs[l].map((x) => at.get(x)!); return steps([wrap(like[0] - angle(u, k)), wrap(like[1] - angle(k, f)), 0]); };
   const ahead = (l: Leg) => at.get(pads.get(l)!)!.x - at.get(legs[l][2])!.x;
   const parts = { root, body: get('body'), spine: get('spine'), chest: get('chest'), head: get('head'), tail, legs };
+  const neck = get('neck');
   const move = createMotion({
-    ...parts, bones, at, blades, pads, v2: true, neck: get('neck'), ears: [get('earL'), get('earR')],
+    ...parts, bones, at, blades, pads, v2: true, neck, ears: [get('earL'), get('earR')],
     wagAxis: segments.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize()),
     headYaw: 0,
     pad: { front: ahead('frontR'), hind: ahead('hindR'), height: at.get(pads.get('frontR')!)!.y },
@@ -163,9 +164,14 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     legTurn: { front: legTurn('frontR', STRAIGHT.front), hind: legTurn('hindR', STRAIGHT.hind) },
   });
   const closeEyes = (sleep: number, ease?: number) => { shut.value = shutLids(lids, sleep, ease); };
-  const live = createEyes(), turn = new THREE.Quaternion(), tilt = new THREE.Euler();
+  const live = createEyes(), cock = createHeadCock(), turn = new THREE.Quaternion(), tilt = new THREE.Euler();
   const animate: ZoeRig['animate'] = (dt, s) => { 
     move(dt, s);
+    const standing = !s.still && !s.carry && s.speed < 0.05 && Math.max(s.bow, s.dip ?? 0, s.sleep ?? 0, s.pet ?? 0, s.stretch ?? 0, Math.abs(s.turn ?? 0), Math.abs(s.look)) < 0.05;
+    const tip = cock(dt, standing) * (s.still ? 0 : 1 - Math.min(1, (s.sleep ?? 0) / 0.3)); // the nap is posed exactly; nothing may be added to it
+    neck.rotation.x += tip * 0.3;
+    parts.head.rotation.x += tip * 0.7;
+    parts.head.rotation.y -= tip * 0.12;
     const sleep = s.sleep ?? 0, look = live(dt, !s.still && sleep < 0.3);
     closeEyes(sleep, AT_EASE + (1 - AT_EASE) * look.blink);
     turn.setFromEuler(tilt.set(-look.up, look.side, 0));
