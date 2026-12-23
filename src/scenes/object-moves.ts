@@ -890,6 +890,141 @@ export const portafilterMove: MakeMove = (model, stand) => {
   };
 };
 
+// ---- espresso machine: a shot pours into the glass while the iPad draws its chart and counts; when you leave, the glass empties again
+
+// Metres and seconds of the shot, from blender/models/espresso_machine.py.
+const SHOT = 28, YIELD = 36, FIRST_DROP = 5; // the shot on the screen: seconds, grams, and when coffee starts to fall
+const POUR = 3.4; // seconds here for the whole shot, so it is done within a turn on phones
+const WIPE = 0.35; // seconds for the last shot's lines to fade before the new ones are drawn
+const SPOUT = 0.2035, FULL_GLASS = 0.027, CREMA = 0.005; // where it leaves the basket; 36 grams in this glass, foam included
+const CELL = 0.005296; // from one figure to the next
+const STREAM_ROUND = 14, STREAM_LONG = 30;
+
+/** How full the glass is (0 to 1), `t` seconds into the shot: slow first drops, then steady. */
+export function poured(t: number) {
+  const x = THREE.MathUtils.clamp((t - FIRST_DROP) / (SHOT - FIRST_DROP), 0, 1), slow = 0.12;
+  return x < slow ? (x * x) / (2 * slow) / (1 - slow / 2) : (x - slow / 2) / (1 - slow / 2);
+}
+
+/** Four figures with one decimal that can show any number, over the modelled one. Every figure has a cell of its own, so nothing shifts. */
+function counter(model: THREE.Object3D, name: string) {
+  const own = part(model, name), glyphs = [...'0123456789.'].map((c) => part(model, `figure-${c === '.' ? 'dot' : c}`));
+  const places = [0.5, 1.5, 2.25, 3].map((x) => { // the middle of each cell; the dot's is half as wide
+    const place = new THREE.Group();
+    place.position.copy(own.position);
+    place.position.x += (x - 0.5) * CELL;
+    for (const g of glyphs) { const copy = g.clone(); copy.position.set(0, 0, 0); place.add(copy); }
+    own.parent!.add(place);
+    return place;
+  });
+  return (value: number | undefined) => { // undefined: the modelled one
+    own.visible = value === undefined;
+    const text = value?.toFixed(1).padStart(4) ?? '';
+    places.forEach((place, i) => { place.visible = !own.visible; place.children.forEach((g, k) => { g.visible = '0123456789.'[k] === text[i]; }); });
+  };
+}
+
+export const espressoMove: MakeMove = (model, stand) => {
+  const glass = part(model, 'glass'), chart = part(model, 'chart'), playhead = part(model, 'playhead'), clock = counter(model, 'clock'), grams = counter(model, 'grams');
+  const inside = (node: THREE.Object3D) => {
+    let mesh!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    node.traverse((o) => { if (o instanceof THREE.Mesh) mesh = o; });
+    mesh.material = mesh.material.clone();
+    mesh.material.transparent = true;
+    return mesh;
+  };
+  // Time runs to the right, so with the triangles in that order the lines can be drawn bit by bit.
+  const lines = inside(chart), head = inside(playhead), g = lines.geometry, x = g.attributes.position, triangles: [number, number[]][] = [];
+  for (let i = 0; i < g.index!.count; i += 3) {
+    const t = [0, 1, 2].map((k) => g.index!.getX(i + k));
+    triangles.push([Math.max(...t.map((v) => x.getX(v))) * lines.scale.x + lines.position.x, t]);
+  }
+  g.setIndex(triangles.sort((a, b) => a[0] - b[0]).flatMap(([, t]) => t));
+  const long = triangles[triangles.length - 1][0], from = playhead.position.x;
+
+  // Coffee and the foam on it: two plain discs, stretched to the level.
+  const round = new THREE.CylinderGeometry(1, 0.985, 1, 40).translate(0, 0.5, 0);
+  const brew = new THREE.Mesh(round, new THREE.MeshStandardMaterial({ color: new THREE.Color(0.045, 0.016, 0.006), roughness: 0.25 }));
+  const foam = new THREE.Mesh(round, new THREE.MeshStandardMaterial({ color: new THREE.Color(0.42, 0.2, 0.07), roughness: 0.6 }));
+  // The stream: the drops under the basket draw together into one thread.
+  const at = new THREE.BufferAttribute(new Float32Array(STREAM_ROUND * STREAM_LONG * 3), 3), index: number[] = [];
+  at.setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i < STREAM_LONG - 1; i++) for (let k = 0; k < STREAM_ROUND; k++) {
+    const a = i * STREAM_ROUND + k, b = i * STREAM_ROUND + ((k + 1) % STREAM_ROUND);
+    index.push(a, b, a + STREAM_ROUND, b, b + STREAM_ROUND, a + STREAM_ROUND);
+  }
+  const thread = new THREE.BufferGeometry(), out = new Float32Array(STREAM_ROUND * STREAM_LONG * 3);
+  for (let i = 0; i < STREAM_LONG * STREAM_ROUND; i++) out.set([Math.cos((TAU * (i % STREAM_ROUND)) / STREAM_ROUND), 0, Math.sin((TAU * (i % STREAM_ROUND)) / STREAM_ROUND)], i * 3);
+  thread.setAttribute('position', at);
+  thread.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  thread.setIndex(index);
+  const stream = new THREE.Mesh(thread, new THREE.MeshStandardMaterial({ color: new THREE.Color(0.2, 0.075, 0.02), roughness: 0.3 }));
+  stream.frustumCulled = false;
+  for (const o of [brew, foam, stream]) { o.position.copy(glass.position); o.castShadow = o.receiveShadow = true; glass.parent!.add(o); }
+
+  const level = new Spring(), flow = new Spring(), turn = new Spring(), mark = new Spring();
+  let on = false, drawing = false, shot = SHOT, ink = 1, fallen = 0, time = 0, read = 0;
+  const show = () => {
+    const x = long * (shot / SHOT); // `chart` starts where the shot does
+    let n = triangles.length;
+    if (drawing) for (n = 0; n < triangles.length && triangles[n][0] <= x; n++);
+    g.setDrawRange(0, n * 3);
+    lines.material.opacity = ink;
+    playhead.position.x = from + (drawing || mark.x ? x : 0);
+    head.material.opacity = mark.x;
+    playhead.visible = mark.x > 0;
+
+    const high = level.x * FULL_GLASS, cap = Math.min(CREMA, high * 0.45), wide = 0.0223 + high * 0.02;
+    brew.visible = foam.visible = high > 1e-5;
+    brew.scale.set(wide, Math.max(1e-6, high - cap), wide);
+    foam.position.y = glass.position.y + high - cap;
+    foam.scale.set(wide * 1.002, Math.max(1e-6, cap), wide * 1.002);
+
+    stream.visible = flow.x > 0.02 && fallen > 0;
+    if (!stream.visible) return;
+    const top = SPOUT - glass.position.y, drop = Math.min(fallen, top - Math.max(0.0004, high - 0.0005));
+    for (let i = 0; i < STREAM_LONG; i++) {
+      const share = i / (STREAM_LONG - 1), d = drop * share ** 1.6, wave = 1 + 0.12 * Math.sin(d * 260 - time * 21);
+      const r = flow.x * (0.0016 * wave + 0.0095 * Math.max(0, 1 - d / 0.017) ** 2.2) * (fallen < top ? Math.min(1, (1 - share) * 6 + 0.15) : 1);
+      for (let k = 0; k < STREAM_ROUND; k++) at.setXYZ(i * STREAM_ROUND + k, r * out[k * 3], top - d, r * out[k * 3 + 2]);
+    }
+    at.needsUpdate = true;
+  };
+  clock(undefined);
+  grams(undefined);
+  show();
+  return {
+    start() { on = true; },
+    stop() { on = false; },
+    update(dt) {
+      time += dt;
+      if (drawing) {
+        shot = Math.min(SHOT, shot + (SHOT / POUR) * (on ? 1 : 3) * dt); // if you leave early, the chart runs on to its end
+        if (shot === SHOT && !on) drawing = false;
+      } else if (on) {
+        ink = Math.max(0, ink - dt / WIPE);
+        if (!ink) { drawing = true; shot = 0; ink = 1; read = 0; }
+      } else ink = Math.min(1, ink + dt / WIPE);
+      const running = drawing && shot < SHOT;
+      if (!running) { clock(undefined); grams(undefined); }
+      else if ((read -= dt) <= 0) { read = 0.1; clock(shot); grams(YIELD * poured(shot)); }
+
+      const pouring = on && drawing && shot > FIRST_DROP && level.x < 0.97;
+      flow.step(pouring ? 1 : 0, pouring ? 8 : 7, dt);
+      fallen = flow.x > 0.02 ? fallen + (0.12 + 3 * fallen) * dt : 0; // speeds up as it falls, slower than real so it can be seen
+      const aim = on && drawing ? poured(shot) : 0;
+      if (aim < level.x || fallen > 0.1) level.step(aim, aim ? 9 : 2.6, dt);
+      mark.step(running ? 1 : 0, 9, dt);
+      turn.step(on ? 0.1 : 0, 2.2, dt); // no further: the screen would turn grey under the ceiling light
+      const home = !on && !drawing && ink === 1 && [level.settle(0, 1e-4), flow.settle(0, 1e-3), mark.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
+      if (home) time = fallen = 0;
+      show();
+      stand.rotation.y = turn.x;
+      return !home;
+    },
+  };
+};
+
 // ---- sewing machine: the handwheel spins, and drives the needle and the thread take-up lever as the real shaft does
 
 const STITCHES = 19; // radians a second, 3 stitches: far slower than the real 5,500 a minute, which would only be a blur
@@ -1138,5 +1273,5 @@ export const piMove: MakeMove = (model, stand) => {
 export const OBJECT_MOVES: Record<string, MakeMove> = {
   slate: slateMove, drone: droneMove, 'telephoto lens': telephotoMove, 'cinema camera': cinemaMove, 'still camera': stillMove, 'plasma light': plasmaMove,
   headset: headsetMove, phone: phoneMove, terminal: terminalMove, clipboard: clipboardMove, 'laser scanner': scannerMove, monitor: monitorMove,
-  speaker: speakerMove, portafilter: portafilterMove, 'sewing machine': sewingMove, 'bike computer': bikeMove, shears: shearsMove, 'pi board': piMove,
+  speaker: speakerMove, 'espresso machine': espressoMove, portafilter: portafilterMove, 'sewing machine': sewingMove, 'bike computer': bikeMove, shears: shearsMove, 'pi board': piMove,
 };

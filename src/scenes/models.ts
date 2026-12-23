@@ -159,6 +159,21 @@ export const SPEAKER: ModelDef = {
   colliders: [box(-0.0925, 0.0925, 0, 0.288, -0.12, 0.111)],
 };
 
+/** Black home espresso machine with an iPad on its stand; the front faces +z. The stream and the coffee are made in object-moves.ts. Parts for its move:
+ *  `glass` (its inside floor), `chart` (the four lines), `playhead`, and the figures `clock` and `grams` with their stand-ins `figure-0` to `figure-9` and `figure-dot`. */
+export const ESPRESSO_MACHINE: ModelDef = {
+  name: 'espresso machine',
+  url: '/models/objects/espresso-machine.glb',
+  whole: { at: [0, 0.2683, 0.0431], size: 0.2683 },
+  hidden: ['playhead', 'figure-dot', ...Array.from({ length: 10 }, (_, i) => `figure-${i}`)],
+  colliders: [
+    box(-0.13, 0.13, 0, 0.077, -0.193, 0.193), // base and tray
+    box(-0.112, 0.112, 0.077, 0.334, -0.188, 0.071), // body
+    { kind: 'cyl', r: 0.059, halfH: 0.055, pos: [-0.034, 0.284, 0.113], axis: 'y' }, // group
+    box(-0.141, 0.141, 0.334, 0.536, -0.05, 0.053), // iPad
+  ],
+};
+
 /** Dressmaking shears lying closed, blades along +x, pivot at the origin. Moving parts: its halves, `over` and `under` (turn about y). */
 export const SHEARS: ModelDef = {
   name: 'shears',

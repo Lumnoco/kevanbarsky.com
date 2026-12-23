@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { OBJECT_MOVES, timecode, strokeAt, stitch, heapTip } from '../../src/scenes/object-moves.ts';
+import { OBJECT_MOVES, timecode, strokeAt, stitch, heapTip, poured } from '../../src/scenes/object-moves.ts';
 import { takeTurns } from '../../src/scenes/take-turns.ts';
 
 globalThis.self ??= globalThis; // the loader expects a browser
@@ -260,6 +260,38 @@ test('portafilter: empty at rest, the heap only grows while coffee falls and end
   assert.ok(!heap.visible && !crumbs.visible);
   assert.equal(heapTip(0), 0);
   assert.ok(Math.abs(heapTip(1) - (0.0268 + 0.0125 - 0.0012)) < 1e-9);
+});
+
+test('espresso machine: coffee falls before the glass fills, chart and figures only run forward, and it is all done within a turn on phones', async () => {
+  const { move, scene } = await stage('espresso machine'), [lines] = meshes(scene.getObjectByName('chart')), all = lines.geometry.index.count;
+  const made = meshes(scene).filter((o) => !o.material.name), stream = made.find((o) => !o.frustumCulled), brew = made.find((o) => o !== stream);
+  const read = (name) => { // the figures over `name`, or undefined when the modelled ones show
+    const own = scene.getObjectByName(name);
+    if (own.visible) return undefined;
+    const places = own.parent.children.filter((o) => o.isGroup && !o.name && Math.abs(o.position.y - own.position.y) < 1e-9 && o.position.x >= own.position.x - 1e-9 && o.position.x < own.position.x + 0.02);
+    assert.equal(places.length, 4);
+    return +places.map((o) => o.children.findIndex((g) => g.visible)).map((k) => (k < 0 ? '' : '0123456789.'[k])).join('');
+  };
+  assert.ok(!brew.visible && !stream.visible && read('clock') === undefined);
+  let drawn = 0, level = 0, fell = false, seconds = 0, weight = 0, started = false;
+  move.start();
+  for (let i = 0; i < 270; i++) { // 4.5 seconds: a turn on phones
+    move.update(1 / 60);
+    const n = lines.geometry.drawRange.count, h = brew.visible ? brew.scale.y : 0;
+    if (!started) started = n < 200; else { assert.ok(n >= drawn); assert.ok(h >= level - 1e-9); }
+    if (h) assert.ok(fell, 'something fell first');
+    fell ||= stream.visible;
+    const s = read('clock'), g = read('grams');
+    if (s !== undefined) { assert.ok(s >= seconds && g >= weight && s <= 28 && g <= 36); seconds = s; weight = g; }
+    drawn = n; level = h;
+  }
+  assert.ok(started && fell && seconds > 26 && weight > 33);
+  assert.ok(drawn === all && read('clock') === undefined && level > 0.018, `level ${level}`);
+  move.stop();
+  while (move.update(1 / 60)) { const h = brew.visible ? brew.scale.y : 0; assert.ok(h <= level + 1e-9); level = h; }
+  assert.ok(!brew.visible && !stream.visible);
+  assert.equal(poured(5), 0);
+  assert.equal(poured(28), 1);
 });
 
 test('sewing machine: wheel, needle, and lever keep in step, the wheel never turns back, and the needle stops at the top', async () => {

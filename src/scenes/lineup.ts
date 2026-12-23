@@ -52,8 +52,8 @@ const ROWS: Record<string, Piece[]> = {
     { model: M.PLASMA_LIGHT, yaw: 0.3, phone: true },
   ],
   tinker: [
-    { model: M.SPEAKER, yaw: 0.35, phone: true },
-    { model: M.PORTAFILTER, yaw: 0.35 },
+    { model: M.SPEAKER, yaw: 0.35 },
+    { model: M.ESPRESSO_MACHINE, yaw: -0.36, phone: true },
     { model: M.SEWING_MACHINE, phone: true },
     { model: M.BIKE_COMPUTER, yaw: 0.1, pitch: UP, phone: true },
     { model: M.SHEARS, yaw: UP + 0.12, pitch: UP, turnFirst: true },
