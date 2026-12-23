@@ -145,4 +145,5 @@ for s in (-1, 1): prism("-z", (0, 56, Z0 + 0.4 - 1.5), [(r * math.cos(a), r * ma
 for x, y in ((-20, 24), (20, 24), (-20, 94), (20, 94)): lathe("-z", (x, y, Z0 + 0.9), [(2.1, 0), (2.1, 1.0), (1.2, 1.0), (1.2, 0.2), (0, 0.2)], STEEL, 20)
 prism("-z", (0, 14, Z0 + 0.35), rrect(11, 3, 1.4), 0.5, GAP, 0.1)
 GROUPS["bike-computer"] = (GROUPS["bike-computer"][0](), *GROUPS["bike-computer"][1:])
-finish("bike-computer", arg("--out"), arg("--renders"), cull=True, groups=GROUPS, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42), ("foot", (0.25, -1, 0.25), (0, 4, 9), 32), ("corner", (0.9, -0.8, 0.3), (24, 10, 9), 20), ("side", (-1, -0.15, 0.2), (-28, 60, 10), 62), ("end", (0.3, 1, 0.3), (0, 112, 9), 34), ("bottom", (0.15, -0.3, -1))))
+# handlebars.py imports these parts, so only build a file when run by itself
+if __name__ != "bike_computer": finish("bike-computer", arg("--out"), arg("--renders"), cull=True, groups=GROUPS, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("back", (0.4, -0.5, -0.8)), ("screen", (0, -0.001, 1), (0, 62, 20), 42), ("foot", (0.25, -1, 0.25), (0, 4, 9), 32), ("corner", (0.9, -0.8, 0.3), (24, 10, 9), 20), ("side", (-1, -0.15, 0.2), (-28, 60, 10), 62), ("end", (0.3, 1, 0.3), (0, 112, 9), 34), ("bottom", (0.15, -0.3, -1))))

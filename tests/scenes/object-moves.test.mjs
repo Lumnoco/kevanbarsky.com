@@ -312,9 +312,14 @@ test('sewing machine: wheel, needle, and lever keep in step, the wheel never tur
   assert.equal(needle.y, top);
 });
 
-test('bike computer: the map always fills its place on the screen, and the ride ends standing still at the end of the route', async () => {
-  const { move, scene } = await stage('bike computer'), at = (n) => scene.getObjectByName(n), far = at('map-far'), rider = at('rider');
-  const text = () => { const out = []; scene.traverse((o) => { if (/^speed-/.test(o.name) && !o.name.endsWith('-mesh') && o.visible && o.parent.visible && o.parent.name !== 'bike-computer') out.push([o.parent.position.x, o.name.slice(6).replace('dot', '.')]); }); return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(''); };
+test('handlebars: the map always fills its place on the screen, and the ride ends standing still at the end of the route', async () => {
+  const { move, scene } = await stage('handlebars'), at = (n) => scene.getObjectByName(n), far = at('map-far'), rider = at('rider');
+  const text = () => { const out = []; scene.traverse((o) => { if (/^speed-/.test(o.name) && !o.name.endsWith('-mesh') && o.visible && o.parent.visible && o.parent.name !== 'computer') out.push([o.parent.position.x, o.name.slice(6).replace('dot', '.')]); }); return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(''); };
+  const flat = (o) => { // its size in the computer's own frame, where the screen lies flat
+    const b = new THREE.Box3(), p = new THREE.Vector3(), into = at('computer').matrixWorld.clone().invert(), m = new THREE.Matrix4();
+    for (const { geometry: { attributes: { position: q } }, matrixWorld } of meshes(o)) { m.multiplyMatrices(into, matrixWorld); for (let i = 0; i < q.count; i++) b.expandByPoint(p.fromBufferAttribute(q, i).applyMatrix4(m)); }
+    return b;
+  };
   assert.ok(at('map').visible && at('speed').visible && !far.visible);
   const x0 = rider.position.x + (0 - 63.04) * (0.048 / 246), z0 = rider.position.z + (78 - 205.77) * (0.079 / 405), seen = new Set();
   move.start();
@@ -322,7 +327,8 @@ test('bike computer: the map always fills its place on the screen, and the ride 
     move.update(1 / 60);
     assert.ok(far.visible && !at('map').visible && !at('speed').visible);
     if (i % 20 === 0) {
-      const b = new THREE.Box3().setFromObject(far, true);
+      scene.parent.updateMatrixWorld(true);
+      const b = flat(far);
       assert.ok(b.min.x <= x0 + 1e-4 && b.max.x >= x0 + 0.048 - 1e-4 && b.min.z <= z0 + 1e-4 && b.max.z >= z0 + (190 * 0.079) / 405 - 1e-4, `gap at ${(i / 60).toFixed(1)} s`);
       seen.add(text());
     }
@@ -332,6 +338,22 @@ test('bike computer: the map always fills its place on the screen, and the ride 
   assert.equal(text(), '0.0');
   move.stop(); rest(move);
   assert.ok(at('map').visible && at('speed').visible && !far.visible);
+});
+
+test('handlebars: steer into the corners both ways, brake for them, and ride straight in between', async () => {
+  const { move, stand, scene } = await stage('handlebars'), lever = scene.getObjectByName('lever-left').rotation, rider = scene.getObjectByName('rider').rotation;
+  let left = 0, right = 0, brake = 0, follows = 0;
+  move.start();
+  for (let i = 0; i < 900; i++) {
+    const was = rider.y;
+    move.update(1 / 60);
+    left = Math.max(left, stand.rotation.y); right = Math.min(right, stand.rotation.y); brake = Math.min(brake, lever.x);
+    follows += (rider.y - was) * stand.rotation.y; // turning the same way as the arrow on the map
+  }
+  assert.ok(left > 0.08 && right < -0.12, `left ${left}, right ${right}`);
+  assert.ok(brake < -0.04 && brake >= -0.12, `brake ${brake}`);
+  assert.ok(follows > 0, `${follows}`);
+  assert.ok(Math.abs(stand.rotation.y) < 0.02 && Math.abs(lever.x) < 1e-3, 'straight and off the brakes at the park');
 });
 
 test('shears: open once, close, and stay standing on the line all the while', async () => {

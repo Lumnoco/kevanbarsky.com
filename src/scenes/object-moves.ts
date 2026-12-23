@@ -1060,7 +1060,8 @@ export const sewingMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- bike computer: the map runs under the rider along the route, over the Fremont Bridge to Gas Works Park, and the speed follows
+// ---- handlebars: on the bike computer the map runs under the rider along the route, over the Fremont Bridge to Gas Works Park, and the speed
+//      follows. The bars steer through the route's corners, with a touch of the brakes
 
 // Everything on the map is in the app's own screen pixels, as in blender/maps/fremont.py: 246 across the screen, y down.
 const RIDE: [number, number][] = [ // from the rider's place to the end of the route, every 4 pixels
@@ -1080,8 +1081,11 @@ const PACE = 30; // pixels a second, about 25 times as fast as a bike
 // Millimetres from each character's start to the next one's, printed by blender/models/bike_computer.py.
 const ADVANCE: Record<string, number> = { 0: 7.051, 1: 4.379, 2: 6.927, 3: 6.68, 4: 7.484, 5: 6.667, 6: 6.643, 7: 6.136, 8: 6.692, 9: 6.568, '.': 3.34 };
 const SHOWN = 28.4; // km/h, as modelled
+const STEER = 0.24, SQUEEZE = 0.11; // radians the bars and the brake levers turn at most
 
-export const bikeMove: MakeMove = (model, stand) => {
+export const handlebarsMove: MakeMove = (model, stand) => {
+  const levers = [part(model, 'lever-left'), part(model, 'lever-right')];
+  // Below, the computer's own frame: it lies flat on its back there, and the node `computer` tips it onto the bars.
   const near = part(model, 'map'), far = part(model, 'map-far'), rider = part(model, 'rider'), speed = part(model, 'speed');
   // Which way the route runs at each point, evened out over its neighbours and never jumping a whole turn.
   const step = 4, end = (RIDE.length - 1) * step;
@@ -1131,7 +1135,7 @@ export const bikeMove: MakeMove = (model, stand) => {
     });
   };
 
-  const turn = new Spring(), kmh = new Spring(), ride = new Spring(); // ride: pixels along the route
+  const steer = new Spring(), brake = new Spring(), kmh = new Spring(), ride = new Spring(); // ride: pixels along the route
   let on = false, clock = 0, read = 0;
   kmh.x = SHOWN;
   const show = (moving: boolean) => {
@@ -1151,23 +1155,30 @@ export const bikeMove: MakeMove = (model, stand) => {
     stop() { on = false; },
     update(dt) {
       clock += dt;
+      let aim = 0, slow = 0; // where the bars should point, and how hard to brake
       if (on) {
         const s = Math.min(ride.x, end), corner = Math.abs(along(Math.min(end, s + 14), (i) => bend[i]) - along(s, (i) => bend[i]));
         const want = PACE * (1 - 0.55 * Math.min(1, corner / 0.9)) * THREE.MathUtils.clamp((end - s) / 22, 0, 1); // brakes for corners, and stops at the park
         const v = want + (ride.v - want) * Math.exp(-3 * dt);
+        slow = THREE.MathUtils.clamp(((ride.v - want) / PACE) * 3.5, 0, 1);
         ride.x = Math.min(end, ride.x + ((ride.v + v) / 2) * dt);
         ride.v = v;
         const going = ride.v / PACE;
+        // Into the corner that is coming, and back out of it. On the map a growing angle is a right turn; seen from above, the bars then turn clockwise.
+        const ahead = along(Math.min(end, s + 16), (i) => bend[i]) - along(Math.max(0, s - 6), (i) => bend[i]);
+        aim = -STEER * Math.tanh(ahead * 1.3) * Math.min(1, going * 2) + 0.025 * going * Math.sin(clock * 1.7);
         if (clock > 0.6) kmh.step(going < 0.02 ? 0 : 30.6 * going + 1.7 * Math.sin(clock * 1.3) * going, 5, dt);
       } else {
         ride.step(0, 2.6, dt);
         kmh.step(SHOWN, 3, dt);
       }
-      turn.step(on ? 0.2 : 0, 2.4, dt);
-      const home = !on && [ride.settle(0, 0.02), turn.settle(0, 1e-4), kmh.settle(SHOWN, 0.02)].every(Boolean);
+      steer.step(aim, on ? 4 : 2.4, dt);
+      brake.step(slow, 7, dt);
+      const home = !on && [ride.settle(0, 0.02), steer.settle(0, 1e-4), brake.settle(0, 1e-3), kmh.settle(SHOWN, 0.02)].every(Boolean);
       if (home || (read -= dt) <= 0) { read = 0.4; write(Math.max(0, kmh.x).toFixed(1)); } // a new number now and then, like the real one
       show(!home);
-      stand.rotation.y = turn.x;
+      for (const lever of levers) lever.rotation.x = -SQUEEZE * brake.x; // toward the bar
+      stand.rotation.y = steer.x;
       return !home;
     },
   };
@@ -1273,5 +1284,5 @@ export const piMove: MakeMove = (model, stand) => {
 export const OBJECT_MOVES: Record<string, MakeMove> = {
   slate: slateMove, drone: droneMove, 'telephoto lens': telephotoMove, 'cinema camera': cinemaMove, 'still camera': stillMove, 'plasma light': plasmaMove,
   headset: headsetMove, phone: phoneMove, terminal: terminalMove, clipboard: clipboardMove, 'laser scanner': scannerMove, monitor: monitorMove,
-  speaker: speakerMove, 'espresso machine': espressoMove, portafilter: portafilterMove, 'sewing machine': sewingMove, 'bike computer': bikeMove, shears: shearsMove, 'pi board': piMove,
+  speaker: speakerMove, 'espresso machine': espressoMove, portafilter: portafilterMove, 'sewing machine': sewingMove, handlebars: handlebarsMove, shears: shearsMove, 'pi board': piMove,
 };

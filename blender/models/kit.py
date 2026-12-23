@@ -370,11 +370,12 @@ def keep_colors(path, only=("optic", "innerglass", "picture", "visorinner")):
 
 def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False, groups=None):
     """Join, trim, scale to metres, and export. groups keeps moving parts apart, for animation:
-    {name: (parts, pivot in mm, parent name or None)}, parents first. Each becomes a named node whose origin is its pivot,
+    {name: (parts, pivot in mm, parent name or None[, place])}, parents first. `place` (a Matrix, mm) moves and tips a node, with all it holds,
+    from where its parts were modelled to where it belongs on its parent. Each becomes a named node whose origin is its pivot,
     and each is trimmed on its own, so nothing another part was hiding goes missing once it moves. The named node is an empty
     with the mesh inside it, because the compress step recentres any node that holds a mesh and nothing else."""
     made, nodes = {}, {}
-    for part, (objs, pivot, parent) in (groups or {name: (list(PARTS), (0, 0, 0), None)}).items():
+    for part, (objs, pivot, parent, *place) in (groups or {name: (list(PARTS), (0, 0, 0), None)}).items():
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs: o.select_set(True)
         bpy.context.view_layer.objects.active = objs[0]
@@ -391,19 +392,23 @@ def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quart
     tris = sum(len(p.vertices) - 2 for o in all_ for p in o.data.polygons); mats = {m.name: m for o in all_ for m in o.data.materials}
     lo = [min(p[i] for p in pts) for i in range(3)]; hi = [max(p[i] for p in pts) for i in range(3)]
     print(f"MODEL {name}: {tris} tris, {len(mats)} materials, min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")
-    for part, (_, pivot, parent) in (groups or {}).items():
+    for part, (_, pivot, parent, *place) in (groups or {}).items():
         o = made[part]; at = Vector(pivot) / 1000; up = Vector(groups[parent][1]) / 1000 if parent else Vector()
         for v in o.data.vertices: v.co -= at
         o.name = o.data.name = part + "-mesh"
         e = nodes[part] = bpy.data.objects.new(part, None); bpy.context.collection.objects.link(e)
         e.location = at - up; o.parent = e
         if parent: e.parent = nodes[parent]
+        if place: t, r, _s = place[0].decompose(); e.rotation_mode = "QUATERNION"; e.location, e.rotation_quaternion = t / 1000 - up, r
     bpy.context.view_layer.update()
     bpy.ops.object.select_all(action="DESELECT")
     for o in all_ + list(nodes.values()): o.select_set(True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True, export_texcoords=False)
     keep_colors(out)
+    if any(len(g) > 3 for g in (groups or {}).values()):         # measure again, with everything in its place
+        pts = [o.matrix_world @ v.co for o in all_ for v in o.data.vertices]; lo = [min(p[i] for p in pts) for i in range(3)]; hi = [max(p[i] for p in pts) for i in range(3)]
+        print(f"MODEL {name}, in place: min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")
     if renders: preview(mats.values(), lo, hi, renders, name, views, samples)
 
 def preview(mats, lo, hi, folder, name, views, samples):

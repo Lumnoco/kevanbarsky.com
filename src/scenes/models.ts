@@ -141,6 +141,22 @@ export const BIKE_COMPUTER: ModelDef = {
   colliders: [box(-0.0297, 0.0297, 0, 0.02, -0.1176, 0)],
 };
 
+/** Drop bars on a display stand, tipped toward us, with a bike computer. Moving parts: `lever-left` and `lever-right` (the brakes, turn about x), and on `computer`
+ *  (tipped; flat in its own frame) `rider`, `map-far`, and the speed's digits, as on BIKE_COMPUTER, where they come from. */
+export const HANDLEBARS: ModelDef = {
+  name: 'handlebars',
+  url: '/models/objects/handlebars.glb',
+  whole: { at: [0, 0.1475, -0.039], size: 0.271 },
+  finish: { bartape: 'softgrip' },
+  hidden: ['map-far', 'speed-dot', ...Array.from({ length: 10 }, (_, i) => `speed-${i}`)],
+  colliders: [
+    { kind: 'cyl', r: 0.061, halfH: 0.004, pos: [0, 0.004, -0.01], axis: 'y' }, // foot
+    box(-0.02, 0.02, 0.008, 0.16, -0.05, 0.075), // post and stem
+    box(-0.271, 0.271, 0.05, 0.29, -0.155, 0.02), // bars and levers
+    box(-0.03, 0.03, 0.16, 0.28, -0.09, 0.02), // computer
+  ],
+};
+
 /** Bottomless lie-flat portafilter with an empty basket, handle along +x, level with the base. The coffee that falls into it is made in object-moves.ts. */
 export const PORTAFILTER: ModelDef = {
   name: 'portafilter',
