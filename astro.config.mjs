@@ -29,6 +29,8 @@ export default defineConfig({
             injectRoute({ pattern: '/dev/models', entrypoint: './src/dev/models.astro' });
             // KEV-562: the realistic Zoë on her own.
             injectRoute({ pattern: '/dev/zoe-model', entrypoint: './src/dev/zoe-model.astro' });
+            // KEV-562: the approved Zoë walking and running.
+            injectRoute({ pattern: '/dev/zoe-moves', entrypoint: './src/dev/zoe-moves.astro' });
           }
         },
       },

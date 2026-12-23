@@ -1,0 +1,115 @@
+# Zoë's joints (KEV-562). Takes the approved Meshy model, turns it to the game's axes and size, and works out which
+# joints carry each point. Run: Blender -b -P blender/models/zoe_rig.py -- IN.glb public/models/zoe-rigged.glb
+# Both files stay off the public repo. Game units: nose +x, up +y, her right side +z, paws on y = 0. The joints carry
+# the names zoe-rig.ts uses, so the approved walk and run drive her unchanged.
+#
+# Her fur is solid, so points can't simply follow the nearest joint: a lock hanging by a leg would tear. Instead a
+# smooth body is wrapped round her (VOXEL), the joints are worked out on that, and every lock moves with the body
+# under it.
+import json, struct, sys
+import bmesh, bpy, numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+SCALE, YAW, FLOOR = 0.66, 0.039, 0.5768                     # she stands a little crooked in the file; YAW straightens her
+VOXEL, SOFTEN, COMB, BIG = 0.014, 6, 25, 10                      # BIG: the heat method fails on small shapes
+A = lambda *v: np.array(v, float)
+
+# ---- joints, in the file's own size (multiplied by SCALE below)
+J = {"body": A(0, 0, 0), "spine": A(-0.10, 0.72, 0), "chest": A(0.16, 0.72, 0), "neck": A(0.42, 0.78, 0), "head": A(0.62, 0.98, 0),
+     "tail": A(-0.46, 0.76, 0), "tail2": A(-0.63, 0.82, 0), "tail3": A(-0.75, 0.95, 0)}
+PARENT = {"body": None, "spine": "body", "chest": "spine", "neck": "chest", "head": "neck", "earL": "head", "earR": "head", "tail": "body", "tail2": "tail", "tail3": "tail2"}
+END = {"body": A(-0.46, 0.72, 0), "spine": J["chest"], "chest": J["neck"], "neck": J["head"], "head": A(0.90, 0.92, 0), "tail": J["tail2"], "tail2": J["tail3"], "tail3": A(-0.84, 1.10, 0)}
+START = {"body": J["spine"]}                                # the body's own joint is on the floor; it carries her hips
+for s, z, back in (("L", -1, -0.02), ("R", 1, 0)):
+    J["ear" + s] = A(0.66, 1.09, 0.10 * z); END["ear" + s] = A(0.68, 1.01, 0.18 * z)
+    knee, hock, paw = (0.155, 0.155, 0.182) if s == "R" else (-0.125, -0.108, -0.130)
+    J.update({f"front{s}Blade": A(0.36, 0.76, 0.09 * z), f"front{s}": A(0.46, 0.58, 0.128 * z), f"front{s}2": A(0.375, 0.41, 0.128 * z), f"front{s}3": A(0.42 + back, 0.15, 0.128 * z), f"front{s}Pad": A(0.475 + back, 0.045, 0.128 * z),
+              f"hind{s}": A(-0.35, 0.66, 0.01 + 0.095 * z), f"hind{s}2": A(-0.20, 0.42, knee), f"hind{s}3": A(-0.385 + back / 2, 0.20, hock), f"hind{s}Pad": A(-0.330 + back, 0.045, paw)})
+    for l, up in (("front", f"front{s}Blade"), ("hind", "body")):
+        k = f"{l}{s}"
+        PARENT.update({k: up, k + "2": k, k + "3": k + "2", k + "Pad": k + "3"})
+        END.update({k: J[k + "2"], k + "2": J[k + "3"], k + "3": J[k + "Pad"], k + "Pad": J[k + "Pad"] + A(0.05, -0.02, 0)})
+    PARENT[f"front{s}Blade"] = "chest"; END[f"front{s}Blade"] = J[f"front{s}"]
+NAMES = []                                                  # parents first
+while len(NAMES) < len(PARENT): NAMES += [n for n, p in PARENT.items() if n not in NAMES and (p is None or p in NAMES)]
+
+# ---- read the file as it is, so its picture and surface stay exactly as approved
+raw = open(SRC, "rb").read(); size = struct.unpack_from("<I", raw, 12)[0]
+doc = json.loads(raw[20:20 + size]); source = raw[28 + size:]; blob = bytearray(source)
+prim = doc["meshes"][0]["primitives"][0]
+def read(i, kind, width):
+    a = doc["accessors"][i]; v = doc["bufferViews"][a["bufferView"]]; assert v.get("byteStride", 0) in (0, np.dtype(kind).itemsize * width)
+    return np.frombuffer(source, kind, a["count"] * width, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, width)
+P0 = read(prim["attributes"]["POSITION"], "<f4", 3); N0 = read(prim["attributes"]["NORMAL"], "<f4", 3)
+F = read(prim["indices"], {5125: "<u4", 5123: "<u2"}[doc["accessors"][prim["indices"]]["componentType"]], 1).reshape(-1, 3).astype(int)
+c, s = np.cos(YAW), np.sin(YAW)
+def turn(v): x, y, z = v[:, 2], v[:, 1], -v[:, 0]; return np.stack([x * c - z * s, y, x * s + z * c], 1)
+P, N = turn(P0) + A(0, FLOOR, 0), turn(N0)
+print("SIZE", P.min(0).round(3), P.max(0).round(3), "points", len(P), "triangles", len(F))
+
+# ---- the smooth body, and how strongly each joint holds it (Blender's heat method)
+bpy.ops.wm.read_factory_settings(use_empty=True); link = bpy.context.scene.collection.objects.link
+m = bpy.data.meshes.new("skin"); m.from_pydata(P.tolist(), [], F.tolist()); o = bpy.data.objects.new("skin", m); link(o)
+mod = o.modifiers.new("wrap", "REMESH"); mod.mode = "VOXEL"; mod.voxel_size = VOXEL
+wrap = bpy.data.objects.new("wrap", bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))); link(wrap)
+bm = bmesh.new(); bm.from_mesh(wrap.data); left, shells = set(bm.verts), []
+while left:                                                 # drop loose bits and hollows inside her; keep her outside
+    todo = [left.pop()]; shell = list(todo)
+    while todo: near = {e.other_vert(v) for v in todo for e in v.link_edges} & left; left -= near; todo = list(near); shell += todo
+    shells.append(shell)
+shells.sort(key=len); print("SHELLS", [len(x) for x in shells[::-1]][:8])
+bmesh.ops.delete(bm, geom=[v for x in shells[:-1] for v in x], context="VERTS")
+for v in bm.verts: v.co *= BIG
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(wrap.data); bm.free()
+arm = bpy.data.objects.new("arm", bpy.data.armatures.new("arm")); link(arm)
+bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
+for n in NAMES: b = arm.data.edit_bones.new(n); b.head, b.tail = START.get(n, J[n]) * BIG, END[n] * BIG
+bpy.ops.object.mode_set(mode="OBJECT"); wrap.select_set(True); arm.select_set(True); bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+w = np.zeros((len(wrap.data.vertices), len(NAMES))); col = {g.index: NAMES.index(g.name) for g in wrap.vertex_groups}
+for v in wrap.data.vertices:
+    for g in v.groups: w[v.index, col[g.group]] = g.weight
+print("HELD BY NOTHING", int((w.sum(1) < 1e-4).sum()), "of", len(w))
+E = np.array([e.vertices[:] for e in wrap.data.edges]); deg = np.bincount(E.ravel(), minlength=len(w))[:, None]
+for _ in range(SOFTEN):
+    t = np.zeros_like(w); np.add.at(t, E[:, 0], w[E[:, 1]]); np.add.at(t, E[:, 1], w[E[:, 0]]); w = 0.5 * w + 0.5 * t / np.maximum(deg, 1)
+
+# ---- every point follows the nearest place on the smooth body
+Q = np.array([v.co[:] for v in wrap.data.vertices]) / BIG; polys = []
+for f in wrap.data.polygons: v = f.vertices[:]; polys += [(v[0], v[i], v[i + 1]) for i in range(1, len(v) - 1)]
+tree, polys = BVHTree.FromPolygons(Q.tolist(), polys), np.array(polys)
+hits = [tree.find_nearest(Vector(p)) for p in P]; H = np.array([h[0][:] for h in hits]); T = polys[[h[2] for h in hits]]
+print("FARTHEST FROM THE SMOOTH BODY", round(max(h[3] for h in hits), 4))
+a, b, d = Q[T[:, 0]], Q[T[:, 1]], Q[T[:, 2]]; area = lambda u, v: np.linalg.norm(np.cross(u, v), axis=1)
+bary = np.stack([area(b - H, d - H), area(a - H, d - H), area(a - H, b - H)], 1) + 1e-12; bary /= bary.sum(1, keepdims=True)
+W = (w[T] * bary[..., None]).sum(1)
+# Neighbours in the fur share their joints, or the fringe frays when she stretches. Points split for the picture count as one.
+_, one = np.unique(np.round(P * 20000).astype(int), axis=0, return_inverse=True); one = one.ravel(); K = one.max() + 1
+X = np.zeros((K, len(NAMES))); np.add.at(X, one, W); X /= np.bincount(one)[:, None]
+fe = one[F]; fe = np.unique(np.sort(np.concatenate([fe[:, :2], fe[:, 1:], fe[:, ::2]]), axis=1), axis=0); deg = np.bincount(fe.ravel(), minlength=K)[:, None]
+for _ in range(COMB):
+    t = np.zeros_like(X); np.add.at(t, fe[:, 0], X[fe[:, 1]]); np.add.at(t, fe[:, 1], X[fe[:, 0]]); X = 0.4 * X + 0.6 * t / np.maximum(deg, 1)
+W = X[one]
+top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
+q = np.round(tw * 255).astype(int); q[:, 0] += 255 - q.sum(1)
+
+# ---- write
+def add(data, kind, comp, target=34962, **more):
+    while len(blob) % 4: blob.append(0)
+    doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes, **({"target": target} if target else {})}); blob.extend(data.tobytes())
+    doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp, "count": len(data), "type": kind, **more}); return len(doc["accessors"]) - 1
+G = (P * SCALE).astype("<f4"); at = {n: J[n] * SCALE for n in NAMES}
+prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), max=G.max(0).tolist()), NORMAL=add(N.astype("<f4"), "VEC3", 5126), JOINTS_0=add(top.astype("u1"), "VEC4", 5121), WEIGHTS_0=add(q.astype("u1"), "VEC4", 5121, normalized=True))
+prim["attributes"].pop("TANGENT", None)
+inv = np.tile(np.eye(4), (len(NAMES), 1, 1)); inv[:, 3, :3] = [-at[n] for n in NAMES]
+nodes = [{"name": n, "translation": (at[n] - (at[PARENT[n]] if PARENT[n] else 0)).tolist()} for n in NAMES]
+for i, n in enumerate(NAMES):
+    kids = [k for k, x in enumerate(NAMES) if PARENT[x] == n]
+    if kids: nodes[i]["children"] = kids
+doc["nodes"] = nodes + [{"name": "zoe", "mesh": 0, "skin": 0}]; doc["scenes"] = [{"nodes": [0, len(nodes)]}]; doc["scene"] = 0
+doc["skins"] = [{"joints": list(range(len(NAMES))), "inverseBindMatrices": add(inv.reshape(-1, 16).astype("<f4"), "MAT4", 5126, None)}]
+while len(blob) % 4: blob.append(0)
+doc["buffers"][0]["byteLength"] = len(blob); js = json.dumps(doc, separators=(",", ":")).encode(); js += b" " * (-len(js) % 4)
+open(OUT, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(blob)) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+print("DONE", OUT, round((28 + len(js) + len(blob)) / 1e6, 1), "MB; joints", len(NAMES))

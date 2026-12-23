@@ -24,3 +24,6 @@ docs/voice/
 
 # third-party 3D models, reference only: never publish
 /source models/
+
+# Zoë from Meshy: not published until the terms are checked (KEV-562)
+/public/models/zoe-rigged.glb

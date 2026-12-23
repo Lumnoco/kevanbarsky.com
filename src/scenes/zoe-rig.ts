@@ -121,190 +121,33 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: THREE.MeshBasicMaterial, outline = 0.012, asleep = false, version: 'v1' | 'v2' = 'v1'): ZoeRig {
-  const v2 = version === 'v2';
-  const kind = zoe(outline, asleep, v2);
-  const pivots = kind.bones as Record<string, V>;
+/** A skeleton for the approved movement to drive: joints that only move and turn, unturned at rest. */
+export interface Skeleton {
+  root: THREE.Group;
+  bones: THREE.Bone[];
+  /** Where each joint rests, in model space. */
+  at: Map<THREE.Bone, THREE.Vector3>;
+  legs: ZoeRig['legs'];
+  tail: THREE.Bone[];
+  /** What each tail segment wags about: across its own direction. */
+  wagAxis: THREE.Vector3[];
+  body: THREE.Bone; spine: THREE.Bone; chest: THREE.Bone; neck: THREE.Bone | null; head: THREE.Bone;
+  ears: THREE.Bone[];
+  blades: Map<Leg, THREE.Bone>;
+  pads: Map<Leg, THREE.Bone>;
+  v2: boolean;
+  /** Turn that makes her head face forward. */
+  headYaw?: number;
+  /** Paw pads: how far ahead of the wrist or hock, and how high. */
+  pad?: { front: number; hind: number; height: number };
+  /** Added to each tail joint, for a tail modelled at another angle than the one the movement was made on. */
+  tailTurn?: number[];
+  /** The same for each leg's joints, in the held poses (bow, stretch, nap). Walking and running work out their own. */
+  legTurn?: { front: number[]; hind: number[] };
+}
 
-  // Model-space copies of each piece (fill and shell), grouped by the joint they're on.
-  interface Piece { part: Part; fill: THREE.BufferGeometry; coat: Float32Array; shell: THREE.BufferGeometry | null }
-  const pieces: Piece[] = kind.parts.map((part) => {
-    const fill = part.geo.index ? part.geo.toNonIndexed() : part.geo.clone();
-    if (!fill.attributes.normal) fill.computeVertexNormals();
-    const coat = new Float32Array(fill.attributes.position.array);
-    fill.applyMatrix4(part.matrix);
-    let shell: THREE.BufferGeometry | null = null;
-    if (part.shell) {
-      shell = part.shell.index ? part.shell.toNonIndexed() : part.shell.clone();
-      shell.applyMatrix4(part.matrix);
-    }
-    return { part, fill, coat, shell };
-  });
-  const vertsOf = (bone: string) => {
-    const out: THREE.Vector3[] = [];
-    for (const p of pieces) {
-      if (p.part.bone !== bone) continue;
-      const a = p.fill.attributes.position;
-      for (let i = 0; i < a.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(a, i));
-    }
-    return out;
-  };
-  const centroid = (vs: THREE.Vector3[], fallback: THREE.Vector3) =>
-    vs.length ? vs.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(vs.length) : fallback.clone();
-
-  // ---- skeleton (all in model space first; bones get parent-relative positions below)
-  const bones: THREE.Bone[] = [];
-  const at = new Map<THREE.Bone, THREE.Vector3>();
-  const bone = (name: string, p: THREE.Vector3, parent?: THREE.Bone) => {
-    const b = new THREE.Bone();
-    b.name = name;
-    at.set(b, p.clone());
-    b.position.copy(parent ? p.clone().sub(at.get(parent)!) : p);
-    parent?.add(b);
-    bones.push(b);
-    return b;
-  };
-  const body = bone('body', new THREE.Vector3());
-  const spine = bone('spine', new THREE.Vector3(SPINE_X, 0.45, 0), body);
-  const chest = bone('chest', new THREE.Vector3(CHEST_X, 0.47, 0), spine);
-  const neck = v2 ? bone('neck', new THREE.Vector3(0.215, 0.465, 0), chest) : null;
-  const head = bone('head', new THREE.Vector3(...pivots.head), neck ?? chest);
-  const ears = v2 ? ['earL', 'earR'].map(name => bone(name, new THREE.Vector3(...pivots[name]), head)) : [];
-  const blades = new Map<Leg, THREE.Bone>();
-  const pads = new Map<Leg, THREE.Bone>();
-
-  const legs = {} as ZoeRig['legs'];
-  for (const leg of LEGS) {
-    const [y1, y2] = JOINT_Y[leg.startsWith('front') ? 'front' : 'hind'];
-    const vs = vertsOf(leg);
-    const top = new THREE.Vector3(...pivots[leg]);
-    const near = (y: number) => {
-      const c = centroid(vs.filter((v) => Math.abs(v.y - y) < 0.015), new THREE.Vector3(top.x, y, top.z));
-      return c.setY(y);
-    };
-    const front = leg.startsWith('front');
-    if (v2 && front) blades.set(leg, bone(leg + 'Blade', top.clone().add(new THREE.Vector3(-0.05, 0.09, 0)), chest));
-    const upper = bone(leg, top, blades.get(leg) ?? (front ? chest : body));
-    const lower = bone(leg + '2', near(y1), upper);
-    const foot = bone(leg + '3', near(y2), lower);
-    legs[leg] = [upper, lower, foot];
-    if (v2) {
-      const pad = at.get(foot)!.clone().setY(0.035);
-      pad.x += front ? 0.018 : 0.055;
-      pads.set(leg, bone(leg + 'Pad', pad, foot));
-    }
-  }
-
-  // Tail: measure along the line from its root to its farthest point.
-  const tailVs = vertsOf('tail');
-  const tailBase = new THREE.Vector3(...pivots.tail);
-  const far = tailVs.reduce((f, v) => (v.distanceTo(tailBase) > f.distanceTo(tailBase) ? v : f), tailBase.clone().add(new THREE.Vector3(-0.2, -0.2, 0)));
-  const tailDir = far.clone().sub(tailBase);
-  const tailLen = tailDir.length();
-  tailDir.normalize();
-  const along = (v: THREE.Vector3) => v.clone().sub(tailBase).dot(tailDir) / tailLen;
-  const tailAt = (u: number) =>
-    centroid(tailVs.filter((v) => Math.abs(along(v) - u) < 0.04), tailBase.clone().addScaledVector(tailDir, u * tailLen)).setZ(0);
-  const t0 = bone('tail', tailBase, body);
-  const t1 = bone('tail2', tailAt(1 / 3), t0);
-  const t2 = bone('tail3', tailAt(2 / 3), t1);
-  const tail = [t0, t1, t2];
-  // Each tail segment wags about the axis across its own direction, so the swing reads as
-  // side to side however high the tail is held.
-  const segDir = [at.get(t1)!.clone().sub(at.get(t0)!), at.get(t2)!.clone().sub(at.get(t1)!), far.clone().sub(at.get(t2)!)];
-  const wagAxis = segDir.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize());
-
-  const index = new Map(bones.map((b, i) => [b.name, i]));
-  const I = (name: string) => index.get(name)!;
-
-  // ---- skin weights, from each vertex's model-space position
-  function weights(group: string | undefined, v: THREE.Vector3): [number, number][] {
-    if (!group) {
-      // The trunk bends along its length: rear on the body (hips), middle on the spine, front on the chest.
-      const ws = smooth(SPINE_BLEND[0], SPINE_BLEND[1], v.x), wc = smooth(CHEST_BLEND[0], CHEST_BLEND[1], v.x);
-      const wn = neck ? wc * smooth(0.455, 0.58, v.y) * smooth(0.12, 0.28, v.x) : 0;
-      return [[I('body'), 1 - ws], [I('spine'), ws - wc], [I('chest'), wc - wn], [I('neck'), wn]];
-    }
-    if (group === 'head' || group.startsWith('ear')) return [[I(group), 1]];
-    if (group === 'tail') {
-      const u = along(v);
-      const w1 = smooth(1 / 3 - TAIL_BLEND, 1 / 3 + TAIL_BLEND, u);
-      const w2 = smooth(2 / 3 - TAIL_BLEND, 2 / 3 + TAIL_BLEND, u);
-      return [[I('tail'), 1 - w1], [I('tail2'), w1 - w2], [I('tail3'), w2]];
-    }
-    const [y1, y2] = JOINT_Y[group.startsWith('front') ? 'front' : 'hind'];
-    const lw = smooth(y1 + LEG_BLEND, y1 - LEG_BLEND, v.y);
-    const fw = Math.min(lw, smooth(y2 + LEG_BLEND, y2 - LEG_BLEND, v.y));
-    const pad = v2 ? fw * smooth(0.072, 0.042, v.y) : 0;
-    return [[I(group), 1 - lw], [I(group + '2'), lw - fw], [I(group + '3'), fw - pad], [I(group + 'Pad'), pad]];
-  }
-
-  // ---- merge into three skinned geometries
-  function merge(sel: (p: Piece) => THREE.BufferGeometry | null, withCoat: boolean, withColor: boolean) {
-    const pos: number[] = [], nrm: number[] = [], col: number[] = [], coat: number[] = [], si: number[] = [], sw: number[] = [];
-    const c = new THREE.Color(), v = new THREE.Vector3();
-    for (const p of pieces) {
-      const g = sel(p);
-      if (!g) continue;
-      const a = g.attributes.position, n = g.attributes.normal;
-      if (withColor) c.setHex(p.part.color as number);
-      for (let i = 0; i < a.count; i++) {
-        v.fromBufferAttribute(a, i);
-        pos.push(v.x, v.y, v.z);
-        if (n) nrm.push(n.getX(i), n.getY(i), n.getZ(i));
-        if (withColor) col.push(c.r, c.g, c.b);
-        if (withCoat) coat.push(p.coat[i * 3], p.coat[i * 3 + 1], p.coat[i * 3 + 2]);
-        const w = weights(p.part.bone, v).filter(([, x]) => x > 1e-4);
-        for (let k = 0; k < 4; k++) {
-          si.push(w[k]?.[0] ?? 0);
-          sw.push(w[k]?.[1] ?? 0);
-        }
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    if (nrm.length === pos.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-    if (withColor) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    if (withCoat) geo.setAttribute('coat', new THREE.Float32BufferAttribute(coat, 3));
-    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    return geo;
-  }
-  const coatGeo = merge((p) => (p.part.merle ? p.fill : null), true, true);
-  const flatGeo = merge((p) => (p.part.merle ? null : p.fill), false, true);
-  const inkGeo = merge((p) => p.shell, false, false);
-  for (const p of pieces) {
-    p.fill.dispose();
-    p.shell?.dispose();
-  }
-
-  const coatMat = merleCoat(fillTemplate.clone(), 'coat');
-  const flatMat = fillTemplate.clone();
-  for (const m of [coatMat, flatMat]) {
-    m.vertexColors = true;
-    m.color.setHex(0xffffff);
-  }
-  const inkMat = inkTemplate.clone();
-
-  const root = new THREE.Group();
-  root.add(body);
-  root.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton(bones);
-  ([[coatGeo, coatMat], [flatGeo, flatMat], [inkGeo, inkMat]] as const).map(([g, m]) => {
-    const mesh = new THREE.SkinnedMesh(g, m);
-    mesh.frustumCulled = false;
-    mesh.bind(skeleton, new THREE.Matrix4());
-    root.add(mesh);
-    return mesh;
-  });
-
-  // Mouth: just behind and below the tip of her nose.
-  const headVs = vertsOf('head');
-  const tip = headVs.reduce((t, v) => (v.x > t.x ? v : t), new THREE.Vector3(...pivots.head));
-  const mouth = new THREE.Object3D();
-  mouth.position.set(tip.x - 0.05, tip.y - 0.06, 0).sub(at.get(head)!);
-  head.add(mouth);
-
+/** The walk, trot, canter, gallop, bow, nap and the rest (KEV-441, KEV-539), for any skeleton with her joints. */
+export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine, chest, neck, head, ears, blades, pads, v2, headYaw = HEAD_STRAIGHT, pad: padAt = { front: 0.018, hind: 0.055, height: 0.03 }, tailTurn = [0, 0, 0], legTurn = { front: [0, 0, 0], hind: [0, 0, 0] } }: Skeleton): ZoeRig['animate'] {
   // ---- procedural animation
   const rest = new Map(bones.map((b) => [b, b.position.clone()]));
   const hip = at.get(legs.hindL[0])!.clone().setZ(0); // the bow pivots about her hips
@@ -545,8 +388,8 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
       root.worldToLocal(tmp);
       // Track the pad, not the wrist: rotating the foot around its joint otherwise
       // drags the planted paw backwards during push-off. Pad centres match zoe.ts.
-      const padX = front ? 0.018 : 0.055;
-      const padY = 0.03 - g.foot.y;
+      const padX = front ? padAt.front : padAt.hind;
+      const padY = padAt.height - g.foot.y;
       const cos = Math.cos(tilt), sin = Math.sin(tilt);
       const tx = g.foot.x + x + padX * (1 - cos) + padY * sin - tmp.x;
       const ty = g.foot.y + y + padY * (1 - cos) - padX * sin - tmp.y;
@@ -555,7 +398,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
         const pad = at.get(pads.get(leg)!)!;
         const swing = inStance ? 0 : (c - legDuty) / (1 - legDuty);
         const turnReach = THREE.MathUtils.clamp(-turnS * pad.x * legDuty / (2 * stepFreq), -0.08, 0.08);
-        target.set(pad.x + x, 0.03 + y, pad.z + turnReach * (inStance ? 1 - 2 * c / legDuty : 2 * smooth(0, 1, swing) - 1));
+        target.set(pad.x + x, padAt.height + y, pad.z + turnReach * (inStance ? 1 - 2 * c / legDuty : 2 * smooth(0, 1, swing) - 1));
         contacts.get(leg)!.place(root, target, inStance, swing, moving * (1 - bowS) * (1 - (s.sleep ?? 0)), s.treadmill ? actualV * dt : 0);
         // Undo the rotated wrist-to-pad vector, then solve in the actual parent
         // frame. Roll and yaw matter here, particularly on tight turns.
@@ -571,10 +414,11 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
       const fz = tilt - parentPitch - ik.u - ik.l; // paw keeps its own angle to the ground
       // Standing pose (bow) when still.
       const su = front ? bowS * 1.05 : bowS * 0.3 - 0.75 * strS, sl = front ? bowS * 0.25 : 0.35 * strS, sf = front ? bowS * 0.2 : 0.45 * strS;
-      u.rotation.z = su + (ik.u - su) * ik0;
+      const [tu, tl, tf] = front ? legTurn.front.map((a) => a * bowS) : legTurn.hind.map((a) => a * strS);
+      u.rotation.z = su + tu + (ik.u - su - tu) * ik0;
       u.rotation.x = splay * ik0;
-      l.rotation.z = sl + (ik.l - sl) * ik0;
-      f.rotation.z = sf + (fz - sf) * ik0;
+      l.rotation.z = sl + tl + (ik.l - sl - tl) * ik0;
+      f.rotation.z = sf + tf + (fz - sf - tf) * ik0;
       const pad = pads.get(leg);
       if (pad) pad.rotation.z = -tilt * (inStance ? 0.8 : 0.8 - 0.55 * Math.sin(Math.PI * (c - legDuty) / (1 - legDuty))) * ik0;
     }
@@ -590,7 +434,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
     const lookTarget = THREE.MathUtils.clamp(s.look + turnBend * 0.7, -0.75, 0.75);
     head.rotation.set(
       petS * (0.32 + 0.06 * Math.sin(time * 2.2)) + 0.55 * roll - 0.25 * leanS,
-      HEAD_STRAIGHT + lookTarget + petS * 0.25 + (s.still ? 0 : 0.75 * yaw),
+      headYaw + lookTarget + petS * 0.25 + (s.still ? 0 : 0.75 * yaw),
       nod + (s.carry ? 0.22 : 0) + bowS * 0.45 - dipS * 0.75 + petS * 0.18,
     );
 
@@ -614,7 +458,7 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
       // Turn counterbalance: tail trails slightly to the outside of a turn.
       const trail = -turnBend * (0.35 + 0.25 * i) * moving;
       q.setFromAxisAngle(wagAxis[i], amp * spread[i] * Math.sin(wagPhase - i * 0.95) + trail);
-      qz.setFromAxisAngle(Z, tl[i]);
+      qz.setFromAxisAngle(Z, tl[i] + tailTurn[i]);
       b.quaternion.copy(qz).multiply(q);
     });
     if (neck) secondary(dt, neck, head, ears, tail, moving, run * moving, turnS, accel, bob, pitch, flexSpine, s.still ? 0 : 1 - (s.sleep ?? 0));
@@ -630,16 +474,205 @@ export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: 
       body.position.lerp(tmp.set(0, NAP.lift + 0.004 * breath, 0), e);
       to(spine, NAP.spine[0], NAP.spine[1], NAP.spine[2] + 0.02 * breath);
       to(chest, NAP.chest[0], NAP.chest[1], NAP.chest[2]);
-      to(head, NAP.head[0], NAP.head[1] + HEAD_STRAIGHT, NAP.head[2]);
+      to(head, NAP.head[0], NAP.head[1] + headYaw, NAP.head[2]);
       for (const leg of LEGS) {
-        const p = leg.startsWith('front') ? NAP.front : NAP.hind;
+        const p = leg.startsWith('front') ? NAP.front : NAP.hind, turn = leg.startsWith('front') ? legTurn.front : legTurn.hind;
         const k2 = leg.endsWith('R') ? 1.08 : 0.94; // a little asymmetry reads as relaxed
-        legs[leg].forEach((b, i) => to(b, 0, 0, p[i] * k2));
+        legs[leg].forEach((b, i) => to(b, 0, 0, p[i] * k2 + turn[i]));
       }
-      tail.forEach((b, i) => to(b, NAP.tail[i][0], NAP.tail[i][1], NAP.tail[i][2]));
+      tail.forEach((b, i) => to(b, NAP.tail[i][0], NAP.tail[i][1], NAP.tail[i][2] + tailTurn[i]));
       tail[0].position.addScaledVector(tmp.set(NAP.tailAt[0], NAP.tailAt[1], NAP.tailAt[2]), e);
     }
   }
+
+  return animate;
+}
+
+export function createZoeRig(fillTemplate: THREE.MeshToonMaterial, inkTemplate: THREE.MeshBasicMaterial, outline = 0.012, asleep = false, version: 'v1' | 'v2' = 'v1'): ZoeRig {
+  const v2 = version === 'v2';
+  const kind = zoe(outline, asleep, v2);
+  const pivots = kind.bones as Record<string, V>;
+
+  // Model-space copies of each piece (fill and shell), grouped by the joint they're on.
+  interface Piece { part: Part; fill: THREE.BufferGeometry; coat: Float32Array; shell: THREE.BufferGeometry | null }
+  const pieces: Piece[] = kind.parts.map((part) => {
+    const fill = part.geo.index ? part.geo.toNonIndexed() : part.geo.clone();
+    if (!fill.attributes.normal) fill.computeVertexNormals();
+    const coat = new Float32Array(fill.attributes.position.array);
+    fill.applyMatrix4(part.matrix);
+    let shell: THREE.BufferGeometry | null = null;
+    if (part.shell) {
+      shell = part.shell.index ? part.shell.toNonIndexed() : part.shell.clone();
+      shell.applyMatrix4(part.matrix);
+    }
+    return { part, fill, coat, shell };
+  });
+  const vertsOf = (bone: string) => {
+    const out: THREE.Vector3[] = [];
+    for (const p of pieces) {
+      if (p.part.bone !== bone) continue;
+      const a = p.fill.attributes.position;
+      for (let i = 0; i < a.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(a, i));
+    }
+    return out;
+  };
+  const centroid = (vs: THREE.Vector3[], fallback: THREE.Vector3) =>
+    vs.length ? vs.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(vs.length) : fallback.clone();
+
+  // ---- skeleton (all in model space first; bones get parent-relative positions below)
+  const bones: THREE.Bone[] = [];
+  const at = new Map<THREE.Bone, THREE.Vector3>();
+  const bone = (name: string, p: THREE.Vector3, parent?: THREE.Bone) => {
+    const b = new THREE.Bone();
+    b.name = name;
+    at.set(b, p.clone());
+    b.position.copy(parent ? p.clone().sub(at.get(parent)!) : p);
+    parent?.add(b);
+    bones.push(b);
+    return b;
+  };
+  const body = bone('body', new THREE.Vector3());
+  const spine = bone('spine', new THREE.Vector3(SPINE_X, 0.45, 0), body);
+  const chest = bone('chest', new THREE.Vector3(CHEST_X, 0.47, 0), spine);
+  const neck = v2 ? bone('neck', new THREE.Vector3(0.215, 0.465, 0), chest) : null;
+  const head = bone('head', new THREE.Vector3(...pivots.head), neck ?? chest);
+  const ears = v2 ? ['earL', 'earR'].map(name => bone(name, new THREE.Vector3(...pivots[name]), head)) : [];
+  const blades = new Map<Leg, THREE.Bone>();
+  const pads = new Map<Leg, THREE.Bone>();
+
+  const legs = {} as ZoeRig['legs'];
+  for (const leg of LEGS) {
+    const [y1, y2] = JOINT_Y[leg.startsWith('front') ? 'front' : 'hind'];
+    const vs = vertsOf(leg);
+    const top = new THREE.Vector3(...pivots[leg]);
+    const near = (y: number) => {
+      const c = centroid(vs.filter((v) => Math.abs(v.y - y) < 0.015), new THREE.Vector3(top.x, y, top.z));
+      return c.setY(y);
+    };
+    const front = leg.startsWith('front');
+    if (v2 && front) blades.set(leg, bone(leg + 'Blade', top.clone().add(new THREE.Vector3(-0.05, 0.09, 0)), chest));
+    const upper = bone(leg, top, blades.get(leg) ?? (front ? chest : body));
+    const lower = bone(leg + '2', near(y1), upper);
+    const foot = bone(leg + '3', near(y2), lower);
+    legs[leg] = [upper, lower, foot];
+    if (v2) {
+      const pad = at.get(foot)!.clone().setY(0.035);
+      pad.x += front ? 0.018 : 0.055;
+      pads.set(leg, bone(leg + 'Pad', pad, foot));
+    }
+  }
+
+  // Tail: measure along the line from its root to its farthest point.
+  const tailVs = vertsOf('tail');
+  const tailBase = new THREE.Vector3(...pivots.tail);
+  const far = tailVs.reduce((f, v) => (v.distanceTo(tailBase) > f.distanceTo(tailBase) ? v : f), tailBase.clone().add(new THREE.Vector3(-0.2, -0.2, 0)));
+  const tailDir = far.clone().sub(tailBase);
+  const tailLen = tailDir.length();
+  tailDir.normalize();
+  const along = (v: THREE.Vector3) => v.clone().sub(tailBase).dot(tailDir) / tailLen;
+  const tailAt = (u: number) =>
+    centroid(tailVs.filter((v) => Math.abs(along(v) - u) < 0.04), tailBase.clone().addScaledVector(tailDir, u * tailLen)).setZ(0);
+  const t0 = bone('tail', tailBase, body);
+  const t1 = bone('tail2', tailAt(1 / 3), t0);
+  const t2 = bone('tail3', tailAt(2 / 3), t1);
+  const tail = [t0, t1, t2];
+  // Each tail segment wags about the axis across its own direction, so the swing reads as
+  // side to side however high the tail is held.
+  const segDir = [at.get(t1)!.clone().sub(at.get(t0)!), at.get(t2)!.clone().sub(at.get(t1)!), far.clone().sub(at.get(t2)!)];
+  const wagAxis = segDir.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize());
+
+  const index = new Map(bones.map((b, i) => [b.name, i]));
+  const I = (name: string) => index.get(name)!;
+
+  // ---- skin weights, from each vertex's model-space position
+  function weights(group: string | undefined, v: THREE.Vector3): [number, number][] {
+    if (!group) {
+      // The trunk bends along its length: rear on the body (hips), middle on the spine, front on the chest.
+      const ws = smooth(SPINE_BLEND[0], SPINE_BLEND[1], v.x), wc = smooth(CHEST_BLEND[0], CHEST_BLEND[1], v.x);
+      const wn = neck ? wc * smooth(0.455, 0.58, v.y) * smooth(0.12, 0.28, v.x) : 0;
+      return [[I('body'), 1 - ws], [I('spine'), ws - wc], [I('chest'), wc - wn], [I('neck'), wn]];
+    }
+    if (group === 'head' || group.startsWith('ear')) return [[I(group), 1]];
+    if (group === 'tail') {
+      const u = along(v);
+      const w1 = smooth(1 / 3 - TAIL_BLEND, 1 / 3 + TAIL_BLEND, u);
+      const w2 = smooth(2 / 3 - TAIL_BLEND, 2 / 3 + TAIL_BLEND, u);
+      return [[I('tail'), 1 - w1], [I('tail2'), w1 - w2], [I('tail3'), w2]];
+    }
+    const [y1, y2] = JOINT_Y[group.startsWith('front') ? 'front' : 'hind'];
+    const lw = smooth(y1 + LEG_BLEND, y1 - LEG_BLEND, v.y);
+    const fw = Math.min(lw, smooth(y2 + LEG_BLEND, y2 - LEG_BLEND, v.y));
+    const pad = v2 ? fw * smooth(0.072, 0.042, v.y) : 0;
+    return [[I(group), 1 - lw], [I(group + '2'), lw - fw], [I(group + '3'), fw - pad], [I(group + 'Pad'), pad]];
+  }
+
+  // ---- merge into three skinned geometries
+  function merge(sel: (p: Piece) => THREE.BufferGeometry | null, withCoat: boolean, withColor: boolean) {
+    const pos: number[] = [], nrm: number[] = [], col: number[] = [], coat: number[] = [], si: number[] = [], sw: number[] = [];
+    const c = new THREE.Color(), v = new THREE.Vector3();
+    for (const p of pieces) {
+      const g = sel(p);
+      if (!g) continue;
+      const a = g.attributes.position, n = g.attributes.normal;
+      if (withColor) c.setHex(p.part.color as number);
+      for (let i = 0; i < a.count; i++) {
+        v.fromBufferAttribute(a, i);
+        pos.push(v.x, v.y, v.z);
+        if (n) nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+        if (withColor) col.push(c.r, c.g, c.b);
+        if (withCoat) coat.push(p.coat[i * 3], p.coat[i * 3 + 1], p.coat[i * 3 + 2]);
+        const w = weights(p.part.bone, v).filter(([, x]) => x > 1e-4);
+        for (let k = 0; k < 4; k++) {
+          si.push(w[k]?.[0] ?? 0);
+          sw.push(w[k]?.[1] ?? 0);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (nrm.length === pos.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    if (withColor) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (withCoat) geo.setAttribute('coat', new THREE.Float32BufferAttribute(coat, 3));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    return geo;
+  }
+  const coatGeo = merge((p) => (p.part.merle ? p.fill : null), true, true);
+  const flatGeo = merge((p) => (p.part.merle ? null : p.fill), false, true);
+  const inkGeo = merge((p) => p.shell, false, false);
+  for (const p of pieces) {
+    p.fill.dispose();
+    p.shell?.dispose();
+  }
+
+  const coatMat = merleCoat(fillTemplate.clone(), 'coat');
+  const flatMat = fillTemplate.clone();
+  for (const m of [coatMat, flatMat]) {
+    m.vertexColors = true;
+    m.color.setHex(0xffffff);
+  }
+  const inkMat = inkTemplate.clone();
+
+  const root = new THREE.Group();
+  root.add(body);
+  root.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+  ([[coatGeo, coatMat], [flatGeo, flatMat], [inkGeo, inkMat]] as const).map(([g, m]) => {
+    const mesh = new THREE.SkinnedMesh(g, m);
+    mesh.frustumCulled = false;
+    mesh.bind(skeleton, new THREE.Matrix4());
+    root.add(mesh);
+    return mesh;
+  });
+
+  // Mouth: just behind and below the tip of her nose.
+  const headVs = vertsOf('head');
+  const tip = headVs.reduce((t, v) => (v.x > t.x ? v : t), new THREE.Vector3(...pivots.head));
+  const mouth = new THREE.Object3D();
+  mouth.position.set(tip.x - 0.05, tip.y - 0.06, 0).sub(at.get(head)!);
+  head.add(mouth);
+
+  const animate = createMotion({ root, bones, at, wagAxis, legs, tail, v2, ears, blades, pads, neck, body, spine, chest, head });
 
   return {
     root, body, spine, chest, head, tail, legs, mouth,
