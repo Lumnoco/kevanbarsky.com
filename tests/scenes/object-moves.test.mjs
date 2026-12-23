@@ -88,6 +88,18 @@ test('timecode rolls over like a real one', () => {
   assert.equal(timecode(24 * 86400), '00000000');
 });
 
+test('slate: the stick opens gently, claps shut fast, and never goes through the lower one', async () => {
+  const { move, scene } = await stage('slate'), stick = scene.getObjectByName('clapper').rotation;
+  move.start();
+  for (let i = 0; i < 120; i++) { const was = stick.y; move.update(1 / 60); assert.ok(stick.y - was < 0.02); }
+  assert.ok(stick.y > 0.37);
+  move.stop();
+  let n = 0;
+  while (stick.y > 0) { move.update(1 / 60); n++; }
+  assert.ok(n >= 5 && n <= 10, `shut in ${n} frames`);
+  for (let i = 0; i < 400; i++) { if (i % 9 === 0) move[i % 2 ? 'start' : 'stop'](); move.update(1 / 60); assert.ok(stick.y >= 0); }
+});
+
 test('slate: every stroke is found, and the display starts as modelled', async () => {
   assert.equal(strokeAt(12.4 - 98.25, 13), '0a');
   assert.equal(strokeAt(12.4 - 98.25 + 12.5, -12.9), 'dot'); // the dots sit halfway to the next digit

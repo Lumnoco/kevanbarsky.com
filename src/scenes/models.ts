@@ -97,10 +97,12 @@ export const TELEPHOTO: ModelDef = {
   ],
 };
 
-/** Timecode slate lying face up, sticks shut and away from us. The display's digits are a part of their own, `digits`. */
+/** Timecode slate lying face up, sticks shut and away from us. Moving parts: `digits`
+ *  (the display) and `clapper` (the upper stick, turns about y on its hinge screw). */
 export const SLATE: ModelDef = {
   name: 'slate',
   url: '/models/objects/slate.glb',
+  whole: { at: [-0.00248931, 0.0205818, -0.123197], size: 0.143564 },
   colliders: [
     box(-0.1395, 0.1395, 0, 0.033, -0.175, 0), // board
     box(-0.146, 0.141, 0.004, 0.0385, -0.247, -0.175), // sticks

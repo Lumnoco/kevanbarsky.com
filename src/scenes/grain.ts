@@ -72,7 +72,7 @@ function grainTexture() {
  *  `whole`: for one part of a split model, the size of the whole and how far the part sits from its middle, so the grain runs on across parts. */
 export function addGrain(material: THREE.Material, unit: number, finish = material.name, whole?: { size: number; shift: THREE.Vector3 }) {
   if (material.name.startsWith('fabric') && material instanceof THREE.MeshStandardMaterial) return addWeave(material, unit);
-  if (material.name.startsWith('wood') && material instanceof THREE.MeshStandardMaterial) return addWood(material, unit);
+  if (material.name.startsWith('wood') && material instanceof THREE.MeshStandardMaterial) return addWood(material, unit, whole?.shift);
   const amount = GRAINED[finish];
   if (!amount || !(material instanceof THREE.MeshStandardMaterial)) return;
   material.onBeforeCompile = (shader) => {
@@ -157,13 +157,14 @@ ${grid ? `  vec2 g = abs(fract(p / 0.0085) - 0.5) * 0.0085; float w = max(fwidth
 }
 
 /** Wood figure for materials named wood*: growth streaks and fine dark pores running along the model's x axis. */
-function addWood(material: THREE.MeshStandardMaterial, unit: number) {
+function addWood(material: THREE.MeshStandardMaterial, unit: number, shift = new THREE.Vector3()) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grainMap = { value: grainTexture() };
     shader.uniforms.grainUnit = { value: unit };
+    shader.uniforms.grainShift = { value: shift };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nvarying vec3 vGrainPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit;');
+      .replace('#include <common>', '#include <common>\nuniform float grainUnit;\nuniform vec3 grainShift;\nvarying vec3 vGrainPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrainPos = position * grainUnit + grainShift;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D grainMap;\nvarying vec3 vGrainPos;')
       .replace('#include <color_fragment>', `#include <color_fragment>

@@ -43,9 +43,11 @@ const part = (model: THREE.Object3D, name: string) => {
   return o;
 };
 
-// ---- slate: the timecode counts up while you point at it, and runs back to where it was when you leave
+// ---- slate: the sticks open and the timecode counts up while you point at it; when you leave, they clap shut and it runs back
 
 const FPS = 24;
+const OPEN = 0.38; // radians, about 22 degrees
+const CLAP = 45; // how hard the stick is brought down, radians per second per second: shut in about an eighth of a second
 const TAKE = ((10 * 60 + 24) * 60 + 16) * FPS + 8; // 10:24:16:08, as modelled
 const SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 // Millimetres, the same numbers as in blender/models/slate.py: digit size, stroke, lean, and where each digit sits.
@@ -132,6 +134,7 @@ function display(digits: THREE.Object3D) {
 
 export const slateMove: MakeMove = (model, stand) => {
   const show = display(part(model, 'digits')), turn = new Spring(), frames = new Spring();
+  const clapper = part(model, 'clapper'), stick = new Spring();
   let on = false;
   show(timecode(TAKE));
   return {
@@ -143,8 +146,15 @@ export const slateMove: MakeMove = (model, stand) => {
         frames.x += ((frames.v + v) / 2) * dt;
         frames.v = v;
       } else frames.step(0, 4.5, dt);
+      if (on) stick.step(OPEN, 5, dt);
+      else { // the one thing on the rows that snaps (Kevan, KEV-557): it speeds up all the way down and stops dead
+        stick.v -= CLAP * dt;
+        stick.x += stick.v * dt;
+      }
+      if (stick.x <= 0) stick.x = stick.v = 0;
+      clapper.rotation.y = stick.x;
       stand.rotation.y = turn.step(on ? 0.24 : 0, 3.2, dt);
-      const home = !on && [frames.settle(0, 0.05), turn.settle(0, 1e-4)].every(Boolean);
+      const home = !on && !stick.x && [frames.settle(0, 0.05), turn.settle(0, 1e-4)].every(Boolean);
       if (home) stand.rotation.y = 0;
       show(timecode(TAKE + Math.max(0, Math.floor(frames.x + 0.05))));
       return !home;

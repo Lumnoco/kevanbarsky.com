@@ -96,7 +96,9 @@ def stick(y, up):
         prism("+z", (0, 0, ST - 0.05), q, 0.2, m, 0)
     return o
 stick(H + 0.6, True)
+n0 = len(PARTS)
 stick(H + 0.6 + SH + 0.7, False)
+CLAPPER = PARTS[n0:]                                           # the upper stick swings, so it is a part of its own
 box(SX + 30, SX + SL - 0.6, H + SH + 0.4, H + SH + 1.6, 13.6, ST - 2.4, WELL, 0)      # shadow line where the sticks meet
 
 # ---- hinge plate, with three pan-head cross screws
@@ -118,9 +120,11 @@ for u, v in ((16.5, 52.5), (16.5, 9.5), (70, 9.5)):            # lock nuts on th
 RAW = mat("rawwood", "a9805c", rough=0.7)
 Zp, Yp, Xp = (0, 0, 1), (0, 1, 0), (1, 0, 0)
 top = H + 0.6 + 2 * SH + 0.7
+n0 = len(PARTS)
 wear((SX, top, ST - 1.9), (SX + SL, top, ST - 1.9), Yp, Zp, 1.1, RAW, 3, 1.5, 26)
-wear((SX, H + 2, 13), (SX, H + SH, 13), (-1, 0, 0), (0, 0, -1), 1.1, RAW, 5, 1, 10)
 wear((SX + SL, H + SH + 3, ST - 1.9), (SX + SL, top - 2, ST - 1.9), Xp, Zp, 1.1, RAW, 6, 1, 8)
+CLAPPER += PARTS[n0:]
+wear((SX, H + 2, 13), (SX, H + SH, 13), (-1, 0, 0), (0, 0, -1), 1.1, RAW, 5, 1, 10)
 wear((SX + 78.5, B + 6, ST + 1.4), (SX + 78.5, B + 16, ST + 1.4), Xp, Zp, 0.45, STEEL, 7, 0.4, 5)
 
 # ---- back: black housing, inset from the plate, with the switches along its top edge
@@ -174,4 +178,5 @@ prism("+x", (HX + 0.9, 76.5, ZC), rrect(3.4, 15, 1.2, 3), 2.4, CASE, 0.5)
 button("+x", (HX, 127, ZC))
 VIEWS = (("site", (0.0, -0.62, 0.78)), ("right", (0.9, -0.25, 0.35)), ("back", (-0.62, 0.12, -0.78)), ("back2", (0.5, 0.5, -0.75)), ("hingeside", (-1, 0.1, -0.12)), ("top", (0.15, 1, -0.45)))
 finish("slate", arg("--out"), arg("--renders"), VIEWS, cull=True, groups={
-    "slate": ([o for o in PARTS if o not in DIGITS], (0, 0, 0), None), "digits": (DIGITS, ((x0 + x1) / 2, cy, TOP), "slate")})
+    "slate": ([o for o in PARTS if o not in DIGITS + CLAPPER], (0, 0, 0), None), "digits": (DIGITS, ((x0 + x1) / 2, cy, TOP), "slate"),
+    "clapper": (CLAPPER, (SX + 16.5, B + 52.5, ST), "slate")})                     # turns on the hinge plate's upper screw
