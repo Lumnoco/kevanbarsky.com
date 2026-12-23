@@ -238,9 +238,13 @@ export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb'
 export const CUTTING_MAT: ModelDef = { name: 'cutting mat', url: '/models/objects/cutting-mat.glb', colliders: [] };
 
 /** The headset's big curved glass: the shared room reflection is soft, so this adds crisp reflections of a few rows of small
- *  ceiling lights, which bend round the curve. They fade out before they get smaller than a pixel, so nothing sparkles. */
+ *  ceiling lights, which bend round the curve. They fade out before they get smaller than a pixel, so nothing sparkles.
+ *  `userData.calm.value` (0 to 1) weakens all its reflections while something shows on the glass. */
 function addCeilingLights(material: THREE.Material) {
+  const calm = (material.userData.calm = { value: 0 });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.calm = calm;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float calm;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
   vec3 up = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
@@ -249,6 +253,8 @@ function addCeilingLights(material: THREE.Material) {
   float lit = (1.0 - smoothstep(0.045, 0.045 + min(px, 0.2), d)) * step(-3.5, cell.x) * step(cell.x, 2.5) * step(-2.5, cell.y) * step(cell.y, 1.5) * smoothstep(0.08, 0.25, up.y) * (1.0 - smoothstep(0.12, 0.35, px));
   float edge = 0.07 + 0.93 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0);
   reflectedLight.directSpecular += vec3(1.0, 0.96, 0.9) * lit * edge * 14.0;
+  reflectedLight.directSpecular *= 1.0 - calm;
+  reflectedLight.indirectSpecular *= 1.0 - calm;
 }`);
   };
   material.customProgramCacheKey = () => 'visor';

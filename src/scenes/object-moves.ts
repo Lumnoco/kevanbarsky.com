@@ -6,6 +6,7 @@
 // Nothing jumps: every moving value is a Spring, which carries its speed along when its target changes, so
 // starting or stopping halfway through is as smooth as at the ends.
 import * as THREE from 'three';
+import { bootShow } from './boot-show.ts';
 import { COLS, LAP, panel, ROWS } from './rack-dogs.ts';
 
 export interface Move {
@@ -463,24 +464,29 @@ export const plasmaMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- headset: the digital crown turns, and the glass sways so the room's lights slide across it
+// ---- headset: its glass boots up (boot-show.ts) while the digital crown turns; when you leave, the glass goes dark again
 
 const CROWN_AXIS = new THREE.Vector3(-0.4586, 0.8228, -0.3359); // out through the crown's face, printed by blender/models/headset.py
 
 export const headsetMove: MakeMove = (model, stand) => {
-  const crown = part(model, 'crown'), hold = new Spring(), turn = new Spring();
-  let on = false, clock = 0;
+  const crown = part(model, 'crown'), { draw } = bootShow(model), hold = new Spring(), turn = new Spring(), light = new Spring();
+  let on = false, clock = 0, shown = 0, calm = { value: 0 }; // calm: how much weaker the room's reflections are
+  model.traverse((o) => { if (o instanceof THREE.Mesh && o.material.name === 'visorglass') calm = o.material.userData.calm ?? calm; });
   return {
-    start() { on = true; },
+    start() { on = true; if (light.x < 0.02) shown = 0; }, // back before it went dark: the show goes on where it was
     stop() { on = false; },
     update(dt) {
       clock += dt;
+      shown += dt;
       hold.step(on ? 1 : 0, 2.6, dt);
-      turn.step(on ? 0.14 : 0, 2.4, dt); // brings the crown's side toward us
-      const home = !on && [hold.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
+      light.step(on ? 1 : 0, on ? 12 : 4, dt);
+      turn.step(on ? -0.2 : 0, 2.4, dt); // turns its glass toward us
+      const home = !on && [hold.settle(0, 1e-4), turn.settle(0, 1e-4), light.settle(0, 1e-3)].every(Boolean);
       if (home) clock = 0;
       crown.quaternion.setFromAxisAngle(CROWN_AXIS, hold.x * 1.6 * Math.sin(clock * 1.7)); // both ways, as it adjusts how much of the room you see
-      stand.rotation.y = turn.x + hold.x * 0.13 * Math.sin(clock * 1.1);
+      stand.rotation.y = turn.x + hold.x * 0.03 * Math.sin(clock * 1.1); // hardly sways, so the picture can be read
+      draw(shown, light.x);
+      calm.value = 0.9 * light.x; // the picture outshines them
       return !home;
     },
   };

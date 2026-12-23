@@ -431,6 +431,40 @@ test('mini rack: the panel starts and ends its lap with both dogs in full view, 
   for (let k = 0; k < LAP; k++) assert.equal(panel(k).length, COLS * ROWS);
 });
 
+test('headset: dark at rest, then the logo in six colors, then hello, and dark again', async () => {
+  const { move, scene } = await stage('headset'), show = scene.getObjectByName('show'), { position, color } = show.geometry.attributes;
+  let glass; scene.traverse((o) => { if (o.isMesh && o.material.name === 'visorinner') glass = o; });
+  const edge = new THREE.Box3().setFromObject(glass, true), p = new THREE.Vector3();
+  assert.ok(!show.visible);
+  /** What is lit (without the soft glow): its box in mm, and how many different colors. */
+  const lit = () => {
+    const box = new THREE.Box3(), colors = new Set();
+    for (let i = 25 * 17; i < color.count; i++) {
+      const c = [color.getX(i), color.getY(i), color.getZ(i)];
+      if (Math.max(...c) < 0.3) continue;
+      box.expandByPoint(p.fromBufferAttribute(position, i));
+      colors.add(c.map((v) => v.toFixed(1)).join());
+    }
+    return { size: box.getSize(new THREE.Vector3()).multiplyScalar(1000), box, colors: colors.size };
+  };
+  const seen = {};
+  move.start();
+  for (let i = 1; i <= 270; i++) {
+    move.update(1 / 60);
+    if (i === 18) assert.equal(lit().colors, 0); // only the glow
+    if (i === 45) seen.filling = lit();
+    if (i === 100) seen.logo = lit();
+    if (i > 45 && i % 5 === 0) { const { box } = lit(); assert.ok(box.min.x > edge.min.x && box.max.x < edge.max.x && box.min.y > edge.min.y && box.max.y < edge.max.y, `runs off the glass at ${i}`); }
+  }
+  seen.hello = lit();
+  assert.ok(seen.filling.colors < 6 && seen.filling.size.y < seen.logo.size.y - 10, 'fills from the bottom');
+  assert.equal(seen.logo.colors, 6);
+  assert.ok(seen.logo.size.x < 70 && seen.hello.size.x > 120, `${seen.logo.size.x} ${seen.hello.size.x}`);
+  move.stop();
+  rest(move);
+  assert.ok(!show.visible);
+});
+
 test('taking turns: one plays at a time, the next starts soon after, and nothing runs off screen', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   for (const tail of [0.3, 3]) { // seconds a piece takes to ease back: quicker and slower than the wait
