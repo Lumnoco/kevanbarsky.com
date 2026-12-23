@@ -77,7 +77,7 @@ for (const name of Object.keys(OBJECT_MOVES)) {
       assert.equal(stand.rotation.x, 0);
       assert.equal(stand.rotation.z, 0);
       assert.ok(stand.position.y >= 0);
-      assert.ok(Math.abs(stand.rotation.y) < 0.3);
+      assert.ok(Math.abs(stand.rotation.y) < (name === 'sewing machine' ? 0.51 : 0.3)); // it turns further, to show its handwheel's face (Kevan)
     }
   });
 }
@@ -430,6 +430,13 @@ test('mini rack: the panel starts and ends its lap with both dogs in full view, 
   const lights = (f) => panel(f).filter((c) => c !== '#101013' && c !== '#24402c').length;
   assert.ok(Math.abs(lights(0) - lights()) < 60 && Math.abs(lights(LAP) - lights()) < 60, `${lights()} ${lights(0)} ${lights(LAP)}`);
   for (let k = 0; k < LAP; k++) assert.equal(panel(k).length, COLS * ROWS);
+});
+
+test('headset: turns once toward us, settles, and never sways', async () => {
+  const { move, stand } = await stage('headset'); let last = 0;
+  move.start();
+  for (let i = 0; i < 600; i++) { move.update(1 / 60); assert.ok(stand.rotation.y <= last + 1e-9, `turned back at ${i}`); last = stand.rotation.y; }
+  assert.ok(Math.abs(last + 0.2) < 1e-3);
 });
 
 test('headset: dark at rest, then the logo in six colors, then hello, and dark again', async () => {

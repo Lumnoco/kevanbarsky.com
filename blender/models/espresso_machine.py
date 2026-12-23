@@ -47,7 +47,7 @@ cut(body, hull([(x, y, z) for x in (-140, 140) for y, z in ((-100, 60), (-100, 9
 top = prism("+z", (0, 0, 333.6), [(x * 0.988, (y - 58) * 0.99 + 58) for x, y in shell_outline()], 1.2, BLACK, 0.6, 2)
 for c in (box(-114, -111.3, FACE + 8, FACE + 9.3, 60, 340, DARK, 0), box(111.3, 114, FACE + 8, FACE + 9.3, 60, 340, DARK, 0)): cut(body, c)      # the joint between the front and the sheet that wraps sides and top
 cut(top, box(-114, 114, FACE + 8, FACE + 9.3, 333.9, 340, DARK, 0))
-# ----- round display: a red glow (Kevan's machine; no figures or names anywhere on the machine, as asked)
+# ----- round display: 92 degrees over a red glow. Nothing else is printed on the machine (Kevan)
 RX, RZ = 82.0, 283.0
 lathe("-y", (RX, FACE + 0.5, RZ), [(23.6, 0), (23.6, 1.2), (22.8, 1.9), (0, 1.9)], GLOSS, 56)
 def tilt_none(p): return p
@@ -60,7 +60,7 @@ def dial():
     for i in range(12):
         for k in range(4): a = i * 5 + k; Fc.append((a, a + 1, a + 6, a + 5))
     picture(V, Fc, C)
-dial()
+dial(); label("92", 17, PRINT, "-y", (RX, FACE - 1.75, RZ + 1.5), font=BOLD, res=2)
 
 # ===== brew group: steel underside, black drum, glossy cap =====
 g = (GX, GY, 0)

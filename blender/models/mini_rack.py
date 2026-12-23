@@ -1,6 +1,6 @@
 """An imaginary open 10-inch mini rack (KEV-561), 10U, built from real products, with no maker's names on them:
 - Frame: DeskPi RackMate T1 (silver posts, 280 wide, 33 mm handles, slotted black top), drawn 10U high, between the real T1 (8U) and T2 (12U); smoked side sheets left off so
-  the wiring shows. Black 12-port patch panel, slotted panel with two 80 mm fans, and shelf in the style of its accessories.
+  the wiring shows. Black 8-port patch panel, its sockets right above the switch's, slotted panel with two 80 mm fans, and shelf in the style of its accessories.
 - Switch: UniFi Switch Ultra, 202.9 x 76 x 33, seven sockets 22.8 apart, in a 1U bracket. Router on top: UniFi Express 7, 117 x 117 x 42.5.
 - Raspberry Pi 5 in a Flirc case, 94 x 66 x 28. Gold box 150 x 150 x 50.5 (NVIDIA's DGX Spark data), silver box 197 x 197 x 95 (Apple's Mac Studio data).
 Our own: the LED panel with the two dogs, the power strip, and how it is all wired. Sizes are the makers'; details are read off their photos (reference/mini-rack).
@@ -48,12 +48,12 @@ def plate(n, units, m=PANEL):
 FP = F - 2.3                                                     # front of a plate
 def rect(w, h): return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
 
-def run(pts, r, m, seg=8, step=9.0):
-    """A cable through all these points, smooth."""
-    P = [Vector(p) for p in pts]; Q = []
-    for i in range(len(P) - 1):
-        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]; n = max(3, int((c - b).length / step))
-        for k in range(n): t = k / n; Q.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+def lay(pts, r, m, rad=9.0, seg=8):
+    """A cable laid in straight runs with rounded corners."""
+    P = [Vector(p) for p in pts]; Q = [P[0]]
+    for a, b, c in zip(P, P[1:], P[2:]):
+        k = min(rad, (b - a).length * 0.49, (c - b).length * 0.49); u0 = b + (a - b).normalized() * k; u1 = b + (c - b).normalized() * k
+        Q += [u0 * (1 - t) ** 2 + b * 2 * t * (1 - t) + u1 * t * t for t in (0, 0.2, 0.4, 0.6, 0.8, 1)]
     Q.append(P[-1]); rings, side = [], None
     for i, q in enumerate(Q):
         d = (Q[min(i + 1, len(Q) - 1)] - Q[max(i - 1, 0)]).normalized(); side = (side - d * side.dot(d)).normalized() if side else d.orthogonal().normalized(); up = d.cross(side)
@@ -74,9 +74,9 @@ def lamp(kind, x, y, z, w=4.2, h=2.6):
     for k in range(len(o.data.vertices)): c.data[k].color = (*srgb(OFFC[color]), 1)
     LAMPS.setdefault(f"lamps-{kind}-{color}", []).append(o)
 
-# ===== unit 10: patch panel with twelve sockets; unit 9: the white switch in its bracket =====
+# ===== unit 10: patch panel with eight sockets; unit 9: the white switch in its bracket =====
 pp, sw = plate(10, 1), plate(9, 1); ZP, ZS = u(10) + 19, u(9) + 21.5
-PX = [-90.75 + 16.5 * i for i in range(12)]; SX = [-68.3 + 22.77 * i for i in range(7)]; USED = [1, 3, 4, 5, 7, 8, 10]
+SX = [-68.3 + 22.77 * i for i in range(7)]; PX = SX + [SX[6] + 22.77]
 cut(pp, *[prism("-y", (x, F + 6, ZP), rect(12.4, 13.0), 12, WELL, 0) for x in PX])
 for i, x in enumerate(PX):
     box(x - 6.6, x + 6.6, F + 3.6, F + 5, ZP - 7, ZP + 7, WELL, 0); label(str(i + 1), 4.4, PRINT, "-y", (x, FP - 0.2, ZP + 13), res=1)
@@ -92,10 +92,9 @@ for x in SX:
     lamp("busy-amber", x - 5.3, FS - 0.1, ZS + 5.6, 2.8, 2.4); lamp("link-green", x + 5.3, FS - 0.1, ZS + 5.6, 2.8, 2.4)
 lamp("steady-blue", -84.6, FS - 0.1, ZS + 1, 2.6, 2.6)
 box(-108, 108, F + 0.2, F + 86, u(9) + 1.6, u(9) + 3.2, PANEL, 0.3)      # the bracket's floor
-for i, (k, x) in enumerate(zip(USED, SX)):                       # slim patch leads, one of them blue
-    m = BLUE if i == 6 else NET; a = PX[k]; out = (-27, -30, -26, -31, -28, -30, -27)[i]
-    plug("-y", a, FP + 1.5, ZP - 1, m); plug("-y", x, FS + 1.5, ZS - 0.5, m)
-    run([(a, FP - 12, ZP - 1), (a, FP - 18, ZP - 2.4), (a * 0.8 + x * 0.2, FP + out - 1, ZP - 11), (a * 0.35 + x * 0.65, FP + out - 3, ZS + 9), (x, FS - 20, ZS - 3.5), (x, FS - 12, ZS - 0.5)], 1.7, m, 10, 4.0)
+for i, x in enumerate(SX[:5]):                                  # one short lead for each cable that arrives at the back: all alike, straight down, the router's in blue
+    m = BLUE if i == 4 else NET; plug("-y", x, FP + 1.5, ZP - 1, m); plug("-y", x, FS + 1.5, ZS - 0.5, m)
+    lay([(x, FP - 13, ZP - 1), (x, FP - 24, ZP - 1), (x, FP - 24, ZS - 0.5), (x, FS - 13, ZS - 0.5)], 1.7, m, 10, 10)
 
 # ===== units 8 and 7: LED panel. One square per light, coloured as the dogs stand =====
 led = plate(7, 2, BLACK); DOGS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../maps/dogs.json"))); C, R = DOGS["cols"], DOGS["rows"]
@@ -185,36 +184,39 @@ prism("-y", (0, RF + 0.1, RZ + 25), rrect(22, 10, 4.9, 8), 0.3, WELL, 0)
 def tiny(x0, x1, z0, z1, h): a = [(x0, RF - 0.35, RZ + z0), (x1, RF - 0.35, RZ + z0), (x1, RF - 0.35, RZ + z1), (x0, RF - 0.35, RZ + z1)]; picture(a, [(0, 1, 2, 3)], [srgb(h)] * 4, [PICTURE])
 tiny(-6.5, 6.5, 21.6, 28.4, "10265c"); [tiny(-5.4 + 3 * i, -3.6 + 3 * i, 22.6, 23.6 + h, "7fb2ff") for i, h in enumerate((0.8, 2.2, 1.4, 3.4))]
 
-# ===== wiring. Network leads (grey) gather up the right back post to the patch panel; power leads (black) go to a strip on that post =====
-SY = D - 24.0; SXX = 97.0
-box(80, 110, SY, D - 3, 122, 326, PANEL, 2.5); OUT = [140 + 33 * i for i in range(6)]
+# ===== wiring, laid in straight runs. Network leads (grey) climb the right back post in one tied bundle to the patch panel; power leads (black) each
+# drop or climb from a strip on that post, then run straight across to their device =====
+SY = D - 24.0
+box(80, 110, SY, D - 3, 147, 342, PANEL, 2.5); OUT = [166 + 31 * i for i in range(6)]
 for z in OUT:                                                    # its sockets, each with a plug in it
-    prism("-y", (95, SY - 0.02, z), rrect(24, 27, 3, 4), 0.1, WELL, 0); box(84, 106, SY - 21, SY + 0.5, z - 10, z + 10, CORD, 2.4); lathe("-y", (95, SY - 20.8, z), [(4.4, 0), (3.9, 6), (2.6, 11), (0, 11.4)], CORD, 14)
-def power(i, *pts): z = OUT[i]; run([(95, SY - 30, z), (96, SY - 40, z - 3), *pts], 2.3, CORD)
-BACKP = F + 26                                                   # the patch panel's back
-def net(k, *pts, m=NET): x = PX[k]; plug("+y", x, BACKP - 2, ZP, m); run([*pts, (x + 1.5, BACKP + 28, ZP + 1), (x, BACKP + 12, ZP)], 1.9, m)
-TX = lambda i: 121 + 4.3 * (i % 3) - 4; TY = lambda i: 78 + 4.3 * (i // 3)      # places in the bundle
-def up(i, z0): return [(TX(i), TY(i), z) for z in (z0, 250, 330, ZP - 45)] + [(TX(i) - 6, TY(i) - 9, ZP - 9)]
+    dark("-y", (95, SY, z), rrect(24, 27, 3, 3)); box(84, 106, SY - 19, SY + 0.5, z - 9, z + 9, CORD, 2.4); lathe("-y", (95, SY - 18.8, z), [(4.2, 0), (3.6, 5), (2.6, 9), (0, 9.4)], CORD, 14)
 GB, SB, PB = GF + 150, FY + 197, PF + PD                         # backs of the gold box, the silver computer, and the Pi
-plug("+y", 62, GB - 1, SH + 15, NET); net(9, (62, GB + 11, SH + 15), (72, GB + 24, SH + 18), (94, 62, SH + 40), *up(0, 200))
-plug("+y", 20, GB - 1, SH + 15, NET); net(6, (20, GB + 11, SH + 15), (40, GB + 27, SH + 20), (92, 66, SH + 52), *up(3, 215))
-run([(48, SB - 1, 46), (50, SB + 9, 47), (72, SB + 11, 70), (90, SB + 2, 112), (TX(1), TY(4), 150)] + up(1, 200)[1:] + [(PX[11] + 1.5, BACKP + 28, ZP + 1), (PX[11], BACKP + 12, ZP)], 1.9, NET); plug("+y", PX[11], BACKP - 2, ZP, NET); plug("+y", 48, SB - 3, 46, NET)
-# the Pi's network lead leaves its front, bends round the left post, and climbs behind it
-plug("-y", PX0 - 18.4, PF + 1.5, PZ + 11.4, NET); run([(PX0 - 18.4, PF - 11, PZ + 11.4), (PX0 - 19.5, PF - 17, PZ + 10.4), (PX0 - 31, PF - 25, PZ + 14), (PX0 - 54, PF - 22, PZ + 24), (-143, F - 2, PZ + 38), (-143, F + 26, PZ + 58), (-122, F + 44, 230), (-112, F + 52, 300), (-110, F + 56, 380), (PX[0] - 6, BACKP + 30, ZP - 3), (PX[0], BACKP + 12, ZP)], 1.9, NET); plug("+y", PX[0], BACKP - 2, ZP, NET)
-# router: down the back, one lead to the switch's back, one to the patch panel
+def power(i, y, *pts): lay([(95, SY - 26, OUT[i]), (95, y, OUT[i]), *pts], 2.2, CORD)
+power(0, 56, (95, 56, 121), (-8, 56, 121), (-8, 101, 121), (-8, 101, 52), (-8, SB - 1, 52))
+power(1, 51.6, (95, 51.6, 146), (44, 51.6, 146), (44, GB - 1, 146))
+power(2, 47.4, (95, 47.4, 158), (-117, 47.4, 158), (-117, PB - 16, 158), (-117, PB - 16, PZ + 10), (PX0 - PW / 2 + 1, PB - 16, PZ + 10))
+power(3, 43, (95, 43, 262), (60, 43, 262), (60, F + 26, 262))
+power(4, 34, (95, 34, ZS - 2), (-78, 34, ZS - 2), (-78, F + 71, ZS - 2))
 RB = RY + 58.5
-plug("+y", 12, RB - 1, RZ + 18, BLUE); run([(12, RB + 11, RZ + 18), (14, RB + 26, RZ + 15), (20, D - 6, RZ + 5), (24, D + 6, TOP + 2), (30, D - 4, ZS + 40), (50, F + 118, ZS + 6), (78, F + 100, ZS), (78, F + 84, ZS)], 1.9, BLUE); plug("+y", 78, F + 72, ZS, BLUE)
-plug("+y", 30, RB - 1, RZ + 18, NET); run([(30, RB + 11, RZ + 18), (33, RB + 28, RZ + 14), (40, D - 5, RZ + 4), (44, D + 6, TOP), (46, D - 10, ZP + 4), (PX[8] + 2, BACKP + 40, ZP + 2), (PX[8], BACKP + 12, ZP)], 1.9, NET); plug("+y", PX[8], BACKP - 2, ZP, NET)
-# power
-power(0, (90, SY - 34, 126), (60, SB + 6, 116), (10, SB + 11, 90), (-8, SB + 8, 60), (-10, SB - 1, 52))
-power(1, (92, SY - 44, 166), (70, GB + 26, 158), (46, GB + 18, 150), (44, GB - 1, 146))
-power(2, (88, SY - 48, 196), (40, SY - 40, 188), (-60, SY - 46, 176), (-126, 40, 166), (-136, PB - 14, PZ + 12), (-122, PB - 16, PZ + 9), (PX0 - PW / 2 + 1, PB - 16, PZ + 9))
-power(3, (92, SY - 46, 246), (66, 20, 262), (58, F + 48, 300), (58, F + 23, 306))
-power(4, (100, SY - 46, 284), (104, 26, 340), (60, F + 104, ZS - 6), (-72, F + 96, ZS), (-82, F + 72, ZS))
-power(5, (100, SY - 42, 330), (96, D - 34, 400), (70, D + 5, TOP - 6), (-10, D + 6, TOP + 6), (-14, D - 14, RZ + 8), (-12, RB + 14, RZ + 18), (-12, RB - 1, RZ + 18))
-for x in (-50, 50): run([(x + 30, F + 26, ZF - 30), (x + 34, F + 40, ZF - 34), (84, F + 60, ZF - 20), (104, 20, ZF - 6), (104, 50, ZF + 40)], 1.3, CORD, 6)
-run([(94, D - 8, 123), (94, D - 5, 90), (96, D - 2, 40), (96, D + 6, 12), (96, D + 10, 3)], 3.0, CORD)      # out to the wall
-for z in (232, 300, 366): prism("+z", (TX(1), TY(0) + 2.2, z), rrect(17, 13, 4.5, 4), 9, RUBBER, 0.8)      # cloth ties
+power(5, 38.6, (95, 38.6, TOP - 9), (-12, 38.6, TOP - 9), (-12, D + 6, TOP - 9), (-12, D + 6, RZ + 17), (-12, RB - 1, RZ + 17))
+lay([(-50, F + 26, 268), (-50, F + 36, 268), (74, F + 36, 268), (74, F + 36, 330), (74, F + 23, 330)], 1.3, CORD, 6, 6)      # the other fan and the LED panel share the fans' lead
+lay([(95, 103, 149), (95, 103, 22), (95, D + 9, 22), (95, D + 9, 3)], 3.0, CORD)      # out to the wall
+BACKP = F + 26                                                   # the patch panel's back
+TX = lambda i: 119 + 4.4 * (i % 2); TY = lambda i: 78 + 4.4 * (i // 2)      # places in the bundle
+def net(i, k, *pts):
+    """Lead i of the bundle, from its device to patch panel socket k; the first points bring it to the bundle's foot."""
+    z = ZP + (-2.4 if i < 2 else 2.4); y = -34 - 4.4 * k; x = PX[k]; plug("+y", x, BACKP - 2, ZP, NET)
+    lay([*pts, (TX(i), TY(i), pts[-1][2]), (TX(i), TY(i), z), (TX(i), y, z), (x, y, z), (x, BACKP + 13, ZP)], 1.8, NET, 8)
+for x, z, y in ((62, SH + 15, GB), (20, SH + 15, GB), (48, 46, SB)): plug("+y", x, y - 1, z, NET)
+net(0, 3, (62, GB + 14, SH + 15), (62, 67, SH + 15), (TX(0), 67, SH + 15))
+net(1, 2, (20, GB + 14, SH + 15), (20, 71.4, SH + 15), (TX(1), 71.4, SH + 15))
+net(2, 1, (48, SB + 13, 46), (48, SB + 20, 46), (72, SB + 20, 46), (72, SB + 20, SH + 21), (72, 73, SH + 21), (TX(2), 73, SH + 21))
+EX = PX0 - 18.4; plug("-y", EX, PF + 1.5, PZ + 11.4, NET)        # the Pi's leaves its front, bends down over the shelf's edge, and runs back under the shelf
+net(3, 0, (EX, PF - 13, PZ + 11.4), (EX, F - 20, PZ + 11.4), (EX, F - 20, 109.8), (EX, 94, 109.8), (66, 94, 109.8), (66, 94, SH + 25), (66, 77, SH + 25), (TX(3), 77, SH + 25))
+for x, m, end in ((12, BLUE, (12, F + 85, ZS)), (PX[4], NET, (PX[4], BACKP + 13, ZP))):      # the router's two, down the back and straight in
+    plug("+y", x, RB - 1, RZ + 17, m); lay([(x, RB + 13, RZ + 17), (x, D + 6, RZ + 17), (x, D + 6, end[2]), end], 1.8, m, 8)
+plug("+y", 12, F + 72, ZS, BLUE); plug("+y", PX[4], BACKP - 2, ZP, NET)
+for z in (190, 255, 320, 385): prism("+z", (TX(0) + 2.2, TY(0) + 2.2, z), rrect(12, 12, 4, 4), 8, RUBBER, 0.8)      # cloth ties
 
 MOVING = SCREEN + sum(LAMPS.values(), []) + [o for p, _ in FANS.values() for o in p]; M = "mini-rack"
 print("MODEL lights:", {k: len(v) for k, v in LAMPS.items()}, "panel middle", [0, FP - 0.62, round(ZL, 2)])

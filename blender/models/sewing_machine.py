@@ -457,6 +457,19 @@ for h in HOLES: prism("+x", (400.5 + 12.6, WY, WZ), h, 0.2, DARK, 0)
 lathe("+x", (400.5, WY, WZ), [(7.1, 14.1), (7.1, 30.6), (6.6, 31.2), (4, 31.2), (3.6, 30.6), (3.6, 16), (0, 16)], CAST, 40)       # steel hub
 prism("+x", (400.5 + 19.2, WY, WZ), [(-8, -18), (-4, -19), (1, -18.6), (6, -16.8), (6.6, -13.8), (13.6, -16), (9.6, -22), (8.4, -19.8), (2, -22), (-3, -22.8), (-8, -22)], 0.6, TRIM, 0.25)       # turning-direction arrow, cast in
 
+def tick(deg, half, x0, x1, m):
+    """A printed mark across the rim, half its width in degrees."""
+    bm = bmesh.new(); R = [[bm.verts.new((400.5 + x, WY + 49.12 * math.cos(math.radians(deg + half * k / 2)), WZ + 49.12 * math.sin(math.radians(deg + half * k / 2)))) for x in (x0, x1)] for k in range(-2, 3)]
+    for a, b in zip(R, R[1:]): bm.faces.new((a[0], a[1], b[1], b[0]))
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.dot(f.calc_center_median() - Vector((f.calc_center_median().x, WY, WZ))) < 0: f.normal_flip()
+    _obj(bm, m, recalc=False)
+MARK = mat("mark", "c3281f", rough=0.5)                          # degree marks and one red timing mark, so its turning can be seen (Kevan); not on the real wheel's photos
+for k in range(24):
+    if k: tick(150 + 15 * k, 0.9 if k % 6 else 1.3, 21, 27 if k % 2 else 32 if k % 6 else 38, DARK)
+tick(150, 3.2, 20.4, 40.8, MARK)
+c, s_ = math.cos(math.radians(150)), math.sin(math.radians(150)); prism("+x", (400.5 + 19.3, WY, WZ), [(q * c - w * s_, q * s_ + w * c) for q, w in ((24.5, -1.6), (33.0, -1.6), (33.0, 1.6), (24.5, 1.6))], 0.25, MARK, 0)      # and again on the face inside
 WHEEL = PARTS[n0:]
 
 # ---- back: cover plate, hand lifter, plugs

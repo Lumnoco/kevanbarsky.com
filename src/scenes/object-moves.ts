@@ -484,7 +484,7 @@ export const headsetMove: MakeMove = (model, stand) => {
       const home = !on && [hold.settle(0, 1e-4), turn.settle(0, 1e-4), light.settle(0, 1e-3)].every(Boolean);
       if (home) clock = 0;
       crown.quaternion.setFromAxisAngle(CROWN_AXIS, hold.x * 1.6 * Math.sin(clock * 1.7)); // both ways, as it adjusts how much of the room you see
-      stand.rotation.y = turn.x + hold.x * 0.03 * Math.sin(clock * 1.1); // hardly sways, so the picture can be read
+      stand.rotation.y = turn.x; // one turn, then still: Kevan found even a small sway too much
       draw(shown, light.x);
       calm.value = 0.9 * light.x; // the picture outshines them
       return !home;
@@ -936,7 +936,7 @@ export const espressoMove: MakeMove = (model, stand) => {
 
 // ---- sewing machine: the handwheel spins, and drives the needle and the thread take-up lever as the real shaft does
 
-const STITCHES = 19; // radians a second, 3 stitches: far slower than the real 5,500 a minute, which would only be a blur
+const STITCHES = 9; // radians a second, 1.4 stitches: far slower than the real 5,500 a minute, so the marks on the wheel can be followed by eye
 const STROKE = 0.0307; // metres the needle bar travels
 const SWING = 0.82; // radians the take-up lever does
 
@@ -955,7 +955,7 @@ export const sewingMove: MakeMove = (model, stand) => {
     start() { on = true; },
     stop() { if (on) shaft.aim(true); on = false; }, // stops with the needle up
     update(dt) {
-      turn.step(on ? -0.2 : 0, 2.2, dt); // brings the handwheel's face round
+      turn.step(on ? -0.5 : 0, 2.2, dt); // brings the handwheel's open face round
       let home = !on && turn.settle(0, 1e-4);
       if (on) shaft.run(STITCHES, 1.8, dt);
       else home = shaft.home(STITCHES, dt) && home;
