@@ -37,7 +37,7 @@ function random(seed: number) {
 
 /**
  * The picture on every tuft: separate fine hairs, nearly side by side, each its own shade and ending where it likes.
- * They must not be drawn together into one point, or every tuft reads as a feather. Root at the bottom.
+ * They gather in a few loose locks, not in one point, or every tuft reads as a feather. Root at the bottom.
  */
 function tuftPicture() {
   const W = 256, H = 512, c = document.createElement('canvas'), rnd = random(7);
@@ -46,11 +46,11 @@ function tuftPicture() {
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.lineCap = 'round';
   for (let k = 0; k < TUFTS; k++) {
-    const lean = (rnd() - 0.5) * 0.16;
+    const lean = (rnd() - 0.5) * 0.24, locks = Array.from({ length: 5 }, (_, i) => ({ x: 0.16 + 0.17 * i + (rnd() - 0.5) * 0.08, to: (rnd() - 0.5) * 0.22, top: 0.02 + 0.34 * rnd(), wave: (rnd() - 0.5) * 0.16 }));
     for (let i = 0; i < 74; i++) {
       const u = (i * 0.618034 + rnd() * 0.02) % 1, out = Math.abs(u - 0.5) * 2; // 0 in the middle of the tuft, 1 at its edge
-      const x0 = W * (0.12 + 0.76 * u), top = H * (0.02 + 0.62 * rnd() ** 1.3 * (0.7 + 0.5 * out) + 0.12 * out);
-      const x1 = x0 + W * (lean + (0.5 - u) * 0.12 + (rnd() - 0.5) * 0.2), bow = W * (rnd() - 0.5) * 0.12;
+      const x0 = W * (0.12 + 0.76 * u), lock = locks[Math.min(4, Math.floor(u * 5))], top = H * Math.min(0.9, lock.top + 0.42 * rnd() ** 1.5 + 0.12 * out);
+      const x1 = x0 + 0.6 * (W * lock.x - x0) + W * (lean + lock.to * 0.6 + (rnd() - 0.5) * 0.07), bow = W * (lock.wave + (rnd() - 0.5) * 0.06);
       const shade = Math.round(255 * (0.42 + 0.58 * rnd() ** 0.8)), wide = 2.6 + 2.2 * rnd();
       const at = (t: number) => [k * W + Math.min(W - 4, Math.max(4, x0 + (x1 - x0) * t * t + bow * 4 * t * (1 - t))), H + (top - H) * t];
       g.strokeStyle = `rgb(${shade},${shade},${shade})`;
@@ -119,7 +119,7 @@ export async function loadZoe(url: string, { coat = 1, only }: { coat?: number; 
 
 /** Hair edges are drawn by covering part of a pixel. The pixel itself has to stay solid, or the page behind the canvas tints her. */
 const SOLID = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } as const;
-const LAYERS = 14; // of the pile, at full coat
+const LAYERS = 11; // of the pile, at full coat
 /** Light on hair: shine runs in bands along it (Kajiya and Kay; two shifted bands after Scheuermann), and light bleeds round it. */
 const HAIR_LIGHT = /* glsl */ `
   float band(vec3 t, vec3 h, float e) { float c = dot(t, h); return smoothstep(-1.0, 0.0, c) * pow(sqrt(max(0.0, 1.0 - c * c)), e); }
@@ -257,7 +257,7 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; 
   const EACH = 3; // tufts per root, side by side: fuller without a bigger file
   const M = grown.length * EACH, wider = 1 / Math.sqrt(Math.min(1, coat)); // a thinner coat gets wider tufts
   const fp = new Float32Array(M * 18), fn = new Int8Array(M * 24), ft = new Int8Array(M * 24), fc = new Uint8Array(M * 24), fu = new Float32Array(M * 12), fi = new Uint8Array(M * 24), fw = new Uint8Array(M * 24);
-  const idx = new Uint32Array(M * 12), rnd = random(11), d = new THREE.Vector3(), side = new THREE.Vector3(), o = new THREE.Vector3(), up = new THREE.Vector3();
+  const idx = new Uint32Array(M * 12), rnd = random(11), d = new THREE.Vector3(), side = new THREE.Vector3(), o = new THREE.Vector3(), up = new THREE.Vector3(), fall = new THREE.Vector3();
   const T = [0, 0.5, 1], WIDE = [0.9, 1, 1.1], SHADE = [0.6, 0.94, 1.12], SHORT = [0.93, 1, 1.03]; // long hair is darker at the root
   for (let m = 0; m < M; m++) {
     const k = grown[Math.floor(m / EACH)];
@@ -274,19 +274,21 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; 
     });
     nv.normalize();
     const held = [...pull].sort((x, y) => y[1] - x[1]).slice(0, 4), all = held.reduce((t, x) => t + x[1], 0);
-    const bend = h.bones[held[0][0]][0].startsWith('tail') ? 0.24 : 0.06; // the plume curves over; more than a little elsewhere and hair sinks into her
+    // Everywhere else hair may bend only a little, or it sinks into her. The plume falls back along the raised tail.
+    const plume = h.bones[held[0][0]][0].startsWith('tail'), bend = plume ? 0.32 : 0.06;
+    if (plume) fall.copy(d).addScaledVector(nv, -d.dot(nv)).normalize(); else fall.copy(nv);
     side.crossVectors(nv, d).normalize();
     o.addScaledVector(side, (rnd() - 0.5) * half * 1.4).addScaledVector(nv, -Math.min(0.002, len * 0.06)); // rooted under the skin
-    d.addScaledVector(side, (rnd() - 0.5) * 0.14).addScaledVector(nv, stray ? 0.08 : 0).normalize(); // a few single hairs lie loose on the coat
+    d.addScaledVector(side, (rnd() - 0.5) * 0.26).addScaledVector(nv, stray ? 0.08 : 0).normalize(); // a few single hairs lie loose on the coat
     side.crossVectors(nv, d).normalize().applyAxisAngle(d, (rnd() - 0.5) * (len > 0.075 ? 1.3 : 0.4));
     up.crossVectors(d, side);
     if (up.dot(nv) < 0) up.negate();
     c.setRGB(fcol[k * 3] / 255, fcol[k * 3 + 1] / 255, fcol[k * 3 + 2] / 255, THREE.SRGBColorSpace);
     for (let r = 0; r < 3; r++) for (let e = 0; e < 2; e++) {
       const j = m * 6 + r * 2 + e, s = e ? 1 : -1, t = T[r], shade = tone * (SHORT[r] + (SHADE[r] - SHORT[r]) * fine);
-      fp[j * 3] = o.x + d.x * len * t - nv.x * len * bend * t * t + side.x * half * s * WIDE[r];
-      fp[j * 3 + 1] = o.y + d.y * len * t - nv.y * len * bend * t * t + side.y * half * s * WIDE[r] - len * 0.07 * t * t;
-      fp[j * 3 + 2] = o.z + d.z * len * t - nv.z * len * bend * t * t + side.z * half * s * WIDE[r];
+      fp[j * 3] = o.x + d.x * len * t - fall.x * len * bend * t * t + side.x * half * s * WIDE[r];
+      fp[j * 3 + 1] = o.y + d.y * len * t - fall.y * len * bend * t * t + side.y * half * s * WIDE[r] - (plume ? 0 : len * 0.07 * t * t);
+      fp[j * 3 + 2] = o.z + d.z * len * t - fall.z * len * bend * t * t + side.z * half * s * WIDE[r];
       v.copy(nv).multiplyScalar(1.1).addScaledVector(side, 0.14 * s).addScaledVector(up, 0.35).normalize(); // rounded like a lock, lit like the body under it
       fn[j * 4] = v.x * 127; fn[j * 4 + 1] = v.y * 127; fn[j * 4 + 2] = v.z * 127;
       fc[j * 4] = Math.min(255, Math.sqrt(c.r * shade) * 255); fc[j * 4 + 1] = Math.min(255, Math.sqrt(c.g * shade) * 255); fc[j * 4 + 2] = Math.min(255, Math.sqrt(c.b * shade) * 255);
