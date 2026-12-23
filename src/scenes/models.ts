@@ -211,7 +211,7 @@ export const SCANNER: ModelDef = {
 };
 
 /** Phone lying face up. */
-export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb', colliders: [box(-0.036, 0.036, 0, 0.0117, -0.075, 0.075)] };
+export const PHONE: ModelDef = { name: 'phone', url: '/models/objects/phone.glb', colliders: [box(-0.036, 0.036, 0, 0.0121, -0.075, 0.075)] };
 
 /** Cutting mat the Film pieces sit on: scenery, so no colliders of its own. */
 export const CUTTING_MAT: ModelDef = { name: 'cutting mat', url: '/models/objects/cutting-mat.glb', colliders: [] };

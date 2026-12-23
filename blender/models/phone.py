@@ -1,24 +1,24 @@
-"""Smartphone lying face up (KEV-553), sized like a current 6.3 inch phone; no logo. A 3D model viewer is open. Units mm.
-71.5 x 149.6 x 8, long side along y, top at +Y, z up, camera bump underneath. Antenna bands are slices of the frame itself, so they follow
-its curve; buttons sit in real slots; the lower right one is recessed in a sloped surround. The screen lies under a separate sheet of glass.
-Checked against edge-on photos in reference/phone (Wikimedia Commons, iFixit)."""
+"""Smartphone lying face up (KEV-553), after the iPhone 17 Pro in its orange finish; no logo or lettering. A 3D model viewer is open. Units mm.
+71.9 x 150 x 8.75, long side along y, top at +Y, z up, full-width camera bar underneath. Antenna bands are slices of the frame itself, so they
+follow its curve; buttons sit in real slots; the lower right one is recessed in a sloped surround. The screen lies under its own sheet of glass,
+which is level with the frame. Positions read off photos in reference/phone (Wikimedia Commons, iFixit); the recessed button's is a guess to about 5 mm."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts"); BOLD, MED = f"{F}/Barlow-Bold.ttf", f"{F}/Barlow-Medium.ttf"
 def lit(n, h, g=0.06): return dull(mat("s" + n, h, rough=0.5, glow=g))
-FRAME = mat("satin", "8d8b88", metal=1.0, rough=0.34); BACK = mat("backglass", "2b2d31", rough=0.35); BEZEL = mat("bezel", "050506", rough=0.3); BAND = mat("antenna", "6f6d6a", rough=0.6); WELL = mat("well", "050506", rough=0.8); LENS = mat("lensglass", "0a0c14", rough=0.05, coat=1.0); RING = mat("steel", "a9a8a6", metal=1.0, rough=0.25)
-W, L, T = 71.5, 149.6, 8.0; Z0 = 3.4                          # the bump lifts the body off the desk
+FRAME = mat("satin", "f78d55", metal=0.7, rough=0.36); BACK = mat("backglass", "ee8347", rough=0.4); BEZEL = mat("bezel", "050506", rough=0.3); BAND = mat("antenna", "b85c33", rough=0.5); WELL = mat("well", "050506", rough=0.8); LENS = mat("lensglass", "0a0c14", rough=0.05, coat=1.0); RING = mat("ring", "fb9a63", metal=0.75, rough=0.22)
+W, L, T = 71.9, 150.0, 8.75; Z0 = 3.4                          # the bump lifts the body off the desk
 def R(g, z, r=11.5): return [(x, y, Z0 + z) for x, y in rrect(W - 2 * g, L - 2 * g, r - g, 14)]
-CAP = mat("capglass", "57534d", rough=0.28); POLISH = mat("polish", "a9a6a1", metal=1.0, rough=0.16)
-SKIN = [R(1.4, 0.0), R(0.5, 0.35), R(0.08, 1.2), R(0, 2.2), R(0, 5.8), R(0.08, 6.8), R(0.5, 7.65), R(1.0, 7.9), R(1.6, 7.9), R(1.7, 7.75), R(1.7, 7.2)]     # and down into the tray the screen sits in
+CAP = mat("capglass", "bd6236", rough=0.25); POLISH = mat("polish", "ffb285", metal=0.9, rough=0.2)
+SKIN = [R(1.4, 0.0), R(0.5, 0.35), R(0.08, 1.2), R(0, 2.2), R(0, 6.55), R(0.08, 7.55), R(0.5, 8.4), R(1.0, 8.65), R(1.6, 8.65), R(1.7, 8.5), R(1.7, 7.6)]     # and down into the tray the screen sits in
 frame_ = loft(SKIN, FRAME, 32)
-MID, BOT = Z0 + 4, -L / 2
+MID, BOT = Z0 + 4.375, -L / 2
 # ---- antenna bands: a slab is cut out of the frame and the same slice of the same shape goes back in another material
 def slab(axis, side, at, w):
     a, b = at - w / 2, at + w / 2; o, i = side * 80, side * ((W if axis == "x" else L) / 2 - 1.5)
-    return box(min(o, i), max(o, i), a, b, Z0 - 1, Z0 + 9, FRAME, 0) if axis == "x" else box(a, b, min(o, i), max(o, i), Z0 - 1, Z0 + 9, FRAME, 0)
-BANDS = [("x", 1, -62), ("x", 1, 60), ("x", -1, -62), ("x", -1, 60), ("y", -1, -21), ("y", 1, 21)]
+    return box(min(o, i), max(o, i), a, b, Z0 - 1, Z0 + 11, FRAME, 0) if axis == "x" else box(a, b, min(o, i), max(o, i), Z0 - 1, Z0 + 11, FRAME, 0)
+BANDS = [("x", s, y) for s in (1, -1) for y in (-59.7, 58.8)]
 def slice_of(b):
     """Only the part of a fresh copy of the frame that lies inside the slab."""
     o, k = loft(SKIN, BAND, 32), slab(*b, 1.12); bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
@@ -34,8 +34,8 @@ def key(s, y0, y1):                                            # stands a little
     c, h = (y0 + y1) / 2, y1 - y0; at = lambda d: (s * (W / 2 + d), c, MID)
     cuts.append(prism(side(s), at(-1.0), rrect(h + 0.36, 3.06, 1.5, 8), 3, FRAME, 0)); prism(side(s), at(-1.05), rrect(h + 0.6, 3.3, 1.6, 8), 0.1, WELL, 0)
     prism(side(s), at(-0.98), rrect(h, 2.7, 1.33, 8), 1.4, FRAME, 0.22, 3)
-key(1, 8, 26); key(-1, 37, 44.5); key(-1, 20, 31.5); key(-1, 5, 16.5)
-def camera_key(c=-26.5, h=17.0, w=2.6):
+key(1, 16.5, 33); key(-1, 41.5, 47.8); key(-1, 26.5, 36.7); key(-1, 13, 23.2)
+def camera_key(c=-21.0, h=17.0, w=2.6):
     """Touch-sensitive button set below the frame's surface, in a polished sloped surround."""
     at = lambda d: (W / 2 + d, c, MID); big, small = rrect(h + 1.7, w + 1.7, (w + 1.7) / 2 - 0.01, 10), rrect(h + 0.3, w + 0.3, (w + 0.3) / 2 - 0.01, 10)
     cuts.append(prism("+x", at(-1.0), big, 2, FRAME, 0))
@@ -51,22 +51,23 @@ camera_key()
 # ---- bottom edge: charging port, its two screws, speaker and microphone holes
 def hole(x, w, h, r, d): cuts.append(prism("-y", (x, BOT + d, MID), rrect(w, h, r, 8), d + 1, FRAME, 0)); prism("-y", (x, BOT + d + 0.08, MID), rrect(w + 0.2, h + 0.2, r, 8), 0.12, WELL, 0)
 hole(0, 9.0, 3.1, 1.5, 1.4); prism("-y", (0, BOT + 1.35, MID), rrect(6.6, 0.75, 0.3, 3), 0.9, WELL, 0.1, 1)
-for x in (22, 19.6, 17.2, 14.8, 12.4, -12.4, -14.8, -17.2): cuts.append(disc("-y", (x, BOT + 0.9, MID), 0.72, 2, FRAME, 0, 16)); disc("-y", (x, BOT + 0.98, MID), 0.85, 0.12, WELL, 0.01, 16)
-for x in (-7.4, 7.4): cuts.append(disc("-y", (x, BOT + 0.5, MID), 0.8, 2, FRAME, 0, 20)); disc("-y", (x, BOT + 0.6, MID), 0.72, 0.3, RING, 0.08, 20); disc("-y", (x, BOT + 0.32, MID), 0.3, 0.08, WELL, 0.005, 6)
+for x in [s * (12.3 + 2.3 * i) for s in (-1, 1) for i in range(6)]: cuts.append(disc("-y", (x, BOT + 0.9, MID), 0.72, 2, FRAME, 0, 16)); disc("-y", (x, BOT + 0.98, MID), 0.85, 0.12, WELL, 0.01, 16)
+for x in (-7.0, 7.0): cuts.append(disc("-y", (x, BOT + 0.5, MID), 0.8, 2, FRAME, 0, 20)); disc("-y", (x, BOT + 0.6, MID), 0.72, 0.3, RING, 0.08, 20); disc("-y", (x, BOT + 0.32, MID), 0.3, 0.08, WELL, 0.005, 6)
 cut(frame_, *cuts)
-loft([R(1.6, 0.3), R(1.6, -0.05), R(2.2, -0.12)], BACK, 40)
+prism("-z", (0, -22.3, Z0 + 0.2), rrect(64, 96.8, 8.5, 12), 0.27, BACK, 0.06, 1)                    # glass panel set into the metal back
 # ---- under the glass: a black border with the screen set lower inside it, then the glass over everything
 GLASS = mat("frontglass", "05070a", rough=0.03); next(n for n in GLASS.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.05
-border = loft([R(1.75, 7.22), R(1.75, 8.0)], BEZEL, 40); cut(border, prism("+z", (0, 0, Z0 + 7.3), rrect(W - 5.6, L - 5.6, 9.1, 14), 3, BEZEL, 0))
-loft([R(1.78, 8.02), R(1.8, 8.12), R(1.95, 8.22), R(2.3, 8.27), R(3.0, 8.28)], GLASS, 60, caps=(False, True))
-# ---- camera bump underneath, three lenses, flash
-def P(g, z): return [(x + 15.4 - 0.0, y + L / 2 - 20.4, z) for x, y in rrect(37 - 2 * g, 37 - 2 * g, 9.5 - g, 8)]
-loft([P(0, Z0 + 0.4), P(0, Z0 - 1.2), P(0.4, Z0 - 1.6), P(1, Z0 - 1.7)], BACK, 40)
-for x, y in ((24.5, L / 2 - 11.3), (24.5, L / 2 - 29.5), (7, L / 2 - 20.4)):
-    c = (x, y, Z0 - 1.6); lathe("-z", c, [(7.7, 0), (7.7, 1.5), (7.3, 1.8), (6.6, 1.8), (6.4, 1.3)], RING, 48); lathe("-z", c, [(6.5, 1.4), (0, 1.4)], LENS, 40); lathe("-z", c, [(3.1, 1.5), (0, 1.5)], WELL, 32)
-disc("-z", (7, L / 2 - 8, Z0 - 1.65), 2.4, 0.3, mat("flash", "e9e2cf", rough=0.4), 0.1, 24)
+border = loft([R(1.75, 7.62), R(1.75, 8.4)], BEZEL, 40); cut(border, prism("+z", (0, 0, Z0 + 7.7), rrect(W - 5.6, L - 5.6, 9.1, 14), 3, BEZEL, 0))
+loft([R(1.78, 8.42), R(1.78, 8.55), R(1.84, 8.62), R(1.95, 8.65), R(3.0, 8.65)], GLASS, 60, caps=(False, True))
+# ---- camera bar across the back: three lenses on one side, flash, microphone, and depth sensor on the other
+def P(g, z): return [(x, y + 51.0, z) for x, y in rrect(64.6 - 2 * g, 40.4 - 2 * g, 10.5 - g, 12)]
+loft([P(-1.0, Z0 + 0.05), P(-0.5, Z0 - 0.1), P(-0.1, Z0 - 0.5), P(0, Z0 - 1.2), P(0.25, Z0 - 1.55), P(0.7, Z0 - 1.7)], FRAME, 50)
+for x, y in ((21.7, 60.7), (21.7, 41.6), (4.2, 51.2)):
+    c = (x, y, Z0 - 1.6); lathe("-z", c, [(7.7, 0), (7.7, 1.45), (7.4, 1.75), (6.95, 1.8), (6.85, 1.4)], RING, 56); lathe("-z", c, [(6.9, 1.5), (0, 1.5)], LENS, 40)
+    lathe("-z", c, [(4.6, 1.54), (3.0, 1.54)], BEZEL, 36); lathe("-z", c, [(2.2, 1.56), (0, 1.56)], WELL, 28)
+disc("-z", (-22.3, 60.7, Z0 - 1.65), 3.4, 0.2, mat("flash", "e9e2cf", rough=0.35), 0.1, 32); disc("-z", (-22.3, 51.1, Z0 - 1.65), 0.5, 0.12, WELL, 0.02, 14); disc("-z", (-22.3, 41.4, Z0 - 1.65), 3.4, 0.2, LENS, 0.1, 32)
 # ---- screen
-S = Z0 + 7.45; SW, SH = W - 5.4, L - 5.4; LV = 0.035
+S = Z0 + 7.85; SW, SH = W - 5.4, L - 5.4; LV = 0.035
 def shape(pts, m, k): prism("+z", (0, 0, S + (k - 1) * LV), pts, LV + 0.02, m, 0)
 def rr(cx, cy, w, h, r, m, k, seg=6): shape([(cx + x, cy + y) for x, y in rrect(w, h, r, seg)], m, k)
 def say(s, size, x, y, m, k, font=MED, align="CENTER"): label(s, size, m, "+z", (x, y, S + (k - 1) * LV + 0.02), font=font, align=align)
@@ -90,5 +91,5 @@ for r_, m_, k_ in ((1.75, dull(mat("isle2", "06070b", rough=0.3), 0.03), 6), (1.
 say("Building blocks", 6.8, 0, SH / 2 - 24, WHITE, 5, BOLD); say("Drag to turn it", 4.2, 0, SH / 2 - 31, DIM, 5)
 rr(0, -46, 44, 11.5, 5.75, BLUE, 5, 10); say("View in your room", 4.8, 0, -46, WHITE, 8, BOLD); say("12 MB  -  60 fps", 3.8, 0, -58, DIM, 5)
 rr(0, -SH / 2 + 3.4, 23, 1.1, 0.55, WHITE, 5, 4)
-V = (("site", (0.0, -0.62, 0.78)), ("right", (1, -0.35, 0.4)), ("ckey", (1, -0.25, 0.35), (W / 2, -26.5, MID), 12), ("band", (0.9, -0.5, 0.45), (W / 2 - 2, -62, MID), 9), ("bottom", (0.1, -1, 0.25), (0, BOT, MID), 30), ("isle", (0.2, -0.7, 0.6), (4, SH / 2 - 7, S), 15), ("keys", (-1, -0.3, 0.4), (-W / 2, 30, MID), 24), ("back", (-0.4, -0.7, -0.8)))
+V = (("site", (0.0, -0.62, 0.78)), ("right", (1, -0.35, 0.4)), ("ckey", (1, -0.25, 0.35), (W / 2, -21, MID), 12), ("band", (0.9, -0.5, 0.45), (W / 2 - 2, -59.7, MID), 9), ("bottom", (0.1, -1, 0.25), (0, BOT, MID), 30), ("isle", (0.2, -0.7, 0.6), (4, SH / 2 - 7, S), 15), ("keys", (-1, -0.3, 0.4), (-W / 2, 30, MID), 24), ("back", (-0.4, -0.7, -0.8)))
 finish("phone", arg("--out"), arg("--renders"), views=V, cull=True)
