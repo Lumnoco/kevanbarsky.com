@@ -52,7 +52,8 @@ else against, so the page stays neutral and the objects and words do the talking
 - Three rows: Build, Film, and Tinker. The name fills the row from edge to edge in outlined letters:
   a 2px ink line (1.5px on phones), filled with the page gray.
 - Real gear stands side by side in front of it, on the row's bottom line. No mat, desk, or board.
-- The gear covers about the lower 40% of the letters, never more, so the word stays readable.
+- The gap between the letters and the bottom line is the same in all three rows. The gear covers the
+  lower part of the letters, up to about half, so the word stays readable.
 - Six pieces to a row, three on phones. Every piece in a row is at its true size next to
   the others.
 - Pieces drop in once, left to right. No hover bounce, and no dragging.

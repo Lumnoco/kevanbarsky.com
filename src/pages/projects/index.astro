@@ -43,11 +43,11 @@ const rows = {
   .groups { list-style: none; margin: 56px 0 0; padding: 0; border-bottom: var(--rule); }
   .group { display: block; container-type: inline-size; border-top: var(--rule); text-decoration: none; }
   .group:hover { text-decoration: none; }
-  /* The word is as wide as the row. The gear stands on the bottom line and covers the lower 40% of the
-     letters, never more, so the word stays readable: --gear is about how tall the gear is. */
-  .row { --stroke: 2px; --gear: 175px; --cover: 0.4; --fs: calc((100cqw - 2 * var(--stroke)) / var(--ink-w)); --cap: 0.72;
+  /* The word is as wide as the row. The gear stands on the bottom line. The gap between the letters and that
+     line is the same in every row, and grows with the row's width as the gear does. */
+  .row { --stroke: 2px; --gap: 4.2cqw; --fs: calc((100cqw - 2 * var(--stroke)) / var(--ink-w)); --cap: 0.72;
     position: relative; display: flex; flex-direction: column;
-    padding-bottom: max(22px, var(--gear) - var(--cover) * var(--cap) * var(--fs)); }
+    padding-bottom: var(--gap); }
   .row p { order: -1; margin: 0; padding: 11px 0 16px; font-size: 1.15rem; line-height: 1.55; }
   /* A box exactly as tall as the capitals. Drawn twice as thick, with the inner half painted over. */
   .row h2 { margin: 0 0 0 calc(var(--stroke) - var(--ink-left) * 1em); height: calc(var(--cap) * 1em); font-size: var(--fs); line-height: var(--cap); white-space: nowrap;
@@ -58,7 +58,7 @@ const rows = {
   .row canvas:global(.ready) { opacity: 1; }
   @media (max-width: 760px) {
     .groups { margin-top: 36px; }
-    .row { --stroke: 1.5px; --gear: 128px; --cover: 0.3; }
+    .row { --stroke: 1.5px; --gap: min(27cqw, 110px); }
   }
 </style>
 
