@@ -118,29 +118,6 @@ export const SLATE: ModelDef = {
   ],
 };
 
-/** Raspberry Pi 5 lying flat, ports to the right and toward us. Moving part: `rotor` (the cooler's fan, turns about y). */
-export const PI_BOARD: ModelDef = {
-  name: 'pi board',
-  url: '/models/objects/pi-board.glb',
-  whole: { at: [0.04325, 0.01022, -0.02695], size: 0.04525 },
-  colliders: [
-    box(-0.002, 0.085, 0, 0.0065, -0.056, 0.002), // board
-    box(0.0668, 0.0885, 0.0065, 0.019, -0.054, -0.002), // USB and Ethernet
-    box(0.007, 0.058, 0.0065, 0.012, -0.055, -0.05), // pins
-    box(0.007, 0.064, 0.0065, 0.017, -0.049, -0.009), // cooler
-  ],
-};
-
-/** Bike computer lying on its back, screen up. Moving parts: `rider` (the arrow, turns about y). While it rides, `map-far` takes the place of `map`,
- *  and the digits `speed-0` to `speed-9` and `speed-dot` that of `speed`. */
-export const BIKE_COMPUTER: ModelDef = {
-  name: 'bike computer',
-  url: '/models/objects/bike-computer.glb',
-  whole: { at: [0, 0.01023, -0.0588], size: 0.0588 },
-  hidden: ['map-far', 'speed-dot', ...Array.from({ length: 10 }, (_, i) => `speed-${i}`)],
-  colliders: [box(-0.0297, 0.0297, 0, 0.02, -0.1176, 0)],
-};
-
 /** An imaginary 10-inch mini rack, front toward +z. Moving parts: `screen`, `fan-left`, `fan-right`, and the `lamps-…`. */
 export const MINI_RACK: ModelDef = {
   name: 'mini rack',
@@ -150,7 +127,7 @@ export const MINI_RACK: ModelDef = {
 };
 
 /** Drop bars on a display stand, tipped toward us, with a bike computer. Moving parts: `lever-left` and `lever-right` (the brakes, turn about x), and on `computer`
- *  (tipped; flat in its own frame) `rider`, `map-far`, and the speed's digits, as on BIKE_COMPUTER, where they come from. */
+ *  (tipped; flat in its own frame) `rider`, `map-far`, and the speed's digits, all from blender/models/bike_computer.py. */
 export const HANDLEBARS: ModelDef = {
   name: 'handlebars',
   url: '/models/objects/handlebars.glb',
@@ -162,16 +139,6 @@ export const HANDLEBARS: ModelDef = {
     box(-0.02, 0.02, 0.008, 0.16, -0.05, 0.075), // post and stem
     box(-0.271, 0.271, 0.05, 0.29, -0.155, 0.02), // bars and levers
     box(-0.03, 0.03, 0.16, 0.28, -0.09, 0.02), // computer
-  ],
-};
-
-/** Bottomless lie-flat portafilter with an empty basket, handle along +x, level with the base. The coffee that falls into it is made in object-moves.ts. */
-export const PORTAFILTER: ModelDef = {
-  name: 'portafilter',
-  url: '/models/objects/portafilter.glb',
-  colliders: [
-    { kind: 'cyl', r: 0.0355, halfH: 0.0134, pos: [0, 0.0134, 0], axis: 'y' }, // basket
-    { kind: 'cyl', r: 0.0116, halfH: 0.0725, pos: [0.1045, 0.0116, 0], axis: 'x' }, // neck and handle
   ],
 };
 
@@ -195,18 +162,6 @@ export const ESPRESSO_MACHINE: ModelDef = {
     box(-0.112, 0.112, 0.077, 0.334, -0.188, 0.071), // body
     { kind: 'cyl', r: 0.059, halfH: 0.055, pos: [-0.034, 0.284, 0.113], axis: 'y' }, // group
     box(-0.141, 0.141, 0.334, 0.536, -0.05, 0.053), // iPad
-  ],
-};
-
-/** Dressmaking shears lying closed, blades along +x, pivot at the origin. Moving parts: its halves, `over` and `under` (turn about y). */
-export const SHEARS: ModelDef = {
-  name: 'shears',
-  url: '/models/objects/shears.glb',
-  whole: { at: [-0.01718, 0.0055, 0.02377], size: 0.108 },
-  finish: { prism: 'softgrip' },
-  colliders: [
-    box(-0.026, 0.092, 0, 0.012, -0.012, 0.012), // blades
-    box(-0.125, -0.026, 0, 0.012, -0.019, 0.067), // handles
   ],
 };
 

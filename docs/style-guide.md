@@ -55,10 +55,10 @@ else against, so the page stays neutral and the objects and words do the talking
 - The tallest piece in Build and Film stands at the right, where the word has ended. Low pieces stand
   in front of the letters.
 - The name stands alone, with no subtitle.
-- Real gear stands side by side in front of it, on the row's bottom line. No mat, desk, or board.
+- Real gear stands side by side in front of it (only Tinker's mini rack is imaginary, so no text may say Kevan owns it), on the row's bottom line. No mat, desk, or board.
 - The gap between the letters and the bottom line is the same in all three rows. The gear covers the
   lower part of the letters, up to about half, so the word stays readable.
-- Six pieces to a row, three on phones. Every piece in a row is at its true size next to
+- Six pieces to a row (five in Tinker, where they are bigger), three on phones. Every piece in a row is at its true size next to
   the others.
 - Pieces drop in once, left to right. No hover bounce, and no dragging.
 - Point at a piece and it does one small thing it really does (the slate counts, the drone hovers) and
@@ -91,7 +91,8 @@ else against, so the page stays neutral and the objects and words do the talking
 
 - Things move only on the home grid, in the 3D scenes, and in the dogs' games.
 - Whatever moves eases in and out. Nothing snaps, except the slate's sticks clapping shut,
-  the terminal's letters and cursor, the bike computer's speed, and the Raspberry Pi's flickering lights.
+  the terminal's letters and cursor, the numbers on the bike computer and the espresso machine's tablet,
+  the mini rack's flickering lights, and the steps of its pixel dogs.
 - People who ask their device for less motion get still pictures.
 
 ## Leave these out

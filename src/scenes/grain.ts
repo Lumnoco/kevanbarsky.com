@@ -25,7 +25,7 @@ const GRAINED: Record<string, [number, number, number, number]> = {
   // Finishes a model picks for one of its materials (ModelDef.finish), checked against close-up photos
   shell: [0.26, 0.25, 0.7, 0], // the drone's grey plastic: a fine moulded tooth
   powder: [0.1, 0.25, 0.7, 0], // the plasma light's smooth satin powder coat
-  softgrip: [0.2, 0.2, 0.6, 0], // moulded handles: the shears, the plasma light's grip
+  softgrip: [0.2, 0.2, 0.6, 0], // moulded handles: the plasma light's grip, the bar tape
   hardboard: [0.14, 0.2, 0.5, 0.7], // the clipboard's board: a fine, even mottle
   none: [0, 0, 1, 0],
 };

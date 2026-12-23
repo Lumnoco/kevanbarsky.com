@@ -4,7 +4,7 @@
 (async()=>{
 const {THREE,renderer,scene,controls}=__models; const M=await import('/src/scenes/models.ts');
 renderer.setAnimationLoop(null);
-const SC={STILL_CAMERA:6.4,CINEMA_CAMERA:2.75,DRONE:4.1,PLASMA_LIGHT:3,TELEPHOTO:6.4,SLATE:4.6,SPEAKER:4.3,SEWING_MACHINE:4.3,BIKE_COMPUTER:9.6,PORTAFILTER:6.4,PI_BOARD:14,SHEARS:5.4,TERMINAL:3.5,HEADSET:6.1,MONITOR:2.6,CLIPBOARD:3.5,SCANNER:3.3,PHONE:8.1};
+const SC={STILL_CAMERA:6.4,CINEMA_CAMERA:2.75,DRONE:4.1,PLASMA_LIGHT:3,TELEPHOTO:6.4,SLATE:4.6,SPEAKER:4.3,SEWING_MACHINE:4.3,ESPRESSO_MACHINE:3.2,HANDLEBARS:3.8,MINI_RACK:3,TERMINAL:3.5,HEADSET:6.1,MONITOR:2.6,CLIPBOARD:3.5,SCANNER:3.3,PHONE:8.1};
 const YAW={CINEMA_CAMERA:Math.PI/2,TELEPHOTO:-Math.PI/2};
 scene.traverse(o=>{if(o.isGroup&&o.parent===scene)o.visible=false});
 const W=702,H=562; renderer.setPixelRatio(1); renderer.setSize(W,H,false);

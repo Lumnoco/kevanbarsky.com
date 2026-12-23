@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { OBJECT_MOVES, timecode, strokeAt, stitch, heapTip, poured } from '../../src/scenes/object-moves.ts';
+import { OBJECT_MOVES, timecode, strokeAt, stitch, poured } from '../../src/scenes/object-moves.ts';
 import { panel, COLS, ROWS, LAP } from '../../src/scenes/rack-dogs.ts';
 import { takeTurns } from '../../src/scenes/take-turns.ts';
 
@@ -248,21 +248,6 @@ test('speaker: the cone goes out and in on the beat, and the surround stays join
   assert.ok(beats >= 11 && beats <= 14, `${beats} beats in 10 seconds`);
 });
 
-test('portafilter: empty at rest, the heap only grows while coffee falls and ends above the rim, then sinks away', async () => {
-  const { move, scene } = await stage('portafilter'), [heap, crumbs] = scene.children.filter((o) => o.isMesh && !o.material.name).sort((a, b) => !!a.isInstancedMesh - !!b.isInstancedMesh);
-  const top = () => (heap.visible ? Math.max(...Array.from({ length: heap.geometry.attributes.position.count }, (_, i) => heap.geometry.attributes.position.getY(i))) : 0);
-  assert.ok(!heap.visible && !crumbs.visible);
-  let was = 0, fell = false;
-  move.start();
-  for (let i = 0; i < 270; i++) { move.update(1 / 60); const h = top(); assert.ok(h >= was - 1e-9); if (h && !was) assert.ok(fell, 'something fell first'); fell ||= crumbs.visible; was = h; } // 4.5 seconds: a turn on phones
-  assert.ok(was > 0.0268 + 0.01, `heap ${was}`);
-  move.stop();
-  while (move.update(1 / 60)) { const h = top(); assert.ok(h <= was + 1e-9); was = h; }
-  assert.ok(!heap.visible && !crumbs.visible);
-  assert.equal(heapTip(0), 0);
-  assert.ok(Math.abs(heapTip(1) - (0.0268 + 0.0125 - 0.0012)) < 1e-9);
-});
-
 test('espresso machine: coffee falls before the glass fills, chart and figures only run forward, and it is all done within a turn on phones', async () => {
   const { move, scene } = await stage('espresso machine'), [lines] = meshes(scene.getObjectByName('chart')), all = lines.geometry.index.count;
   const made = meshes(scene).filter((o) => !o.material.name), stream = made.find((o) => !o.frustumCulled), brew = made.find((o) => o !== stream);
@@ -355,41 +340,6 @@ test('handlebars: steer into the corners both ways, brake for them, and ride str
   assert.ok(brake < -0.04 && brake >= -0.12, `brake ${brake}`);
   assert.ok(follows > 0, `${follows}`);
   assert.ok(Math.abs(stand.rotation.y) < 0.02 && Math.abs(lever.x) < 1e-3, 'straight and off the brakes at the park');
-});
-
-test('shears: open once, close, and stay standing on the line all the while', async () => {
-  const file = fs.readFileSync(new URL('../../public/models/objects/shears.glb', import.meta.url));
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '');
-  const inner = new THREE.Group(), stand = new THREE.Group(); // as lineup.ts stands them up
-  inner.add(scene); stand.add(inner);
-  inner.rotation.set(Math.PI / 2, Math.PI / 2 + 0.12, 0, 'XYZ');
-  const low = () => new THREE.Box3().setFromObject(stand, true).min.y, at = low(), move = OBJECT_MOVES.shears(scene, stand), over = scene.getObjectByName('over').rotation;
-  let widest = 0, opened = 0;
-  move.start();
-  for (let i = 0; i < 400; i++) {
-    const was = over.y; move.update(1 / 60);
-    if (was < 0.15 && over.y >= 0.15) opened++;
-    widest = Math.max(widest, over.y);
-    if (i % 5 === 0) assert.ok(Math.abs(low() - at) < 0.0002, `${((low() - at) * 1000).toFixed(2)} mm off the line`);
-  }
-  assert.equal(opened, 1);
-  assert.ok(widest > 0.27 && over.y < 0.01, `${widest}`);
-});
-
-test('pi board: lights are off at rest and flicker while the fan turns, always the same way', async () => {
-  const { move, scene } = await stage('pi board'), rotor = scene.getObjectByName('rotor').rotation, lamps = ['ledlens', 'green', 'amber'].map((n) => { let m; scene.traverse((o) => { if (o.isMesh && o.material.name === n) m = o.material; }); return m; });
-  assert.ok(lamps.every((m) => m.emissiveIntensity === 0));
-  const range = lamps.map(() => [1, 0]);
-  move.start();
-  for (let i = 0; i < 700; i++) {
-    if (i === 300) move.stop();
-    const was = rotor.y; move.update(1 / 60);
-    const step = (rotor.y - was + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-    assert.ok(step > -2e-3 && step < 0.45, `stepped ${step}`);
-    if (i > 60 && i < 300) lamps.forEach((m, k) => { range[k] = [Math.min(range[k][0], m.emissiveIntensity), Math.max(range[k][1], m.emissiveIntensity)]; });
-  }
-  for (const [least, most] of range) assert.ok(least < 0.3 && most > 0.9, `${range}`);
-  assert.ok(lamps.every((m) => m.emissiveIntensity === 0));
 });
 
 test('timecode rolls over like a real one', () => {
