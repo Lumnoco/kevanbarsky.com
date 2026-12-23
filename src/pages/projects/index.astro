@@ -26,7 +26,6 @@ const rows = {
               <a class="group" href={`/projects/${c.id}/`}>
                 <div class="row" style={`--ink-w: ${rows[k].ink}; --ink-left: ${rows[k].left}`}>
                   <h2>{c.word}</h2>
-                  <p>{c.sub}</p>
                   <canvas data-row={c.id} role="img" aria-label={rows[k].label}></canvas>
                 </div>
               </a>
@@ -46,9 +45,8 @@ const rows = {
   /* The word is as wide as the row. The gear stands on the bottom line. The gap between the letters and that
      line is the same in every row, and grows with the row's width as the gear does. */
   .row { --stroke: 2px; --gap: 4.2cqw; --fs: calc((100cqw - 2 * var(--stroke)) / var(--ink-w)); --cap: 0.72;
-    position: relative; display: flex; flex-direction: column;
-    padding-bottom: var(--gap); }
-  .row p { order: -1; margin: 0; padding: 11px 0 16px; font-size: 1.15rem; line-height: 1.55; }
+    position: relative;
+    padding: 28px 0 var(--gap); }
   /* A box exactly as tall as the capitals. Drawn twice as thick, with the inner half painted over. */
   .row h2 { margin: 0 0 0 calc(var(--stroke) - var(--ink-left) * 1em); height: calc(var(--cap) * 1em); font-size: var(--fs); line-height: var(--cap); white-space: nowrap;
     color: var(--bg); -webkit-text-stroke: calc(2 * var(--stroke)) var(--ink); paint-order: stroke fill; transition: -webkit-text-stroke-color 0.2s ease; }
@@ -58,7 +56,7 @@ const rows = {
   .row canvas:global(.ready) { opacity: 1; }
   @media (max-width: 760px) {
     .groups { margin-top: 36px; }
-    .row { --stroke: 1.5px; --gap: min(27cqw, 110px); }
+    .row { --stroke: 1.5px; --gap: min(27cqw, 110px); padding-top: 20px; }
   }
 </style>
 
