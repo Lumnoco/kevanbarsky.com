@@ -1226,22 +1226,23 @@ export const rackMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- cardboard box: you spotted it. A red "!" pops up, Zoë looks out of the hand hole, and the box gets up on her paws,
+// ---- cardboard box: you spotted it. A red "!" pops up, Zoë sticks her nose out of the hole, and the box gets up on her paws,
 //      scurries off, and drops flat, as if nothing happened. Then it sneaks back
 
 const SNEAK = 0.085; // metres she gets before she freezes
 const STAND = 0.085; // metres the box rises, which shows her paws
 const STRIDE = 26; // how far her legs get through a step per metre walked, in radians
 const LOOP = 6.4; // seconds: spotted, off, frozen, back, frozen
-const DUCK = 0.075; // metres her face sinks below the hole
-const EYE_DARTS = [[2.7, 0.008], [3.3, -0.008], [3.9, 0]]; // seconds into the loop, metres to one side
+const OUT = 0.13; // metres she comes forward, from the dark to her nose through the hole. The same number as in blender/models/cardboard_box.py
+const EYE_DARTS = [[2.7, 0.3], [3.3, -0.3], [3.9, 0]]; // seconds into the loop, radians to one side
 const BLINKS = [0.95, 3.1, 3.7, 5.9];
 
 export const boxMove: MakeMove = (model) => {
-  const carton = part(model, 'carton'), face = part(model, 'face'), eyes = part(model, 'eyes'), bang = part(model, 'bang');
+  const carton = part(model, 'carton'), face = part(model, 'face'), open = part(model, 'lids'), shut = part(model, 'lids-shut'), bang = part(model, 'bang');
   const legs = [0, 1, 2, 3].map((i) => part(model, `leg-${i}`));
-  const faceY = face.position.y, eyesZ = eyes.position.z, bangY = bang.position.y;
-  face.visible = bang.visible = false;
+  const eyes = [part(model, 'eye-left'), part(model, 'eye-right')];
+  const faceX = face.position.x, bangY = bang.position.y;
+  face.visible = shut.visible = bang.visible = false;
   const walk = new Spring(), up = new Spring(), peek = new Spring(), look = new Spring(), pop = new Spring();
   const all = [walk, up, peek, look, pop];
   let on = false, clock = 0;
@@ -1255,7 +1256,7 @@ export const boxMove: MakeMove = (model) => {
       up.step(going ? 1 : 0, going ? 14 : 20, dt); // up on her paws, and down flat again
       if (up.x > 0.6) walk.step(goal, 5, dt); // she only walks while she is up
       else walk.v = 0;
-      peek.step(on ? 1 : 0, 11, dt);
+      peek.step(on ? 1 : 0, 9, dt);
       look.step(on ? EYE_DARTS.findLast(([t]) => clock > t)?.[1] ?? 0 : 0, 16, dt);
       pop.step(on && clock < 1 ? 1 : 0, 16, dt);
       if (!on && !going && Math.abs(walk.x) < 0.004) walk.step(0, 12, dt); // the last few millimetres, flat on the floor
@@ -1267,10 +1268,11 @@ export const boxMove: MakeMove = (model) => {
       carton.position.y = up.x * STAND * (1 + 0.06 * Math.sin(walk.x * STRIDE * 4)) + hop;
       legs.forEach((l, i) => { l.rotation.z = i === 0 || i === 3 ? swing : -swing; }); // a trot: opposite corners together
       face.visible = peek.x > 0.02;
-      face.position.y = faceY - DUCK * (1 - (home ? 1 : peek.x));
-      eyes.position.z = eyesZ + look.x;
-      const blink = on ? Math.min(1, ...BLINKS.map((t) => Math.abs(clock - t) / 0.08)) : 1;
-      eyes.scale.y = Math.max(0.08, blink);
+      face.position.x = faceX + OUT * peek.x;
+      face.rotation.y = 0.35 * look.x; // her head follows her eyes a little
+      for (const eye of eyes) eye.rotation.y = look.x;
+      shut.visible = on && BLINKS.some((t) => Math.abs(clock - t) < 0.06);
+      open.visible = !shut.visible;
       bang.visible = pop.x > 0.02;
       bang.scale.setScalar(bang.visible ? pop.x * (1 + 0.6 * (1 - pop.x)) : 1);
       bang.position.y = bangY + (bang.visible ? hop : 0);

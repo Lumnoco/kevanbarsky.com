@@ -368,7 +368,7 @@ def keep_colors(path, only=("optic", "innerglass", "picture", "visorinner")):
     j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); rest = d[20 + n:]
     open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(j) + len(rest)) + struct.pack("<I4s", len(j), b"JSON") + j + rest)
 
-def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False, groups=None, images=False):
+def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quarter", (0.6, -0.75, 0.38)), ("crank", (-0.75, -0.6, 0.35)), ("left", (1, -0.12, 0.3))), samples=int(arg("--samples", "16")), cull=False, groups=None, images=False, keep=()):
     """Join, trim, scale to metres, and export. images keeps the coordinates a picture file needs (the monitor's screen). groups keeps moving parts apart, for animation:
     {name: (parts, pivot in mm, parent name or None[, place])}, parents first. `place` (a Matrix, mm) moves and tips a node, with all it holds,
     from where its parts were modelled to where it belongs on its parent. Each becomes a named node whose origin is its pivot,
@@ -405,7 +405,7 @@ def finish(name, out, renders=None, views=(("site", (0.0, -0.62, 0.78)), ("quart
     for o in all_ + list(nodes.values()): o.select_set(True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_apply=True, export_texcoords=images)
-    keep_colors(out)
+    keep_colors(out, ("optic", "innerglass", "picture", "visorinner", *keep))
     if any(len(g) > 3 for g in (groups or {}).values()):         # measure again, with everything in its place
         pts = [o.matrix_world @ v.co for o in all_ for v in o.data.vertices]; lo = [min(p[i] for p in pts) for i in range(3)]; hi = [max(p[i] for p in pts) for i in range(3)]
         print(f"MODEL {name}, in place: min {[round(x*1000,1) for x in lo]} max {[round(x*1000,1) for x in hi]} mm")

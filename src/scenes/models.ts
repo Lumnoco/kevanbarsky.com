@@ -161,13 +161,13 @@ export const SPEAKER: ModelDef = {
   colliders: [box(-0.0925, 0.0925, 0, 0.288, -0.12, 0.111)],
 };
 
-/** Upside-down shipping box with Zoë hiding under it (KEV-573), her end toward +x. Moving parts: `carton`, on it `face` and on that `eyes`;
+/** Upside-down shipping box with Zoë hiding under it (KEV-573), her end toward +x. Moving parts: `carton`, on it `face` (the real Zoë's, cut from her approved model) and on that `lids`, `lids-shut`, `eye-left`, and `eye-right`;
  *  `leg-0` to `leg-3` (front near, front far, back near, back far; they turn about z at the hip); and `bang`, the red "!". */
 export const CARDBOARD_BOX: ModelDef = {
   name: 'cardboard box',
   url: '/models/objects/cardboard-box.glb',
   whole: { at: [0, 0.24375, 0], size: 0.2607 },
-  hidden: ['face', 'bang'],
+  hidden: ['face', 'lids-shut', 'bang'],
   colliders: [box(-0.26, 0.26, 0, 0.33, -0.19, 0.19)],
 };
 
