@@ -45,6 +45,8 @@ else against, so the page stays neutral and the objects and words do the talking
 - The objects have no motion of their own. The cursor bends the grid like a planet bends space:
   objects near it lean in, ease back, and the one under it turns red.
 - No labels on the objects. Every object is gear Kevan has really used or built.
+- The objects are the Projects models, trimmed to what lines need (KEV-566). The list, angles, and links
+  are in `src/scenes/line-objects.ts`; after changing it, run `node scripts/make-line-objects.mjs`.
 - Settings are at the top of `src/scenes/hero-grid.ts`.
 
 ## The Projects rows

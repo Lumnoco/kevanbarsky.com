@@ -3,9 +3,8 @@
 // tone to a texture; the second draws a line wherever those change sharply. So detailed models
 // and simple ones share one line style and one line thickness.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { plasmaLight } from './film-parts';
-import { bikeComputer, bunny, cinemaCamera, docsBooklet, drone, dslr, gpu, piBoard, portafilter, splitMonitor, stickyNote, terminal, vrHeadset } from './pile-parts';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { LINE_OBJECTS } from './line-objects';
 
 const CELL = 172; // px between objects
 const CELL_PHONE = 126;
@@ -17,58 +16,35 @@ const ROW_SHIFT = 4; // each row starts this many objects later, so they don't l
 const DIP = { radius: 440, tilt: 29, spring: 300, damp: 27.5 };
 const DEG = Math.PI / 180;
 
-type Make = typeof gpu;
-/** What to draw, its turn and the angle it's seen from above (degrees), and the page it opens. */
-const OBJECTS: [make: Make, yaw: number, pitch: number, href: string][] = [
-  [dslr, -32, 14, '/projects/film/'],
-  [portafilter, -35, 38, '/projects/exact-extract/'],
-  [stickyNote, -30, 45, '/projects/build/'],
-  [piBoard, -32, 45, '/projects/tinker/#home-pi'],
-  [drone, -30, 32, '/projects/film/'],
-  [splitMonitor, -28, 16, '/projects/build/'],
-  [bikeComputer, -28, 55, '/projects/tinker/#garmin-ride'],
-  [cinemaCamera, -38, 14, '/projects/film/'],
-  [terminal, -30, 18, '/projects/build/'],
-  [plasmaLight, -35, 14, '/projects/film/'],
-  [gpu, -30, 40, '/projects/build/'],
-  [vrHeadset, -32, 16, '/projects/build/'],
-  [docsBooklet, -25, 55, '/projects/build/'],
-  [bunny, -35, 15, '/projects/build/'],
-];
-
-/** Plain float positions and normals in the object's own space, plus one tone for the whole part. */
-function plain(g: THREE.BufferGeometry, m: THREE.Matrix4, tone: number) {
-  const p = g.attributes.position, n = g.attributes.normal, count = p.count;
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    pos.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
-    nor.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
-  }
-  const o = new THREE.BufferGeometry();
-  o.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  o.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  o.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(count).fill(tone), 1));
-  const index = new Uint32Array(g.index ? g.index.count : count);
-  for (let i = 0; i < index.length; i++) index[i] = g.index ? g.index.getX(i) : i;
-  o.setIndex(new THREE.BufferAttribute(index, 1));
-  return o.applyMatrix4(m);
-}
-
-/** One merged geometry per object, centered, with a bounding radius of 1. */
-function build(make: Make) {
-  const parts: THREE.BufferGeometry[] = [];
-  const kind = make(0);
-  for (const p of kind.parts) {
-    const c = new THREE.Color(typeof p.color === 'string' ? kind.variants[p.color][0] : p.color);
-    parts.push(plain(p.geo, p.matrix, 0.3 + 0.62 * Math.sqrt(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)));
-    p.geo.dispose();
-  }
-  const geo = mergeGeometries(parts)!;
-  parts.forEach((g) => g.dispose());
-  geo.computeBoundingBox();
-  const c = geo.boundingBox!.getCenter(new THREE.Vector3());
-  const r = geo.boundingBox!.getSize(new THREE.Vector3()).length() / 2;
-  return geo.translate(-c.x, -c.y, -c.z).scale(1 / r, 1 / r, 1 / r);
+/** The line-only copies of the Projects models, one geometry each (scripts/make-line-objects.mjs):
+ *  centered, with a bounding radius of 1, and one tone per vertex. */
+async function loadShapes(): Promise<THREE.BufferGeometry[]> {
+  const [res] = await Promise.all([fetch('/models/home-lines.bin'), MeshoptDecoder.ready]);
+  if (!res.ok) throw new Error(`home-lines.bin: ${res.status}`);
+  const file = new Uint8Array(await res.arrayBuffer());
+  const start = 4 + new DataView(file.buffer).getUint32(0, true);
+  const list: { file: string; count: number; indices: number; bytes: [number, number] }[] = JSON.parse(new TextDecoder().decode(file.subarray(4, start)));
+  let at = start;
+  const next = (length: number) => file.subarray(at, (at += length));
+  const shapes = new Map(list.map(({ file: name, count, indices, bytes }) => {
+    const vertices = new Uint8Array(count * 12), triangles = new Uint8Array(indices * 4);
+    MeshoptDecoder.decodeGltfBuffer(vertices, count, 12, next(bytes[0]), 'ATTRIBUTES');
+    MeshoptDecoder.decodeGltfBuffer(triangles, indices, 4, next(bytes[1]), 'TRIANGLES');
+    // 12 bytes a vertex: position (int16 x 3, 2 spare bytes), direction (int8 x 3), tone (uint8).
+    const geo = new THREE.BufferGeometry();
+    const read = (T: any, size: number, offset: number) =>
+      new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new T(vertices.buffer), 12 / T.BYTES_PER_ELEMENT), size, offset / T.BYTES_PER_ELEMENT, true);
+    geo.setAttribute('position', read(Int16Array, 3, 0));
+    geo.setAttribute('normal', read(Int8Array, 3, 8));
+    geo.setAttribute('tone', read(Uint8Array, 1, 11));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(triangles.buffer), 1));
+    return [name, geo] as const;
+  }));
+  return LINE_OBJECTS.map(({ file: name }) => {
+    const geo = shapes.get(name);
+    if (!geo) throw new Error(`home-lines.bin has no ${name}: run scripts/make-line-objects.mjs`);
+    return geo;
+  });
 }
 
 const SHAPE_VERT = /* glsl */ `
@@ -120,9 +96,10 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
 
-  const kinds = OBJECTS.map(([make, yaw, pitch, href]): Kind => ({
+  const shapes = await loadShapes();
+  const kinds = LINE_OBJECTS.map(({ yaw, pitch, href }, i): Kind => ({
     href, yaw: -yaw * DEG, pose: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * DEG, 0, 0)),
-    geo: build(make), heat: new THREE.InstancedBufferAttribute(new Float32Array(1), 1), max: 0, n: 0,
+    geo: shapes[i], heat: new THREE.InstancedBufferAttribute(new Float32Array(1), 1), max: 0, n: 0,
   }));
 
   const shape = new THREE.ShaderMaterial({ vertexShader: SHAPE_VERT, fragmentShader: SHAPE_FRAG, side: THREE.DoubleSide, blending: THREE.NoBlending });
