@@ -708,7 +708,7 @@ export const scannerMove: MakeMove = (model) => {
 
 // ---- monitor: the divider slides left and the blocky picture turns crisp, then it slides back
 
-const FAR = -0.172; // metres: just past Zoë's fur, and short of the VIDEO label
+const FAR = -0.172; // metres: just past Zoë's fur, and short of the PHOTO label
 
 export const monitorMove: MakeMove = (model, stand) => {
   const divider = part(model, 'divider'), slide = new Spring(), turn = new Spring();

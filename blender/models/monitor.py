@@ -1,5 +1,5 @@
 """Apple 27 inch Studio Display on the tilt-adjustable stand (KEV-553), no logo, no lettering. The sales demo is on screen,
-Zoë two ways: left of the divider a blocky video stream, right the crisp model. Sizes: Apple's tech specs (62.3 wide, 47.8 high, 16.8 deep, cm),
+Zoë two ways: left of the divider a blocky photo, right the crisp model. Sizes: Apple's tech specs (62.3 wide, 47.8 high, 16.8 deep, cm),
 the rest measured off Apple's size drawings (back and side), ports picture and hinge close-up (reference/monitor/).
 Panel leans back 11 degrees (the real tilt runs -5 to +25). Front faces -Y, z up. Units mm."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -90,7 +90,7 @@ tr.links.new(tex.outputs["Color"], next(n for n in tr.nodes if n.type == "BSDF_P
 bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); f = bm.faces.new([bm.verts.new((x * SW / 2, S - LV, CZ + z * SH / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 for l, q in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uv].uv = q
 kit._obj(bm, SCREEN, recalc=False)
-# left, over it: the same picture as a starved video stream, one colour per block
+# left, over it: the same picture as a blocky photo, one colour per block
 PW, PH = PIC.size; px = np.empty(PW * PH * 4, np.float32); PIC.pixels.foreach_get(px); px = px.reshape(PH, PW, 4)[:, :, :3]     # bottom row first
 px = np.where(px > 0.04045, ((px + 0.055) / 1.055) ** 2.4, px / 12.92)
 NX, NZ = 20, 22; V, Fc, Q = [], [], []
@@ -105,7 +105,7 @@ circle = lambda r: [(r * math.cos(TAU * j / 40), 8 + r * math.sin(TAU * j / 40))
 rect(-2.8, 2.8, -SH / 2, SH / 2, BAR, 3); rect(-1.6, 1.6, -SH / 2, SH / 2, WHITE, 4); shape(circle(16.6), BAR, 5); shape(circle(15), WHITE, 6)
 for s in (-1, 1): shape([(s * 10, 8), (s * 3.6, 8 + s * 5.4), (s * 3.6, 8 - s * 5.4)], BAR, 7)
 DIVIDER = PARTS[N0:]
-for x, s, w in ((-SW / 2 + 16, "VIDEO", 84), (SW / 2 - 16 - 84, "MODEL", 84)):
+for x, s, w in ((-SW / 2 + 16, "PHOTO", 84), (SW / 2 - 16 - 84, "MODEL", 84)):
     shape([(x + w / 2 + a, SH / 2 - 31 + b) for a, b in rrect(w, 30, 15, 8)], BAR, 3); label(s, 18, WHITE, "-y", (x + w / 2, S - 4 * LV, CZ + SH / 2 - 31), font=BOLD)
 for o in kit.PARTS: o.data.transform(TILT)
 

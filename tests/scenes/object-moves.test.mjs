@@ -209,7 +209,7 @@ test('laser scanner: the mirror is up to speed before the housing turns, the hou
   assert.ok(turned > 3);
 });
 
-test('monitor: no blocks to the right of the divider, and it stops past Zoë but short of the VIDEO label', async () => {
+test('monitor: no blocks to the right of the divider, and it stops past Zoë but short of the PHOTO label', async () => {
   const { move, scene } = await stage('monitor'), [blocks] = meshes(scene.getObjectByName('blocky')), divider = scene.getObjectByName('divider').position;
   const p = blocks.geometry.attributes.position;
   let least = 0;
