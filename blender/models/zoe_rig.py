@@ -1,7 +1,7 @@
 # Zoë's joints (KEV-562). Takes the approved Meshy model, turns it to the game's axes and size, and works out which
 # joints carry each point. Run: Blender -b -P blender/models/zoe_rig.py -- IN.glb blender/master/zoe-rigged.glb
 # then node scripts/slim-zoe.mjs, which makes the small files the site loads.
-# Both files stay off the public repo. Game units: nose +x, up +y, her right side +z, paws on y = 0. The joints carry
+# The input and the full build stay off the public repo; the small files are in it, all rights reserved (CONTENT-LICENSE.md). Game units: nose +x, up +y, her right side +z, paws on y = 0. The joints carry
 # the names zoe-rig.ts uses, so the approved walk and run drive her unchanged.
 #
 # Her fur is solid, so points can't simply follow the nearest joint: a lock hanging by a leg would tear. Instead a
@@ -96,6 +96,9 @@ for _ in range(COMB):
 W = X[one]
 # ---- her solid clumps come off and soft hair is rooted instead (zoe_fur.py)
 image = doc["images"][doc["textures"][doc["materials"][prim["material"]]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]]; v = doc["bufferViews"][image["bufferView"]]
+packet = source[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]; packet = packet[packet.index(b"<x:xmpmeta"):packet.index(b"</x:xmpmeta>") + 12].decode()
+assert "AIGenerated" in packet; doc["asset"]["extras"] = {"xmp": packet}    # Meshy's label saying AI made this; its terms say it must stay
+doc["asset"]["copyright"] = "(c) 2026 Kevan Barsky, all rights reserved"
 pic = bpy.data.images.new("coat", 1, 1); pic.pack(data=source[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]], data_len=v["byteLength"]); pic.source = "FILE"
 wide, high = pic.size; px = np.empty(wide * high * 4, np.float32); pic.pixels.foreach_get(px); px = px.reshape(high, wide, 4)[::-1, :, :3].copy(); uv = read(prim["attributes"]["TEXCOORD_0"], "<f4", 2) % 1
 zoe_fur.marks(P, F, uv, px); image_out = px.copy()

@@ -15,7 +15,7 @@
 
 ## 3D models
 
-None. Every object is our own: most are built in code from three.js primitives in `src/scenes/`,
+None to list. Zoë's model is covered by `CONTENT-LICENSE.md`. The other objects are our own: most are built in code from three.js primitives in `src/scenes/`,
 and the realistic ones (KEV-553) are modelled by our Blender scripts in `blender/models/` and built
 with `scripts/build-models.sh`. Photos and manuals used for measuring are not in the repo. If a
 downloaded model is ever shipped, list it here with its source URL and license (CC0 preferred).

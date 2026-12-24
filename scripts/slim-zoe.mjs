@@ -121,9 +121,11 @@ for (let i = 0; i < seen.length; i += 3) {
 const sharpPx = await coat.clone().removeAlpha().raw().toBuffer(), px = await sharp(await coat.clone().removeAlpha().resize(S / 32, S / 32).png().toBuffer()).resize(S, S, { kernel: 'cubic' }).removeAlpha().raw().toBuffer();
 let kept = 0;
 for (let i = 0; i < S * S; i++) if (shows[i]) { kept++; sharpPx.copy(px, i * 3, i * 3, i * 3 + 3); }
+const label = doc.asset.extras?.xmp; // Meshy's note that AI made her: its terms say it must stay in
+if (!label?.includes('AIGenerated')) throw new Error('the AI label is missing from the full build');
 const pictures = [
-  await sharp(px, { raw: { width: S, height: S, channels: 3 } }).webp({ quality: 92, smartSubsample: true, effort: 6 }).toBuffer(),
-  await sharp(viewBytes(doc.images[1].bufferView)).webp({ quality: 92, alphaQuality: 100, smartSubsample: true, exact: true, effort: 6 }).toBuffer(), // exact: the open lids use the colours where it is see-through
+  await sharp(px, { raw: { width: S, height: S, channels: 3 } }).webp({ quality: 92, smartSubsample: true, effort: 6 }).withXmp(label).toBuffer(),
+  await sharp(viewBytes(doc.images[1].bufferView)).webp({ quality: 92, alphaQuality: 100, smartSubsample: true, exact: true, effort: 6 }).withXmp(label).toBuffer(), // exact: the open lids use the colours where it is see-through
 ];
 console.log('picture:', S, 'wide,', Math.round((100 * kept) / S / S) + '% of it shows;', pictures.map((p) => p.length).join(' + '), 'bytes');
 doc.images = pictures.map((p) => ({ bufferView: views.push(put(p)) - 1, mimeType: 'image/webp' }));

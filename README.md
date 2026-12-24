@@ -103,5 +103,5 @@ Hosted on Cloudflare as a Worker with static assets (project `kevanbarsky-com`, 
 
 ## License
 
-Code: MIT (`LICENSE`). Content (resume text, project write-ups, blog posts, media): © Kevan
+Code: MIT (`LICENSE`). Content (resume text, project write-ups, blog posts, media, the 3D model of Zoë): © Kevan
 Barsky, all rights reserved (`CONTENT-LICENSE.md`). Third-party code and fonts: `THIRD_PARTY.md`.
