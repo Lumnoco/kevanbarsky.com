@@ -1,10 +1,11 @@
 """PCIe data centre graphics card (KEV-562), after the NVIDIA H200 NVL: two slots wide, 267 x 111 mm, no fans (the server's own fans
-blow through it). Stands on its long edge: bracket at the left (-x), broad gold face to the front (-Y), black side at the back.
+blow through it). Lies on its black side, gold face up: ribbed edge to the front, bracket at the right. Modelled standing on the edge that
+goes in the slot (bracket at -x, gold face to -Y), and laid down at the end.
 Units mm; no logos or maker names. Proportions and details from NVIDIA's, PNY's, and Lenovo Press's product photos."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _obj
-GOLD = mat("champagne", "dcc9ae", metal=1.0, rough=0.3); LIP = mat("champagnelip", "a58d6c", metal=1.0, rough=0.3)
+GOLD = mat("champagne", "cdb899", metal=0.7, rough=0.34); LIP = mat("champagnelip", "a58d6c", metal=1.0, rough=0.3)
 SLATE = mat("slate", "17191c", metal=0.35, rough=0.46); SEAM = mat("seam", "060607", rough=0.8); INSIDE = mat("well", "08080a", rough=0.85)
 FIN = mat("fin", "3b3d40", metal=0.9, rough=0.4); STEEL = mat("steel", "b4b6b8", metal=1.0, rough=0.3); SCREW = mat("screw", "1c1d20", metal=0.9, rough=0.32)
 PCB = dull(mat("pcbblack", "0c0f0d", rough=0.45), 0.25); CONTACT = mat("contact", "d0a44c", metal=1.0, rough=0.28); PLUG = dull(mat("plug", "0d0d0e", rough=0.55), 0.2)
@@ -86,9 +87,10 @@ run_y([(E0 + 87, Z0 + 3), (E0 + 87, 3), (E0 + 89, 2), (E0 + 99, 2), (E0 + 99, 5.
 c = [E0 + 0.95 + i for i in range(11)] + [E0 + 14.4 + i for i in range(71)]
 quads(CONTACT, [[(x - 0.36, PY0 - 0.04, 0.9), (x + 0.36, PY0 - 0.04, 0.9), (x + 0.36, PY0 - 0.04, 5.4), (x - 0.36, PY0 - 0.04, 5.4)] for x in c] + [[(x + 0.36, PY1 + 0.04, 0.9), (x - 0.36, PY1 + 0.04, 0.9), (x - 0.36, PY1 + 0.04, 5.4), (x + 0.36, PY1 + 0.04, 5.4)] for x in c])
 
-for p in PARTS: p.location.z += 11                                # stands on its bracket
+from mathutils import Matrix
+LAY = Matrix(((-1, 0, 0, 0), (0, 0, -1, 51), (0, -1, 0, BK + 0.86), (0, 0, 0, 1)))
+for p in PARTS: p.matrix_world = LAY @ p.matrix_world
 bpy.context.view_layer.update()
 for p in PARTS:
-    bpy.ops.object.select_all(action="DESELECT"); p.select_set(True); bpy.context.view_layer.objects.active = p; bpy.ops.object.transform_apply(location=True)
-finish("graphics-card", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.15, -0.8, 0.3)), ("quarter", (-0.75, -0.75, 0.38)), ("far", (0.8, -0.6, 0.35)), ("rear", (0.4, 0.9, 0.5)),
-    ("bracket", (-0.9, -0.6, 0.2), (-132, 0, 70), 75), ("edge", (-0.2, -1, 0.05), (-65, 8, 20), 60)))
+    bpy.ops.object.select_all(action="DESELECT"); p.select_set(True); bpy.context.view_layer.objects.active = p; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+finish("graphics-card", arg("--out"), arg("--renders"), cull=True, views=(("site", (0.4, -0.8, 0.4)), ("bracket", (0.8, -0.6, 0.35), (132, 0, 20), 75)))

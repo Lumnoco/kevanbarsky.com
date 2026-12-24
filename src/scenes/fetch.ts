@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { Body, Yard } from './fetch-physics';
 import { CINEMA_CAMERA, DRONE, HEADSET, GRAPHICS_CARD, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
-import { gpu, type Kind } from './pile-parts';
+import type { Kind } from './pile-parts';
 import { AT_EASE, loadZoeRig, wearHeadset } from './zoe-meshy';
 import { createEyesight, type Eyesight } from './eyesight';
 import { buildClearing, loadLight, loadPicture, sunward } from './clearing';
@@ -149,7 +149,8 @@ async function modelMesh(def: ModelDef, size: number) {
 export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const { canvas, mobile, reducedMotion: still } = o;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  const sharpest = Math.min(mobile ? 1.75 : 2, devicePixelRatio);
+  // At most 4.8 million pixels: past that a big window can't draw 60 a second, and the photograph behind her has no more to show.
+  const sharpest = Math.min(mobile ? 1.75 : 2, devicePixelRatio, Math.max(1, Math.sqrt(4.8e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight))));
   renderer.setPixelRatio(sharpest);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -163,8 +164,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   // Everything is lit by the meadow: its own sky and grass all round, and the sun where it stood in the photograph.
   const room = await loadLight(renderer, light);
   scene.environment = room.texture;
-  scene.environmentIntensity = light ? 1.35 : 1.7;
-  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.0), SUN = sunward().multiplyScalar(8);
+  scene.environmentIntensity = light ? 1.35 : 2.3;
+  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.3), SUN = sunward().multiplyScalar(8);
   // Real shadows follow her about: a patch just big enough to stay crisp on her coat. On a big screen it takes in the tray too.
   const REACH = mobile ? 1.7 : 3;
   sun.castShadow = true;
@@ -173,8 +174,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   sun.shadow.normalBias = 0.028;
   Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 0.5, far: 16 });
   scene.add(sun, sun.target);
-
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
   // Soft blob shadows under what the sun's shadow doesn't reach.
   const BACK = -10;
@@ -292,7 +291,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     noSpin?: boolean;
     rest?: number;
   }
-  const kinds: [ModelDef | ((t: number) => Kind), number][] = [[STILL_CAMERA, 0.8], [GRAPHICS_CARD, 1.15], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.95]];
+  const kinds: [ModelDef, number][] = [[STILL_CAMERA, 0.8], [GRAPHICS_CARD, 1.4], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.95]];
   const items: Item[] = kinds.map(([, scale], i) => {
     const size = lay.size * scale, mesh = new THREE.Group(), slot = v3((i - 2) * lay.spacing, 0, lay.trayZ);
     mesh.position.copy(slot);
@@ -307,9 +306,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     for (const [i, [kind]] of kinds.entries()) {
       const it = items[i];
       try {
-        const { group, body, half } = typeof kind === 'function' ? objectMesh(kind, it.size, paint) : await modelMesh(kind, it.size).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
+        const { group, body, half } = await modelMesh(kind, it.size).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
         if (gone) return;
-        if (typeof kind === 'function') body.castShadow = body.receiveShadow = true;
         it.body = body;
         it.half.copy(half);
         it.slot.y = half.y + 0.01;
@@ -552,9 +550,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === obj) tweens.splice(i, 1);
     tweens.push({ obj, from: obj.position.clone(), to, qa: obj.quaternion.clone(), qb: q, t: 0, dur, done });
   }
+  /** How each thing lies on the grass, turned a little so it shows its best side. */
+  const LIES = [-0.3, -0.5, 0.3, -0.4, -0.45], swayQ = new THREE.Quaternion();
   function settleToSlot(item: Item, dur = 0.3) {
     item.mode = 'settling';
-    tween(item.mesh, item.slot.clone(), new THREE.Quaternion(), dur, () => (item.mode = 'tray'));
+    tween(item.mesh, item.slot.clone(), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, LIES[items.indexOf(item)] ?? 0), dur, () => (item.mode = 'tray'));
   }
 
   /** The resume hangs from her mouth facing you, heading up, like a sign. */
@@ -614,7 +614,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   function carry(thing: THREE.Object3D, half?: V3) {
     rig.mouth.attach(thing);
     // Held across the jaws: long side sideways. A solid thing hangs from its top edge, clear of her chin; the resume by its top edge.
-    tween(thing, half ? v3(0.03 + 0.25 * half.z / DOG, -0.85 * half.y / DOG, 0) : v3(PAPER_AHEAD, -0.005, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.18);
+    tween(thing, half ? v3(0.03 + 0.25 * half.z / DOG, -0.85 * half.y / DOG, 0) : v3(PAPER_AHEAD, -0.005, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.26);
   }
   const PAPER_AHEAD = (paper.half.z - 0.035) / DOG;
   /** How far down she reaches with something in her mouth: until its underside meets the ground. */
@@ -1118,6 +1118,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   let raf = 0;
   const keepUp = createSharpness(sharpest);
   let lastHeading = zo.heading, droop = 0;
+  const aboutHer = v3(), abouts = Array.from({ length: 6 }, () => v3());
   function frame(now?: number) {
     raf = requestAnimationFrame(frame);
     timer.update(now);
@@ -1148,7 +1149,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         }
       } else if (it.mode === 'tray' && !still && !it.noSpin) {
         it.spin += dt * 0.5;
-        it.mesh.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(it.spin) * 0.5);
+        // Eased toward, so a thing just put down turns to its place instead of jumping there.
+        it.mesh.quaternion.slerp(swayQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (LIES[items.indexOf(it)] ?? 0) + Math.sin(it.spin) * 0.1), 1 - Math.exp(-dt * 3));
       }
       const wp = it.mesh.getWorldPosition(v3());
       it.blob.visible = it.mesh.visible && !['loading', 'carried', 'worn'].includes(it.mode);
@@ -1210,7 +1212,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       still,
     };
     rig.animate(dt, motion);
-    lawn.step(dt);
+    // Grass only where it can be seen in front of something: her, and whatever lies about.
+    lawn.step(dt, [aboutHer.set(zo.pos.x, zo.pos.z, 1.25), ...[...items, paperItem].map((it, i) => (it?.mesh.visible && !['carried', 'worn'].includes(it.mode) ? abouts[i].set(it.mesh.position.x, it.mesh.position.z, it.size * 0.8) : abouts[i].set(0, 1e3, 0)))]);
     eyesight?.step(dt, items[2].mode === 'worn' && !(zo.state === 'wear' && zo.t < 0.8));
     const paperHeld = paper.group.parent === rig.mouth;
     held.thing = paperHeld ? paper.group : zo.carrying && !heavy() ? zo.carrying.mesh : null;
@@ -1245,7 +1248,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   return {
     throwOne,
-    debug: () => ({ root: rig.root, zo, paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
+    debug: () => ({ root: rig.root, zo, nearFinale: () => (spice = 3), paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
       feet: Object.values(rig.legs).map((l) => l[2].getWorldPosition(v3()).toArray()) }),
     dispose() {
       cancelAnimationFrame(raf);
@@ -1263,7 +1266,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (m instanceof THREE.Mesh && m.geometry !== blobGeo) m.geometry.dispose();
       });
       blobGeo.dispose();
-      for (const m of [paint, blobMat]) m.dispose();
+      blobMat.dispose();
       lawn.dispose();
       eyesight?.dispose();
       softEdge.dispose();

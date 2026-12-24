@@ -39,13 +39,13 @@ export const STILL_CAMERA: ModelDef = {
   ],
 };
 
-/** Data centre graphics card: gold cover, no fans, standing on its long edge with the bracket at the left. */
+/** Data centre graphics card: gold cover, no fans, lying on its back with the ribbed edge to the front and the bracket at the right. */
 export const GRAPHICS_CARD: ModelDef = {
   name: 'graphics card',
   url: '/models/objects/graphics-card.glb',
   colliders: [
-    box(-0.133, 0.134, 0.012, 0.122, -0.018, 0.02),
-    box(-0.144, -0.132, 0, 0.125, -0.018, 0.02), // bracket
+    box(-0.134, 0.133, 0, 0.039, -0.042, 0.061),
+    box(0.132, 0.144, 0, 0.039, -0.062, 0.063), // bracket
   ],
 };
 

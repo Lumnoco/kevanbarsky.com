@@ -3,7 +3,7 @@
 // has to answer to her is live: the shadows on the ground, and some grass that stands in front of her paws and the toys.
 import * as THREE from 'three';
 
-export interface Clearing { group: THREE.Group; step(dt: number): void; dispose(): void }
+export interface Clearing { group: THREE.Group; /** `about`: where she and the toys are, each as x, z, and how far round it grass is needed. */ step(dt: number, about: THREE.Vector3[]): void; dispose(): void }
 /** What each picture covers, in degrees: either side, above, and below. The same numbers as in compose-clearing.mjs. */
 const VIEW = { desktop: { side: 41, top: 17, bottom: -33 }, phone: { side: 28, top: 23, bottom: -39 } };
 
@@ -12,6 +12,8 @@ const TALL = 12.2, EDGE = 6.3;
 /** Where the sun stood in the meadow's photograph: turned from straight ahead (to the right), and up. */
 const SUN = { turn: 154, up: 27.1 };
 export const sunward = () => new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - SUN.up), THREE.MathUtils.degToRad(180 - SUN.turn));
+
+const SPOTS = 7;
 
 function chance(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
@@ -96,20 +98,26 @@ export function buildClearing({ map, mobile, still, light, camera }: { map: THRE
   rows.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); // lit like the ground they stand on
   rows.setAttribute('st', new THREE.Float32BufferAttribute(st, 2));
   rows.setAttribute('tall', new THREE.Float32BufferAttribute(part, 1));
+  const spots = Array.from({ length: SPOTS }, () => new THREE.Vector3(0, 1e3, 0));
   const shapes = bladeShapes(rnd), wind = { value: 0 }, shade = ground.material;
   const blades = new THREE.ShadowMaterial({ color: shade.color, opacity: shade.opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   blades.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { wind, picture: { value: map }, shapes: { value: shapes } });
+    Object.assign(s.uniforms, { wind, spots: { value: spots }, picture: { value: map }, shapes: { value: shapes } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 st;\nattribute float tall;\nvarying vec2 vSt;\nvarying float vTall;\nvarying vec3 vAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = st; vTall = tall; vAt = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D picture, shapes; uniform float wind; varying vec2 vSt; varying float vTall; varying vec3 vAt;`)
+      uniform sampler2D picture, shapes; uniform float wind; uniform vec3 spots[${SPOTS}]; varying vec2 vSt; varying float vTall; varying vec3 vAt;`)
+      .replace('void main() {', `void main() {
+      // Only where there is something for it to stand in front of: anywhere else it would redraw the picture over itself.
+      bool wanted = false;
+      for (int i = 0; i < ${SPOTS}; i++) wanted = wanted || (abs(vAt.x - spots[i].x) < spots[i].z && vAt.z > spots[i].y - spots[i].z && vAt.z < spots[i].y + spots[i].z + mix(0.5, 2.0, vTall));
+      if (!wanted) discard;`)
       .replace('#include <fog_fragment>', `
       float sway = vSt.y * vSt.y * (sin(wind * 1.5 + vAt.x * 0.9 + vAt.z * 0.6) + 0.4 * sin(wind * 3.7 + vAt.x * 3.1));
       float blade = texture2D(shapes, vec2(vSt.x + sway * mix(0.012, 0.009, vTall), (vSt.y * 0.96 + 0.02 + step(0.5, vTall)) * 0.5)).r;
       vec3 to = vAt - cameraPosition;
       vec2 on = vec2(degrees(atan(to.x, -to.z)) / ${view.side.toFixed(1)} * 0.5 + 0.5, (degrees(atan(to.y, length(to.xz))) - ${view.bottom.toFixed(1)}) / ${(view.top - view.bottom).toFixed(1)});
-      vec3 seen = linearToOutputTexel(texture2D(picture, on + vec2(sway * vTall * 0.0007, 0.0))).rgb;
+      vec3 seen = linearToOutputTexel(texture2D(picture, on)).rgb;
       gl_FragColor = vec4(mix(seen, gl_FragColor.rgb, gl_FragColor.a), blade);`);
   };
   const grass = new THREE.Mesh(rows, blades);
@@ -118,7 +126,10 @@ export function buildClearing({ map, mobile, still, light, camera }: { map: THRE
   grass.frustumCulled = false;
   group.add(grass);
 
-  return { group, step(dt) { if (!still) wind.value += dt; }, dispose() {
+  return { group, step(dt, about) {
+    if (!still) wind.value += dt;
+    spots.forEach((s, i) => (about[i] ? s.copy(about[i]) : s.set(0, 1e3, 0)));
+  }, dispose() {
     for (const m of [wall, ground, grass]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     shapes.dispose();
     map.dispose();

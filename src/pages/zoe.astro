@@ -24,7 +24,7 @@ const READY = 'Drag something from the front and flick it into the meadow. Tap Z
   .yard { position: relative; height: calc(100svh - var(--header)); min-height: 520px; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .hud { position: absolute; top: 24px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
-  .hud h1 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 26px var(--bg); }
+  .hud h1 { width: fit-content; margin: 0 auto 6px; font-size: clamp(1.4rem, 3vw, 2rem); text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 26px var(--bg); }
   /* There are trees behind the hint, so it brings its own background. */
   .hint { margin: 0 auto 12px; width: fit-content; max-width: 36ch; padding: 6px 14px; border-radius: var(--radius); background: var(--bg); }
   .hud .btn { pointer-events: auto; }
@@ -36,7 +36,7 @@ const READY = 'Drag something from the front and flick it into the meadow. Tap Z
   /* Wide enough to stand aside and leave the mountain in view. */
   @media (min-width: 900px) {
     .hud { padding: 0 max(var(--gutter), calc((100% - var(--max)) / 2)); text-align: left; }
-    .hint { margin-left: 0; }
+    .hud h1, .hint { margin-left: 0; }
   }
   .bubble[hidden] { display: none; }
   .bubble { transition: opacity 0.25s; }
@@ -112,7 +112,8 @@ const READY = 'Drag something from the front and flick it into the meadow. Tap Z
         const w = card.offsetWidth, h = card.offsetHeight, W = canvas.clientWidth;
         let tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
         // Only stay below the title and button where they are in the way; otherwise it would cover her face in a short window.
-        const top = hint.parentElement!.getBoundingClientRect(), from = hint.getBoundingClientRect();
+        const top = hint.parentElement!.getBoundingClientRect(), a = hint.getBoundingClientRect(), b = hint.parentElement!.querySelector('h1')!.getBoundingClientRect();
+        const from = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right) };
         // Near the middle, slide out to the side of them if she is still within reach of the tail.
         const beside = from.right - top.left + 16;
         if (y - h - 12 < 150 && tx < beside && x > beside - 40 && beside + w < W - 16) tx = beside;
