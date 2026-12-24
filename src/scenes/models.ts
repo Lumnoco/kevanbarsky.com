@@ -288,15 +288,54 @@ export const breathe = () => new Promise<void>((done) => {
   requestAnimationFrame(() => { clearTimeout(t); setTimeout(done, 0); });
 });
 
-export async function loadModel(def: ModelDef, file?: ArrayBuffer): Promise<THREE.Group> {
+/** For models shown small and in one piece: joins all parts of the same material, so there is far less to draw. */
+function joined(scene: THREE.Group): THREE.Group {
+  const parts = new Map<THREE.Material, THREE.Mesh[]>(), out = new THREE.Group();
+  scene.traverseVisible((m) => { if (m instanceof THREE.Mesh) parts.set(m.material, [...(parts.get(m.material) ?? []), m]); });
+  const v = new THREE.Vector3(), turn = new THREE.Matrix3();
+  for (const [material, meshes] of parts) {
+    const count = meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0), geo = new THREE.BufferGeometry(), index: number[] = [];
+    const uv = meshes.every((m) => m.geometry.attributes.uv), col = meshes.every((m) => m.geometry.attributes.color);
+    const at = new Float32Array(count * 3), up = new Float32Array(count * 3), st = new Float32Array(uv ? count * 2 : 0), tint = new Float32Array(col ? count * 3 : 0);
+    let o = 0;
+    for (const { geometry: g, matrixWorld } of meshes) {
+      const p = g.attributes.position, n = g.attributes.normal, flip = matrixWorld.determinant() < 0;
+      turn.getNormalMatrix(matrixWorld);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(matrixWorld).toArray(at, (o + i) * 3);
+        v.fromBufferAttribute(n, i).applyMatrix3(turn).normalize().toArray(up, (o + i) * 3);
+        if (uv) { st[(o + i) * 2] = g.attributes.uv.getX(i); st[(o + i) * 2 + 1] = g.attributes.uv.getY(i); }
+        if (col) v.fromBufferAttribute(g.attributes.color, i).toArray(tint, (o + i) * 3);
+      }
+      const turns = g.index ? g.index.count : p.count, at2 = (i: number) => o + (g.index ? g.index.getX(i) : i);
+      for (let i = 0; i < turns; i += 3) index.push(at2(i), at2(flip ? i + 2 : i + 1), at2(flip ? i + 1 : i + 2));
+      o += p.count;
+      g.dispose();
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+    if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(st, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+    geo.setIndex(index);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = material.name;
+    mesh.renderOrder = meshes[0].renderOrder;
+    mesh.receiveShadow = mesh.castShadow = true;
+    out.add(mesh);
+  }
+  return out;
+}
+
+/** `small`: shown at toy size, in one piece: no surface grain (too fine to see there, and slow to get ready) and fewer, bigger parts. */
+export async function loadModel(def: ModelDef, file?: ArrayBuffer, small = false): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const { scene } = file ? await loader.parseAsync(file, '') : await loader.loadAsync(def.url);
   scene.updateMatrixWorld(true);
-  const plain = import.meta.env.DEV && new URLSearchParams(location.search).has('nograin'); // dev only: compare without grain
+  const plain = small || import.meta.env.DEV && new URLSearchParams(location.search).has('nograin'); // dev only: compare without grain
   const used = new Set<THREE.Material>();
   scene.traverse((m) => {
     if (!(m instanceof THREE.Mesh)) return;
-    if (def.whole && used.has(m.material)) m.material = m.material.clone(); // parts share materials, but grain is set up for one part
+    if (!plain && def.whole && used.has(m.material)) m.material = m.material.clone(); // parts share materials, but grain is set up for one part
     used.add(m.material);
     m.castShadow = m.receiveShadow = true;
     // Compression stores positions in its own units; the mesh's scale turns them back into metres.
@@ -315,5 +354,5 @@ export async function loadModel(def: ModelDef, file?: ArrayBuffer): Promise<THRE
     if (!plain) addGrain(m.material, m.matrixWorld.getMaxScaleOnAxis(), def.finish?.[m.material.name], def.whole && { size: def.whole.size, shift: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).sub(new THREE.Vector3(...def.whole.at)) });
   });
   def.hidden?.forEach((name) => { scene.getObjectByName(name)!.visible = false; });
-  return scene;
+  return small ? joined(scene) : scene;
 }

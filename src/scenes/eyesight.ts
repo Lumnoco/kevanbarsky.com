@@ -9,8 +9,26 @@ export interface Eyesight { /** Call every frame: whether it's on her face. */ s
 /** Between her eyes, how much of her face the pictures take in, and how her brow curves back to the sides, in her head joint's frame. */
 const FACE = { x: 0.13, y: 0.024, wide: 0.24, tall: 0.14, curve: 6 };
 
+const picture = () => new THREE.WebGLRenderTarget(768, 448, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+
+/** Resolves once the browser has built every shader asked for so far. Drawing with one before that stops the whole page while it finishes (seconds, in Safari). */
+export async function shadersBuilt(renderer: THREE.WebGLRenderer) {
+  const programs = () => (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+  for (let i = 0; i < 1000 && !programs().every((p) => p.isReady()); i++) await new Promise((done) => setTimeout(done, 15));
+}
+
+/** Drawing her into a picture needs shaders of its own: has them built in the background. */
+export async function prepareEyesight(renderer: THREE.WebGLRenderer, scene: THREE.Scene, dog: Dog, camera: THREE.Camera) {
+  const target = picture(), was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.compile(dog.root, camera, scene);
+  renderer.setRenderTarget(was);
+  await shadersBuilt(renderer);
+  target.dispose();
+}
+
 function portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, dog: Dog, sleep: number, ease: number) {
-  const target = new THREE.WebGLRenderTarget(768, 448, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const target = picture();
   const cam = new THREE.OrthographicCamera(-FACE.wide / 2, FACE.wide / 2, FACE.tall / 2, -FACE.tall / 2, 0.01, 1);
   dog.head.updateWorldMatrix(true, false);
   const k = dog.head.getWorldScale(new THREE.Vector3()).x;

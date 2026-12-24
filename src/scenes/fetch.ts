@@ -10,7 +10,7 @@ import { CINEMA_CAMERA, DRONE, HEADSET, GRAPHICS_CARD, STILL_CAMERA, breathe, lo
 import { createSharpness } from './pace';
 import type { Kind } from './pile-parts';
 import { AT_EASE, loadZoeRig, wearHeadset } from './zoe-meshy';
-import { createEyesight, type Eyesight } from './eyesight';
+import { createEyesight, prepareEyesight, shadersBuilt, type Eyesight } from './eyesight';
 import { buildClearing, loadLight, loadPicture, sunward } from './clearing';
 
 export interface FetchOptions {
@@ -135,7 +135,7 @@ export function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.
 
 /** A realistic model, centred and scaled to `size` long. Thin parts are hard to hit, so you pick it up by an unseen box round it. */
 async function modelMesh(def: ModelDef, size: number) {
-  const model = await loadModel(def), box = new THREE.Box3().setFromObject(model), dims = box.getSize(v3()), sc = size / Math.max(dims.x, dims.y, dims.z);
+  const model = await loadModel(def, undefined, true), box = new THREE.Box3().setFromObject(model), dims = box.getSize(v3()), sc = size / Math.max(dims.x, dims.y, dims.z);
   const group = new THREE.Group(), half = dims.multiplyScalar(sc / 2);
   model.position.copy(box.getCenter(v3())).multiplyScalar(-sc);
   model.scale.setScalar(sc);
@@ -153,6 +153,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const sharpest = Math.min(mobile ? 1.75 : 2, devicePixelRatio, Math.max(1, Math.sqrt(4.8e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight))));
   renderer.setPixelRatio(sharpest);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.debug.checkShaderErrors = import.meta.env.DEV && new URLSearchParams(location.search).has('shaders'); // asking stops the page until each one is built
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -326,9 +327,15 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         it.half.copy(half);
         it.slot.y = half.y + 0.01;
         it.mesh.position.copy(it.slot);
+        it.mesh.visible = false; // until its shaders are built
         it.mesh.add(...group.children);
+        if (i === 2) await prepareEyesight(renderer, scene, rig, camera);
+        if (gone) return;
         if (i === 2) eyesight = createEyesight(renderer, scene, rig, it.mesh, AT_EASE, still); // her eyes, for its front screen
-        await renderer.compileAsync(it.mesh, camera, scene).catch(() => {});
+        renderer.compile(it.mesh, camera, scene);
+        await shadersBuilt(renderer);
+        if (gone) return;
+        it.mesh.visible = true;
         it.mode = 'tray';
       } catch (e) { console.warn('Zoë: a thing to throw did not load', e); } // she plays with the rest
       await breathe();
@@ -1131,12 +1138,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   timer.connect(document);
   let raf = 0;
   const keepUp = createSharpness(sharpest);
-  let lastHeading = zo.heading, droop = 0;
+  let allHere = false, lastHeading = zo.heading, droop = 0;
   const herMiddle = v3(), aboutHer = v3(), abouts: THREE.Vector3[] = [];
   function frame(now?: number) {
     raf = requestAnimationFrame(frame);
     timer.update(now);
-    const sharper = keepUp(timer.getDelta() * 1000);
+    const sharper = allHere && keepUp(timer.getDelta() * 1000); // not while things still load
     if (sharper) renderer.setPixelRatio(sharper);
     const dt = Math.min(0.05, timer.getDelta());
     if (!still) yardPhysics?.step(dt);
@@ -1251,15 +1258,24 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     fitShadows([[herMiddle.copy(zo.pos).setY(zo.pos.y + 0.6), 1.15], ...items.filter((it) => it.mesh.parent === scene).map((it) => [it.mesh.position, it.size * 0.75] as [THREE.Vector3, number])]);
     renderer.render(scene, camera);
   }
-  await renderer.compileAsync(scene, camera).catch(() => {});
+  // The meadow first, by itself, while her shaders are built in the background (a second or two in Safari).
+  const empty = new THREE.Scene(), rest = lawn.group.children.slice(1);
+  empty.fog = scene.fog;
+  for (const m of rest) m.visible = false;
+  empty.add(lawn.group);
+  renderer.render(empty, camera);
+  scene.add(lawn.group);
+  for (const m of rest) m.visible = true;
+  renderer.compile(scene, camera);
+  await shadersBuilt(renderer);
   frame();
   // She is on screen: now the things to throw, and the physics to throw them with.
-  void fillTray();
+  void fillTray().then(() => setTimeout(() => (allHere = true), 500));
   loadPhysics().catch(() => {}); // tried again at the first throw
 
   return {
     throwOne,
-    debug: () => ({ root: rig.root, zo, nearFinale: () => (spice = 3), nearResume: () => (payoffAt = fetches + 1), paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
+    debug: () => ({ renderer, scene, camera, root: rig.root, zo, nearFinale: () => (spice = 3), nearResume: () => (payoffAt = fetches + 1), paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
       feet: Object.values(rig.legs).map((l) => l[2].getWorldPosition(v3()).toArray()) }),
     dispose() {
       cancelAnimationFrame(raf);
