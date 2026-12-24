@@ -40,7 +40,8 @@ async function loadShapes(): Promise<THREE.BufferGeometry[]> {
     geo.setIndex(new THREE.BufferAttribute(new Uint32Array(triangles.buffer), 1));
     return [name, geo] as const;
   }));
-  return LINE_OBJECTS.map(({ file: name }) => {
+  return LINE_OBJECTS.map(({ file, only }) => {
+    const name = only ?? file;
     const geo = shapes.get(name);
     if (!geo) throw new Error(`home-lines.bin has no ${name}: run scripts/make-line-objects.mjs`);
     return geo;

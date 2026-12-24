@@ -8,7 +8,7 @@ const file = fs.readFileSync(new URL('../../public/models/home-lines.bin', impor
 const list = JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString());
 
 test('home-lines.bin matches line-objects.ts (else run scripts/make-line-objects.mjs)', () => {
-  assert.deepEqual(list.map((o) => o.file), LINE_OBJECTS.map((o) => o.file));
+  assert.deepEqual(list.map((o) => o.file), LINE_OBJECTS.map((o) => o.only ?? o.file));
   const data = list.reduce((sum, o) => sum + o.bytes[0] + o.bytes[1], 0);
   assert.equal(4 + file.readUInt32LE(0) + data, file.length);
 });

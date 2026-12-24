@@ -32,6 +32,45 @@ function withoutImages(file) {
   return out.buffer.slice(out.byteOffset, out.byteOffset + out.length);
 }
 
+/** Rounded edges draw no line, because the surface turns too slowly. So on every separate piece that is mostly
+ *  flat faces, each vertex takes the direction of the face it's nearest to, which puts a crisp corner mid-curve. */
+function crispen(P, index, nor) {
+  const ids = new Map(), parent = [], spot = [];
+  const find = (a) => { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; };
+  for (let i = 0; i < P.length / 3; i++) {
+    const key = [0, 1, 2].map((a) => Math.round(P[i * 3 + a] * 20000)).join();
+    if (!ids.has(key)) { ids.set(key, parent.length); parent.push(parent.length); }
+    spot.push(ids.get(key));
+  }
+  for (let i = 0; i < index.length; i += 3) { const a = find(spot[index[i]]); parent[find(spot[index[i + 1]])] = a; parent[find(spot[index[i + 2]])] = a; }
+  const pieces = new Map(), at = (i) => new THREE.Vector3().fromArray(P, index[i] * 3);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = at(i), n = at(i + 1).sub(a).cross(at(i + 2).sub(a)), area = n.length();
+    if (!area) continue;
+    n.divideScalar(area);
+    if (n.dot(new THREE.Vector3().fromArray(nor, index[i] * 3)) < 0) n.negate();
+    const id = find(spot[index[i]]), piece = pieces.get(id) ?? pieces.set(id, { area: 0, faces: new Map() }).get(id);
+    const key = n.toArray().map((x) => Math.round(x * 25)).join(), face = piece.faces.get(key) ?? piece.faces.set(key, { area: 0, n }).get(key);
+    face.area += area; piece.area += area;
+  }
+  for (const piece of pieces.values()) {
+    piece.flat = [];
+    for (const f of [...piece.faces.values()].sort((a, b) => b.area - a.area)) {
+      if (f.area < piece.area * 0.02) break;
+      if (piece.flat.every((g) => g.n.dot(f.n) < 0.94)) piece.flat.push(f);
+    }
+    if (piece.flat.reduce((sum, f) => sum + f.area, 0) < piece.area * 0.55) piece.flat = [];
+  }
+  const n = new THREE.Vector3();
+  for (let i = 0; i < spot.length; i++) {
+    const flat = pieces.get(find(spot[i]))?.flat;
+    if (!flat?.length) continue;
+    n.fromArray(nor, i * 3);
+    const best = flat.reduce((a, b) => (b.n.dot(n) > a.n.dot(n) ? b : a));
+    if (best.n.dot(n) > 0.6) best.n.toArray(nor, i * 3);
+  }
+}
+
 /** Zoë's portrait on the monitor as flat patches the grid can outline: background, dark fur, light fur.
  *  Left of the divider in the same 20 x 22 blocks as the model, right of it finely. */
 async function portrait(add) {
@@ -86,7 +125,7 @@ function seenOnly(pos, index, yaw, pitch) {
   return index.filter((_, i) => keep[(i / 3) | 0]);
 }
 
-async function bake({ file, yaw, pitch, hidden = [], drop = [], error = ERROR }) {
+async function bake({ file, only, yaw, pitch, hidden = [], drop = [], tones = {}, contrast = [], crisp = false, size = 1, error = ERROR }) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const { scene } = await loader.parseAsync(withoutImages(await readFile(new URL(`public/models/objects/${file}.glb`, root))), '');
   for (const name of hidden) {
@@ -94,11 +133,18 @@ async function bake({ file, yaw, pitch, hidden = [], drop = [], error = ERROR })
     if (!o) throw new Error(`${file} has no part called ${name}`);
     o.visible = false;
   }
-  scene.updateMatrixWorld(true);
+  let whole = scene;
+  if (only) { // one part of a model, standing straight instead of as it's mounted there
+    whole = scene.getObjectByName(only);
+    if (!whole) throw new Error(`${file} has no part called ${only}`);
+    whole.removeFromParent();
+    whole.quaternion.identity();
+  }
+  whole.updateMatrixWorld(true);
   const pos = [], nor = [], tone = [], index = [];
   const screens = [], drawn = new Set(); // `drawn`: vertices of the portrait, which smoothing would melt
   const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
-  scene.traverseVisible((m) => {
+  whole.traverseVisible((m) => {
     if (!m.isMesh || drop.includes(m.material.name)) return;
     if (file === 'monitor' && m.material.name === 'screen') { screens.push(m); return; }
     const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, base = pos.length / 3;
@@ -109,7 +155,8 @@ async function bake({ file, yaw, pitch, hidden = [], drop = [], error = ERROR })
       if (file === 'monitor' && ['sbar', 'swhite'].includes(m.material.name)) v.addScaledVector(n, 0.003); // divider and labels stay in front of the portrait
       pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z);
       const c = m.material.color, k = (a, b) => c[a] * (C ? C[b](i) : 1);
-      tone.push(0.3 + 0.62 * Math.sqrt(Math.min(1, 0.2126 * k('r', 'getX') + 0.7152 * k('g', 'getY') + 0.0722 * k('b', 'getZ'))));
+      tone.push(tones[m.material.name] ?? 0.3 + 0.62 * Math.sqrt(Math.min(1, 0.2126 * k('r', 'getX') + 0.7152 * k('g', 'getY') + 0.0722 * k('b', 'getZ'))));
+      if (contrast.includes(m.material.name)) tone.push(tone.pop() > 0.5 ? 0.92 : 0.33);
     }
     for (let i = 0; i < (g.index ? g.index.count : P.count); i++) index.push(base + (g.index ? g.index.getX(i) : i));
   });
@@ -135,7 +182,8 @@ async function bake({ file, yaw, pitch, hidden = [], drop = [], error = ERROR })
   }
 
   // Centered, with a bounding radius of 1, as the grid expects.
-  const box = new THREE.Box3().setFromArray(pos), mid = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  const box = new THREE.Box3().setFromArray(pos), mid = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 / size;
+  if (crisp) crispen(pos.map((x) => x / r), index, nor);
   // 12 bytes a vertex: position (3 x int16, 1 spare), direction (3 x int8), tone (uint8). Then identical ones are merged.
   const seen = new Map(), verts = [], map = [];
   for (let i = 0; i < pos.length / 3; i++) {
@@ -174,9 +222,9 @@ async function bake({ file, yaw, pitch, hidden = [], drop = [], error = ERROR })
 const header = [], chunks = [];
 for (const def of LINE_OBJECTS) {
   const b = await bake(def);
-  header.push({ file: def.file, count: b.count, indices: b.indices, bytes: [b.vertices.length, b.triangles.length] });
+  header.push({ file: def.only ?? def.file, count: b.count, indices: b.indices, bytes: [b.vertices.length, b.triangles.length] });
   chunks.push(b.vertices, b.triangles);
-  console.log(def.file.padEnd(18), `${b.before} -> ${b.seen} seen -> ${b.indices / 3} triangles, ${b.vertices.length + b.triangles.length} bytes`);
+  console.log((def.only ?? def.file).padEnd(18), `${b.before} -> ${b.seen} seen -> ${b.indices / 3} triangles, ${b.vertices.length + b.triangles.length} bytes`);
 }
 let head = Buffer.from(JSON.stringify(header));
 head = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]);
