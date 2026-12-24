@@ -11,7 +11,7 @@ import Base from '../layouts/Base.astro';
     <div class="wrap">
       <div class="copy">
         <h1><span>Kevan </span><span>Barsky</span></h1>
-        <p class="lede">Working with people to turn emerging tech into products they’ll actually use.</p>
+        <p class="lede">Working with people to turn emerging tech into products <span class="together">they’ll actually use.</span></p>
         <div class="ctas">
           <a class="btn primary" href="/resume/">Resume</a>
           <a class="btn" href="/projects/">Projects</a>
@@ -42,6 +42,7 @@ import Base from '../layouts/Base.astro';
   h1 { font-size: min(15vw, max(64px, (100svh - 394px) / 2)); line-height: 0.96; letter-spacing: -0.025em; margin-bottom: 20px; }
   h1 span { display: block; }
   .lede { max-width: 30em; margin-bottom: 26px; }
+  .together { white-space: nowrap; } /* so the line breaks after "products" (Kevan) */
 
   @media (max-width: 760px) {
     /* Phones: the text sits at the bottom, so the fade rises from there. */
