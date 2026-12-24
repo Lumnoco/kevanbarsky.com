@@ -36,11 +36,11 @@ P, Q = body(); F = np.concatenate([Q[:, :3], Q[:, [0, 2, 3]]]); ears = {s: H.ear
 C = coat.grow(P, F, ears, photo, opt("share", 1.0), say=say); np.savez(OUT.replace(".png", ".npz"), col=C["col"], root=C["root"]) if opt("keep", 0) else None
 LUM = np.array([.3, .59, .11]); col = C["col"]; l = (col @ LUM)[:, None]; 
 def around(v, k): s = np.zeros((len(v), v.shape[1])); np.add.at(s, k, v); return (s / np.maximum(np.bincount(k, minlength=len(v)), 1)[:, None])[k]
-soft = around(col, C["lock"]); col = np.clip(soft + (col - soft) * opt("crisp", 1.25), 0.004, 1); n_ = len(col); wl = rng.normal(0, 1, n_)[C["wisp"]]; col = col * np.exp((0.20 + 0.35 * C["ear"]) * wl)[:, None]; col = col * (1 - 0.55 * C["ear"] * (np.ptp(col, axis=1) < 0.15))[:, None]; l = (col @ LUM)[:, None]; col = l + (col - l) * opt("sat", 0.98); tan = smooth(0.40, 0.75, (col[:, 0] - col[:, 2]) / np.maximum(l[:, 0], 0.05))[:, None]; col = np.clip(np.clip(col, 0, 1) * np.maximum(l, 0.01) ** (opt("gamma", 1.28) - 1) * (1 + tan * (np.array([1.03, 0.92, 0.98]) - 1)) * opt("gain", 1.12) * np.clip(rng.normal(1, 0.20, (len(col), 1)), 0.45, 1.6), 0.006, 0.86); L = C["length"]
+soft = around(col, C["lock"]); col = np.clip(soft + (col - soft) * np.where(C["ear"] > 0.4, 0.45, opt("crisp", 1.25))[:, None], 0.004, 1); n_ = len(col); wl = rng.normal(0, 1, n_)[C["wisp"]]; col = col * np.exp((0.20 + 0.35 * C["ear"]) * wl)[:, None]; col = col * (1 - 0.74 * C["ear"] * (np.ptp(col, axis=1) < 0.15))[:, None]; l = (col @ LUM)[:, None]; col = l + (col - l) * opt("sat", 0.98); tan = smooth(0.40, 0.75, (col[:, 0] - col[:, 2]) / np.maximum(l[:, 0], 0.05))[:, None]; col = np.clip(np.clip(col, 0, 1) * np.maximum(l, 0.01) ** (opt("gamma", 1.28) - 1) * (1 + tan * (np.array([1.03, 0.92, 0.98]) - 1)) * opt("gain", 1.12) * np.clip(rng.normal(1, 0.20, (len(col), 1)), 0.45, 1.6), 0.006, 0.86); L = C["length"]
 hairs("coat", C["pts"], col, 0.5e-6 * np.interp(L, [0.004, 0.015, 0.05], [58, 74, 88]) * rng.uniform(0.75, 1.2, len(L)) * opt("thick", 1.7), HAIR)
 # skin under it: a darker version of the hair above; black at her lids and lips
 pick = rng.permutation(len(L))[:40000]; T = coat.tree(C["root"][pick]); sk = col[pick][coat.near(T, P)] * 0.62; dark = np.zeros(len(P))
-for s in (1, -1): dark = np.maximum(dark, smooth(0.0165, 0.0145, np.linalg.norm(P - H.EYE * (1, s, 1), axis=1)))
+for s in (1, -1): dark = np.maximum(dark, smooth(0.0180, 0.0158, np.linalg.norm(P - H.EYE * (1, s, 1), axis=1)))
 dark = np.maximum(dark, smooth(0.0060, 0.0030, np.abs(P[:, 2] - H.lipline(P[:, 0]))) * (P[:, 0] > 0.015)); dark = np.maximum(dark, (P[:, 2] < H.lipline(P[:, 0])) * (P[:, 2] > H.lipline(P[:, 0]) - 0.0095) * smooth(0.060, 0.066, P[:, 0]) * smooth(0.021, 0.017, np.abs(P[:, 1]))); dark = np.maximum(dark, (((P - H.NOSE) / (0.014, 0.0172, 0.0145)) ** 2).sum(1) < 1); sk = sk * (1 - dark[:, None]) + np.array([0.012, 0.0095, 0.009]) * dark[:, None]
 solid("skin", P, Q, SKIN, {"tint": sk}); solid("nose", *H.mesh(H.nose, (0.078, 0, -0.045), (0.115, 0.024, 0.0), 0.00028), LEATHER)
 for s, (g, _) in ears.items(): n, k = g.shape[:2]; solid("ear", g.reshape(-1, 3), np.array([(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(n - 1) for j in range(k - 1)]), SKIN, {"tint": np.tile([0.03, 0.026, 0.026], (n * k, 1))})
@@ -50,9 +50,9 @@ say("skin coloured")
 CAM = match.camera()[0]
 def lathe(name, prof, mat, M, flip):
     pr = np.array(prof); seg = 128; g = np.linspace(0, 2 * np.pi, seg, endpoint=False); v = np.stack([pr[:, None, 0] * np.cos(g), pr[:, None, 0] * np.sin(g), np.repeat(pr[:, 1:2], seg, 1)], -1).reshape(-1, 3); f = np.array([(i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j) for i in range(len(pr) - 1) for j in range(seg)]); o = solid(name, v, f[:, ::-1] if flip else f, mat); o.matrix_world = M
-R, I = H.BALL, opt("iris", 0.0079); lim = math.sqrt(R * R - I * I)
+R, I = H.BALL, opt("iris", 0.0086); lim = math.sqrt(R * R - I * I)
 m = Mat("iris"); co = m.n("TexCoord"); s = m.n("SeparateXYZ", Vector=(co, "Object")); r = m.n("VectorMath", {"operation": "LENGTH"}, i0=m.n("CombineXYZ", X=(s, "X"), Y=(s, "Y"))); r = m.math("DIVIDE", (r, "Value"), I); ang = m.math("ARCTAN2", (s, "Y"), (s, "X")); ring = m.n("CombineXYZ", X=m.math("COSINE", ang, 0), Y=m.math("SINE", ang, 0), Z=m.math("MULTIPLY", r, 0.22)); fib = m.n("TexNoise", Vector=ring, Scale=22.0, Detail=6.0, Roughness=0.65)
-wob = m.math("MULTIPLY_ADD", (fib, "Fac"), 0.10, m.math("ADD", r, -0.05)); rp = m.n("ValToRGB", Fac=wob); e = rp.color_ramp.elements; st = [(0, (0, 0, 0)), (0.50, (0.001, 0.001, 0.001)), (0.54, (0.09, 0.030, 0.012)), (0.70, (0.21, 0.070, 0.028)), (0.86, (0.12, 0.036, 0.014)), (0.95, (0.03, 0.011, 0.006)), (1.0, (0.012, 0.008, 0.007))]
+wob = m.math("MULTIPLY_ADD", (fib, "Fac"), 0.10, m.math("ADD", r, -0.05)); rp = m.n("ValToRGB", Fac=wob); e = rp.color_ramp.elements; st = [(0, (0, 0, 0)), (0.44, (0.003, 0.004, 0.006)), (0.48, (0.055, 0.018, 0.008)), (0.70, (0.17, 0.056, 0.021)), (0.86, (0.12, 0.036, 0.014)), (0.95, (0.03, 0.011, 0.006)), (1.0, (0.012, 0.008, 0.007))]
 while len(e) < len(st): e.new(0.5)
 for q, (x, c) in zip(e, st): q.position = x; q.color = (*c, 1)
 f = m.range((fib, "Fac"), 0.25, 0.75, 0.32, 1.15); c = m.n("MixRGB", {"blend_type": "MULTIPLY"}, Fac=1.0, Color1=rp, Color2=f); c = m.n("MixRGB", Fac=m.range(r, 1.0, 1.12), Color1=c, Color2=(0.045, 0.026, 0.022, 1)); IRIS = m.end(m.n("BsdfPrincipled", {}, {"Base Color": c, "Specular IOR Level": 0.0}, Roughness=0.5))
@@ -66,23 +66,23 @@ def stiff():
     ts = np.linspace(0, 1, 14)[:, None]; paths, cols, rad = [], [], []; pale, black = (0.75, 0.72, 0.66), (0.012, 0.010, 0.010); G = coat.down()
     def one(p, d, L, um, c, sag=0.25): p = np.array(p, float)[None]; [p.__iadd__(-coat.lean(p) * coat.sdf(p)[:, None]) for _ in range(4)]; q = p[0] + L * (unit(np.array(d, float)) * ts + (G * sag + rng.normal(size=3) * 0.12) * ts ** 2); paths.append(q); cols.append(c); rad.append(um)
     for s in (1, -1):
-        for row in range(4):
-            for x in np.linspace(0.052, 0.088, 6): one((x + rng.normal(0, 0.0015), 0.026 * s, -0.024 - 0.0052 * row + rng.normal(0, 0.001)), (-0.35 + rng.normal(0, 0.12), s, 0.12 - 0.16 * row), rng.uniform(0.028, 0.060) * np.interp(x, [0.052, 0.088], [1.1, 0.6]), 150, pale if rng.random() < 0.75 else black)
+        for row in range(3):
+            for x in np.linspace(0.054, 0.088, 5): one((x + rng.normal(0, 0.0015), 0.026 * s, -0.024 - 0.0070 * row + rng.normal(0, 0.0012) + rng.normal(0, 0.001)), (-0.35 + rng.normal(0, 0.22), s, 0.05 - 0.22 * row + rng.normal(0, 0.15)), rng.uniform(0.018, 0.052) * np.interp(x, [0.052, 0.088], [1.1, 0.6]), 115, pale if rng.random() < 0.75 else black)
         for i in range(6): one((0.002 + rng.normal(0, 0.003), (0.024 + 0.0022 * i) * s, 0.022), (0.7, 0.4 * s, 0.9), rng.uniform(0.018, 0.034), 110, black)
         for i in range(9): one((0.078 + rng.normal(0, 0.008), rng.uniform(0.002, 0.016) * s, -0.063), (0.3, 0.4 * s, -1), rng.uniform(0.008, 0.022), 95, pale)
         E, Mi = H.EYE * (1, s, 1), np.array([1, s, 1])
         for t in np.linspace(0.10, 0.92, 70):
-            th = math.pi * t; aa, bb = H.WIDE * math.cos(th), H.HIGH * (1 - abs(math.cos(th)) ** 2.3); oo = math.sqrt(max((R + 0.0016) ** 2 - aa * aa - bb * bb, 0)); p = E + (aa * H.AA + bb * H.BB + oo * H.LOOK) * Mi; d = (H.LOOK * 0.8 + H.BB * 0.55 + H.AA * aa * 25) * Mi; LL = rng.uniform(0.003, 0.0060); paths.append(p + LL * (unit(d) * ts + H.BB * Mi * 0.25 * ts ** 2)); cols.append(black); rad.append(62)
+            th = math.pi * t; aa, bb = H.WIDE * math.cos(th), H.HIGH * (1 - abs(math.cos(th)) ** 2.3); oo = math.sqrt(max((R + 0.0023) ** 2 - aa * aa - bb * bb, 0)); p = E + (aa * H.AA + bb * H.BB + oo * H.LOOK) * Mi; d = (H.LOOK * 0.8 + H.BB * 0.55 + H.AA * aa * 25) * Mi; LL = rng.uniform(0.003, 0.0060); paths.append(p + LL * (unit(d) * ts + H.BB * Mi * 0.25 * ts ** 2)); cols.append(black); rad.append(62)
     hairs("stiff", np.array(paths), np.array(cols), np.array(rad) * 0.5e-6, HAIR)
 stiff()
 
 # ---- the room: big soft window above and in front, warm floor far below
 G = Vector(coat.down()); cam, W, Ht = match.blender_camera(bpy, sc, opt("view", "photo"))
 def lamp(name, at, size, watts, c): l = bpy.data.lights.new(name, "AREA"); l.shape = "DISK"; l.size = size; l.energy = watts; l.color = c; o = bpy.data.objects.new(name, l); link(o); o.location = at; o.rotation_euler = (Vector((0, 0, -0.03)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
-Rm = match.camera()[1]; right, dn, fw = (Vector(v) for v in Rm); up = -G; lamp("window", up * 1.0 - fw * 1.0 + right * opt("side", 0.35), 0.9, opt("key", 40.0), (1, 0.96, 0.90)); lamp("fill", -fw * 1.3 + dn * 0.25 + right * 0.2, 0.9, opt("fill", 11.0), (1, 0.97, 0.93)); lamp("small", up * 0.9 - fw * 0.9 - right * 0.1, 0.12, opt("glint", 2.0), (1, 1, 1))
+Rm = match.camera()[1]; right, dn, fw = (Vector(v) for v in Rm); up = -G; lamp("window", up * 1.0 - fw * 1.0 + right * opt("side", 0.35), 0.9, opt("key", 40.0), (1, 0.945, 0.86)); lamp("fill", -fw * 1.3 + dn * 0.25 + right * 0.2, 0.9, opt("fill", 11.0), (1, 0.97, 0.93)); lamp("small", Vector(CAM) + up * 0.42 - right * 0.10, 0.10, opt("glint", 1.2), (1, 1, 1))
 bpy.data.objects["fill"].visible_transmission = bpy.data.objects["fill"].visible_glossy = False
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (0.92, 0.95, 1.0, 1); bg.inputs[1].default_value = opt("sky", 0.38)
-m = Mat("floor"); co = m.n("TexCoord"); mp = m.n("Mapping", Vector=(co, "Object")); mp.inputs["Scale"].default_value = (3.0, 34.0, 1); n1 = m.n("TexNoise", Vector=mp, Scale=2.2, Detail=8.0, Roughness=0.7); fl = m.n("MixRGB", Fac=m.range((n1, "Fac"), 0.35, 0.68), Color1=(0.20, 0.155, 0.110, 1), Color2=(0.40, 0.335, 0.26, 1))
+w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (1.0, 0.975, 0.93, 1); bg.inputs[1].default_value = opt("sky", 0.38)
+m = Mat("floor"); co = m.n("TexCoord"); mp = m.n("Mapping", Vector=(co, "Object")); mp.inputs["Scale"].default_value = (5.0, 22.0, 1); n1 = m.n("TexNoise", Vector=mp, Scale=2.2, Detail=8.0, Roughness=0.7); fl = m.n("MixRGB", Fac=m.range((n1, "Fac"), 0.35, 0.68), Color1=(0.20, 0.155, 0.110, 1), Color2=(0.40, 0.335, 0.26, 1))
 bpy.ops.mesh.primitive_plane_add(size=8); o = bpy.context.object; o.data.materials.append(m.end(m.n("BsdfPrincipled", {}, {"Base Color": fl}, Roughness=0.6))); xa = (right - G * right.dot(G)).normalized(); M = Matrix((xa, (-G).cross(xa), -G)).transposed().to_4x4(); M.translation = G * 0.52; o.matrix_world = M
 cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = opt("fstop", 14.0); cam.data.dof.focus_distance = float((np.array([0.02, 0, 0]) - CAM) @ Rm[2]); cam.data.dof.aperture_fstop *= cam.data.lens / 48
 r = sc.render; r.engine = "CYCLES"; pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "METAL"; pr.get_devices()

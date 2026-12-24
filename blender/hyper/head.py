@@ -28,7 +28,7 @@ NOSEWARD = unit(np.cross(LOOK, [0, 0, 1.0])); NOSEWARD = NOSEWARD if NOSEWARD[1]
 UPWARD = unit(np.cross(NOSEWARD, LOOK)); UPWARD = UPWARD if UPWARD[2] > 0 else -UPWARD
 SLANT = np.radians(9)                                           # the outer corner sits a little higher
 AA, BB = NOSEWARD * np.cos(SLANT) - UPWARD * np.sin(SLANT), UPWARD * np.cos(SLANT) + NOSEWARD * np.sin(SLANT)
-WIDE, HIGH, LOW = 0.0101, 0.0088, 0.0078                        # half the opening, corner to corner; above; below
+WIDE, HIGH, LOW = 0.0098, 0.0077, 0.0072                        # half the opening, corner to corner; above; below
 lipline = lambda x: curve([0.020, 0.035, 0.055, 0.075, 0.092, 0.105], [-0.0480, -0.0535, -0.0530, -0.0505, -0.0480, -0.0475], x)
 NOSE = np.array([0.0965, 0.0, -0.0195])
 
@@ -51,9 +51,9 @@ def head(x, y, z, lids=True):
     if lids:
         r = np.stack([x - EYE[0], y - EYE[1], z - EYE[2]], -1); n = np.sqrt((r ** 2).sum(-1)); o, a, b = r @ LOOK, r @ AA, r @ BB
         d = d + 0.0035 * np.exp(-(np.maximum(n - 0.0145, 0) / 0.0045) ** 2) * smooth(-0.010, 0.004, o) * 0.6
-        d = join(d, np.maximum(n - (BALL + 0.0017), -o - 0.001), 0.0040)                                          # lid skin over the ball
+        d = join(d, np.maximum(n - (BALL + 0.0024), -o - 0.001), 0.0040)                                          # lid skin over the ball
         t = np.clip(np.abs(a) / WIDE, 0, 1); lim = np.where(b > 0, HIGH * (1 - t ** 2.9), LOW * (1 - t ** 2.7)); hole = np.maximum(np.maximum(np.abs(b) - lim, (np.abs(a) - WIDE)), -o); d = cut(d, hole, 0.0009)
-        d = cut(d, n - (BALL + 0.0002), 0.0004)
+        d = cut(d, n - (BALL + 0.0010), 0.0004)
         crease = np.abs(b - (HIGH * 1.42 * (1 - 0.55 * np.clip(np.abs(a) / 0.0135, 0, 1) ** 2))) ; d = d + 0.0012 * np.exp(-(crease / 0.0011) ** 2) * (np.abs(a) < 0.0135) * (o > 0) * (n < 0.0175)
     return d
 
@@ -84,5 +84,5 @@ def ear(side, nu=90, nv=60):
     half = curve([0, 0.25, 0.55, 0.85, 1.0], [0.022, 0.026, 0.024, 0.012, 0.0015], s[:, 0]); t = np.linspace(-1, 1, nv); cup = curve([0, 0.4, 1], [0.95, 0.35, 0.12], s[:, 0])
     return path[:, None] + across[:, None] * (half[:, None] * t)[..., None] + out[:, None] * (half[:, None] * cup[:, None] * (0.5 - t ** 2))[..., None], out
 # root, highest bow, over the fold, tip; her two ears sit a little differently in IMG_5290
-EARS = {1: ((-0.066, 0.046, 0.020), (-0.066, 0.069, 0.024), (-0.050, 0.089, 0.013), (-0.030, 0.097, -0.018)),
-        -1: ((-0.066, -0.046, 0.020), (-0.064, -0.069, 0.012), (-0.044, -0.088, 0.000), (-0.024, -0.093, -0.030))}
+EARS = {1: ((-0.070, 0.036, 0.012), (-0.066, 0.068, 0.021), (-0.050, 0.089, 0.013), (-0.030, 0.097, -0.018)),
+        -1: ((-0.070, -0.036, 0.010), (-0.064, -0.068, 0.012), (-0.044, -0.088, 0.000), (-0.024, -0.093, -0.030))}
