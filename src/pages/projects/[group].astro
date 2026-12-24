@@ -227,8 +227,10 @@ const personal: Entry[] = [
   p { color: var(--ink-2); }
 
   /* Build: an index, then one case study after another, each under a rule. */
-  .toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 28px; }
-  .toc a { display: flex; gap: 0.6em; align-items: baseline; padding: 4px 0; line-height: 1.35; font-weight: 600; text-decoration: none; }
+  .toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  /* Light lines between the entries: one above each row, one between neighbors. The first in a row sits flush left. */
+  .toc a { display: flex; gap: 0.6em; align-items: baseline; padding: 16px 20px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); line-height: 1.35; font-weight: 600; text-wrap: balance; text-decoration: none; }
+  .toc a:first-child { padding-left: 0; border-left: 0; }
   .toc a:hover { text-decoration: underline var(--accent) 2px; }
   .case { margin-top: 64px; padding-top: 24px; border-top: var(--rule); }
   .case h3 { font: 400 clamp(1.5rem, 3vw, 2.4rem)/1.08 var(--font-title); letter-spacing: -0.02em; text-wrap: balance; max-width: 22em; }
@@ -255,11 +257,12 @@ const personal: Entry[] = [
 
   @media (max-width: 900px) {
     .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .toc a:nth-child(odd) { padding-left: 0; border-left: 0; }
     .part, .film-row { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 760px) {
     .tinker { grid-template-columns: minmax(0, 1fr); }
     .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
   }
-  @media (max-width: 480px) { .toc { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 480px) { .toc { grid-template-columns: minmax(0, 1fr); } .toc a { padding: 12px 0; border-left: 0; } }
 </style>
