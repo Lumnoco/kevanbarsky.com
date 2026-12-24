@@ -11,7 +11,7 @@ import { CINEMA_CAMERA, DRONE, HEADSET, STILL_CAMERA, breathe, loadModel, type M
 import { createSharpness } from './pace';
 import { gpu, type Kind } from './pile-parts';
 import { loadZoeRig, wearHeadset } from './zoe-meshy';
-import { buildLawn } from './yard';
+import { buildLawn, SKIES } from './yard';
 
 export interface FetchOptions {
   canvas: HTMLCanvasElement;
@@ -158,7 +158,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   const bg = new THREE.Color(getComputedStyle(document.body).backgroundColor || '#0e0e11');
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(bg, 9, 20);
+  const look = bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4 ? SKIES.morning : SKIES.dusk;
+  scene.fog = new THREE.Fog(look.mist, 9, 40);
   // The light she was approved in (dev/zoe-moves.astro).
   const pmrem = new THREE.PMREMGenerator(renderer), room = pmrem.fromScene(new RoomEnvironment(), 0.04);
   pmrem.dispose();
@@ -177,7 +178,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
   // The clearing, and soft blob shadows under what the sun's shadow doesn't reach.
-  const BACK = -10, lawn = buildLawn({ mobile, still, back: BACK });
+  const BACK = -10, lawn = buildLawn({ mobile, still, back: BACK, look });
   scene.add(lawn.group);
   const soft = document.createElement('canvas'), pen = soft.getContext('2d')!;
   soft.width = soft.height = 64;
@@ -198,7 +199,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   };
 
   // ---- camera and layout
-  const camera = new THREE.PerspectiveCamera(mobile ? 52 : 38, 1, 0.1, 60);
+  const camera = new THREE.PerspectiveCamera(mobile ? 52 : 38, 1, 0.1, 90);
   const lay = {
     trayZ: mobile ? 2.9 : 2.7,
     spacing: mobile ? 0.5 : 0.85,
@@ -206,7 +207,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     home: mobile ? v3(0.55, 0, 1.75) : v3(1.28, 0, 1.45),
   };
   const lookAt = v3(0, 0.1, mobile ? 0.2 : 0.4);
-  const camDir = v3(0, mobile ? 0.6 : 0.5, 1).normalize(); // from the yard toward the camera
+  const camDir = v3(0, mobile ? 0.33 : 0.25, 1).normalize(); // from the yard toward the camera: low enough to look out into the forest
   // Points that must stay in view: both ends of the tray, and Zoë at home.
   const mustSee = [
     v3(-2 * lay.spacing - lay.size, 0, lay.trayZ + lay.size), v3(2 * lay.spacing + lay.size, 0, lay.trayZ + lay.size),
@@ -349,8 +350,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     const low = Math.min(...mustSee.map((p) => p.clone().project(camera).y));
     camera.setViewOffset(w, h, 0, -Math.max(0, low + 0.82) * h / 2, w, h);
     const fog = scene.fog as THREE.Fog;
-    fog.near = camera.position.distanceTo(lookAt) + 3;
-    fog.far = fog.near + 12;
+    fog.near = camera.position.distanceTo(lookAt) + 4;
+    fog.far = fog.near + 36;
     // The fence sits at the edge of the view a few metres out.
     const depth = camera.position.z + 3;
     const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * depth;

@@ -2,12 +2,12 @@
 // Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. Fetch in 3D
 // (src/scenes/fetch.ts, loaded only here). Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
-const READY = 'Drag something from the front and flick it into the yard. Tap Zoë to pet her.';
+const READY = 'Drag something from the front and flick it into the meadow. Tap Zoë to pet her.';
 ---
 <Base title="Zoë" description="Play fetch with Zoë, Kevan’s Australian Shepherd.">
   <meta slot="head" name="robots" content="noindex" />
   <section class="yard" aria-labelledby="zoe-title">
-    <canvas id="yard" aria-label="Zoë in a yard, with five things to throw at the front"></canvas>
+    <canvas id="yard" aria-label="Zoë in a forest clearing, with five things to throw at the front"></canvas>
     <div class="hud">
       <h1 id="zoe-title">Play fetch with Zoë</h1>
       <p class="hint" id="hint" aria-live="polite" data-ready={READY}>{READY}</p>
@@ -24,8 +24,8 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   .yard { position: relative; height: calc(100svh - var(--header)); min-height: 520px; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .hud { position: absolute; top: 24px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
-  .hud h1 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); }
-  /* The yard is dark in both themes, so the hint brings its own background. */
+  .hud h1 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 26px var(--bg); }
+  /* There are trees behind the hint, so it brings its own background. */
   .hint { margin: 0 auto 12px; width: fit-content; max-width: 36ch; padding: 6px 14px; border-radius: var(--radius); background: var(--bg); }
   .hud .btn { pointer-events: auto; }
   .hud .btn:disabled { opacity: 0.45; cursor: default; }
