@@ -40,7 +40,7 @@ else against, so the page stays neutral and the objects and words do the talking
 
 - Solid white on the light gray, solid black on the dark gray, so it never blends into the page (KEV-575).
 - It stays in view as you scroll, except in very short windows, like a phone held sideways.
-- 84px tall, 68px on phones. The name is 28px (up to 20px on phones) and the links are 20px.
+- Just taller than the Resume button, with 6px above and below it: 60px, 56px on phones (Kevan). The name is 28px (up to 20px on phones) and the links are 20px.
 - Resume is always the solid red button at the right. On phones it sits beside the menu, so it isn't in the menu.
 
 ## The home page

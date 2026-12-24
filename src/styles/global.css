@@ -18,7 +18,7 @@
   --radius: 5px;
   --radius-ctl: 5px;
   --rule: 1.5px solid var(--ink);
-  --header: 84px;
+  --header: 60px;
   --gutter: max(4vw, 16px);
   --max: 1280px;
   --font: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', Arial, sans-serif;
@@ -40,7 +40,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-@media (max-width: 640px) { :root { --header: 68px; } }
+@media (max-width: 640px) { :root { --header: 56px; } }
 
 /* Jumps to a section stop below the bar, which stays in view (not in very short windows, see Header.astro). */
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--header); }
