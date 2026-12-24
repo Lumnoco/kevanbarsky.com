@@ -4,6 +4,9 @@
 // the pointer is on it (each one's move is in moves.ts), and nothing draws in between. Phones and tablets
 // have no pointer, so there the pieces take turns while the row is on screen.
 //
+// This file never touches the page, so it can run in a background worker, where getting the 3D ready can't freeze
+// scrolling and taps (KEV-558). row-host.ts is the page's side: it reports sizes, scrolling, and the pointer.
+//
 // One 3D renderer serves all three rows and copies its picture into each row's own flat canvas. So the
 // reflections and materials are prepared once, and phones hold one 3D context instead of three.
 //
@@ -23,7 +26,6 @@ const SHARE = 0.45; // on narrower windows the gear shrinks with the row, so it 
 const SHARES: Record<string, number> = { tinker: 0.33 }; // Tinker's word fills the row, so its gear stays below the T's crossbar
 const ALONE = 4.2; // the same for a piece standing alone over its project on Tinker's page: one scale for all four, so they stay true to size
 const GAP = 0.06; // least space between pieces
-const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
 
 interface Piece extends Tune {
@@ -71,10 +73,42 @@ const ROWS: Record<string, Piece[]> = {
 /** Height above the line after landing: a bounce, then a smaller one. */
 const landBounce = (s: number) => (s < 0.58 ? 0.2 * Math.sin((Math.PI * s) / 0.58) : 0.07 * Math.sin((Math.PI * (s - 0.58)) / 0.42));
 
+/** What a row needs to know about the page around it. Sizes are in CSS pixels. */
+export interface View {
+  width: number;
+  height: number;
+  dpr: number;
+  /** Narrower than the page's phone breakpoint: only three pieces fit. */
+  phone: boolean;
+}
+export interface RowOptions {
+  /** This one piece of the row alone, by its model's name, in the middle of the canvas and faded in (Tinker's own page, KEV-567). */
+  only?: string;
+  /** The small row at the top of a group's own page (KEV-567). Always the three phone pieces, as wide as the canvas allows, faded in instead of dropped. */
+  few?: boolean;
+  /** Less motion asked for: nothing drops and nothing plays. */
+  still: boolean;
+  /** No mouse: the pieces take turns. */
+  touch: boolean;
+  /** A phone or tablet: smaller pictures. */
+  mobile: boolean;
+}
+/** How the page steers a row once it is ready. Everything here also crosses to the worker as a message. */
+export interface Row {
+  /** The page around it changed size. */
+  view(v: View): void;
+  /** How much of the row is on screen, 0 to 1. */
+  seen(on: boolean, share: number): void;
+  /** The whole tab is hidden, or back. */
+  hidden(yes: boolean): void;
+  /** The mouse, from the row's left end and up from its line, or nothing when it left. */
+  point(x?: number, y?: number): void;
+}
+type Canvas = HTMLCanvasElement | OffscreenCanvas;
+
 /** The renderer every row shares. */
-async function makeStudio() {
-  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+async function makeStudio(mobile: boolean) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, canvas: typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : undefined });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -93,9 +127,9 @@ async function makeStudio() {
   const size = new THREE.Vector2();
   return {
     renderer, env, mobile,
-    ratio: () => Math.min(devicePixelRatio, mobile ? 1.5 : 2),
-    /** Draws a scene and copies it into a row's canvas. */
-    draw(scene: THREE.Scene, camera: THREE.Camera, out: CanvasRenderingContext2D) {
+    ratio: (dpr: number) => Math.min(dpr, mobile ? 1.5 : 2),
+    /** Draws a scene and copies it into a row's canvas, which is `across` CSS pixels wide. */
+    draw(scene: THREE.Scene, camera: THREE.Camera, out: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, across: number) {
       const { width, height } = out.canvas;
       const w = width * (sharp ? 2 : 1), h = height * (sharp ? 2 : 1);
       renderer.getSize(size);
@@ -108,7 +142,7 @@ async function makeStudio() {
       out.clearRect(0, 0, width, height);
       out.drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, width, height);
       // The last piece's shadow runs past the end of the row: fade it out there instead of cutting it off.
-      const edge = PAD * (width / out.canvas.clientWidth || 1), fade = out.createLinearGradient(width - edge, 0, width, 0);
+      const edge = PAD * (across ? width / across : 1), fade = out.createLinearGradient(width - edge, 0, width, 0);
       fade.addColorStop(0, 'transparent');
       fade.addColorStop(1, 'black');
       out.globalCompositeOperation = 'destination-out';
@@ -163,20 +197,14 @@ function corners(inner: THREE.Object3D) {
 
 interface Item { group: THREE.Group; w: number; h: number; d: number; move?: Move; moving: boolean }
 
-/**
- * Starts one row. Resolves once it is ready to drop in.
- * `only`: just this one piece of the row, by its model's name, in the middle of the canvas and faded in (Tinker's own page, KEV-567).
- * `few`: the small row at the top of a group's own page (KEV-567). Always the three phone pieces, as wide as the canvas allows, faded in instead of dropped.
- */
-export async function startLineup(canvas: HTMLCanvasElement, name: string, opts: { reducedMotion?: boolean; few?: boolean; only?: string } = {}) {
-  const { only } = opts;
+/** Starts one row. Resolves once it is drawn and ready to drop in. */
+export async function startLineup(canvas: Canvas, name: string, opts: RowOptions, view: View): Promise<Row> {
+  const { only, still } = opts;
   const pieces = only ? ROWS[name].filter((p) => p.model.name === only) : ROWS[name];
   if (!pieces.length) throw new Error(`No ${only} in the ${name} row.`);
-  const still = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const phone = matchMedia(PHONE);
-  const three = () => !only && (opts.few || phone.matches);
-  const { renderer, env, mobile, ratio, draw, judge } = await (studio ??= makeStudio());
-  const out = canvas.getContext('2d')!;
+  const three = () => !only && (opts.few || view.phone);
+  const { renderer, env, mobile, ratio, draw, judge } = await (studio ??= makeStudio(opts.mobile));
+  const out = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
   const scene = new THREE.Scene();
   scene.environment = env;
@@ -216,9 +244,9 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   let row: Item[] = [];
   let top = 0; // how high a piece starts, just out of sight
   function layout() {
-    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    const { width: cw, height: ch } = view;
     if (!cw || !ch) return;
-    const r = ratio();
+    const r = ratio(view.dpr);
     canvas.width = Math.round(cw * r);
     canvas.height = Math.round(ch * r);
     const w = (cw - 2 * PAD) / PX, h = ch / PX, pad = PAD / PX;
@@ -280,7 +308,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
 
   // ---- drawing: only while the row is on screen and something is moving
   let state: 'waiting' | 'dropping' | 'home' = still || opts.few || only ? 'home' : 'waiting';
-  let clock = 0, last = 0, raf = 0, onScreen = false, ready = false;
+  let clock = 0, last = 0, raf = 0, onScreen = false, away = false;
   let draws = 0; // for the dev-only checks below
   function frame(now: number) {
     draws++;
@@ -294,21 +322,21 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
     }
     for (const o of row) if (o.moving) o.moving = o.move!.update(dt);
     if (turning) turning = turns!.update(dt);
-    draw(scene, camera, out);
+    draw(scene, camera, out, view.width);
     run();
   }
   function run() {
-    if (onScreen && !document.hidden && (state === 'dropping' || turning || row.some((o) => o.moving))) raf ||= requestAnimationFrame(frame);
+    if (onScreen && !away && (state === 'dropping' || turning || row.some((o) => o.moving))) raf ||= requestAnimationFrame(frame);
     else last = 0;
   }
   function refresh() {
     layout();
     pose(state === 'home' ? Infinity : clock);
-    draw(scene, camera, out);
+    draw(scene, camera, out, view.width);
   }
 
   // ---- no mouse: the pieces take turns
-  let inTurn = matchMedia('(hover: none)').matches;
+  let inTurn = opts.touch;
   let turns: ReturnType<typeof takeTurns> | undefined, turning = false;
   function seat() {
     turns?.end();
@@ -329,14 +357,6 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
     if (o?.move) { o.move.start(); o.moving = true; }
     run();
   }
-  const link: HTMLElement = canvas.closest('a') ?? canvas;
-  link.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || state !== 'home') return;
-    const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left - PAD) / PX, y = (b.bottom - e.clientY) / PX;
-    point(row.find((o) => Math.abs(x - o.group.position.x) < (o.w * o.group.scale.x) / 2 && y < (o.h + o.group.children[0].position.y) * o.group.scale.x)); // follows a piece that lifts
-  });
-  link.addEventListener('pointerleave', () => point(undefined));
-
   await load();
   layout();
   seat();
@@ -348,30 +368,19 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   for (const o of row) {
     await M.breathe();
     o.group.visible = true;
-    draw(scene, camera, out);
+    draw(scene, camera, out, view.width);
     o.group.visible = false;
   }
   await M.breathe();
   for (const o of row) o.group.visible = true;
-  ready = true;
   refresh();
-  canvas.classList.add('ready');
 
-  new IntersectionObserver(([e]) => {
-    onScreen = e.isIntersecting;
-    if (state === 'waiting' && e.intersectionRatio >= 0.4) state = 'dropping';
-    if (state === 'home') turns?.show(onScreen);
-    run();
-  }, { threshold: [0, 0.4] }).observe(canvas);
-  document.addEventListener('visibilitychange', run);
-  new ResizeObserver(() => { if (ready) refresh(); }).observe(canvas);
-  phone.addEventListener('change', () => { load().then(() => { refresh(); seat(); run(); if (import.meta.env.DEV) dispatchEvent(new Event('row-ready')); }).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err)); });
-
-  if (import.meta.env.DEV) {
+  const announce = () => { if (import.meta.env.DEV && typeof window !== 'undefined') dispatchEvent(new Event('row-ready')); };
+  if (import.meta.env.DEV && typeof window !== 'undefined') { // not in the worker, which the sliders can't reach into
     // The sliders at /dev/rows (KEV-560).
     const tune: RowTune = {
       still, turns: TURNS,
-      pieces: () => shown().filter((p) => items.has(p)).map((p) => ({ name: p.model.name, yaw: p.yaw ?? 0, at: items.get(p)!.group.position.x / ((canvas.clientWidth - 2 * PAD) / PX), speed: p.speed ?? 1, swing: p.swing ?? 1 })),
+      pieces: () => shown().filter((p) => items.has(p)).map((p) => ({ name: p.model.name, yaw: p.yaw ?? 0, at: items.get(p)!.group.position.x / ((view.width - 2 * PAD) / PX), speed: p.speed ?? 1, swing: p.swing ?? 1 })),
       own: () => pieces.map((p) => ({ name: p.model.name, yaw: p.yaw, at: p.at, speed: p.speed, swing: p.swing })),
       set(name, values) {
         const p = pieces.find((q) => q.model.name === name), o = p && items.get(p);
@@ -394,7 +403,29 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
       },
     };
     // Dev only: __build.at(0.6) shows the drop at 0.6 seconds, __build.at(9) shows it finished.
-    (window as unknown as Record<string, unknown>)[`__${only ?? name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name), tune };
-    dispatchEvent(new Event('row-ready'));
+    (window as unknown as Record<string, unknown>)[`__${only ?? name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out, view.width); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name), tune };
+    announce();
   }
+
+  return {
+    view(v) {
+      const was = view;
+      if (v.width === was.width && v.height === was.height && v.dpr === was.dpr && v.phone === was.phone) return;
+      view = v;
+      refresh();
+      if (v.phone !== was.phone) load().then(() => { refresh(); seat(); run(); announce(); }).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err));
+    },
+    seen(on, share) {
+      onScreen = on;
+      if (state === 'waiting' && share >= 0.4) state = 'dropping';
+      if (state === 'home') turns?.show(on);
+      run();
+    },
+    hidden(yes) { away = yes; run(); },
+    point(x, y) {
+      if (x === undefined || y === undefined) { point(undefined); return; }
+      if (state !== 'home') return;
+      point(row.find((o) => Math.abs(x / PX - o.group.position.x) < (o.w * o.group.scale.x) / 2 && y / PX < (o.h + o.group.children[0].position.y) * o.group.scale.x)); // follows a piece that lifts
+    },
+  };
 }

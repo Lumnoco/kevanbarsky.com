@@ -1,6 +1,6 @@
 ---
 // KEV-560: sliders for the pieces on the Projects rows, dev server only (see astro.config.mjs).
-// The page on the left is the real /projects/, so what you see is what ships. The copied numbers go into
+// The page on the left is the real /projects/, so what you see is what ships (?3d=page: drawn by the page itself, so the sliders can reach it). The copied numbers go into
 // ROWS in scenes/lineup.ts (yaw, at, speed, swing) and TURNS in scenes/take-turns.ts.
 ---
 <!doctype html>
@@ -36,7 +36,7 @@
     </style>
   </head>
   <body>
-    <div id="stage"><iframe title="The Projects page" src="/projects/"></iframe></div>
+    <div id="stage"><iframe title="The Projects page" src="/projects/?3d=page"></iframe></div>
     <aside>
       <h1>Adjust the rows</h1>
       <div class="row" id="widths" role="group" aria-label="Preview"></div>

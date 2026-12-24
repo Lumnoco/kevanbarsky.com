@@ -1,5 +1,8 @@
+import { hostRow } from './row-host';
+
 // Starts the live 3D gear on a page: every <canvas data-row="build">, loaded after the page itself.
 // With data-few it is the small three-piece row at the top of a group's own page, and with data-only one piece alone (KEV-567).
+// ?3d=off: none. ?3d=page: without the background worker, as in browsers that can't use one.
 function canRun3D(params: URLSearchParams) {
   if (params.get('3d') === 'off') return false;
   if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
@@ -24,8 +27,7 @@ export function startRows() {
       if (!e.isIntersecting) return;
       near.unobserve(e.target);
       const cv = e.target as HTMLCanvasElement;
-      queue = queue.then(() => import('./lineup'))
-        .then((m) => m.startLineup(cv, cv.dataset.row!, { reducedMotion, few: 'few' in cv.dataset, only: cv.dataset.only }))
+      queue = queue.then(() => hostRow(cv, { reducedMotion, inPage: params.get('3d') === 'page' }))
         .catch((err) => { console.warn(`Row ${cv.dataset.row} unavailable.`, err); drop(cv); });
     }), { rootMargin: '300px 0px' });
     rows.forEach((cv) => near.observe(cv));
