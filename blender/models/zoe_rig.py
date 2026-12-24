@@ -1,5 +1,6 @@
 # Zoë's joints (KEV-562). Takes the approved Meshy model, turns it to the game's axes and size, and works out which
-# joints carry each point. Run: Blender -b -P blender/models/zoe_rig.py -- IN.glb public/models/zoe-rigged.glb
+# joints carry each point. Run: Blender -b -P blender/models/zoe_rig.py -- IN.glb blender/master/zoe-rigged.glb
+# then node scripts/slim-zoe.mjs, which makes the small files the site loads.
 # Both files stay off the public repo. Game units: nose +x, up +y, her right side +z, paws on y = 0. The joints carry
 # the names zoe-rig.ts uses, so the approved walk and run drive her unchanged.
 #

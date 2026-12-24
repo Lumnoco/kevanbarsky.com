@@ -1,6 +1,7 @@
 // The approved Zoë (KEV-562): the Meshy model with joints from blender/models/zoe_rig.py, driven by the same movement
 // as the game's dog (zoe-rig.ts). Her coat (blender/models/zoe_fur.py) is grown by zoe-model.ts and moves on her joints.
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createEyes, createHeadCock } from './zoe-eyes';
 import { loadZoe } from './zoe-model';
@@ -92,7 +93,7 @@ function eyeball() {
 }
 
 export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void; jaw(open: number): void }> {
-  const [{ scene }, fur] = await Promise.all([new GLTFLoader().loadAsync(url), loadZoe(coatUrl, { coat })]);
+  const [{ scene }, fur] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
   root.add(...scene.children);

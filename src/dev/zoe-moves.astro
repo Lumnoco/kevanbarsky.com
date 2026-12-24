@@ -1,6 +1,7 @@
 ---
 // KEV-562: the approved Zoë moving, dev server only (see astro.config.mjs). Needs public/models/zoe-rigged.glb, which is
-// kept off the public repo: build it with blender/models/zoe_rig.py.
+// kept off the public repo: build it with blender/models/zoe_rig.py, then scripts/slim-zoe.mjs.
+// ?coat=0.5 gives her a thinner coat, 0 to 1.
 // ?plain hides the buttons. __zoe.pose(name, seconds, view) holds one moment, for stills.
 ---
 <!doctype html>
@@ -29,7 +30,7 @@
       import { loadZoeRig } from '../scenes/zoe-meshy';
       import type { Motion } from '../scenes/zoe-rig';
 
-      const plain = new URLSearchParams(location.search).has('plain'), canvas = document.querySelector('canvas')!;
+      const query = new URLSearchParams(location.search), plain = query.has('plain'), canvas = document.querySelector('canvas')!;
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.toneMapping = THREE.NeutralToneMapping;
@@ -70,7 +71,7 @@
       };
       const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 40), controls = new OrbitControls(camera, canvas);
       Object.assign(controls, { minDistance: 0.25, maxDistance: 7, maxPolarAngle: Math.PI * 0.52 });
-      const dog = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin');
+      const dog = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin', Number(query.get('coat') ?? 1));
       scene.add(dog.root);
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.42, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5d4632, roughness: 0.9 }));
       stick.castShadow = true;

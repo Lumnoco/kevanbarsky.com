@@ -116,7 +116,9 @@ function direction(out: THREE.Vector3, a: ArrayLike<number>, i: number) {
 export async function loadZoe(url: string, { coat = 1, only }: { coat?: number; only?: 'head' } = {}): Promise<ZoeModel> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return buildZoe(await res.arrayBuffer(), { coat, only });
+  const file = await res.arrayBuffer(), [a, b] = new Uint8Array(file, 0, 2);
+  const packed = a === 0x1f && b === 0x8b; // gzip, from scripts/slim-zoe.mjs
+  return buildZoe(packed ? await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : file, { coat, only });
 }
 
 /** Hair edges are drawn by covering part of a pixel. The pixel itself has to stay solid, or the page behind the canvas tints her. */
