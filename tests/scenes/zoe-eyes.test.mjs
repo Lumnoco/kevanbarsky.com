@@ -84,3 +84,21 @@ test('a slow first frame does not throw her head about', () => {
   const step = createHeadCock(seeded(7));
   for (let i = 0; i < 400; i++) assert.ok(Math.abs(step(0.05, true)) < COCK * 1.15);
 });
+
+const { createEars } = await import('../../src/scenes/zoe-eyes.ts');
+test('now and then her ears ease back and come forward, never fast, and rest most of the time', () => {
+  const step = createEars(seeded(7)), seen = [];
+  for (let i = 0; i < 60 * 300; i++) seen.push(step(1 / 60, true));
+  const starts = seen.filter((a, i) => i && Math.abs(a) > 0.1 && Math.abs(seen[i - 1]) <= 0.1).length;
+  assert.ok(starts >= 15 && starts <= 60, `${starts} in five minutes`);
+  assert.ok(Math.min(...seen) < -0.6 && Math.max(...seen) > 0.6 && seen.every((a) => Math.abs(a) <= 1));
+  assert.ok(seen.filter((a) => Math.abs(a) < 0.05).length > seen.length / 2);
+  for (let i = 1; i < seen.length; i++) assert.ok(Math.abs(seen[i] - seen[i - 1]) < 0.12, 'her ears jumped');
+});
+test('when she runs or nods off, her ears go back to rest without a jump, and stay', () => {
+  const step = createEars(seeded(7)); let a = 0;
+  for (let i = 0; i < 6000 && Math.abs(a) < 0.5; i++) a = step(1 / 60, true);
+  assert.ok(Math.abs(a) >= 0.5);
+  for (let i = 0; i < 60; i++) { const b = step(1 / 60, false); assert.ok(Math.abs(b - a) < 0.12); a = b; }
+  for (let i = 0; i < 1200; i++) assert.ok(Math.abs(step(1 / 60, false)) < 0.02);
+});

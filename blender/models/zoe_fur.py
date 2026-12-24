@@ -93,6 +93,40 @@ def opened(P, F):
         lab = new
     main = lab == np.bincount(lab).argmax(); ids = np.cumsum(main) - 1; F = ids[F[main[F].all(1)]]; return P[main], F, o, apply, get
 
+def marks(P, F, uv, px):
+    """The top of her head, repainted in her picture: white over the forehead to the top of her skull, blue merle round both sides and closed
+    behind it (IMG_5290, IMG_5577). Meshy guessed a dark wedge there. px is changed in place; returns how many pixels."""
+    high, wide = px.shape[:2]; lum = lambda c: c @ A(0.3, 0.59, 0.11)
+    def recolour(p, c):
+        x, y, z = p.T; hair = noise(p * A(38, 60, 190)) * 0.6 + noise(p * A(80, 120, 420) + 9) * 0.4; e = fbm(p + 11, 26)     # fine streaks along the hair
+        half = np.interp(x, [0.600, 0.620, 0.645, 0.68, 0.72, 0.76], [-0.02, 0.018, 0.041, 0.054, 0.053, 0.046])
+        white = smooth(-0.013, 0.013, half - np.abs(z - 0.004 * e) + 0.016 * hair + 0.012 * e - 0.030 * smooth(0.10, 0.45, fbm(p + 17, 60)) * smooth(0.675, 0.625, x))    # it breaks into speckles toward the back
+        dapple = smooth(0.05, 0.40, fbm(p + 3, 44)); silver = ramp(np.clip(0.62 - 0.34 * dapple + 0.13 * hair + 0.05 * e, 0.12, 0.85))
+        merle = lerp(c, silver, np.maximum(smooth(0.45, 0.62, lum(c)), smooth(0.055, 0.035, np.abs(z)) * smooth(0.70, 0.66, x)))       # dark merle that is already there stays
+        grey = np.ptp(merle, axis=1) < 0.16; merle = lerp(merle, lum(merle)[:, None] * A(0.93, 1.0, 1.13), 0.85 * grey)               # blue, not brown; her copper stays copper
+        new = lerp(merle, blaze * (0.965 + 0.09 * hair)[:, None], white)
+        here = smooth(0.785, 0.745, x) * smooth(0.535, 0.575, x) * smooth(1.045, 1.075, y + 0.35 * np.maximum(0, 0.72 - x)) * smooth(0.125, 0.095, np.abs(z))
+        return np.clip(lerp(c, new, here), 0, 1)
+    m = P[F].mean(1); near = np.where((m[:, 0] > 0.50) & (m[:, 0] < 0.82) & (m[:, 1] > 0.98) & (np.abs(m[:, 2]) < 0.15))[0]; old = px.copy()
+    at = lambda t: (uv[t] * A(wide, high)); q = P[(np.abs(P[:, 2]) < 0.025) & (P[:, 0] > 0.76) & (P[:, 0] < 0.80) & (P[:, 1] > 1.05)]
+    blaze = np.median(old[(uv[:, 1] * high).astype(int).clip(0, high - 1), (uv[:, 0] * wide).astype(int).clip(0, wide - 1)][(np.abs(P[:, 2]) < 0.025) & (P[:, 0] > 0.76) & (P[:, 0] < 0.80) & (P[:, 1] > 1.05)], 0)
+    done = np.zeros((high, wide), bool); count = 0
+    for spill in (0, 3):                                    # then 3 pixels past each patch's edge, for the smaller copies
+        fresh = []
+        for f in F[near]:
+            a, b, d = at(f); lo = np.floor(np.minimum(np.minimum(a, b), d)).astype(int) - spill; hi = np.ceil(np.maximum(np.maximum(a, b), d)).astype(int) + spill
+            if (hi - lo).max() > 400: continue
+            gx, gy = np.meshgrid(np.arange(max(lo[0], 0), min(hi[0], wide - 1) + 1), np.arange(max(lo[1], 0), min(hi[1], high - 1) + 1)); g = np.stack([gx.ravel(), gy.ravel()], 1); r = g + 0.5
+            det = (b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1])
+            if abs(det) < 1e-9: continue
+            v = ((r[:, 0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (r[:, 1] - a[1])) / det; w = ((b[0] - a[0]) * (r[:, 1] - a[1]) - (r[:, 0] - a[0]) * (b[1] - a[1])) / det; k = np.stack([1 - v - w, v, w], 1)
+            ok = (k > -1e-6).all(1) if spill == 0 else np.ones(len(k), bool); ok &= ~done[g[:, 1], g[:, 0]]; g, k = g[ok], k[ok]
+            if not len(g): continue
+            k = np.clip(k, 0, 1); k /= k.sum(1, keepdims=True); fresh.append(g); px[g[:, 1], g[:, 0]] = recolour(k @ P[f], old[g[:, 1], g[:, 0]])
+            if spill == 0: done[g[:, 1], g[:, 0]] = True
+        count += sum(map(len, fresh))
+    print("MARKS blaze", blaze.round(2), "from", len(q), "points; triangles", len(near), "pixels", int((np.abs(px - old).max(2) > 0.01).sum()))
+
 def grow(P, N, F, W, NAMES, J, joints, colour, exact, SCALE, OUT, jaw):
     """P, N, F, W: the Meshy skin and its joints. joints(p) = joint weights at any place. colour = each point's colour in the picture;
     exact(p) = the nearest place on the skin and the picture's colour right there.

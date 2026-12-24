@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createEyes, createHeadCock } from './zoe-eyes';
+import { createEars, createEyes, createHeadCock } from './zoe-eyes';
 import { loadZoe } from './zoe-model';
 import { createMouth, WIDE } from './zoe-mouth';
 import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
@@ -40,6 +40,9 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** How far her lids hang when she's awake and at ease, 0 (wide open) to 1 (shut). Wide open, she stares. */
 export const AT_EASE = 0.13;
+
+/** How far her ears swing back or forward, radians: about 17 degrees. */
+const EARS = 0.3;
 
 /** Her lids follow the nap: they start down as she curls up, and are shut before she is fully asleep. */
 export function shutLids(lids: Pick<THREE.Mesh, 'morphTargetInfluences'>, sleep: number, ease = AT_EASE) {
@@ -176,7 +179,7 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     legTurn: { front: legTurn('frontR', STRAIGHT.front), hind: legTurn('hindR', STRAIGHT.hind) },
   });
   const closeEyes = (sleep: number, ease?: number) => { shut.value = shutLids(lids, sleep, ease); };
-  const live = createEyes(), cock = createHeadCock(), turn = new THREE.Quaternion(), tilt = new THREE.Euler();
+  const live = createEyes(), cock = createHeadCock(), listen = createEars(), ears = [get('earL'), get('earR')], turn = new THREE.Quaternion(), tilt = new THREE.Euler();
   const mouth = new THREE.Object3D(), hinge = at.get(jaw)!.clone().sub(at.get(parts.head)!), grip = new THREE.Vector3(0.57, 0.575, 0).sub(at.get(parts.head)!), across = new THREE.Vector3(0, 0, 1);
   mouth.position.copy(grip);
   const animate: ZoeRig['animate'] = (dt, s) => { 
@@ -187,6 +190,8 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     parts.head.rotation.x += tip * 0.7;
     parts.head.rotation.y -= tip * 0.12;
     const sleep = s.sleep ?? 0, look = live(dt, !s.still && sleep < 0.3);
+    const toward = listen(dt, !s.still && sleep < 0.05 && s.speed < 1) * (s.still ? 0 : 1 - Math.min(1, sleep / 0.3)) * EARS;
+    ears.forEach((ear, i) => { ear.rotation.y += (i ? 1 : -1) * toward * 0.8; ear.rotation.z += toward; }); // + is forward, for both
     closeEyes(sleep, AT_EASE + (1 - AT_EASE) * look.blink);
     turn.setFromEuler(tilt.set(-look.up, look.side, 0));
     for (const { eye, rest } of eyes) eye.quaternion.copy(rest).multiply(turn);

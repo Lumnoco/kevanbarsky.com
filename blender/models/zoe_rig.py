@@ -97,7 +97,8 @@ W = X[one]
 # ---- her solid clumps come off and soft hair is rooted instead (zoe_fur.py)
 image = doc["images"][doc["textures"][doc["materials"][prim["material"]]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]]; v = doc["bufferViews"][image["bufferView"]]
 pic = bpy.data.images.new("coat", 1, 1); pic.pack(data=source[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]], data_len=v["byteLength"]); pic.source = "FILE"
-wide, high = pic.size; px = np.empty(wide * high * 4, np.float32); pic.pixels.foreach_get(px); px = px.reshape(high, wide, 4)[::-1, :, :3]; uv = read(prim["attributes"]["TEXCOORD_0"], "<f4", 2) % 1
+wide, high = pic.size; px = np.empty(wide * high * 4, np.float32); pic.pixels.foreach_get(px); px = px.reshape(high, wide, 4)[::-1, :, :3].copy(); uv = read(prim["attributes"]["TEXCOORD_0"], "<f4", 2) % 1
+zoe_fur.marks(P, F, uv, px); image_out = px.copy()
 seen = px[(uv[:, 1] * high).astype(int).clip(0, high - 1), (uv[:, 0] * wide).astype(int).clip(0, wide - 1)]; print("PICTURE", wide, high, seen.mean(0).round(2))
 def held(p):
     h = [tree.find_nearest(Vector(q)) for q in p]; H = np.array([x[0][:] for x in h]); T = polys[[x[2] for x in h]]; a, b, d = Q[T[:, 0]], Q[T[:, 1]], Q[T[:, 2]]
@@ -127,6 +128,10 @@ prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), m
 prim["attributes"].pop("TANGENT", None)
 prim["indices"] = add(F.astype("<u4").ravel(), "SCALAR", 5125, 34963)
 lid = [((v - J["head"]) * SCALE).astype("<f4") for v in LIDS]; ends = lambda v: dict(min=v.min(0).tolist(), max=v.max(0).tolist())
+whole_pic = bpy.data.images.new("marked", wide, high); whole_pic.pixels.foreach_set(np.concatenate([image_out, np.ones((high, wide, 1), np.float32)], 2)[::-1].astype(np.float32).ravel())
+with tempfile.TemporaryDirectory() as d: whole_pic.filepath_raw = d + "/coat.png"; whole_pic.file_format = "PNG"; whole_pic.save(); png = np.frombuffer(open(d + "/coat.png", "rb").read(), "u1")
+while len(blob) % 4: blob.append(0)
+doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)}); blob.extend(png.tobytes()); image.clear(); image.update(bufferView=len(doc["bufferViews"]) - 1, mimeType="image/png")    # her picture with its new marks
 pic = bpy.data.images.new("lids", LIDPIC.shape[1], LIDPIC.shape[0], alpha=True); pic.alpha_mode = "CHANNEL_PACKED"; pic.pixels.foreach_set(LIDPIC[::-1].astype(np.float32).ravel())
 with tempfile.TemporaryDirectory() as d: pic.filepath_raw = d + "/lids.png"; pic.file_format = "PNG"; pic.save(); png = np.frombuffer(open(d + "/lids.png", "rb").read(), "u1")
 while len(blob) % 4: blob.append(0)

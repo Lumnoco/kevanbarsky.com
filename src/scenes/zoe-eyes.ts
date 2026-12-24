@@ -67,3 +67,31 @@ export function createHeadCock(random: () => number = Math.random) {
     return at;
   };
 }
+
+/**
+ * Standing or strolling, both her ears ease back together, come forward as if she's listening, and settle; sometimes they
+ * only come forward. Slow and seldom: quick flicks of one ear looked like a nervous tic (Kevan).
+ * Returns -1 (back) to 1 (forward). `calm`: awake and not running; anything else brings them back to rest.
+ */
+export function createEars(random: () => number = Math.random) {
+  const between = (a: number, b: number) => a + (b - a) * random();
+  let wait = between(3, 5), hold = 0, want = 0, next: number[] = [], at = 0, speed = 0;
+
+  return function step(dt: number, calm: boolean): number {
+    if (!calm) { want = 0; hold = 0; next = []; wait = Math.max(wait, between(2, 4)); }
+    else if (hold > 0) {
+      if ((hold -= dt) <= 0) {
+        want = next.shift() ?? 0;
+        if (want) hold = between(1.2, 2.2); else wait = between(7, 14);
+      }
+    } else if ((wait -= dt) <= 0) {
+      next = random() < 0.7 ? [-between(0.7, 1), between(0.7, 1)] : [between(0.7, 1)];
+      want = next.shift()!;
+      hold = want < 0 ? between(0.8, 1.3) : between(1.2, 2.2);
+    }
+    // A soft spring that never overshoots: about half a second to get there.
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    for (let i = 0; i < n; i++) { speed += ((want - at) * 81 - speed * 18) * h; at += speed * h; }
+    return at;
+  };
+}
