@@ -6,15 +6,25 @@ BD.render = (function () {
   const U = BD.units;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-  function arrow(x1, y1, x2, y2, head) {
+  // Double-headed (grain) unless `single`: then the head is only at x2,y2.
+  function arrow(x1, y1, x2, y2, head, single) {
     const a = Math.atan2(y2 - y1, x2 - x1), h = head;
     const tip = (x, y, dir) => [
       { x: x - dir * h * Math.cos(a - 0.45), y: y - dir * h * Math.sin(a - 0.45) }, { x, y },
       { x: x - dir * h * Math.cos(a + 0.45), y: y - dir * h * Math.sin(a + 0.45) }];
     return [
       { t: 'poly', cls: 'grain', pts: [{ x: x1, y: y1 }, { x: x2, y: y2 }] },
-      { t: 'poly', cls: 'grain', pts: tip(x2, y2, 1) },
-      { t: 'poly', cls: 'grain', pts: tip(x1, y1, -1) }
+      { t: 'poly', cls: 'grain', pts: tip(x2, y2, 1) }
+    ].concat(single ? [] : [{ t: 'poly', cls: 'grain', pts: tip(x1, y1, -1) }]);
+  }
+
+  // Drill mark: a small ring with a crosshair, to punch through the paper.
+  function drillMark(x, y) {
+    const r = 1.5, a = 2.6;
+    return [
+      { t: 'poly', cls: 'drill', closed: true, pts: Array.from({ length: 16 }, (_, i) => ({ x: x + r * Math.cos(Math.PI * i / 8), y: y + r * Math.sin(Math.PI * i / 8) })) },
+      { t: 'poly', cls: 'drill', pts: [{ x: x - a, y }, { x: x + a, y }] },
+      { t: 'poly', cls: 'drill', pts: [{ x, y: y - a }, { x, y: y + a }] }
     ];
   }
 
@@ -25,6 +35,19 @@ BD.render = (function () {
       if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c;
     }
     return c;
+  }
+
+  // Arrows from a fold line (m.x1..y2) to where it lands: `m.to` is the offset
+  // from the crease to the line it folds onto. Two arrows, a quarter and
+  // three quarters along, as long as that offset (at most 30 mm).
+  function foldWay(m) {
+    const len = Math.hypot(m.to.x, m.to.y);
+    if (!len) return [];
+    const L = Math.min(len, 30), ux = m.to.x / len, uy = m.to.y / len;
+    return [0.25, 0.75].flatMap((fr) => {
+      const x = m.x1 + (m.x2 - m.x1) * fr, y = m.y1 + (m.y2 - m.y1) * fr;
+      return arrow(x, y, x + ux * L, y + uy * L, Math.min(3, L / 3), true);
+    });
   }
 
   // "Cut on fold" bracket along the fold edge, with a rotated label.
@@ -51,10 +74,27 @@ BD.render = (function () {
     return out;
   }
 
+  // A paper guide (BD.output.guides): the strip outline at cut length, a tick
+  // across it at each mark (a stub at both edges, so the title stays clear),
+  // the title and the cut length.
+  function guidePrims(pc, f) {
+    const out = [], w = pc.w, h = pc.h, stub = h * 0.22;
+    out.push({ t: 'poly', cls: 'guide', closed: true, pts: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] });
+    for (const m of pc.marks) {
+      out.push({ t: 'poly', cls: 'guide', pts: [{ x: m.x1, y: 0 }, { x: m.x1, y: stub }] }, { t: 'poly', cls: 'guide', pts: [{ x: m.x1, y: h - stub }, { x: m.x1, y: h }] });
+      if (m.label) out.push({ t: 'text', cls: 'mark', x: m.x1 + 1.2, y: stub - 0.9, s: m.label, size: Math.min(2.8, stub * 0.7) });
+    }
+    const size = Math.min(5, h * 0.2, (w * 0.9) / (pc.name.length * 0.58)), sub = `Cut length ${f(w)}${pc.qty > 1 ? ` · cut ${pc.qty}` : ''}`;
+    out.push({ t: 'text', cls: 'label', x: w / 2, y: h / 2 - size * 0.1, s: pc.name, size, bold: true, anchor: 'middle' });
+    out.push({ t: 'text', cls: 'label', x: w / 2, y: h / 2 + size * 1.2, s: sub, size: size * 0.7, anchor: 'middle' });
+    return out;
+  }
+
   // Primitives for one piece, in its own mm coordinates (cut bbox at 0,0).
   // `labels` optionally maps material ids to display names.
   function prims(pc, unit, denom, labels) {
     const f = (mm) => U.fmt(mm, unit, { denom });
+    if (pc.guide) return guidePrims(pc, f);
     const out = [];
     out.push({ t: 'poly', cls: 'cut ' + pc.material, pts: pc.cut, closed: true });
     out.push({ t: 'poly', cls: 'seam', pts: pc.finished, closed: true });
@@ -67,10 +107,21 @@ BD.render = (function () {
     for (const m of pc.marks) {
       if (m.type === 'line') {
         out.push({ t: 'poly', cls: m.style, pts: [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 }] });
+        if (m.to) out.push(...foldWay(m));
         if (m.label) out.push({ t: 'text', x: Math.min(m.x1, m.x2) + 3, y: Math.min(m.y1, m.y2) - 1.2, s: m.label, size: fs * 0.55, cls: 'mark' });
+      } else if (m.type === 'pleat') {
+        // Crease, the line it lands on, and arrows between them.
+        out.push({ t: 'poly', cls: 'fold', pts: [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 }] });
+        out.push({ t: 'poly', cls: 'place', pts: [{ x: m.x1 + m.to.x, y: m.y1 + m.to.y }, { x: m.x2 + m.to.x, y: m.y2 + m.to.y }] });
+        out.push(...foldWay(m));
+        const label = m.label != null ? m.label : 'pleat: fold to line';
+        if (label) out.push({ t: 'text', x: Math.min(m.x1, m.x2) + 3, y: Math.min(m.y1, m.y2) - 1.2, s: label, size: fs * 0.55, cls: 'mark' });
       } else if (m.type === 'path') {
         out.push({ t: 'poly', cls: m.style, pts: m.pts });
         if (m.label) out.push({ t: 'text', x: m.pts[0].x + 3, y: m.pts[0].y - 1.2, s: m.label, size: fs * 0.55, cls: 'mark' });
+      } else if (m.type === 'drill') {
+        out.push(...drillMark(m.x, m.y));
+        if (m.label) out.push({ t: 'text', x: m.x + 3, y: m.y - 1.2, s: m.label, size: fs * 0.55, cls: 'mark' });
       } else if (m.type === 'rect') {
         out.push({ t: 'poly', cls: m.style, closed: true, pts: [{ x: m.x, y: m.y }, { x: m.x + m.w, y: m.y }, { x: m.x + m.w, y: m.y + m.h }, { x: m.x, y: m.y + m.h }] });
         if (m.label) out.push({ t: 'text', x: m.x + m.w / 2, y: m.y + m.h / 2 + fs * 0.2, s: m.label, size: Math.min(fs * 0.55, m.w / 6), anchor: 'middle', cls: 'mark' });
@@ -125,10 +176,18 @@ BD.render = (function () {
 
   // Curve handles for the selected piece (piece coordinates). Radii are
   // set in screen pixels by BD.handles after the SVG is in the page.
+  // A bag's handle (BD.bagEdits) shows the line it slides on instead of a stem.
   function handlesSVG(pc) {
-    return '<g class="handles">' + (pc.handles || []).map((h) =>
-      `<line class="h-stem" x1="${h.ax.toFixed(2)}" y1="${h.ay.toFixed(2)}" x2="${h.x.toFixed(2)}" y2="${h.y.toFixed(2)}" vector-effect="non-scaling-stroke"/>` +
-      `<circle class="h-pt${h.edited ? ' edited' : ''}${h.tangent ? ' slide' : ''}" data-h="${esc(h.id)}" cx="${h.x.toFixed(2)}" cy="${h.y.toFixed(2)}" r="2"><title>${esc(h.id)}${h.tangent ? ' (slides along its tangent)' : ''} — drag; double-click to reset</title></circle>`).join('') + '</g>';
+    const line = (x1, y1, x2, y2, cls) => `<line class="${cls}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" vector-effect="non-scaling-stroke"/>`;
+    return '<g class="handles">' + (pc.handles || []).map((h) => {
+      let stem;
+      if (h.bag) {
+        const l = Math.hypot(h.J[1], h.J[3]) || 1, ux = h.J[1] / l * 8, uy = h.J[3] / l * 8;
+        stem = line(h.x - ux, h.y - uy, h.x + ux, h.y + uy, 'h-stem h-axis');
+      } else stem = line(h.ax, h.ay, h.x, h.y, 'h-stem');
+      const tip = h.bag ? `${h.label}${h.edited ? ' (edited)' : ''}` : `${h.id}${h.tangent ? ' (slides along its tangent)' : ''}`;
+      return stem + `<circle class="h-pt${h.edited ? ' edited' : ''}${h.tangent ? ' slide' : ''}" data-h="${esc(h.id)}" cx="${h.x.toFixed(2)}" cy="${h.y.toFixed(2)}" r="2"><title>${esc(tip)} — drag; double-click to reset</title></circle>`;
+    }).join('') + '</g>';
   }
 
   // All pieces laid out for on-screen review.
@@ -165,39 +224,41 @@ BD.render = (function () {
       let { x, y } = layout.at[key.get(pc)];
       if (view.pin && view.pin.id === pc.id) { x = view.pin.x - pc.tx; y = view.pin.y - pc.ty; }
       const sel = view.selected === pc.id;
-      return `<g class="piece${sel ? ' sel' : ''}${pc.handles && pc.handles.length ? ' editable' : ''}" data-id="${esc(pc.id)}" data-ox="${(x + pc.tx).toFixed(3)}" data-oy="${(y + pc.ty).toFixed(3)}" transform="translate(${x},${y})"><title>${esc(pc.name)}${pc.note ? ' — ' + esc(pc.note) : ''}</title>${toSVG(prims(pc, unit, denom, labels))}${sel ? handlesSVG(pc) : ''}</g>`;
+      return `<g class="piece${sel ? ' sel' : ''}${pc.handles && pc.handles.length ? ' editable' : ''}" tabindex="0" role="button" aria-label="${esc(pc.name)}" aria-pressed="${sel ? 'true' : 'false'}" data-id="${esc(pc.id)}" data-ox="${(x + pc.tx).toFixed(3)}" data-oy="${(y + pc.ty).toFixed(3)}" transform="translate(${x},${y})"><title>${esc(pc.name)}${pc.note ? ' — ' + esc(pc.note) : ''}</title>${toSVG(prims(pc, unit, denom, labels))}${sel ? handlesSVG(pc) : ''}</g>`;
     }).join('');
     const size = zoom ? `width="${(W * zoom).toFixed(0)}" style="max-width:none;display:block"` : 'width="100%" style="display:block"';
     return `<svg class="pattern" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size}>${scaleBar(20, 22, unit)}${body}</svg>`;
   }
 
   // Fabric cutting layout, drawn with fabric length running left→right.
-  function fabricView(L, unit, title) {
+  // opts (optional, the Fabric layout tab): { edit: true makes each copy a
+  // draggable, focusable group (data-k = copy key), selected: copy key,
+  // id: fabric id }. Overlapping copies are outlined.
+  function fabricView(L, unit, title, opts) {
+    opts = opts || {};
     const Wf = L.width, len = Math.max(L.length, 50);
     const pad = 12;
     // Long layouts run left→right; short cuts show the fabric width across.
     const across = len <= Wf;
+    const bad = new Set((L.overlaps || []).flat().concat((L.againstNap || []).map((r) => r.key)));
     const body = L.placed.map((pl) => {
-      const pc = pl.ref.piece;
-      // Single-layer cutting: every second copy of a pair is the mirror image.
-      const flip = pc.pair && pl.ref.n % 2 === 0;
-      const cutPts = flip ? pc.cut.map((q) => ({ x: pc.w - q.x, y: q.y })) : pc.cut;
+      const pc = pl.ref.piece, k = pl.ref.key;
       const sx = across ? pl.x + pl.w / 2 : pl.y + pl.h / 2;
       const sy = across ? pl.y + pl.h / 2 : Wf - (pl.x + pl.w / 2);
-      const poly = pc.fold
-        ? `<polygon class="cut ${pc.material}" points="${ptsAttr(pc.cut.map((q) => ({ x: pc.w + q.x, y: q.y })))}"/><polygon class="cut ${pc.material}" points="${ptsAttr(pc.cut.map((q) => ({ x: pc.w - q.x, y: q.y })))}"/>`
-        : `<polygon class="cut ${pc.material}" points="${ptsAttr(cutPts)}"/>`;
-      const inner2 = pl.rot ? `translate(0,${pc.fold ? pc.w * 2 : pc.w}) rotate(-90)` : '';
-      return { g: `<g transform="translate(${pl.x},${pl.y}) ${inner2}">${poly}</g>`,
-        t: `<text class="label" x="${sx}" y="${sy}" font-size="${Math.max(9, Math.min(22, Math.min(pl.w, pl.h) / 7))}" text-anchor="middle">${esc(pc.name.replace(/^Lining — /, ''))}${pc.qty > 1 ? ' (' + pl.ref.n + ')' : ''}</text>` };
+      const poly = BD.layout.outlines(pc, pl.ref.n).map((pts) => `<polygon class="cut ${pc.material}" points="${ptsAttr(pts)}"/>`).join('');
+      const name = esc(pc.name.replace(/^Lining — /, '')) + (pc.qty > 1 ? ' (' + pl.ref.n + ')' : '');
+      const cls = `lay-pc${opts.selected === k ? ' sel' : ''}${bad.has(k) ? ' bad' : ''}`;
+      const attrs = opts.edit ? ` class="${cls}" data-k="${esc(k)}" tabindex="0" role="button" aria-label="${name}${opts.selected === k ? ', selected' : ''}"` : (bad.has(k) ? ' class="lay-pc bad"' : '');
+      return { sel: opts.selected === k, g: `<g transform="${BD.layout.svgTransform(pl)}"${attrs}>${opts.edit ? `<title>${name} — drag to move; R turns 90°</title>` : ''}${poly}</g>`,
+        t: `<text class="label" x="${sx}" y="${sy}" font-size="${Math.max(9, Math.min(22, Math.min(pl.w, pl.h) / 7))}" text-anchor="middle" data-for="${esc(k)}">${name}</text>` };
     });
     const bw = across ? Wf : len, bh = across ? len : Wf;
     const fs = Math.max(14, Math.min(28, bw / 40));
     const vbW = bw + pad * 2, vbH = bh + pad * 2 + fs * 1.8;
-    return `<svg class="fabric" xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad - fs * 1.8} ${vbW} ${vbH}">` +
+    return `<svg class="fabric${opts.edit ? ' editing' : ''}" xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad - fs * 1.8} ${vbW} ${vbH}"${opts.id ? ` data-fabric="${esc(opts.id)}"` : ''}>` +
       `<text class="label b" x="0" y="${-fs * 0.7}" font-size="${fs}">${esc(title)} — ${U.fmt(Wf, unit, { denom: 8 })} wide (${across ? 'selvedges left & right' : 'selvedges top & bottom'}), uses ${U.fmt(L.length, unit, { denom: 8 })}</text>` +
       `<rect class="bolt" x="0" y="0" width="${bw}" height="${bh}"/>` +
-      `<g${across ? '' : ` transform="translate(0,${Wf}) rotate(-90)"`}>${body.map((b) => b.g).join('')}</g>${body.map((b) => b.t).join('')}</svg>`;
+      `<g class="lay-fabric"${across ? '' : ` transform="translate(0,${Wf}) rotate(-90)"`}>${body.filter((b) => !b.sel).concat(body.filter((b) => b.sel)).map((b) => b.g).join('')}</g><g class="lay-labels">${body.map((b) => b.t).join('')}</g></svg>`;
   }
 
   // Rough isometric mockup.

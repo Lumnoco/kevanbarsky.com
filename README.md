@@ -63,8 +63,10 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
 
 Seam Allowance used to be called Bag Designer. Its address, folder, script, and repo keep the old name.
 
-`npm run sync:bag-designer` copies `index.html`, `css/` and `js/` from `~/Developer/bag designer`
-(or `BAG_DESIGNER_SRC`). It never copies `examples/`, which holds personal measurements.
+`npm run sync:bag-designer` copies the page, `css/`, `js/`, `icons/` and `docs/AGENTS.md` (which "Design with AI"
+reads) from `~/Developer/bag designer` (or `BAG_DESIGNER_SRC`). It leaves out the app's install and offline part, so
+looking at the project page stores no app in the visitor's browser. It never copies `examples/`, which holds
+personal measurements. `SOURCE.txt` in the copy says which version it is.
 
 ## Exact Extract demo
 

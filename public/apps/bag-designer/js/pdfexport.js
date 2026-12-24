@@ -3,7 +3,8 @@
 //                          cut list, sheet plan) + 1:1 tiled sheets. A0 and
 //                          plotter rolls: pattern pages only.
 //   BD.pdfSpec(res, st)    spec sheet on Letter / A4: flats, measurements,
-//                          fit, specs, seam checks, cut list, notions, overview.
+//                          fit, specs, seam checks, cut list, notions, overview,
+//                          and for bags the sewing steps (BD.sewing).
 window.BD = window.BD || {};
 
 (function () {
@@ -23,7 +24,10 @@ window.BD = window.BD || {};
     fold: { w: 0.25, d: [4, 1, 1, 1], c: [0.1, 0.3, 0.75] },
     place: { w: 0.25, d: [1, 1], c: [0.8, 0.25, 0.1] },
     grain: { w: 0.25, c: [0.25, 0.25, 0.25] },
-    foldedge: { w: 0.5, d: [6, 2, 1, 2], c: [0.1, 0.3, 0.75] }
+    foldedge: { w: 0.5, d: [6, 2, 1, 2], c: [0.1, 0.3, 0.75] },
+    drill: { w: 0.25, c: [0.8, 0.25, 0.1] },
+    snip: { w: 0.5, c: [0.8, 0.25, 0.1] },
+    guide: { w: 0.4, c: [0.8, 0.25, 0.1] }
   };
 
   function drawPrims(pg, list, tf, angle) {
@@ -55,7 +59,7 @@ window.BD = window.BD || {};
       const prof = st.ap.profile || {};
       return `${ga} - ${prof.name || (prof.block === 'womens' ? "Women's" : "Men's")} - seam allowance ${f(st.ap.sa)} - ${new Date().toLocaleDateString()}`;
     }
-    const styleLabel = { pouch: 'Zippered box pouch', tote: 'Tote', rolltop: st.closure === 'drawcord' ? 'Stuff sack' : 'Roll-top bag' }[st.style];
+    const styleLabel = { pouch: 'Zippered box pouch', tote: 'Tote', sling: 'Sling bag', hippack: 'Hip / waist pack', rolltop: st.closure === 'drawcord' ? 'Stuff sack' : BD.designs.rolltop.backpack(st) ? 'Roll-top backpack' : 'Roll-top bag' }[st.style];
     return `${styleLabel} - seam allowance ${f(st.sa)} - ${st.seamFinish} seams - ${new Date().toLocaleDateString()}`;
   };
 
@@ -68,6 +72,14 @@ window.BD = window.BD || {};
     w.line = (s, size, o) => { size = size || 3.2; w.need(size * 1.6); w.pg.fill(0.1, 0.1, 0.1).text((o && o.x) || M, w.y, s, size, o); w.y += size * 1.55; };
     w.head = (s) => { w.need(14); w.line(s, 4.2, { bold: true }); };
     const clip = (s, width, size) => { const max = Math.floor(width / (size * 0.52)); s = String(s); return s.length > max ? s.slice(0, max - 2) + '..' : s; };
+    w.wrap = (s, size, x, o2) => {
+      const max = Math.max(20, Math.floor((PW - M - x) / (size * (o2 && o2.bold ? 0.56 : 0.52))));
+      let line = '';
+      String(s).split(/\s+/).forEach((word) => {
+        if (line && (line + ' ' + word).length > max) { w.line(line, size, Object.assign({ x }, o2)); line = word; } else line = line ? line + ' ' + word : word;
+      });
+      if (line) w.line(line, size, Object.assign({ x }, o2));
+    };
     w.table = (cols, rows, size) => {
       size = size || 2.9;
       w.need(size * 4);
@@ -111,7 +123,8 @@ window.BD = window.BD || {};
     w.head('Fabric');
     for (const k in res.layouts) {
       const L = res.layouts[k];
-      w.line(`${L.label || k}: ${BD.units.fmtYardage(L.buy, c.unit)} of ${f(L.width)} wide (layout uses ${f(L.length)} + ${st.waste}%)`, 3);
+      const fab = (res.fabrics || {})[k];
+      w.line(`${L.label || k}${fab && fab.name ? ` (${fab.name})` : ''}: ${BD.units.fmtYardage(L.buy, c.unit)} of ${f(L.width)} wide (layout uses ${f(L.length)} + ${st.waste}%)`, 3);
     }
   }
 
@@ -121,7 +134,7 @@ window.BD = window.BD || {};
     const MT = paper.large ? 22 : M;                              // title band on large formats
     const maxH = paper.roll ? Math.min(MAX_PAGE, st.rollLength > 0 ? st.rollLength : MAX_PAGE) : paper.h;
     const pw = paper.w - 2 * M, ph = maxH - MT - M;
-    const printable = BD.output.pieces(res, st, (pc) => st.printRects || !pc.isRect);
+    const printable = BD.output.pieces(res, st, (pc) => st.printRects || !pc.isRect).concat(BD.output.guides(res, st));
     const groups = printable.length ? BD.layout.pages(printable, pw, ph, INSET) : [];
     const total = groups.reduce((t, g) => t + (g.type === 'sheet' ? 1 : g.n), 0);
     return { paper, groups, total, printable, pw, ph, MT };
@@ -270,7 +283,8 @@ window.BD = window.BD || {};
   }
 
   function drawOverview(w, res, st, c) {
-    const pcs = BD.output.pieces(res, st, (pc) => !pc.isRect);
+    // Shaped pieces, and plain ones that carry drill marks.
+    const pcs = BD.output.pieces(res, st, (pc) => !pc.isRect || pc.marks.some((m) => m.type === 'drill'));
     if (!pcs.length) return;
     const items = pcs.map((pc) => ({ w: pc.w, h: pc.h, ref: pc }));
     const maxW = Math.max(...pcs.map((p) => p.w)), sumW = pcs.reduce((t, p) => t + p.w + 20, 0);
@@ -295,8 +309,47 @@ window.BD = window.BD || {};
       const size = Math.max(1.6, Math.min(2.6, (pc.finW * s * 0.9) / (name.length * 0.52)));
       const ctr = tf({ x: pc.w / 2, y: pc.h / 2 });
       w.pg.fill(0.1, 0.1, 0.1).text(ctr.x, ctr.y, name, size, { anchor: 'middle' });
+      // Drill marks as dots (the rings would be a speck at this scale).
+      const dot = Math.max(0.5, 1.5 * s);
+      pc.marks.filter((m) => m.type === 'drill').forEach((m) => { const q = tf(m); w.pg.fill(0.8, 0.25, 0.1).rect(q.x - dot / 2, q.y - dot / 2, dot, dot, 'fill'); });
     });
     w.y += packed.length * s + 6;
+  }
+
+  // How to sew it (KEV-393): BD.sewing's steps on their own pages, wrapped to the width.
+  function sewSteps(w, res) {
+    const o = BD.sewing && BD.sewing.steps(res);
+    if (!o || o.error || !o.steps.length) return;
+    const wrap = w.wrap;
+    w.newPage();
+    w.head('How to sew it');
+    w.line('Follow the steps in order. Each says what to join, which notches to match and how to finish it.', 3);
+    o.phases.forEach((ph) => {
+      w.y += 2;
+      w.need(20);
+      w.line(ph.title, 3.8, { bold: true });
+      ph.steps.forEach((n) => {
+        const s = o.steps[n - 1];
+        w.need(14);
+        wrap(`${s.n}. ${s.title}`, 3.1, M, { bold: true });
+        [['Join', s.join], ['Notches', s.notches], ['Finish', s.finish]].filter((x) => x[1]).forEach(([k, v]) => wrap(`${k}: ${v}`, 2.8, M + 5));
+        s.tips.forEach((t) => wrap(`- ${t}`, 2.8, M + 5));
+        w.y += 1.5;
+      });
+    });
+  }
+
+  // The maker's own build notes (KEV-392) for this design, if any: what worked, what to change.
+  function buildNotes(w, st) {
+    const n = BD.store && BD.store.buildNotes ? BD.store.buildNotes(st) : null;
+    if (!n) return;
+    w.y += 3; w.need(24);
+    w.head('Build notes');
+    [['What worked', n.worked], ['What to change next time', n.change]].filter((x) => x[1]).forEach(([k, v]) => {
+      w.need(12); w.line(k, 3.1, { bold: true });
+      v.split(/\n+/).forEach((para) => w.wrap(para, 2.9, M + 3));
+      w.y += 1.5;
+    });
   }
 
   BD.pdfSpec = function (res, st) {
@@ -335,6 +388,8 @@ window.BD = window.BD || {};
     summary(w, res, st, c);
     w.y += 3;
     drawOverview(w, res, st, c);
+    if (!apparel) sewSteps(w, res);
+    buildNotes(w, st);
     return doc.build();
   };
 

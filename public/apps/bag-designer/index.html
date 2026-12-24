@@ -5,68 +5,166 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Seam Allowance</title>
   <link rel="stylesheet" href="css/app.css">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1f22" media="(prefers-color-scheme: dark)">
 </head>
 <body>
+  <!-- body[data-view] is home, library or design; .only-hub / .only-design show in one or the other. -->
   <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h16l-1.2 11H5.2z M8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <a class="brand" href="#/" title="Home">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7h18M12 7v5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 15h18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.2"/></svg>
       <span>Seam Allowance</span>
-    </div>
-    <input id="designName" class="name" type="text" aria-label="Design name" spellcheck="false">
+    </a>
+    <a class="btn ghost sm only-design" href="#/">← Designs</a>
+    <input id="designName" class="name only-design" type="text" aria-label="Design name" spellcheck="false">
+    <span class="spacer only-hub"></span>
     <div class="actions">
-      <div class="seg" role="group" aria-label="Units">
-        <button type="button" data-units="in">in</button>
-        <button type="button" data-units="mm">mm</button>
+      <button type="button" class="btn ghost" data-ai>Design with AI</button>
+      <button type="button" class="btn ghost only-hub" data-open-file>Open file…</button>
+      <div class="menu-wrap only-design">
+        <button type="button" class="btn ghost" data-menu="menuFile" aria-haspopup="true" aria-expanded="false">File <span class="caret" aria-hidden="true">▾</span></button>
+        <div class="menu" id="menuFile" hidden>
+          <a class="mi" href="#/">New design…</a>
+          <button type="button" class="mi" data-open-file>Open file…</button>
+          <button type="button" class="mi" id="btnSave">Save as file</button>
+          <button type="button" class="mi" id="btnDuplicate">Duplicate</button>
+          <button type="button" class="mi" data-ai="link">Copy link…</button>
+        </div>
       </div>
-      <button type="button" id="btnNew" class="btn ghost">New</button>
-      <button type="button" id="btnOpen" class="btn ghost">Open…</button>
-      <button type="button" id="btnSave" class="btn ghost">Save</button>
-      <button type="button" id="btnProjector" class="btn ghost" title="Full-screen 1:1 pattern for a projector">Projector</button>
-      <button type="button" id="btnSpec" class="btn ghost" title="Letter / A4 spec sheet: flats, measurements, cut list, notions">Spec sheet</button>
-      <button type="button" id="btnPdf" class="btn primary">Export PDF</button>
+      <div class="units">
+        <div class="seg" role="group" aria-label="Units">
+          <button type="button" data-units="in">in</button>
+          <button type="button" data-units="mm">mm</button>
+        </div>
+        <select id="denom" class="denom" aria-label="Inch precision" title="Inch precision">
+          <option value="8">1/8"</option>
+          <option value="16">1/16"</option>
+        </select>
+      </div>
+      <button type="button" class="btn primary only-design" data-make aria-haspopup="dialog">Make</button>
       <input id="fileOpen" type="file" accept=".json,application/json" hidden>
     </div>
   </header>
 
-  <div class="layout">
-    <aside id="sidebar" class="sidebar" aria-label="Parameters"></aside>
+  <div class="savewarn" id="saveWarn" role="alert" hidden></div>
+
+  <div class="hub only-hub">
+    <nav class="hubnav" aria-label="Seam Allowance">
+      <a href="#/" data-nav="home">Designs</a>
+      <div class="nh">Library</div>
+      <a href="#/maker" data-nav="maker">Maker profile</a>
+      <a href="#/people" data-nav="people">People</a>
+      <a href="#/fabrics" data-nav="fabrics">Fabrics</a>
+      <a href="#/fits" data-nav="fits">Fits</a>
+    </nav>
+    <main class="hubmain" id="hub"></main>
+  </div>
+
+  <div class="layout only-design">
+    <nav id="rail" class="rail" aria-label="Design steps"></nav>
+    <aside id="sidebar" class="sidebar" aria-label="Step settings"></aside>
 
     <main class="main">
-      <section class="summary">
-        <div class="card mock" id="mockup" aria-label="Rough 3D mockup"></div>
-        <div class="stats" id="stats"></div>
-      </section>
+      <h1 class="vh" id="designHeading">Design</h1>
       <div id="warnings" class="warnings" role="status"></div>
 
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="pattern" class="on">Pattern pieces</button>
-        <button type="button" role="tab" data-tab="cutlist">Cut list &amp; notions</button>
-        <button type="button" role="tab" data-tab="fabric">Fabric layout</button>
+        <button type="button" role="tab" data-tab="pattern" class="on" id="tabbtn-pattern" aria-controls="tab-pattern" aria-selected="true">Pattern pieces</button>
+        <button type="button" role="tab" data-tab="cutlist" id="tabbtn-cutlist" aria-controls="tab-cutlist" aria-selected="false">Cut list &amp; notions</button>
+        <button type="button" role="tab" data-tab="fabric" id="tabbtn-fabric" aria-controls="tab-fabric" aria-selected="false">Fabric layout</button>
       </nav>
 
-      <section class="tab" id="tab-pattern">
+      <section class="tab" id="tab-pattern" role="tabpanel" aria-labelledby="tabbtn-pattern">
         <div class="toolbar">
-          <span class="legend"><i class="lg cut"></i>cut line <i class="lg seam"></i>seam line <i class="lg fold"></i>fold <i class="lg place"></i>placement <i class="lg notch"></i>notch</span>
+          <span class="legend"><i class="lg cut"></i>cut line <i class="lg seam"></i>seam line <i class="lg fold"></i>fold <i class="lg place"></i>placement <i class="lg notch"></i>notch<span class="lgx" data-lg="drill" hidden><svg class="lg-ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M1 6h10M6 1v10"/></svg>drill mark: punch through the paper</span><span class="lgx" data-lg="pleat" hidden><i class="lg fold"></i><i class="lg place"></i>pleat: fold along the dashed line onto the dotted one</span><span class="lgx" data-lg="snip" hidden><i class="lg snip"></i>relief snip: cut in to the line, no further</span></span>
           <span class="zoom">
-            <button type="button" class="btn ghost sm" data-zoom="-">−</button>
+            <button type="button" class="btn ghost sm" id="btnPreview" aria-pressed="true" title="Show or hide the 3D preview">Preview</button>
+            <button type="button" class="btn ghost sm" data-zoom="-" aria-label="Zoom out">−</button>
             <button type="button" class="btn ghost sm" data-zoom="fit">Fit</button>
-            <button type="button" class="btn ghost sm" data-zoom="+">+</button>
+            <button type="button" class="btn ghost sm" data-zoom="+" aria-label="Zoom in">+</button>
           </span>
         </div>
         <div class="editbar" id="editbar" hidden></div>
-        <div class="canvas" id="pattern"></div>
+        <div class="stage">
+          <div class="canvas-wrap">
+            <div class="canvas" id="pattern"></div>
+            <div class="preview" id="mockup" role="group" aria-label="3D preview"></div>
+            <p class="canvas-tip" aria-hidden="true">Click a piece for its details</p>
+          </div>
+          <!-- Piece inspector: the clicked piece and the settings that shape it. -->
+          <aside class="inspector" id="inspector" aria-label="Selected piece" hidden></aside>
+        </div>
       </section>
-      <section class="tab" id="tab-cutlist" hidden></section>
-      <section class="tab" id="tab-fabric" hidden></section>
+      <section class="tab" id="tab-cutlist" role="tabpanel" aria-labelledby="tabbtn-cutlist" hidden></section>
+      <section class="tab" id="tab-fabric" role="tabpanel" aria-labelledby="tabbtn-fabric" hidden>
+        <div class="layoutbar" id="layoutFields" aria-label="Layout settings"></div>
+        <div id="fabricView"></div>
+      </section>
+
+      <footer class="status" id="stats" aria-label="Design summary"></footer>
     </main>
   </div>
+
+  <!-- Make: every output and its settings, opened from the header, the rail or the last step. -->
+  <dialog id="make" class="makepanel" aria-labelledby="makeTitle">
+    <header class="sheet-head"><h2 id="makeTitle">Make</h2><button type="button" class="btn ghost sm" data-close>Close</button></header>
+    <div class="mk-cards">
+      <section class="mkc" aria-labelledby="mkPdf">
+        <h3 id="mkPdf">Pattern PDF</h3>
+        <p class="note" id="pdfNote"></p>
+        <div class="mk-fields" id="makeFields"></div>
+        <button type="button" class="btn primary" id="btnPdf">Export PDF</button>
+      </section>
+      <section class="mkc" aria-labelledby="mkSpec">
+        <h3 id="mkSpec">Spec sheet</h3>
+        <p class="note" id="specNote"></p>
+        <button type="button" class="btn" id="btnSpec">Export spec sheet</button>
+      </section>
+      <section class="mkc" aria-labelledby="mkProj">
+        <h3 id="mkProj">Projector</h3>
+        <p class="note">Full-screen 1:1 view for the cutting mat. Show one fabric's layout or a single piece.</p>
+        <p class="mk-state" id="projNote"></p>
+        <button type="button" class="btn" id="btnProjector">Open projector</button>
+      </section>
+      <section class="mkc sew" id="mkSewCard" aria-labelledby="mkSew">
+        <h3 id="mkSew">How to sew it</h3>
+        <p class="note" id="sewNote"></p>
+        <details class="sew-steps"><summary>Show the steps</summary><div id="sewList"></div></details>
+      </section>
+      <section class="mkc notes" aria-labelledby="mkNotes">
+        <h3 id="mkNotes">How did it turn out?</h3>
+        <p class="note">Build notes for this design. They show on Home, travel in Save as file, and help the next build.</p>
+        <div class="bn">
+          <label class="ta"><span>What worked</span><textarea id="bn-worked" rows="3" placeholder="e.g. the gusset lined up first try"></textarea></label>
+          <label class="ta"><span>What to change next time</span><textarea id="bn-change" rows="3" placeholder="e.g. add 3 mm to the zipper end tabs"></textarea></label>
+        </div>
+        <p class="note" id="bnState" aria-live="polite"></p>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle">
+    <div class="sheet-in">
+      <header class="sheet-head"><h2 id="sheetTitle"></h2><button type="button" class="btn ghost sm" data-close>Done</button></header>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </dialog>
 
   <script src="js/units.js"></script>
   <script src="js/geom.js"></script>
   <script src="js/parts.js"></script>
+  <script src="js/marks.js"></script>
+  <script src="js/bags/edits.js"></script>
+  <script src="js/bags/gusset.js"></script>
+  <script src="js/bags/split.js"></script>
   <script src="js/designs/pouch.js"></script>
   <script src="js/designs/tote.js"></script>
   <script src="js/designs/rolltop.js"></script>
+  <script src="js/designs/sling.js"></script>
+  <script src="js/designs/hippack.js"></script>
+  <script src="js/bags/fabrics.js"></script>
   <script src="js/schema.js"></script>
   <script src="js/apparel/measure.js"></script>
   <script src="js/apparel/fabrics.js"></script>
@@ -82,16 +180,29 @@
   <script src="js/apparel/schema.js"></script>
   <script src="js/apparel/finalize.js"></script>
   <script src="js/layout.js"></script>
+  <script src="js/bags/checks.js"></script>
+  <script src="js/bags/organiser.js"></script>
   <script src="js/bags/finalize.js"></script>
+  <script src="js/bags/sewing.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/sew.js"></script>
   <script src="js/render.js"></script>
+  <script src="js/model3d.js"></script>
+  <script src="js/view3d.js"></script>
   <script src="js/flats.js"></script>
   <script src="js/output.js"></script>
+  <script src="js/inspect.js"></script>
   <script src="js/pdfwriter.js"></script>
   <script src="js/pdfexport.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/agent.js"></script>
+  <script src="js/know.js"></script>
+  <script src="js/handoff.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/home.js"></script>
   <script src="js/handles.js"></script>
   <script src="js/projector.js"></script>
+  <script src="js/handoff-ui.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

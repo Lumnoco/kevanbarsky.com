@@ -10,7 +10,7 @@ BD.projector = (function () {
   const KEY = 'bagDesigner.projector';
   const THEMES = [['dark', 'White on black'], ['yellow', 'Yellow on black'], ['light', 'Black on white']];
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  let o = null, el = null, svg = null, cfg = null, v = null, keyH = null, dragPan = null;
+  let o = null, el = null, svg = null, cfg = null, v = null, keyH = null, dragPan = null, back = null;
 
   function loadCfg() {
     let c = {};
@@ -36,12 +36,11 @@ BD.projector = (function () {
     const items = [];
     if (kind === 'layout' && r.layouts[id]) {
       const L = r.layouts[id];
+      // Manual placements (KEV-387) and the automatic layout place copies the same way.
       L.placed.forEach((pl) => {
-        const pc = pl.ref.piece;
-        const W = pc.fold ? pc.w * 2 : pc.w;
+        const pc = pl.ref.piece, at = BD.layout.placeFn(pl);
         const flip = pc.pair && pl.ref.n % 2 === 0;
-        const rot = pl.rot ? (q) => ({ x: q.y, y: W - q.x }) : (q) => q;
-        const place = (fn) => primsOf(pc).forEach((q) => items.push(T((p) => { const a = rot(fn(p)); return { x: a.x + pl.x, y: a.y + pl.y }; })(q)));
+        const place = (fn) => primsOf(pc).forEach((q) => items.push(T((p) => at(fn(p)))(q)));
         if (pc.fold) { place((p) => ({ x: pc.w + p.x, y: p.y })); place((p) => ({ x: pc.w - p.x, y: p.y })); }
         else place(flip ? (p) => ({ x: pc.w - p.x, y: p.y }) : (p) => p);
       });
@@ -156,6 +155,8 @@ BD.projector = (function () {
 
   function onKey(e) {
     if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') act('apply'); if (e.key !== 'Escape') return; }
+    // A focused menu keeps its arrow keys and type-ahead; Escape still closes.
+    if (e.target && e.target.tagName === 'SELECT' && e.key !== 'Escape') return;
     const k = e.key.toLowerCase();
     const step = (e.shiftKey ? 100 : 10) * cfg.pxPerMm;
     const pan = { arrowleft: [step, 0], arrowright: [-step, 0], arrowup: [0, step], arrowdown: [0, -step] }[k];
@@ -175,6 +176,12 @@ BD.projector = (function () {
     v = { source: first ? first[0] : 'piece:0', panX: 0, panY: 0, rot: 0, mirror: false, grid: false, labels: true, calib: !cfg.calibrated, hideBar: false };
     el = document.createElement('div');
     el.className = 'projector';
+    // A full-screen modal: focus moves in, and back to where it was on close.
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Projector');
+    el.tabIndex = -1;
+    back = document.activeElement;
     el.innerHTML = '<svg class="pj-svg" xmlns="http://www.w3.org/2000/svg"></svg><div class="pj-bar"></div>';
     document.body.appendChild(el);
     svg = el.querySelector('svg');
@@ -183,12 +190,16 @@ BD.projector = (function () {
     svg.addEventListener('pointerdown', (e) => { dragPan = { x: e.clientX - v.panX, y: e.clientY - v.panY }; svg.setPointerCapture(e.pointerId); });
     svg.addEventListener('pointermove', (e) => { if (!dragPan) return; v.panX = e.clientX - dragPan.x; v.panY = e.clientY - dragPan.y; render(); });
     svg.addEventListener('pointerup', () => { dragPan = null; });
+    svg.addEventListener('pointercancel', () => { dragPan = null; });
     svg.addEventListener('dblclick', () => { v.hideBar = !v.hideBar; render(); });
     keyH = onKey;
     document.addEventListener('keydown', keyH);
     window.addEventListener('resize', render);
-    if (el.requestFullscreen) el.requestFullscreen().catch(() => { /* stays as an overlay */ });
+    // Safari before 16.4 has only the prefixed call; iPhone has neither (it stays an overlay).
+    const full = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (full) Promise.resolve(full.call(el)).catch(() => { /* stays as an overlay */ });
     render();
+    el.focus();
   }
 
   function close() {
@@ -196,8 +207,11 @@ BD.projector = (function () {
     document.removeEventListener('keydown', keyH);
     window.removeEventListener('resize', render);
     if (document.fullscreenElement === el && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitFullscreenElement === el && document.webkitExitFullscreen) document.webkitExitFullscreen();
     el.remove();
     el = null;
+    if (back && back.isConnected) back.focus();
+    back = null;
   }
 
   return { open, close };

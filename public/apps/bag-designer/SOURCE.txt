@@ -1,2 +1,2 @@
-Copied from Lumnoco/bag-designer at f25bbe2 by scripts/sync-bag-designer.mjs.
-Only index.html, css/ and js/ are included.
+Copied from Lumnoco/bag-designer at 3adaee9 by scripts/sync-bag-designer.mjs.
+Included: index.html, css, js, icons, docs/AGENTS.md, without the app's install and offline part.
