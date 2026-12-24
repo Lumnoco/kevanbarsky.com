@@ -19,6 +19,7 @@ class Noise:
         i = np.floor(p).astype(int); f = p - i; f = f * f * (3 - 2 * f); r = 0
         for c in np.ndindex(2, 2, 2): r = r + np.prod(np.where(c, f, 1 - f), axis=1) * s.t[tuple((i + c).T % s.n)]
         return r * 2 - 1
+HOOK = None
 noise = Noise(); fbm = lambda p, s: noise(p * s) * 0.6 + noise(p * s * 2.3 + 7) * 0.3 + noise(p * s * 5.1 + 3) * 0.15
 hexc = lambda h: A(*[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
 BLACK, SLATE, SILVER, PALE, WHITE, CREAM, COPPER = map(hexc, ("1c1d20", "585d66", "888e98", "b0b4bc", "e9e5dd", "dccbb2", "b08050"))
@@ -236,6 +237,7 @@ def grow(P, N, F, W, NAMES, J, joints, colour, exact, SCALE, OUT, jaw):
     cr = crown(p); top = cr > 0.1; on = exact(p[top])[0]; own = np.zeros_like(p); own[top] = np.mean([exact(on + rng.normal(size=on.shape) * 0.0022)[1] for _ in range(6)], 0); p[top] = on - 0.0015 * n[top]    # neighbours share their colour, or the hair looks like tiles
     fc = np.clip(lerp(paint(p, 24), own, top * 1.0) * (1 + (0.10 * (1 - 0.7 * np.maximum(eared(p), top)) * rng.normal(size=len(p)))[:, None]), 0, 1); mix = rng.permutation(len(p))    # shuffled, so the first half is an even, thinner coat
     print("COAT pile triangles", len(QF), "points", len(Q), "tufts", len(p), "on tail and ears", int(t.sum())); assert len(QF) < 65536 and len(Q) < 65536
+    if HOOK: HOOK(locals())                                 # blender/hyper/strands.py grows its strands from these same fields
     # ---- write
     LO, HI = A(-0.8, -0.05, -0.3), A(0.8, 1.0, 0.3)
     def oct8(n):
