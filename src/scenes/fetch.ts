@@ -166,8 +166,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   // Everything is lit by the meadow: its own sky and grass all round, and the sun where it stood in the photograph.
   const room = await loadLight(renderer, light);
   scene.environment = room.texture;
-  scene.environmentIntensity = light ? 1.35 : 2.3;
-  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.3), SUN = sunward();
+  scene.environmentIntensity = light ? 1.35 : 3;
+  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.9), SUN = sunward();
   // The sun's shadows cover her and everything lying about, and no more, so they stay crisp on her coat (`fitShadows`).
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(mobile ? 2048 : 4096);

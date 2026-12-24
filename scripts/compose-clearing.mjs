@@ -46,9 +46,11 @@ for (let x = Math.floor(WOOD.from * A.w) - 200; x < A.w; x++) {
   for (let x = 80; x < A.w; x += 1) { const near = Array.from(raw.subarray(x - 80, Math.min(A.w, x + 80))).filter((_, i) => i % 8 === 0).sort((a, b) => a - b), mid = near[near.length >> 1]; if (raw[x] < mid - 260) woods[x] = mid; }
 }
 
+/** How much of the daylight is left at dusk, in red, green, and blue. Kevan found 0.3 to 0.43 on the lawn too dark. */
+const DUSK = { lawn: [0.5, 0.57, 0.62], far: [0.46, 0.53, 0.68] };
 /** What a direction looks like at dusk: `p` its colour, `sky` 0 to 1, `up` how high in the sky. */
 const duskSky = (up) => [0, 1, 2].map((c) => mix([0.93, 0.62, 0.5][c], [0.2, 0.25, 0.45][c], Math.pow(up, 0.7)));
-const duskLawn = (q) => { const g = 0.3 * q[0] + 0.6 * q[1] + 0.1 * q[2]; return [0, 1, 2].map((c) => mix(g, q[c], 0.6) * [0.3, 0.37, 0.43][c]); };
+const duskLawn = (q) => { const g = 0.3 * q[0] + 0.6 * q[1] + 0.1 * q[2]; return [0, 1, 2].map((c) => mix(g, q[c], 0.6) * DUSK.lawn[c]); };
 { // three.js reads u = 0.25 as straight ahead (-z)
   const W = 512, H = 256, day = Buffer.alloc(W * H * 3), dusk = Buffer.alloc(W * H * 3), q = [0, 0, 0], s = [0, 0, 0];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -95,8 +97,8 @@ for (const [kind, v] of Object.entries(VIEWS)) {
       // Dusk: the last light on the snow, everything else blue and dim.
       const lum = 0.3 * p[0] + 0.6 * p[1] + 0.1 * p[2], snow = smooth(0.45, 0.8, lum) * mix(0.25, 1, smooth(2, hill.el, el)), g = 0.3 * q[0] + 0.6 * q[1] + 0.1 * q[2];
       for (let c = 0; c < 3; c++) {
-        const far = mix(mix(lum, p[c], 0.5) * [0.3, 0.36, 0.5][c] + [0.03, 0.045, 0.075][c], Math.pow(lum, 1.6) * [0.92, 0.66, 0.66][c], snow * 0.8);
-        const glow = mix([0.93, 0.62, 0.5][c], [0.2, 0.25, 0.45][c], Math.pow(up, 0.7)), lawn = mix(g, q[c], 0.6) * [0.3, 0.37, 0.43][c];
+        const far = mix(mix(lum, p[c], 0.5) * DUSK.far[c] + [0.03, 0.045, 0.075][c], Math.pow(lum, 1.6) * [0.92, 0.66, 0.66][c], snow * 0.8);
+        const glow = mix([0.93, 0.62, 0.5][c], [0.2, 0.25, 0.45][c], Math.pow(up, 0.7)), lawn = mix(g, q[c], 0.6) * DUSK.lawn[c];
         dusk[o + c] = 255 * Math.min(1, mix(mix(far, glow, sky), lawn, k));
       }
     }
