@@ -25,7 +25,7 @@ export const LINE_OBJECTS: LineObject[] = [
   { file: 'plasma-light', yaw: -35, pitch: 14, href: '/projects/film/' },
   { file: 'sewing-machine', yaw: -28, pitch: 18, href: '/projects/bag-designer/' },
   { file: 'graphics-card', yaw: -30, pitch: 40, href: '/projects/build/', error: 0.0005 },
-  { file: 'slate', yaw: -25, pitch: 60, href: '/projects/film/', drop: ['ledoff'], tones: { led: 0.75, wood: 0.78, rawwood: 0.78 }, crisp: true, error: 0.0004 },
+  { file: 'slate', yaw: -25, pitch: 60, href: '/projects/film/', drop: ['ledoff'], tones: { led: 0.75, wood: 0.78, rawwood: 0.78, green: 0.62, yellow: 0.9, blue: 0.62, red: 0.9, chipwhite: 0.62, grey1: 0.9, grey2: 0.62, grey3: 0.9 }, crisp: true, error: 0.0004 },
   { file: 'speaker', yaw: -30, pitch: 18, href: '/projects/tinker/', tones: { surround: 0.6, lens: 0.5, dome: 0.8 }, crisp: true, error: 0.0004 },
   { file: 'scanner', yaw: -30, pitch: 20, href: '/projects/build/' },
   { file: 'telephoto', yaw: -60, pitch: 18, href: '/projects/film/' },
