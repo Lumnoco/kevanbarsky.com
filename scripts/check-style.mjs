@@ -53,7 +53,7 @@ export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) 
 
 /** The guide's color table and global.css have to say the same thing, and text has to be readable. */
 export function checkColors(guide, css) {
-  const rows = { Page: '--bg', Panel: '--surface', Ink: '--ink', 'Ink, softer': '--ink-2', 'Ink, small print': '--ink-3', Red: '--accent', 'Red, pressed': '--accent-hover', 'Red, thin lines': '--accent-line' };
+  const rows = { Page: '--bg', Panel: '--surface', Ink: '--ink', 'Ink, softer': '--ink-2', 'Ink, small print': '--ink-3', Red: '--accent', 'Red, pressed': '--accent-hover' };
   const blocks = [...css.matchAll(/:root\s*\{([^}]*)\}/g)].map((m) => Object.fromEntries([...m[1].matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})/gi)].map((v) => [v[1], v[2].toLowerCase()])));
   const light = blocks[0] ?? {}, dark = { ...light, ...blocks[1] }, problems = [];
   for (const [name, token] of Object.entries(rows)) {

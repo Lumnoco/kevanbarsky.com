@@ -14,7 +14,6 @@
   --accent: #b3211a;
   --accent-ink: #ffffff; /* 6.7:1 on the red */
   --accent-hover: #8c150f;
-  --accent-line: #b3211a; /* thin red lines in the drawings */
   --radius: 5px;
   --radius-ctl: 5px;
   --rule: 1.5px solid var(--ink);
@@ -34,7 +33,6 @@
     --ink-2: #dcdddb;
     --ink-3: #c6c7c5;
     --line: #7a7b7a;
-    --accent-line: #ff7a6c;
   }
 }
 

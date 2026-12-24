@@ -49,45 +49,43 @@ async function loadShapes(): Promise<THREE.BufferGeometry[]> {
 }
 
 const SHAPE_VERT = /* glsl */ `
-  attribute float tone; attribute float heat;
-  varying vec3 vN; varying float vZ, vTone, vHeat;
+  attribute float tone;
+  varying vec3 vN; varying float vZ, vTone;
   void main() {
     mat4 m = modelViewMatrix * instanceMatrix;
     vN = normalize(mat3(m) * normal);
     vec4 p = m * vec4(position, 1.);
     vZ = (p.z - m[3].z) / length(instanceMatrix[0].xyz);
-    vTone = tone; vHeat = heat;
+    vTone = tone;
     gl_Position = projectionMatrix * p;
   }`;
-// Even steps on top of the tone carry how red the object is, 0 to 10.
 const SHAPE_FRAG = /* glsl */ `
-  varying vec3 vN; varying float vZ, vTone, vHeat;
+  varying vec3 vN; varying float vZ, vTone;
   void main() {
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
-    gl_FragColor = vec4(n.xy, vZ, vTone + floor(vHeat * 10. + .5) * 2.);
+    gl_FragColor = vec4(n.xy, vZ, vTone);
   }`;
 const LINE_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const LINE_FRAG = /* glsl */ `
-  uniform sampler2D shape; uniform vec2 px; uniform vec3 ink, red; uniform float strength; varying vec2 vUv;
+  uniform sampler2D shape; uniform vec2 px; uniform vec3 ink; uniform float strength; varying vec2 vUv;
   void main() {
     vec4 c = texture2D(shape, vUv);
     vec4 l = texture2D(shape, vUv - vec2(px.x, 0.)), r = texture2D(shape, vUv + vec2(px.x, 0.));
     vec4 d = texture2D(shape, vUv - vec2(0., px.y)), t = texture2D(shape, vUv + vec2(0., px.y));
     float top = max(max(max(l.a, r.a), max(d.a, t.a)), c.a);
     if (top < .01) discard;
-    float hot = floor(top * .5) * .1;
     float outline = 1. - min(min(step(.05, l.a), step(.05, r.a)), min(step(.05, d.a), step(.05, t.a)));
     float depth = max(abs(l.z + r.z - 2. * c.z), abs(d.z + t.z - 2. * c.z));
     float angle = max(length(l.xy - r.xy), length(d.xy - t.xy));
-    float tone = max(abs(mod(l.a, 2.) - mod(r.a, 2.)), abs(mod(d.a, 2.) - mod(t.a, 2.)));
+    float tone = max(abs(l.a - r.a), abs(d.a - t.a));
     float edge = max(outline, max(smoothstep(.02, .07, depth), .85 * max(smoothstep(.45, 1.1, angle), smoothstep(.08, .2, tone))));
-    float a = edge * mix(strength, 1., hot);
-    gl_FragColor = vec4(mix(ink, red, hot) * a, a);
+    float a = edge * strength;
+    gl_FragColor = vec4(ink * a, a);
   }`;
 
-interface Item { kind: number; lx: number; ly: number; vx: number; vy: number; heat: number }
-interface Kind { href: string; yaw: number; pose: THREE.Quaternion; geo: THREE.BufferGeometry; heat: THREE.InstancedBufferAttribute; mesh?: THREE.InstancedMesh; max: number; n: number }
+interface Item { kind: number; lx: number; ly: number; vx: number; vy: number }
+interface Kind { yaw: number; pose: THREE.Quaternion; geo: THREE.BufferGeometry; mesh?: THREE.InstancedMesh; max: number; n: number }
 
 /** `area` is the element whose pointer movement bends the grid (the whole hero). */
 export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMotion }: { area: HTMLElement; reducedMotion: boolean }) {
@@ -98,9 +96,9 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
 
   const shapes = await loadShapes();
-  const kinds = LINE_OBJECTS.map(({ yaw, pitch, href }, i): Kind => ({
-    href, yaw: -yaw * DEG, pose: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * DEG, 0, 0)),
-    geo: shapes[i], heat: new THREE.InstancedBufferAttribute(new Float32Array(1), 1), max: 0, n: 0,
+  const kinds = LINE_OBJECTS.map(({ yaw, pitch }, i): Kind => ({
+    yaw: -yaw * DEG, pose: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * DEG, 0, 0)),
+    geo: shapes[i], max: 0, n: 0,
   }));
 
   const shape = new THREE.ShaderMaterial({ vertexShader: SHAPE_VERT, fragmentShader: SHAPE_FRAG, side: THREE.DoubleSide, blending: THREE.NoBlending });
@@ -111,7 +109,7 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: {
       shape: { value: buffer.texture }, px: { value: new THREE.Vector2() },
-      ink: { value: new THREE.Vector3() }, red: { value: new THREE.Vector3() }, strength: { value: 0.74 },
+      ink: { value: new THREE.Vector3() }, strength: { value: 0.74 },
     },
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lines);
@@ -126,7 +124,6 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
       return into.set(c.r, c.g, c.b);
     };
     const ink = read('--ink', lines.uniforms.ink.value);
-    read('--accent-line', lines.uniforms.red.value);
     lines.uniforms.strength.value = ink.x > 0.5 ? 0.55 : 0.74; // light lines on dark read stronger
     wake();
   };
@@ -152,29 +149,25 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
       const j = r - half;
       return {
         y: j * cell, dir: j % 2 ? 1 : -1, offset: (r * cell) / 3,
-        items: Array.from({ length }, (_, i) => ({ kind: (((i + j * ROW_SHIFT) % N) + N) % N, lx: 0, ly: 0, vx: 0, vy: 0, heat: 0 })),
+        items: Array.from({ length }, (_, i) => ({ kind: (((i + j * ROW_SHIFT) % N) + N) % N, lx: 0, ly: 0, vx: 0, vy: 0 })),
       };
     });
     const max = Math.ceil(((W + 2 * cell) * (H + 2 * cell)) / (cell * cell) / N) + 6;
     for (const k of kinds) {
       if (k.mesh) { scene.remove(k.mesh); k.mesh.dispose(); }
       k.max = max;
-      k.heat = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
-      k.geo.setAttribute('heat', k.heat);
       k.mesh = new THREE.InstancedMesh(k.geo, shape, max);
       k.mesh.frustumCulled = false;
       scene.add(k.mesh);
     }
   }
 
-  const cursor = { x: 0, y: 0, near: false, over: false };
+  const cursor = { x: 0, y: 0, near: false };
   const dent = { x: 0, y: 0, on: 0 }; // trails the cursor and eases in and out
-  let hot: Item | null = null;
   const q = new THREE.Quaternion(), turn = new THREE.Quaternion(), axis = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const at = new THREE.Vector3(), size = new THREE.Vector3(), matrix = new THREE.Matrix4();
 
   function place(dt: number) {
-    let best: Item | null = null, bestD = cursor.over ? cell * 0.46 : 0;
     dent.on += ((cursor.near ? 1 : 0) - dent.on) * Math.min(1, dt * 6);
     const lag = Math.min(1, dt * 9);
     dent.x += (cursor.x - dent.x) * lag;
@@ -190,8 +183,6 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
         if (Math.abs(x) > W / 2 + cell || Math.abs(y) > H / 2 + cell) return;
         const k = kinds[it.kind];
         if (k.n >= k.max) return;
-        const reach = Math.hypot(cursor.x - x, cursor.y - y);
-        if (reach < bestD) { bestD = reach; best = it; }
         // The lean is a sprung direction, so it swings round smoothly when the cursor crosses an object.
         const dx = dent.x - x, dy = dent.y - y, d = Math.hypot(dx, dy) || 1;
         const want = dent.on * Math.exp(-(d * d) / (2 * (DIP.radius / 2) ** 2)) * Math.min(1, d / 40);
@@ -199,21 +190,16 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
         it.vy += (((dy / d) * want - it.ly) * DIP.spring - it.vy * DIP.damp) * dt;
         it.lx += it.vx * dt;
         it.ly += it.vy * dt;
-        it.heat += ((it === hot ? 1 : 0) - it.heat) * Math.min(1, dt * (it === hot ? 12 : 6)); // red fades in, and out more slowly
         const lean = Math.hypot(it.lx, it.ly);
         axis.set(-it.ly, it.lx, 0).divideScalar(lean || 1);
         q.setFromAxisAngle(axis, DIP.tilt * DEG * lean).multiply(k.pose).multiply(turn.setFromAxisAngle(up, k.yaw));
         k.mesh!.setMatrixAt(k.n, matrix.compose(at.set(x, y, 0), q, size));
-        k.heat.setX(k.n, it.heat);
         k.n++;
       });
     }
-    hot = best;
-    canvas.style.cursor = hot ? 'pointer' : '';
     for (const k of kinds) {
       k.mesh!.count = k.n;
       k.mesh!.instanceMatrix.needsUpdate = true;
-      k.heat.needsUpdate = true;
     }
   }
 
@@ -245,11 +231,8 @@ export async function startHeroGrid(canvas: HTMLCanvasElement, { area, reducedMo
       cursor.y = H / 2 - (e.clientY - r.top);
       if (!cursor.near && dent.on < 0.05) { dent.x = cursor.x; dent.y = cursor.y; }
       cursor.near = true;
-      cursor.over = e.target === canvas;
     }, { passive: true });
-    area.addEventListener('pointerleave', () => { cursor.near = cursor.over = false; });
-    // A shortcut only: every page is also reachable from the Projects button and the menu.
-    canvas.addEventListener('click', () => { if (hot) location.href = kinds[hot.kind].href; });
+    area.addEventListener('pointerleave', () => { cursor.near = false; });
   }
 
   layout();

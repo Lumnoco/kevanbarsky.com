@@ -19,7 +19,6 @@ else against, so the page stays neutral and the objects and words do the talking
 | Ink, small print | `#434443` | `#c6c7c5` | The privacy line |
 | Red | `#b3211a` | `#b3211a` | The main button, and every hover |
 | Red, pressed | `#8c150f` | `#8c150f` | Hovering the main button |
-| Red, thin lines | `#b3211a` | `#ff7a6c` | The hovered drawing on the home page |
 
 - Red is the only accent. It means "press this" or "you're pointing at this", nothing else.
 - Never set small text in red. It is too weak on either gray.
@@ -43,9 +42,10 @@ else against, so the page stays neutral and the objects and words do the talking
   windows it shrinks so the buttons stay in view.
 - Behind it, live 3D objects drawn as lines, in 45° rows that slide in alternating directions.
 - The objects have no motion of their own. The cursor bends the grid like a planet bends space:
-  objects near it lean in, ease back, and the one under it turns red.
+  objects near it lean in and ease back. They never change color.
+- The objects are scenery, not links (Kevan, 2026-12-24). The page has two paths: Resume first, then Projects.
 - No labels on the objects. Every object is gear Kevan has really used or built.
-- The objects are the Projects models, trimmed to what lines need (KEV-566). The list, angles, and links
+- The objects are the Projects models, trimmed to what lines need (KEV-566). The list and angles
   are in `src/scenes/line-objects.ts`; after changing it, run `node scripts/make-line-objects.mjs`.
 - Settings are at the top of `src/scenes/hero-grid.ts`.
 
