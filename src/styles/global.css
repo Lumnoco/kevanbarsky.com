@@ -96,7 +96,7 @@ p { margin: 0 0 1em; }
 .btn:hover, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); text-decoration: none; }
 .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
-.page { padding: clamp(28px, 5vw, 64px) 0 96px; }
+.page { padding: clamp(28px, 5vw, 64px) 0 96px; overflow-x: clip; /* trims the contact band (ContactCta.astro) */ }
 .back { display: block; width: fit-content; margin-bottom: 20px; font-size: 1rem; text-decoration: none; }
 
 .skip {

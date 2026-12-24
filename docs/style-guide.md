@@ -72,7 +72,10 @@ else against, so the page stays neutral and the objects and words do the talking
   tripod, and only its housing turns.
 - Phones and tablets have no pointer, so the pieces take turns. The next one starts while the
   last is still easing back, so the row never sits idle for long.
-- The whole row is the link. On hover only the letters' outline turns red (`#b3211a`, light and dark).
+- The whole row is the link. An outlined arrow at its top right, pointing up and to the right, says so.
+  It is the title font's own arrow. On hover only the outlines, letters and arrow, turn red (`#b3211a`, light and dark).
+- Build's and Film's own pages repeat their row's three phone pieces, small, beside the intro. They fade
+  in instead of dropping, and move the same way.
 - The pieces and their angles are at the top of `src/scenes/lineup.ts`.
 
 ## Buttons and links
@@ -88,6 +91,9 @@ else against, so the page stays neutral and the objects and words do the talking
 ## Layout
 
 - Rules, not boxes. A 1.5px ink line separates things; space does the rest.
+- One exception: "Let's talk" at the end of a page is a band across the whole window with ink and page
+  gray swapped, so it doesn't read as one more section.
+- No small label above a heading. Case studies carry their number in front of the title, as an outlined digit.
 - Label on the left, content on the right (resume, case studies, film). One column on phones.
 - Corners are 5px everywhere.
 - Everything lines up on the same left edge.
