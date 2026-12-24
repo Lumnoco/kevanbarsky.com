@@ -44,7 +44,8 @@ else against, so the page stays neutral and the objects and words do the talking
 - The objects have no motion of their own. The cursor bends the grid like a planet bends space:
   objects near it lean in and ease back. They never change color.
 - The objects are scenery, not links (Kevan, 2026-12-24). The page has two paths: Resume first, then Projects.
-- No labels on the objects. Every object is gear Kevan has really used or built.
+- No labels on the objects. Every object is gear Kevan has really used or built,
+  except the mini rack, which is imaginary (his OK, 2026-12-24), so no text may say he owns it.
 - The objects are the Projects models, trimmed to what lines need (KEV-566). The list and angles
   are in `src/scenes/line-objects.ts`; after changing it, run `node scripts/make-line-objects.mjs`.
 - Settings are at the top of `src/scenes/hero-grid.ts`.
