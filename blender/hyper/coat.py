@@ -10,18 +10,18 @@ from head import smooth, unit, curve
 rng = np.random.default_rng(5); lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 # where (her left side), which way it lies, how long (mm), how far it stands off (0 flat, 1 upright), how tightly it locks
 GUIDES = [((0.090, 0.010, -0.002), (-0.8, 0.5, 0.2), 4, .25, .1), ((0.060, 0.004, 0.008), (-1, 0.12, 0.1), 7, .22, .2), ((0.065, 0.024, -0.020), (-1, 0.1, -0.30), 8, .22, .2), ((0.095, 0.010, -0.042), (-0.3, 0.8, -0.7), 3.2, .3, .1),
-  ((0.060, 0.026, -0.046), (-0.7, 0.1, -0.7), 9, .35, .2), ((0.085, 0.005, -0.062), (-0.5, 0, -1), 9, .45, .3), ((0.030, 0.012, 0.014), (-1, 0.12, 0.35), 8, .25, .2), ((0.012, 0.004, 0.027), (-1, 0.10, 0.5), 10, .30, .3), ((-0.020, 0.010, 0.040), (-1, 0.15, 0.2), 15, .30, .45), ((-0.065, 0.006, 0.045), (-1, 0.25, 0), 26, .30, .6),
+  ((0.060, 0.026, -0.046), (-0.7, 0.1, -0.7), 9, .35, .2), ((0.085, 0.005, -0.062), (-0.5, 0, -1), 9, .45, .3), ((0.030, 0.012, 0.014), (-1, 0.12, 0.35), 8, .25, .2), ((0.012, 0.004, 0.027), (-1, 0.10, 0.5), 10, .30, .3), ((-0.020, 0.010, 0.040), (-1, 0.15, 0.2), 15, .30, .45), ((-0.065, 0.006, 0.045), (-1, 0.25, 0), 20, .16, .6),
   ((0.000, 0.026, 0.020), (-0.35, 0.45, 0.8), 11, .40, .4), ((-0.022, 0.044, 0.018), (-0.8, 0.55, 0.05), 17, .32, .5), ((0.014, 0.022, -0.003), (-0.1, 0.5, -0.9), 6, .22, .1), ((0.004, 0.034, -0.017), (-0.5, 0.45, -1), 9, .28, .3), ((-0.018, 0.047, -0.003), (-1, 0.5, -0.35), 14, .28, .4), ((0.025, 0.031, -0.030), (-0.8, 0.25, -0.7), 12, .26, .35),
   ((-0.020, 0.050, -0.030), (-0.6, 0.35, -1), 24, .32, .65), ((-0.045, 0.057, -0.048), (-0.25, 0.50, -1), 48, .45, .9), ((-0.070, 0.056, -0.025), (-0.35, 0.60, -1), 66, .50, .9), ((-0.055, 0.053, 0.012), (-0.6, 0.6, -0.6), 40, .35, .7), ((0.020, 0.028, -0.066), (-0.7, 0.15, -0.8), 20, .35, .5), ((-0.020, 0.030, -0.078), (-0.4, 0.15, -1), 44, .35, .7), ((-0.030, 0.000, -0.085), (-0.4, 0, -1), 46, .30, .7),
   ((-0.120, 0.062, -0.060), (-0.30, 0.75, -1), 95, .60, .85), ((-0.120, 0.000, 0.015), (-1, 0.2, 0.0), 60, .4, .8), ((-0.090, 0.010, -0.130), (0.05, 0.02, -1), 90, .35, .85), ((-0.085, 0.030, -0.240), (0.0, 0.10, -1), 95, .35, .85), ((-0.180, 0.110, -0.220), (-0.2, 0.45, -1), 85, .5, .85), ((-0.180, 0.0, -0.05), (-1, 0, -0.3), 70, .4, .8)]
 OUTLINE = [(480, 130), (640, 122), (760, 125), (900, 150), (960, 65), (1090, 75), (1225, 160), (1290, 290), (1262, 440), (1200, 500), (1150, 560), (1225, 660), (1250, 770), (1320, 880), (1340, 1217), (1270, 1600), (900, 1830), (650, 1830), (330, 1500), (215, 1217), (215, 1000), (225, 900), (215, 800), (240, 700), (215, 560), (115, 545), (68, 460), (70, 360), (175, 225), (310, 155)]
-HOLES = [((633, 704), (150, 136)), ((451, 437), (66, 64)), ((853, 402), (66, 64)), ((630, 1410), (150, 75)), ((655, 895), (95, 40))]     # nose, eyes, collar, open mouth: not hair
+HOLES = [((633, 704), (136, 132)), ((451, 437), (66, 64)), ((853, 402), (66, 64)), ((630, 1410), (150, 75)), ((655, 895), (95, 40))]     # nose, eyes, collar, open mouth: not hair
 def inside(u):
     x, y = u.T; k = np.zeros(len(u), bool); q = np.array(OUTLINE, float)
     for (x1, y1), (x2, y2) in zip(q, np.roll(q, -1, 0)): k ^= ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-9) + x1)
     for (cx, cy), (a, b) in HOLES: k &= ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 > 1
     return k
-def sdf(p, lids=False, n=150000): return np.concatenate([H.head(*(p[i:i + n, k][:, None, None] for k in range(3)), lids=lids)[:, 0, 0] for i in range(0, len(p), n)])
+def sdf(p, lids=False, n=150000): return np.concatenate([H.head(p[i:i + n, 0][:, None, None], np.abs(p[i:i + n, 1])[:, None, None], p[i:i + n, 2][:, None, None], lids=lids)[:, 0, 0] for i in range(0, len(p), n)])
 def lean(p, lids=False, e=0.0006): return unit(np.stack([sdf(p + e * v, lids) - sdf(p - e * v, lids) for v in np.eye(3)], 1))
 def tree(p): t = KDTree(len(p)); [t.insert(q, i) for i, q in enumerate(p)]; t.balance(); return t
 def near(t, p): return np.array([t.find(q)[1] for q in p])
@@ -66,14 +66,16 @@ def grow(P, F, ears, photo, share=1.0, K=10, say=print):
         if len(bad): g = lean(p[bad]); p[bad] += g * (floor[bad] * s - dist[bad])[:, None]; w = v[bad]; w = w - g * np.minimum((w * g).sum(1, keepdims=True), 0); v[bad] = unit(w + 0.05 * g)
         v = unit(v + t * 0.10 + G * (0.02 + 0.30 * long * s)[:, None]); path.append(p)
     q = np.stack(path, 1).astype(np.float32); say(f"{time.time() - t0:.0f}s laid")
-    ts = np.linspace(0, 1, K)[None, :, None]; same = lambda c: ((n[c] * n).sum(1) > 0.5) & (kind[c] == kind) & (np.linalg.norm(r[c] - r, axis=1) < 0.012)
-    order = rng.permutation(M); small = order[:M // 16]; big = order[:M // 150]; cs, cb = small[near(tree(r[small]), r)], big[near(tree(r[big]), r)]; fly = np.where(rng.random(M) < 0.05, 0.1, 1.0)
+    ts = np.linspace(0, 1, K)[None, :, None]; same = lambda c: ((n[c] * n).sum(1) > 0.5) & (kind[c] == kind) & (np.linalg.norm(r[c] - r, axis=1) < 0.012 + 0.012 * long)
+    order = rng.permutation(M); small = order[:M // 16]; big = order[:M // 150]; far_ = order[:M // 700]; cs, cb = small[near(tree(r[small]), r)], big[near(tree(r[big]), r)]; fly = np.where(rng.random(M) < 0.05, 0.1, 1.0)
     base = q.copy(); q += (base[cs] - base) * (0.70 * (0.35 + 0.65 * tight) * same(cs) * fly)[:, None, None] * ts ** 1.0; stray = rng.normal(size=(M, 3)) * L[:, None] * (0.12 + 0.13 * long[:, None])
     q += ((base[cb] - base) + stray[cb][:, None]) * (0.62 * tight ** 1.4 * same(cb) * fly)[:, None, None] * ts ** 1.5
+    cf = far_[near(tree(r[far_]), r)]; base = q.copy(); q += ((base[cf] - base) * 0.45 + (rng.normal(size=(M, 3)) * L[:, None] * 0.22)[cf][:, None]) * (long * same(cf) * fly)[:, None, None] * ts ** 1.7      # the big locks of her ruff
     ph = rng.uniform(0, 6.28, (M, 2)); sd = unit(np.cross(n, t)); amp = (0.0002 + 0.075 * L * long)[:, None] * np.where(kind == 1, 0.5, 1)[:, None] * ts[..., 0] ** 1.3; run = L[:, None] * ts[..., 0]; q += sd[:, None] * (amp * np.sin(run * 120 + ph[cb][:, :1]))[..., None] + n[:, None] * (0.45 * amp * np.cos(run * 120 + ph[cb][:, 1:]))[..., None]
     q += rng.normal(size=(M, 1, 3)) * (0.035 * L * np.where(fly < 1, 2.5, 1))[:, None, None] * ts ** 1.5; say(f"{time.time() - t0:.0f}s locked")
     beh = np.concatenate([beh, np.zeros(M - len(beh))])
     # colour: what the photo shows where this hair lies; hidden hairs borrow from the nearest seen one, on either side
     see = BVHTree.FromPolygons(P.tolist(), F.tolist()); cam = match.camera()[0]; mid = q[:, K // 2]; u, _ = match.pixels(mid); c, okp = photo.at(u); front = (n * unit(cam - r)).sum(1); seen = okp & inside(u) & (front > 0.12); idx = np.nonzero(seen)[0]; blocked = np.array([see.ray_cast(Vector(mid[i] + 0.001 * n[i]), Vector(cam - mid[i]), 0.5)[0] is not None for i in idx]); seen[idx[blocked]] = False; say(f"{time.time() - t0:.0f}s seen {seen.mean():.2f}")
-    for k_ in (0, 1): src = rng.permutation(np.nonzero(seen & (kind == k_) & ((k_ == 0) | (c.max(1) < 0.55) | (np.ptp(c, axis=1) > 0.25)))[0])[:50000]; pool = np.concatenate([r[src], r[src] * (1, -1, 1)]); hid = np.nonzero((~seen | (((k_ == 1) | (beh > 0.25)) & (c.max(1) > 0.5) & (np.ptp(c, axis=1) < 0.2))) & (kind == k_))[0]; c[hid] = c[np.tile(src, 2)[near(tree(pool), r[hid])]]
+    for k_ in (0, 1): src = rng.permutation(np.nonzero(seen & (kind == k_) & ((k_ == 0) | (c.max(1) < 0.55) | (np.ptp(c, axis=1) > 0.25)))[0])[:50000]; pool = np.concatenate([r[src], r[src] * (1, -1, 1)]); hid = np.nonzero((~seen | (((k_ == 1) | (beh > 0.25)) & (c.max(1) > 0.5) & (np.ptp(c, axis=1) < 0.2))) & (kind == k_))[0]; Tk = tree(pool); own = np.tile(src, 2); c[hid] = np.array([c[own[[h[1] for h in Tk.find_n(x, 30 if k_ == 0 else 6)][:: 1 if k_ == 0 else 6]]].mean(0) for x in r[hid]])
+    under = np.nonzero(~seen & (kind == 0) & (r[:, 2] < -0.074) & (np.abs(r[:, 1]) < 0.040) & (r[:, 0] < 0.03))[0]; c[under] = np.array([0.86, 0.82, 0.80])      # white under her chin, where the photo only sees chin
     return dict(pts=q, col=lin(c.astype(np.float64)), length=L, kind=kind, lock=cb, wisp=cs, ear=np.maximum(beh, kind == 1), root=r, seen=seen)

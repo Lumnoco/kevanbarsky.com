@@ -19,7 +19,7 @@ def rod(x, y, z, a, b, ra, rb):
 
 # ---- the measurements that make her her
 X   = [-0.135, -0.105, -0.065, -0.025, 0.006, 0.028, 0.055, 0.080, 0.098]
-TOP = [ 0.018,  0.037,  0.0455, 0.0415, 0.0280, 0.0145, 0.0080, 0.0025, -0.003]
+TOP = [ 0.018,  0.032,  0.0405, 0.0390, 0.0275, 0.0145, 0.0080, 0.0025, -0.003]
 BOT = [-0.060, -0.074, -0.082, -0.078, -0.072, -0.069, -0.066, -0.063, -0.059]
 WID = [ 0.036,  0.053,  0.0585, 0.0555, 0.0465, 0.0345, 0.0270, 0.0245, 0.0200]
 EYE, BALL = np.array([-0.0088, 0.0338, 0.0]), 0.0112           # centre of her left eyeball, and its radius
@@ -72,6 +72,7 @@ def mesh(f, lo, hi, step):
     lo, hi = np.array(lo, float), np.array(hi, float); ny = int(round(hi[1] / step)); ax = [np.arange(lo[0], hi[0], step), np.arange(0, ny + 1) * step, np.arange(lo[2], hi[2], step)]; out = []
     for i in range(0, len(ax[0]), 24): x, y, z = np.meshgrid(ax[0][i:i + 24], ax[1], ax[2], indexing="ij"); out.append(f(x, y, z).astype(np.float32))
     d = np.concatenate(out); d = np.concatenate([d[:, :0:-1], d], 1); d = np.clip(d, -3 * step, 3 * step); g = vdb.FloatGrid(3 * step); g.copyFromArray(d); p, q = g.convertToQuads(0.0)
+    edge = ((p < 1.6) | (p > np.array(d.shape) - 2.6)).any(1); q = q[~edge[q].any(1)]                    # no lids where the shape runs off the grid
     return p * step + np.array([lo[0], -ny * step, lo[2]]), q[:, ::-1]
 
 def ear(side, nu=90, nv=60):
