@@ -1,10 +1,10 @@
 ---
 // Past-work entries draw only from profile/stories.md and profile/master-resume.md
 // (New_Job_Learning); personal projects only from their own READMEs. No employer images or
-// assets until Kevan confirms the rights. Tinker cards link only to public repos in the Lumnoco
+// assets until Kevan confirms the rights. Tinker projects link only to public repos in the Lumnoco
 // org; never link a private one.
 // KEV-546: one page per group (/projects/build/, /projects/film/, /projects/tinker/), reached
-// from the three cards on /projects/. Group names come from src/data/chapters.ts.
+// from the three rows on /projects/. Group names come from src/data/chapters.ts.
 import Base from '../../layouts/Base.astro';
 import { chapters, chapterOrder, type ChapterKey } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
@@ -19,7 +19,7 @@ const gh = 'https://github.com/Lumnoco';
 const descriptions: Record<ChapterKey, string> = {
   tech: 'Product work at Miris: demos, internal tools, testing, and process for a 3D streaming startup.',
   film: 'Film, TV, and aerial work: rocket engine tests, news helicopters, cinema lighting, and freelance camera crew.',
-  personal: 'Personal projects: tools I build for my own gear, including Bag Designer and Exact Extract.',
+  personal: 'Personal projects: tools I build for my own gear, including Seam Allowance and Exact Extract.',
 };
 
 // KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
@@ -70,7 +70,7 @@ const miris: Entry[] = [
   },
   {
     title: 'Automated testing when there was no QA',
-    tldr: 'I automated 40+ core web-portal flows in Playwright and handed them to DevOps. The tests caught changes nobody announced.',
+    tldr: 'I automated 40+ core web portal flows in Playwright and handed them to DevOps. The tests caught changes nobody announced.',
     where: 'Miris · case study · web portal',
     body: '',
     story: [
@@ -86,8 +86,8 @@ const film: Entry[] = [
   {
     title: 'Filming rocket engine tests',
     where: 'Vector Launch',
-    year: '2018–2019',
-    body: 'I shot high-speed footage of engine test runs so engineers could study startup and shutdown, nozzle flow separation, shock diamonds, and failures, and filmed the same runs for marketing. I was also Chief Drone Pilot for test and launch imaging, and built an IP-based live broadcast system that played out to several CDNs at once.',
+    year: '2018 – 2019',
+    body: 'I shot high-speed footage of engine test runs so engineers could study startup and shutdown, nozzle flow separation, shock diamonds, and failures, and filmed the same runs for marketing. I was also Chief Drone Pilot for test and launch imaging, and built an IP-based live broadcast system that played out to several content delivery networks (CDNs) at once.',
   },
   {
     title: 'Live news from helicopters',
@@ -98,19 +98,19 @@ const film: Entry[] = [
   {
     title: 'A plasma light for cinema',
     where: 'Hive Lighting',
-    year: '2015–2016',
+    year: '2015 – 2016',
     body: 'Hive made plasma lights for film sets and research labs. I worked with its design and manufacturing teams to bring a 1000W plasma light from development to launch, set up its QA workflows, and demoed its products at the NAB trade show.',
   },
   {
     title: 'Commercials, music videos, TV, and film',
     where: 'Freelance camera crew',
-    year: '2013–2019',
+    year: '2013 – 2019',
     body: 'Six years of freelance work. I usually ran high-speed cameras, motion-control robots, and drones, helping crews get shots that were hard to pull off. I also worked as a photo assistant, photo digital tech, digital imaging technician, assistant camera, and microwave downlink operator, and was a camera operator in IATSE Local 600. I worked on projects for Netflix, Imaginary Forces, BuzzFeed, T-Mobile, Harper’s Bazaar, and others.',
   },
   {
     title: 'Nightly news at a public TV station',
     where: 'KPBS · San Diego',
-    year: '2008–2013',
+    year: '2008 – 2013',
     body: 'All through college I worked in KPBS’s television production and engineering departments. I ran camera and video control on the nightly newscasts, checked footage quality, and helped move the station from tape to a file-based workflow while the news kept airing. Engineers came to me for troubleshooting. During college I also demoed products for Glue Tools at the NAB trade show.',
   },
 ];
@@ -129,9 +129,9 @@ const personal: Entry[] = [
     id: 'home-pi',
     title: 'AirPlay for an old Sonos',
     gear: 'speaker',
-    alt: 'A speaker.',
+    alt: 'A studio monitor speaker.',
     where: 'Raspberry Pi · AirPlay to Sonos',
-    body: 'A bridge I wrote that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
+    body: 'A bridge I wrote for a Raspberry Pi that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
     link: { label: 'Code on GitHub', href: `${gh}/raspberry-pi-sonos-bridge` },
   },
 ];
@@ -144,7 +144,7 @@ const personal: Entry[] = [
       {key === 'tech' && <>
       <div class="top">
       <div class="intro">
-        <p>I joined Miris, a 3D streaming startup, as the first member of its imaging team and became its first product manager. For nearly four years I took on problems nobody owned. I’d build a first version, usually with AI, put it in front of the people who needed it, then hand it off or keep it running myself. I taught myself AI tooling, git, and Linear along the way, and I’m a named inventor on 17 granted <a href="/resume/#patents">patents</a>.</p>
+        <p>I joined Miris, a 3D streaming startup, as the first member of its imaging team and became its first product manager. For nearly four years in that role, I took on problems nobody owned. I’d build a first version, usually with AI, put it in front of the people who needed it, then hand it off or keep it running myself. I taught myself AI tooling, git, and Linear along the way, and I’m a named inventor on 17 granted <a href="/resume/#patents">patents</a>.</p>
       </div>
       <canvas class="gear" data-row="build" data-few role="img" aria-label="A VR headset, a computer terminal, and a demo monitor."></canvas>
       </div>
@@ -193,16 +193,16 @@ const personal: Entry[] = [
       <div class="intro">
         <p>I like to understand how the tools I use work, and that usually means opening them up. When the hardware is great but the software could be better, I build my own. I believe in the right to repair: if you buy something, you own it, and you should be able to fix it, change it, and keep it running for years.</p>
       </div>
-      <!-- KEV-547: one 2-column grid; the two live projects lead; every card links its public repo. -->
+      <!-- KEV-547: one 2-column grid; the two live projects lead; every project links its public repo. -->
       <div class="tinker">
         <article class="tk">
           <div class="shelf"><canvas class="gear one" data-row="tinker" data-only="sewing machine" role="img" aria-label="A sewing machine."></canvas></div>
-          <h3>Bag Designer</h3>
+          <h3>Seam Allowance</h3>
           <p>It drafts sewing patterns for bags and cycling tops made from technical fabrics. Enter your dimensions and you get pattern pieces, a cut list, a fabric layout, and full-size PDFs.</p>
           <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
         <article class="tk">
-          <div class="shelf"><canvas class="gear one tall" data-row="tinker" data-only="espresso machine" role="img" aria-label="An espresso machine."></canvas></div>
+          <div class="shelf"><canvas class="gear one tall" data-row="tinker" data-only="espresso machine" role="img" aria-label="An espresso machine with an iPad on top."></canvas></div>
           <h3>Exact Extract</h3>
           <p>An iPad and iPhone app I built for my pressure-profiling espresso machine. It just runs the machine: no account, and all data stays on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
           <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub</a></div>
@@ -216,7 +216,7 @@ const personal: Entry[] = [
           </article>
         ))}
       </div>
-      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub</a></p>
+      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub</a>.</p>
       <ContactCta text="Working on connected hardware, or a device whose app doesn’t do it justice? I’d love to hear about it." />
       </>}
     </div>

@@ -1,13 +1,13 @@
 export const site = {
   name: 'Kevan Barsky',
-  title: 'Kevan Barsky · Product, research, and prototyping',
+  title: 'Kevan Barsky · Product, prototyping, and solutions',
   description:
     'Kevan Barsky works with people to find the actual problem, then prototypes the fix. Product and 3D imaging background, film before that. Named inventor on 17 granted US patents.',
   // GoatCounter site code (KEV-530): counts go to https://<code>.goatcounter.com. See Analytics.astro.
   goatcounter: 'kevanbarsky',
 };
 
-// Contact links shown in the footer and on the resume. Never add a phone number or street address.
+// Contact links shown in the header's Contact menu and on the resume. Never add a phone number or street address.
 // contact@ is the site's address (forwarded by Squarespace); kevan@ is kept for the resume document,
 // so either can be retired on its own if it attracts spam.
 // `name` is the short word shown on screen for web links; the printed resume shows `label`.

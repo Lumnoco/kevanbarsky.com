@@ -1,16 +1,17 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ContactCta from '../../components/ContactCta.astro';
+// Seam Allowance used to be called Bag Designer; the address, the folder, and the repo keep the old name.
 // The app itself is a static copy in public/apps/bag-designer/ (run `npm run sync:bag-designer`).
 const app = '/apps/bag-designer/index.html';
 ---
-<Base title="Bag Designer" description="Bag Designer: draft sewing patterns for bags and cycling tops in your browser.">
+<Base title="Seam Allowance" description="Seam Allowance: draft sewing patterns for bags and cycling tops in your browser.">
   <div class="page">
     <div class="wrap">
       <a class="back" href="/projects/tinker/">← Tinker</a>
       <div class="intro">
         <div>
-          <h1>Bag Designer</h1>
+          <h1>Seam Allowance</h1>
           <p class="lede">Draft sewing patterns for bags and cycling tops made from technical fabrics.</p>
         </div>
         <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen</a>
@@ -20,7 +21,7 @@ const app = '/apps/bag-designer/index.html';
         <p>For a bag, enter the finished size, seam allowance, and zipper or webbing specs. For a top, enter body measurements, a fit, and fabrics. You get pattern pieces, a cut list, notions totals, a fabric layout, a spec sheet, a projector view, and full-size PDFs (Letter or A4 tiles, A0, or plotter rolls).</p>
       </div>
       <div class="frame">
-        <iframe src={app} title="Bag Designer app" loading="lazy"></iframe>
+        <iframe src={app} title="Seam Allowance app" loading="lazy"></iframe>
       </div>
       <div class="about">
         <p>It runs entirely in your browser. There’s no account and no server, and your designs save on your own device.</p>

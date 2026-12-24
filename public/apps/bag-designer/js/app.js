@@ -222,7 +222,7 @@
       BD.state = hydrate(data.design || data);
       zoom = null;
       update(true);
-    }).catch(() => alert('That file is not a Bag Designer design.'));
+    }).catch(() => alert('That file is not a Seam Allowance design.'));
     e.target.value = '';
   });
   $('btnNew').addEventListener('click', () => {

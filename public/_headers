@@ -6,7 +6,7 @@
 #   out; raise to 31536000 (1 year) once it has run cleanly. Apex only (no includeSubDomains), so
 #   mail and other subdomains aren't affected.
 # - nosniff: files are only treated as the type the server says.
-# - Framing: only this site may put its pages in an iframe (the Bag Designer page embeds /apps/).
+# - Framing: only this site may put its pages in an iframe (the Seam Allowance page embeds /apps/).
 # - Referrer: other sites see only "kevanbarsky.com", never the full page path.
 # - Permissions: no page can ask for the camera, mic or location.
 # No full Content-Security-Policy yet: the site has no logins, forms or user content to protect,

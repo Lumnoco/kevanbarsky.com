@@ -1,8 +1,7 @@
 # kevanbarsky.com
 
-Kevan Barsky's personal site: a scroll-driven 3D home page, resume, projects and blog.
-Built with [Astro](https://astro.build) as a static site for GitHub Pages, with three.js
-for 3D and GSAP ScrollTrigger + Lenis for the scroll-driven camera.
+Kevan Barsky's personal site: a one-screen home page with moving line drawings, a resume, projects with live 3D gear, and a blog.
+Built with [Astro](https://astro.build) as a static site hosted on Cloudflare, with three.js for 3D.
 
 Linear: KEV-361. Planning notes: `research/personal-site.md` in the New_Job_Learning repo.
 
@@ -26,7 +25,7 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 | `src/scenes/` | 3D: `hero-grid.ts` (the home page's moving line drawings; `wire.ts` is the older version, used only by /dev/wire), the Projects rows (`lineup.ts`, with each object's animation in `moves.ts`), the /zoe and /polly games |
 | `src/data/site.ts` | Site name, nav, contact links |
 | `src/content/blog/` | Blog posts in Markdown (see below) |
-| `public/apps/bag-designer/` | Static copy of the Bag Designer app, embedded on its project page |
+| `public/apps/bag-designer/` | Static copy of the Seam Allowance app (formerly Bag Designer), embedded on its project page |
 | `public/apps/exact-extract/` | The Exact Extract web demo (its home is this repo), embedded on its project page |
 | `scripts/check-style.mjs` | The style guide check that runs before every build (tests in `tests/style/`) |
 | `tests/exact-extract/` | Node tests for that demo |
@@ -53,22 +52,23 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
 ## 3D and accessibility
 
 - The page text is plain HTML and renders first; three.js loads after the page has loaded.
-- No WebGL 2, or Data Saver on: the 3D is skipped and the home page becomes a normal text page.
-- `prefers-reduced-motion`: no smooth scrolling and no camera moves; the view cuts to each
-  chapter's still frame instead.
-- Phones: lower pixel ratio, no shadows, fewer points, and the text sits in a card under the object.
-- Test switches: `/?3d=off` shows the text-only fallback; `/?motion=reduce` shows reduced motion.
-  In `npm run dev` only, `/?view=x,y,z,tx,ty,tz` pins the camera (position, then the point it looks at)
-  for close-up checks of the bike model.
+- No WebGL 2, or Data Saver on: the 3D is skipped. The home page shows its text alone, and the Projects pages
+  keep their names, titles, and text.
+- `prefers-reduced-motion`: the home page's drawings and the Projects gear stay still.
+- Phones and tablets have no pointer, so the gear plays its moves by itself while it is on screen.
+- Test switches, on the home page and the Projects pages: `?3d=off` shows the fallback without 3D;
+  `?motion=reduce` shows reduced motion.
 
-## Bag Designer
+## Seam Allowance
+
+Seam Allowance used to be called Bag Designer. Its address, folder, script, and repo keep the old name.
 
 `npm run sync:bag-designer` copies `index.html`, `css/` and `js/` from `~/Developer/bag designer`
 (or `BAG_DESIGNER_SRC`). It never copies `examples/`, which holds personal measurements.
 
 ## Exact Extract demo
 
-The browser demo of the Exact Extract iPad app lives in `public/apps/exact-extract/` and is
+The browser demo of the Exact Extract iPad and iPhone app lives in `public/apps/exact-extract/` and is
 edited here (it used to be copied from the app repo). Plain HTML, CSS and classic scripts
 sharing a `window.EE` namespace: no build, no libraries, no network. Its shot model is made
 up, not measured. Run its tests with `npm run test:exact-extract` (Node 20+).
