@@ -105,7 +105,11 @@ def held(p):
 stay, LIDS, LIDN, LIDUV, LIDF, LIDPIC, BALLS = zoe_eyes.make(P, N, F, uv, px)
 for c, _, _ in BALLS.values():                              # her neck may not pull the skin off the lids
     k = 1 - zoe_eyes.smooth(0.055, 0.105, np.linalg.norm(P - c, axis=1))[:, None]; W = W * (1 - k) + np.eye(len(NAMES))[NAMES.index("head")] * k
-P, N, W, PAINT = zoe_fur.grow(P, N, F, W, NAMES, J, held, seen, SCALE, OUT.replace("-rigged.glb", "-coat.bin"))
+whole = zoe_fur.Surface(P, F)
+def exact(p):
+    H, T, k = whole.near(p); u = zoe_fur.take(uv, T, k); split = np.ptp(uv[T], axis=1).max(1) > 0.3; u[split] = uv[T[split, 0]]    # a triangle over the picture's edge
+    return H, px[(u[:, 1] * high).astype(int).clip(0, high - 1), (u[:, 0] * wide).astype(int).clip(0, wide - 1)]
+P, N, W, PAINT = zoe_fur.grow(P, N, F, W, NAMES, J, held, seen, exact, SCALE, OUT.replace("-rigged.glb", "-coat.bin"))
 top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 q = np.round(tw * 255).astype(int); q[:, 0] += 255 - q.sum(1)
 
