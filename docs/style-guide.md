@@ -51,7 +51,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - Behind it, live 3D objects drawn as lines, in 45° rows that slide in alternating directions.
 - The objects have no motion of their own. The cursor bends the grid like a planet bends space:
   objects near it lean in and ease back. They never change color.
-- The objects are scenery, not links (Kevan, 2026-12-24). The page has two paths: Projects, in red, then Resume, which is also the red button in the bar (KEV-575).
+- The objects are scenery, not links (Kevan, 2026-12-24). The page has two paths: Resume first, in red, then Projects. Resume is red in the bar too, on purpose (Kevan, KEV-575).
 - No labels on the objects. Every object is gear Kevan has really used or built,
   except the mini rack, which is imaginary (his OK, 2026-12-24), so no text may say he owns it.
 - The objects are the Projects models, trimmed to what lines need (KEV-566). The list and angles
