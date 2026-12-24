@@ -13,6 +13,7 @@ else against, so the page stays neutral and the objects and words do the talking
 | Name | Light | Dark | Use |
 | --- | --- | --- | --- |
 | Page | `#c4c5c3` | `#3a3b3a` | The background, everywhere |
+| Bar | `#ffffff` | `#0c0c0c` | The bar at the top, nothing else |
 | Panel | `#dedfdd` | `#4a4b4a` | Menus and thumbnails only |
 | Ink | `#121212` | `#f4f4f2` | Titles, text, rules, outlines |
 | Ink, softer | `#2f302f` | `#dcdddb` | Long paragraphs |
@@ -35,6 +36,13 @@ else against, so the page stays neutral and the objects and words do the talking
 - One loud title per page. The home page's is huge; the rest are normal size.
 - Projects is the exception: Build, Film, and Tinker are giant outlined letters. See below.
 
+## The bar at the top
+
+- Solid white on the light gray, solid black on the dark gray, so it never blends into the page (KEV-575).
+- It stays in view as you scroll, except in very short windows, like a phone held sideways.
+- 84px tall, 68px on phones. The name is 28px (up to 20px on phones) and the links are 20px.
+- Resume is always the solid red button at the right. On phones it sits beside the menu, so it isn't in the menu.
+
 ## The home page
 
 - Exactly one screen: header, hero, footer. Only very short windows scroll.
@@ -43,7 +51,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - Behind it, live 3D objects drawn as lines, in 45° rows that slide in alternating directions.
 - The objects have no motion of their own. The cursor bends the grid like a planet bends space:
   objects near it lean in and ease back. They never change color.
-- The objects are scenery, not links (Kevan, 2026-12-24). The page has two paths: Resume first, then Projects.
+- The objects are scenery, not links (Kevan, 2026-12-24). The page has two paths: Projects, in red, then Resume, which is also the red button in the bar (KEV-575).
 - No labels on the objects. Every object is gear Kevan has really used or built,
   except the mini rack, which is imaginary (his OK, 2026-12-24), so no text may say he owns it.
 - The objects are the Projects models, trimmed to what lines need (KEV-566). The list and angles
@@ -90,7 +98,7 @@ else against, so the page stays neutral and the objects and words do the talking
 - Second button: ink outline. It fills red on hover.
 - 48px tall, 5px corners, 2px border.
 - Links: a 2px underline on hover, in red. The words stay in ink, because red words nearly
-  disappear on the dark gray. In the menu, an ink underline marks the page you're on.
+  disappear on the dark gray. In the bar, an ink underline marks the page you're on.
 - Buttons say what happens ("Download PDF"), with no arrows. Links that open a new tab get a small
   drawn arrow automatically.
 

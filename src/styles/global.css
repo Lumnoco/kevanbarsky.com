@@ -5,6 +5,7 @@
 /* KEV-554: the look is documented in docs/style-guide.md. Change it there and here together. */
 :root {
   --bg: #c4c5c3;
+  --bar: #ffffff; /* the bar at the top */
   --surface: #dedfdd; /* panels, thumbnails */
   --ink: #121212;
   --ink-2: #2f302f; /* long text: 7.6:1 light, 8.3:1 dark */
@@ -17,7 +18,7 @@
   --radius: 5px;
   --radius-ctl: 5px;
   --rule: 1.5px solid var(--ink);
-  --header: 66px;
+  --header: 84px;
   --gutter: max(4vw, 16px);
   --max: 1280px;
   --font: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', Arial, sans-serif;
@@ -28,6 +29,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #3a3b3a;
+    --bar: #0c0c0c;
     --surface: #4a4b4a;
     --ink: #f4f4f2;
     --ink-2: #dcdddb;
@@ -38,7 +40,11 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+@media (max-width: 640px) { :root { --header: 68px; } }
+
+/* Jumps to a section stop below the bar, which stays in view (not in very short windows, see Header.astro). */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--header); }
+@media (max-height: 480px) { html { scroll-padding-top: 0; } }
 
 /* The footer sits at the bottom of the window on short pages. */
 body {
