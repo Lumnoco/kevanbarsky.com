@@ -3,20 +3,20 @@ import Base from '../../layouts/Base.astro';
 // The app itself is a static copy in public/apps/bag-designer/ (run `npm run sync:bag-designer`).
 const app = '/apps/bag-designer/index.html';
 ---
-<Base title="Bag Designer" description="Bag Designer: a parametric pattern drafter for bags and cycling tops that runs in the browser.">
+<Base title="Bag Designer" description="Bag Designer: draft sewing patterns for bags and cycling tops in your browser.">
   <div class="page">
     <div class="wrap">
       <a class="back" href="/projects/">← Projects</a>
       <div class="intro">
         <div>
           <h1>Bag Designer</h1>
-          <p class="lede">A parametric pattern drafter for bags and cycling tops made from technical fabrics.</p>
+          <p class="lede">Draft sewing patterns for bags and cycling tops made from technical fabrics.</p>
         </div>
         <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen</a>
       </div>
       <div class="about">
-        <p>For bags, enter finished dimensions, seam allowance, and zipper or webbing specs; for tops, body measurements, a fit, and fabrics. It generates pattern pieces, a cut list, notions totals, a fabric layout, 1:1 PDFs (Letter/A4 tiles, A0, plotter rolls), a spec sheet and a projector view.</p>
-        <p>It runs entirely in your browser: no account, no server, and designs autosave locally.</p>
+        <p>For a bag, enter the finished size, seam allowance, and zipper or webbing specs. For a top, enter body measurements, a fit, and fabrics. You get pattern pieces, a cut list, notions totals, a fabric layout, a spec sheet, a projector view, and full-size PDFs (Letter or A4 tiles, A0, or plotter rolls).</p>
+        <p>It runs entirely in your browser. There’s no account and no server, and your designs save on your own device.</p>
       </div>
       <p class="phone-note">It’s built for a laptop or desktop screen. On a phone, use “Open full screen” and turn the phone sideways.</p>
       <div class="frame">

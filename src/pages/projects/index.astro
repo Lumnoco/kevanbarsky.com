@@ -16,7 +16,7 @@ const rows = {
   <div class="page">
     <div class="wrap">
       <h1>What I’ve done</h1>
-      <p class="lede">I studied cinematography, and after many years as a camera operator I realized what I enjoyed most about filmmaking wasn’t capturing images. It was working with the technology and being the technologist on set. That took me into 3D imaging and product work. Here’s what I’ve done, what I learned along the way, and what I’m working on now.</p>
+      <p class="lede">Product work, film work, and things I build for myself.</p>
       <ul class="groups">
         {chapterOrder.map((k) => {
           const c = chapters[k];
@@ -37,6 +37,7 @@ const rows = {
 </Base>
 
 <style>
+  h1 { margin-bottom: 0.12em; } /* the one line under it reads as part of the heading */
   /* One row per group. The whole row is the link, so it needs no button or arrow. */
   .groups { list-style: none; margin: 56px 0 0; padding: 0; border-bottom: var(--rule); }
   .group { display: block; container-type: inline-size; border-top: var(--rule); text-decoration: none; }
