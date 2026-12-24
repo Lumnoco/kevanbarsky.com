@@ -1,10 +1,11 @@
 """Apple 27 inch Studio Display on the tilt-adjustable stand (KEV-553), no logo, no lettering. The sales demo is on screen,
-one ball two ways: left a blocky video stream, right the crisp model. Sizes: Apple's tech specs (62.3 wide, 47.8 high, 16.8 deep, cm),
+Zoë two ways: left of the divider a blocky video stream, right the crisp model. Sizes: Apple's tech specs (62.3 wide, 47.8 high, 16.8 deep, cm),
 the rest measured off Apple's size drawings (back and side), ports picture and hinge close-up (reference/monitor/).
 Panel leans back 11 degrees (the real tilt runs -5 to +25). Front faces -Y, z up. Units mm."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import kit
+import numpy as np
 from mathutils import Matrix
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts"); BOLD, MED = f"{F}/Barlow-Bold.ttf", f"{F}/Barlow-Medium.ttf"
 def lit(n, h, g=0.1): return dull(mat("s" + n, h, rough=0.45, glow=g))
@@ -81,62 +82,31 @@ S = FY - 0.15; LV = 0.14
 def shape(pts, m, k): prism("-y", (0, S - (k - 1) * LV, CZ), pts, LV + 0.03, m, 0)
 def rect(x0, x1, z0, z1, m, k): shape([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], m, k)
 WHITE = lit("white", "d4d7dc", 0.2); BAR = lit("bar", "0c1424")
-BX, BZ, BR = SW / 4, 8.0, 100.0; L = Vector((-0.5, 0.62, 0.62)).normalized()      # light: from the upper left, toward us
-mix = lambda a, b, t: tuple(p + (q - p) * max(0, min(1, t)) for p, q in zip(a, b)); C = lambda h: srgb(h)
-def ball(u, v):
-    """Colour of the ball at (u, v) in radii from its middle."""
-    n = Vector((u, v, math.sqrt(max(0, 1 - u * u - v * v)))); d = max(0, n.dot(L)); bounce = max(0, -n.y) * 0.16; r = 2 * n.dot(L) * n - L; g = max(0, r.z)
-    return mix(mix(mix(C("2c0a12"), C("dc4c3a"), 0.10 + 0.95 * d), C("51688f"), bounce), C("ffe9e0"), 0.95 * g ** 38 + 0.16 * g ** 6)
-HOR = -52.0
-def room(x, z):
-    """Wall and floor behind it, x measured from the ball's middle; a soft shadow where the ball stands."""
-    if z > HOR: return mix(C("16294a"), C("2b4a7c"), 0.75 - ((x + 60) / 260) ** 2 - ((z - 90) / 300) ** 2)
-    s = math.sqrt(((x - 24) / 122) ** 2 + ((z + 95) / 25) ** 2); return mix(C("0b1424"), mix(C("2a4166"), C("3a5684"), (HOR - z) / 110), (s - 0.35) / 0.85)
-def grid(xs, zs, col, k, flat=False):
-    y = S - k * LV; V, Fc, Q = [], [], []
-    for x in xs:
-        for z in zs: V.append((x, y, CZ + z)); Q.append(col(x, z))
-    n = len(zs)
-    for i in range(len(xs) - 1):
-        for j in range(n - 1): Fc.append((i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1))
-    picture(V, Fc, Q)
-span = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
-# right: the crisp model
-grid(span(0, SW / 2, 22), span(HOR + 0.01, SH / 2, 12), lambda x, z: room(x - BX, z), 1); grid(span(0, SW / 2, 40), span(-SH / 2, HOR, 24), lambda x, z: room(x - BX, z - 0.001), 1)
-V, Fc, Q = [(BX, S - 2 * LV, CZ + BZ)], [], [ball(0, 0)]; NR, NA = 26, 72
-for i in range(1, NR + 1):
-    r = math.sin(math.pi / 2 * i / NR)
-    for j in range(NA): a = TAU * j / NA; u, v = r * math.cos(a), r * math.sin(a); V.append((BX + BR * u, S - 2 * LV, CZ + BZ + BR * v)); Q.append(ball(u * 0.998, v * 0.998))
-for j in range(NA): Fc.append((0, 1 + j, 1 + (j + 1) % NA))
-for i in range(NR - 1):
-    for j in range(NA): p, q = 1 + i * NA, 1 + (i + 1) * NA; k = (j + 1) % NA; Fc.append((p + j, q + j, q + k, p + k))
-picture(V, Fc, Q)
-# left, hidden under the blocks until the divider slides away (KEV-557): the same ball, crisp. Its background runs into the right side's at the middle, so there is no seam
-def under(x, z): t = max(0, min(1, (x + 110) / 110)); t = t * t * (3 - 2 * t); return mix(room(x + BX, z), room(x - BX, z), t)
-grid(span(-SW / 2, 0, 26), span(HOR + 0.01, SH / 2, 12), under, 0); grid(span(-SW / 2, 0, 40), span(-SH / 2, HOR, 24), lambda x, z: under(x, z - 0.001), 0)
-V, Fc, Q = [(-BX, S - LV, CZ + BZ)], [], [ball(0, 0)]
-for i in range(1, NR + 1):
-    r = math.sin(math.pi / 2 * i / NR)
-    for j in range(NA): a = TAU * j / NA; u, v = r * math.cos(a), r * math.sin(a); V.append((-BX + BR * u, S - LV, CZ + BZ + BR * v)); Q.append(ball(u * 0.998, v * 0.998))
-for j in range(NA): Fc.append((0, 1 + j, 1 + (j + 1) % NA))
-for i in range(NR - 1):
-    for j in range(NA): p, q = 1 + i * NA, 1 + (i + 1) * NA; k = (j + 1) % NA; Fc.append((p + j, q + j, q + k, p + k))
-picture(V, Fc, Q)
-# left: the same picture as a starved video stream, one colour per block
+# the picture: Zoë, looking straight out, so the divider runs down the middle of her face (KEV-559). Taken from her own model by scripts/shoot-monitor.mjs
+PIC = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../maps/monitor-zoe.webp")); PIC.pack()
+SCREEN = dull(mat("screen", "ffffff", rough=0.5)); tr = SCREEN.node_tree; tex = tr.nodes.new("ShaderNodeTexImage"); tex.image = PIC
+uvs = tr.nodes.new("ShaderNodeUVMap"); uvs.uv_map = "UVMap"; tr.links.new(uvs.outputs["UV"], tex.inputs["Vector"])      # by name: joining the parts leaves no default
+tr.links.new(tex.outputs["Color"], next(n for n in tr.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); f = bm.faces.new([bm.verts.new((x * SW / 2, S - LV, CZ + z * SH / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+for l, q in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uv].uv = q
+kit._obj(bm, SCREEN, recalc=False)
+# left, over it: the same picture as a starved video stream, one colour per block
+PW, PH = PIC.size; px = np.empty(PW * PH * 4, np.float32); PIC.pixels.foreach_get(px); px = px.reshape(PH, PW, 4)[:, :, :3]     # bottom row first
+px = np.where(px > 0.04045, ((px + 0.055) / 1.055) ** 2.4, px / 12.92)
 NX, NZ = 20, 22; V, Fc, Q = [], [], []
 for i in range(NX):
     for j in range(NZ):
-        x0, x1, z0, z1 = -SW / 2 + SW / 2 * i / NX, -SW / 2 + SW / 2 * (i + 1) / NX, -SH / 2 + SH * j / NZ, -SH / 2 + SH * (j + 1) / NZ; tot = Vector((0, 0, 0))
-        for p in range(4):
-            for q in range(4): x, z = x0 + (x1 - x0) * (p + 0.5) / 4 + BX, z0 + (z1 - z0) * (q + 0.5) / 4; u, v = x / BR, (z - BZ) / BR; tot += Vector(ball(u, v) if u * u + v * v < 1 else room(x, z)) / 16
-        w = 1 + (((i // 2) * 7 + (j // 2) * 5) % 5 - 2) * 0.05; n = len(V); V += [(a, S - 2 * LV, CZ + b) for a, b in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]; Q += [tuple(tot * w)] * 4; Fc.append((n, n + 1, n + 2, n + 3))
+        x0, x1, z0, z1 = -SW / 2 + SW / 2 * i / NX, -SW / 2 + SW / 2 * (i + 1) / NX, -SH / 2 + SH * j / NZ, -SH / 2 + SH * (j + 1) / NZ
+        tot = px[round(PH * j / NZ):round(PH * (j + 1) / NZ), round(PW / 2 * i / NX):round(PW / 2 * (i + 1) / NX)].mean((0, 1))
+        w = 1 + (((i // 2) * 7 + (j // 2) * 5) % 5 - 2) * 0.05; n = len(V); V += [(a, S - 2 * LV, CZ + b) for a, b in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]; Q += [tuple(float(c) for c in tot * w)] * 4; Fc.append((n, n + 1, n + 2, n + 3))
 BLOCKY = [picture(V, Fc, Q)]; N0 = len(PARTS)
-rect(-1.6, 1.6, -SH / 2, SH / 2, WHITE, 4); shape([(15 * math.cos(TAU * j / 40), 8 + 15 * math.sin(TAU * j / 40)) for j in range(40)], WHITE, 5)
-for s in (-1, 1): shape([(s * 10, 8), (s * 3.6, 8 + s * 5.4), (s * 3.6, 8 - s * 5.4)], BAR, 6)
-DIVIDER = PARTS[N0:]; N0 = len(PARTS)
+# white, with a navy edge so it shows against her white blaze
+circle = lambda r: [(r * math.cos(TAU * j / 40), 8 + r * math.sin(TAU * j / 40)) for j in range(40)]
+rect(-2.8, 2.8, -SH / 2, SH / 2, BAR, 3); rect(-1.6, 1.6, -SH / 2, SH / 2, WHITE, 4); shape(circle(16.6), BAR, 5); shape(circle(15), WHITE, 6)
+for s in (-1, 1): shape([(s * 10, 8), (s * 3.6, 8 + s * 5.4), (s * 3.6, 8 - s * 5.4)], BAR, 7)
+DIVIDER = PARTS[N0:]
 for x, s, w in ((-SW / 2 + 16, "VIDEO", 84), (SW / 2 - 16 - 84, "MODEL", 84)):
     shape([(x + w / 2 + a, SH / 2 - 31 + b) for a, b in rrect(w, 30, 15, 8)], BAR, 3); label(s, 18, WHITE, "-y", (x + w / 2, S - 4 * LV, CZ + SH / 2 - 31), font=BOLD)
-VIDEO = PARTS[N0:N0 + 2]
 for o in kit.PARTS: o.data.transform(TILT)
 
 # ---- the stand: one bent aluminium blade, 151.6 wide and 9.4 thick, rolled round the hinge at the top, on a flat foot
@@ -164,6 +134,6 @@ prism("+z", (0, FC, 1.2), rrect(152, FD, 7, 8), 6.0, ALU, 2.2, 3); prism("+z", (
 def at(x, y, z): p = TILT @ Vector((x, y, z)); return (p.x, p.y, p.z)
 finish("monitor", arg("--out"), arg("--renders"), views=(("site", (0.0, -0.62, 0.78)), ("front", (0.0, -1, 0.03)), ("back", (-0.55, 0.75, 0.3)),
     ("behind", (0.0, 1, 0.02)), ("side", (-1, 0, 0.0)), ("ports", (-0.25, 1, 0.12), at(196, BY, PZ), 40), ("vent", (-0.35, 0.55, -0.75), at(-270, BY - 6, BOT), 48),
-    ("hinge", (-0.8, 0.6, 0.15), (-40, 25, 175), 95), ("camera", (0.1, -1, 0.1), at(0, FY, TOPZ), 22)), cull=False, groups={
-    "monitor": ([o for o in PARTS if o not in BLOCKY + DIVIDER + VIDEO], (0, 0, 0), None), "blocky": (BLOCKY, (0, 0, 0), "monitor"),
-    "divider": (DIVIDER, (0, 0, 0), "monitor"), "video-label": (VIDEO, (0, 0, 0), "monitor")})
+    ("hinge", (-0.8, 0.6, 0.15), (-40, 25, 175), 95), ("camera", (0.1, -1, 0.1), at(0, FY, TOPZ), 22)), cull=False, images=True, groups={
+    "monitor": ([o for o in PARTS if o not in BLOCKY + DIVIDER], (0, 0, 0), None), "blocky": (BLOCKY, (0, 0, 0), "monitor"),
+    "divider": (DIVIDER, (0, 0, 0), "monitor")})

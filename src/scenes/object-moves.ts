@@ -708,7 +708,7 @@ export const scannerMove: MakeMove = (model) => {
 
 // ---- monitor: the divider slides left and the blocky picture turns crisp, then it slides back
 
-const FAR = -0.266; // metres: just past the ball
+const FAR = -0.172; // metres: just past Zoë's fur, and short of the VIDEO label
 
 export const monitorMove: MakeMove = (model, stand) => {
   const divider = part(model, 'divider'), slide = new Spring(), turn = new Spring();
@@ -722,13 +722,9 @@ export const monitorMove: MakeMove = (model, stand) => {
     mesh.geometry.setAttribute('position', at);
     return { mesh, own, at };
   });
-  const label = only('video-label');
-  for (const m of label) { m.material = m.material.clone(); m.material.transparent = true; }
   let on = false, clock = 0, was = 0;
   const show = (x: number) => {
     divider.position.x = x;
-    const seen = THREE.MathUtils.smoothstep(x, -0.17, -0.09); // the VIDEO label is gone before the divider reaches it
-    for (const m of label) { m.material.opacity = seen; m.visible = seen > 0; }
     if (x === was) return;
     was = x;
     for (const { mesh, own, at } of blocks) {

@@ -209,9 +209,9 @@ test('laser scanner: the mirror is up to speed before the housing turns, the hou
   assert.ok(turned > 3);
 });
 
-test('monitor: no blocks to the right of the divider, and the VIDEO label is gone before it gets there', async () => {
-  const { move, scene } = await stage('monitor'), [blocks] = meshes(scene.getObjectByName('blocky')), divider = scene.getObjectByName('divider').position, label = meshes(scene.getObjectByName('video-label'));
-  const edge = Math.max(...label.map((m) => new THREE.Box3().setFromObject(m).max.x)), p = blocks.geometry.attributes.position;
+test('monitor: no blocks to the right of the divider, and it stops past Zoë but short of the VIDEO label', async () => {
+  const { move, scene } = await stage('monitor'), [blocks] = meshes(scene.getObjectByName('blocky')), divider = scene.getObjectByName('divider').position;
+  const p = blocks.geometry.attributes.position;
   let least = 0;
   move.start();
   for (let i = 0; i < 700; i++) {
@@ -220,10 +220,9 @@ test('monitor: no blocks to the right of the divider, and the VIDEO label is gon
     let right = -1;
     for (let k = 0; k < p.count; k++) right = Math.max(right, p.getX(k) * blocks.scale.x + blocks.position.x);
     assert.ok(Math.abs(right - divider.x) < 1e-4, `${right} ${divider.x}`);
-    if (divider.x - 0.016 < edge) assert.ok(label.every((m) => !m.visible));
     least = Math.min(least, divider.x);
   }
-  assert.ok(least < -0.25);
+  assert.ok(least < -0.165 && least - 0.0166 > -0.198, `${least}`); // her fur ends at 0.155; the knob is 0.0166 wide, the label ends at 0.198
 });
 
 test('speaker: the cone goes out and in on the beat, and the surround stays joined to it and to the frame', async () => {

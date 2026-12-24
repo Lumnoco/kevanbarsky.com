@@ -213,8 +213,8 @@ export const TERMINAL: ModelDef = {
   colliders: [box(-0.151, 0.151, 0, 0.29, -0.24, 0.025), box(-0.165, 0.165, 0, 0.033, 0.049, 0.187)],
 };
 
-/** Desk monitor showing the demo: blocky video on the left, the crisp model on the right.
- *  Moving parts: `blocky` (lies over a crisp copy), `divider`, and `video-label`. */
+/** Desk monitor showing the demo: Zoë as blocky video on the left, as the crisp model on the right.
+ *  Moving parts: `blocky` (lies over the crisp picture) and `divider`. */
 export const MONITOR: ModelDef = {
   name: 'monitor',
   url: '/models/objects/monitor.glb',
