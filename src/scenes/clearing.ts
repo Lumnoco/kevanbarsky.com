@@ -2,6 +2,7 @@
 // a picture, put together from two real photographs (scripts/compose-clearing.mjs). Only what
 // has to answer to her is live: the shadows on the ground, and some grass that stands in front of her paws and the toys.
 import * as THREE from 'three';
+import { modelFile } from './files';
 
 export interface Clearing { group: THREE.Group; /** `about`: where she and the toys are, each as x, z, and how far round it grass is needed. */ step(dt: number, about: THREE.Vector3[]): void; dispose(): void }
 /** What each picture covers, in degrees: either side, above, and below. The same numbers as in compose-clearing.mjs. */
@@ -20,7 +21,7 @@ function chance(seed: number) { return () => ((seed = (seed * 16807) % 214748364
 
 /** A bright morning on the light theme, dusk on the dark one. */
 export async function loadPicture(mobile: boolean, light: boolean) {
-  const map = await new THREE.TextureLoader().loadAsync(`/models/clearing-${mobile ? 'phone' : 'desktop'}-${light ? 'morning' : 'dusk'}.webp`);
+  const map = await new THREE.TextureLoader().loadAsync(modelFile(`/models/clearing-${mobile ? 'phone' : 'desktop'}-${light ? 'morning' : 'dusk'}.webp`));
   map.colorSpace = THREE.SRGBColorSpace;
   map.generateMipmaps = false;
   map.minFilter = THREE.LinearFilter;
@@ -29,7 +30,7 @@ export async function loadPicture(mobile: boolean, light: boolean) {
 
 /** The light of the meadow itself, all the way round, for her coat and the things she fetches. */
 export async function loadLight(renderer: THREE.WebGLRenderer, light: boolean) {
-  const around = await new THREE.TextureLoader().loadAsync(`/models/clearing-light-${light ? 'morning' : 'dusk'}.webp`);
+  const around = await new THREE.TextureLoader().loadAsync(modelFile(`/models/clearing-light-${light ? 'morning' : 'dusk'}.webp`));
   around.colorSpace = THREE.SRGBColorSpace;
   around.mapping = THREE.EquirectangularReflectionMapping;
   const make = new THREE.PMREMGenerator(renderer), made = make.fromEquirectangular(around);

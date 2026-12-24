@@ -57,6 +57,9 @@ draft template, so the live blog shows "No posts yet" until a real post exists.
 - `prefers-reduced-motion`: the home page's drawings and the Projects gear stay still.
 - The Projects gear is prepared and drawn in a background worker (`row-worker.ts`), so loading it never freezes scrolling. A browser that
   can't draw 3D in a worker runs the same code in the page (`row-host.ts` picks). `scripts/measure-loading.mjs` measures the freezing.
+- Once the home page is done, it quietly downloads the first Projects row, and the other rows when someone points at a Projects link
+  (`ahead.ts`; not with Data Saver on). If you change the pieces in `lineup.ts`, change its list too; a test compares them.
+- Browsers keep the files in `public/models/` for a year, so always ask for them through `modelFile()` (`files.ts`), which adds a version.
 - Phones and tablets have no pointer, so the gear plays its moves by itself while it is on screen.
 - Test switches, on the home page and the Projects pages: `?3d=off` shows the fallback without 3D;
   `?motion=reduce` shows reduced motion. On the Projects pages, `?3d=page` loads the 3D without the background worker.

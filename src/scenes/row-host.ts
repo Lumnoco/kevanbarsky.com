@@ -1,6 +1,7 @@
 // The page's side of a Projects row (KEV-558). The 3D itself (lineup.ts) runs in a background worker, so getting it
 // ready can't freeze scrolling and taps. Browsers that can't draw 3D in a worker run the same file in the page.
 import type { Row, RowOptions, View } from './lineup';
+import workerUrl from './row-worker.ts?worker&url'; // written the same way in ahead.ts, so both mean the same file
 import type { FromWorker, ToWorker } from './row-worker';
 
 const PAD = 16; // same as in lineup.ts, which would pull all of the 3D into the page if it were imported here
@@ -11,7 +12,7 @@ let shared: Promise<Worker | null> | undefined;
 const getWorker = () => (shared ??= new Promise<Worker | null>((done) => {
   if (!('transferControlToOffscreen' in HTMLCanvasElement.prototype)) { done(null); return; }
   try {
-    const worker = new Worker(new URL('./row-worker.ts', import.meta.url), { type: 'module' });
+    const worker = new Worker(workerUrl, { type: 'module' });
     const answer = (ok: boolean) => { if (!ok) worker.terminate(); done(ok ? worker : null); };
     // Its first message says whether it can. Asked before any canvas is handed over, because that can't be undone.
     worker.addEventListener('message', (e: MessageEvent<FromWorker>) => answer(e.data.type === 'hello' && e.data.can), { once: true });

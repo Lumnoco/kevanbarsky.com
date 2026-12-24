@@ -9,6 +9,7 @@ import type { Body, Yard } from './fetch-physics';
 import { CINEMA_CAMERA, DRONE, HEADSET, GRAPHICS_CARD, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
 import type { Kind } from './pile-parts';
+import { modelFile } from './files';
 import { AT_EASE, loadZoeRig, wearHeadset } from './zoe-meshy';
 import { createEyesight, prepareEyesight, shadersBuilt, type Eyesight } from './eyesight';
 import { buildClearing, loadLight, loadPicture, sunward } from './clearing';
@@ -74,7 +75,7 @@ async function resumeSheet(length: number) {
   geo.computeVertexNormals();
   geo.morphAttributes.position = [new THREE.BufferAttribute(hang, 3)];
   geo.morphTargetsRelative = true;
-  const map = await new THREE.TextureLoader().loadAsync('/models/resume-sheet.webp');
+  const map = await new THREE.TextureLoader().loadAsync(modelFile('/models/resume-sheet.webp'));
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, color: 0xd9d8d4, roughness: 0.9 })), rear = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd4d3cf, roughness: 0.9, side: THREE.BackSide }));
@@ -229,7 +230,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   ];
 
   // ---- Zoë
-  const rig = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin', mobile ? 0.5 : 1); // half the coat on phones, approved by Kevan
+  const rig = await loadZoeRig(modelFile('/models/zoe-rigged.glb'), modelFile('/models/zoe-coat.bin'), mobile ? 0.5 : 1); // half the coat on phones, approved by Kevan
   rig.root.scale.setScalar(DOG);
   rig.root.rotation.order = 'YZX'; // turn, then pitch the nose up (the finale close-up)
   scene.add(rig.root);

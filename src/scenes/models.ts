@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { addGrain, addHexMesh } from './grain';
+import { modelFile } from './files';
 import type { ColliderDef } from './pile-parts';
 
 export interface ModelDef {
@@ -272,7 +273,7 @@ function addCeilingLights(material: THREE.Material) {
 
 /** Loads a card's models: downloads together, but unpacked one per frame so the page stays responsive while it happens. */
 export async function loadModels(defs: ModelDef[]): Promise<THREE.Group[]> {
-  const files = defs.map((d) => new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(d.url) as Promise<ArrayBuffer>);
+  const files = defs.map((d) => new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(modelFile(d.url)) as Promise<ArrayBuffer>);
   files.forEach((f) => f.catch(() => {})); // a failure is reported below, when its turn comes
   const out: THREE.Group[] = [];
   for (const [i, d] of defs.entries()) {
@@ -354,7 +355,7 @@ function joined(scene: THREE.Group): THREE.Group {
 /** `small`: shown at toy size, in one piece: no surface grain (too fine to see there, and slow to get ready) and fewer, bigger parts. */
 export async function loadModel(def: ModelDef, file?: ArrayBuffer, small = false): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const { scene } = file ? await loader.parseAsync(file, '') : await loader.loadAsync(def.url);
+  const { scene } = file ? await loader.parseAsync(file, '') : await loader.loadAsync(modelFile(def.url));
   scene.updateMatrixWorld(true);
   const plain = small || import.meta.env.DEV && new URLSearchParams(location.search).has('nograin'); // dev only: compare without grain
   const used = new Set<THREE.Material>();

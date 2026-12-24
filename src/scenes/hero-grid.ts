@@ -4,6 +4,7 @@
 // and simple ones share one line style and one line thickness.
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { modelFile } from './files';
 import { LINE_OBJECTS } from './line-objects';
 
 const CELL = 172; // px between objects
@@ -19,7 +20,7 @@ const DEG = Math.PI / 180;
 /** The line-only copies of the Projects models, one geometry each (scripts/make-line-objects.mjs):
  *  centered, with a bounding radius of 1, and one tone per vertex. */
 async function loadShapes(): Promise<THREE.BufferGeometry[]> {
-  const [res] = await Promise.all([fetch('/models/home-lines.bin'), MeshoptDecoder.ready]);
+  const [res] = await Promise.all([fetch(modelFile('/models/home-lines.bin')), MeshoptDecoder.ready]);
   if (!res.ok) throw new Error(`home-lines.bin: ${res.status}`);
   const file = new Uint8Array(await res.arrayBuffer());
   const start = 4 + new DataView(file.buffer).getUint32(0, true);
