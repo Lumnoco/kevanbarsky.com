@@ -62,7 +62,7 @@
       const REST: Motion = { treadmill: true, speed: 0, wag: 0.5, bow: 0, carry: false, look: 0, lean: 0, still: false };
       const MOVES: Record<string, Partial<Motion>> = {
         stand: {}, walk: { speed: 0.7 }, trot: { speed: 1.8 }, canter: { speed: 3 }, gallop: { speed: 4.4, wag: 0.7 },
-        turn: { speed: 1.6, turn: 1.4, lean: -0.08 }, bow: { bow: 1, wag: 1 }, 'pick up': { dip: 1 }, nap: { sleep: 1 },
+        turn: { speed: 1.6, turn: 1.4, lean: -0.08 }, bow: { bow: 1, wag: 1 }, 'pick up': { dip: 1 }, carry: { speed: 0.7, carry: true }, nap: { sleep: 1 },
       };
       const VIEWS: Record<string, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
         side: [[0, 0.55, 3.5], [0, 0.38, 0]], quarter: [[2.2, 0.95, 2.2], [0, 0.36, 0]], front: [[3.4, 0.7, 0], [0, 0.38, 0]],
@@ -72,6 +72,10 @@
       Object.assign(controls, { minDistance: 0.25, maxDistance: 7, maxPolarAngle: Math.PI * 0.52 });
       const dog = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin');
       scene.add(dog.root);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.42, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5d4632, roughness: 0.9 }));
+      stick.castShadow = true;
+      stick.visible = false;
+      dog.mouth.add(stick);
 
       let move = 'walk', speed = 0, sleep = 0, held = false;
       const press = (id: string, name: string) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === name)));
@@ -79,6 +83,7 @@
         const m = { ...REST, ...MOVES[move] };
         speed += (m.speed - speed) * (1 - Math.exp(-dt * 5)); // the game eases her speed too
         sleep += ((m.sleep ?? 0) - sleep) * (1 - Math.exp(-dt * 3));
+        stick.visible = !!m.carry;
         dog.animate(dt, { ...m, speed, sleep: sleep < 0.002 ? 0 : sleep });
         lines.position.x = (lines.position.x - speed * dt) % LINE;
       }

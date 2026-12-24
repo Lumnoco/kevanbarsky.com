@@ -11,7 +11,7 @@ import bmesh, bpy, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import zoe_eyes, zoe_fur
+import zoe_eyes, zoe_fur, zoe_mouth
 
 SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 SCALE, YAW, FLOOR = 0.66, 0.039, 0.5768                     # she stands a little crooked in the file; YAW straightens her
@@ -109,7 +109,10 @@ whole = zoe_fur.Surface(P, F)
 def exact(p):
     H, T, k = whole.near(p); u = zoe_fur.take(uv, T, k); split = np.ptp(uv[T], axis=1).max(1) > 0.3; u[split] = uv[T[split, 0]]    # a triangle over the picture's edge
     return H, px[(u[:, 1] * high).astype(int).clip(0, high - 1), (u[:, 0] * wide).astype(int).clip(0, wide - 1)]
-P, N, W, PAINT = zoe_fur.grow(P, N, F, W, NAMES, J, held, seen, exact, SCALE, OUT.replace("-rigged.glb", "-coat.bin"))
+P, N, W, PAINT = zoe_fur.grow(P, N, F, W, NAMES, J, held, seen, exact, SCALE, OUT.replace("-rigged.glb", "-coat.bin"), zoe_mouth.give)
+# ---- her lips are cut apart and there's a real mouth behind them (zoe_mouth.py); the jaw is one more joint
+P, N, F, W, PAINT, UV, MOUTH, MOUTHN, MOUTHF, MOUTHC, JAW = zoe_mouth.make(P, N, F[stay], W, PAINT, read(prim["attributes"]["TEXCOORD_0"], "<f4", 2).astype(float))
+NAMES.append("jaw"); PARENT["jaw"] = "head"; J["jaw"] = zoe_mouth.HINGE
 top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 q = np.round(tw * 255).astype(int); q[:, 0] += 255 - q.sum(1)
 
@@ -119,9 +122,9 @@ def add(data, kind, comp, target=34962, **more):
     doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes, **({"target": target} if target else {})}); blob.extend(data.tobytes())
     doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp, "count": len(data), "type": kind, **more}); return len(doc["accessors"]) - 1
 G = (P * SCALE).astype("<f4"); at = {n: J[n] * SCALE for n in NAMES}
-prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), max=G.max(0).tolist()), NORMAL=add(N.astype("<f4"), "VEC3", 5126), JOINTS_0=add(top.astype("u1"), "VEC4", 5121), WEIGHTS_0=add(q.astype("u1"), "VEC4", 5121, normalized=True), _PAINT=add(np.round(PAINT * 255).astype("u1"), "VEC4", 5121, normalized=True))
+prim["attributes"].update(POSITION=add(G, "VEC3", 5126, min=G.min(0).tolist(), max=G.max(0).tolist()), NORMAL=add(N.astype("<f4"), "VEC3", 5126), JOINTS_0=add(top.astype("u1"), "VEC4", 5121), WEIGHTS_0=add(q.astype("u1"), "VEC4", 5121, normalized=True), _PAINT=add(np.round(PAINT * 255).astype("u1"), "VEC4", 5121, normalized=True), TEXCOORD_0=add(UV.astype("<f4"), "VEC2", 5126))
 prim["attributes"].pop("TANGENT", None)
-prim["indices"] = add(F[stay].astype("<u4").ravel(), "SCALAR", 5125, 34963)
+prim["indices"] = add(F.astype("<u4").ravel(), "SCALAR", 5125, 34963)
 lid = [((v - J["head"]) * SCALE).astype("<f4") for v in LIDS]; ends = lambda v: dict(min=v.min(0).tolist(), max=v.max(0).tolist())
 pic = bpy.data.images.new("lids", LIDPIC.shape[1], LIDPIC.shape[0], alpha=True); pic.alpha_mode = "CHANNEL_PACKED"; pic.pixels.foreach_set(LIDPIC[::-1].astype(np.float32).ravel())
 with tempfile.TemporaryDirectory() as d: pic.filepath_raw = d + "/lids.png"; pic.file_format = "PNG"; pic.save(); png = np.frombuffer(open(d + "/lids.png", "rb").read(), "u1")
@@ -131,14 +134,20 @@ doc["images"].append({"bufferView": len(doc["bufferViews"]) - 1, "mimeType": "im
 doc["meshes"].append({"name": "lids", "extras": {"targetNames": ["half", "shut"]}, "primitives": [{"material": len(doc["materials"]) - 1, "indices": add(LIDF.astype("<u2").ravel(), "SCALAR", 5123, 34963),
     "attributes": {"POSITION": add(lid[0], "VEC3", 5126, **ends(lid[0])), "NORMAL": add(LIDN[0].astype("<f4"), "VEC3", 5126), "TEXCOORD_0": add(LIDUV[:, :2].astype("<f4"), "VEC2", 5126), "_SHUT": add(LIDUV[:, 2:].astype("<f4"), "VEC2", 5126)},
     "targets": [{"POSITION": add(lid[k] - lid[0], "VEC3", 5126, **ends(lid[k] - lid[0])), "NORMAL": add((LIDN[k] - LIDN[0]).astype("<f4"), "VEC3", 5126)} for k in (1, 2)]}]})
+doc["materials"].append({"name": "mouth", "doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.5}})
+inside = [(v * SCALE).astype("<f4") for v in MOUTH]; hold = np.zeros((len(JAW), 4)); hold[:, 1] = np.round(JAW * 255); hold[:, 0] = 255 - hold[:, 1]
+doc["meshes"].append({"name": "mouth", "extras": {"targetNames": ["out"]}, "primitives": [{"material": len(doc["materials"]) - 1, "indices": add(MOUTHF.astype("<u2").ravel(), "SCALAR", 5123, 34963),
+    "attributes": {"POSITION": add(inside[0], "VEC3", 5126, **ends(inside[0])), "NORMAL": add(MOUTHN[0].astype("<f4"), "VEC3", 5126), "COLOR_0": add(np.c_[MOUTHC, np.ones(len(MOUTHC))].astype("<f4"), "VEC4", 5126),
+        "JOINTS_0": add(np.tile(np.array([NAMES.index("head"), NAMES.index("jaw"), 0, 0], "u1"), (len(JAW), 1)), "VEC4", 5121), "WEIGHTS_0": add(hold.astype("u1"), "VEC4", 5121, normalized=True)},
+    "targets": [{"POSITION": add(inside[1] - inside[0], "VEC3", 5126, **ends(inside[1] - inside[0])), "NORMAL": add((MOUTHN[1] - MOUTHN[0]).astype("<f4"), "VEC3", 5126)}]}]})
 inv = np.tile(np.eye(4), (len(NAMES), 1, 1)); inv[:, 3, :3] = [-at[n] for n in NAMES]
 nodes = [{"name": n, "translation": (at[n] - (at[PARENT[n]] if PARENT[n] else 0)).tolist()} for n in NAMES]
 for i, n in enumerate(NAMES):
     kids = [k for k, x in enumerate(NAMES) if PARENT[x] == n]
     if kids: nodes[i]["children"] = kids
-own = [{"name": "lids", "mesh": len(doc["meshes"]) - 1}] + [{"name": "eye" + k, "translation": ((c - J["head"]) * SCALE).tolist(), "extras": {"radius": r * SCALE, "gaze": g.tolist()}} for k, (c, g, r) in BALLS.items()]
+own = [{"name": "lids", "mesh": len(doc["meshes"]) - 2}] + [{"name": "eye" + k, "translation": ((c - J["head"]) * SCALE).tolist(), "extras": {"radius": r * SCALE, "gaze": g.tolist()}} for k, (c, g, r) in BALLS.items()]
 nodes[NAMES.index("head")].setdefault("children", []).extend(range(len(nodes) + 1, len(nodes) + 1 + len(own)))
-doc["nodes"] = nodes + [{"name": "zoe", "mesh": 0, "skin": 0}] + own; doc["scenes"] = [{"nodes": [0, len(nodes)]}]; doc["scene"] = 0
+doc["nodes"] = nodes + [{"name": "zoe", "mesh": 0, "skin": 0}] + own + [{"name": "mouth", "mesh": len(doc["meshes"]) - 1, "skin": 0}]; doc["scenes"] = [{"nodes": [0, len(nodes), len(doc["nodes"]) - 1]}]; doc["scene"] = 0
 doc["skins"] = [{"joints": list(range(len(NAMES))), "inverseBindMatrices": add(inv.reshape(-1, 16).astype("<f4"), "MAT4", 5126, None)}]
 while len(blob) % 4: blob.append(0)
 doc["buffers"][0]["byteLength"] = len(blob); js = json.dumps(doc, separators=(",", ":")).encode(); js += b" " * (-len(js) % 4)

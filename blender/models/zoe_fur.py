@@ -93,7 +93,7 @@ def opened(P, F):
         lab = new
     main = lab == np.bincount(lab).argmax(); ids = np.cumsum(main) - 1; F = ids[F[main[F].all(1)]]; return P[main], F, o, apply, get
 
-def grow(P, N, F, W, NAMES, J, joints, colour, exact, SCALE, OUT):
+def grow(P, N, F, W, NAMES, J, joints, colour, exact, SCALE, OUT, jaw):
     """P, N, F, W: the Meshy skin and its joints. joints(p) = joint weights at any place. colour = each point's colour in the picture;
     exact(p) = the nearest place on the skin and the picture's colour right there.
     Returns the skin with its clumps gone, and the paint that goes over the picture there."""
@@ -207,10 +207,10 @@ def grow(P, N, F, W, NAMES, J, joints, colour, exact, SCALE, OUT):
     def oct8(n):
         n = n / np.abs(n).sum(1, keepdims=True); q = n[:, :2].copy(); neg = n[:, 2] < 0; sg = np.where(q >= 0, 1, -1); q[neg] = ((1 - np.abs(q[:, ::-1])) * sg)[neg]; return np.round(q * 127).astype("i1")
     u16 = lambda v: np.round((v * SCALE - LO) / (HI - LO) * 65535).clip(0, 65535).astype("<u2"); u8 = lambda a: np.round(np.clip(a, 0, 1) * 255).astype("u1")
-    top = np.argsort(-qw, 1)[:, :4]; tw4 = np.take_along_axis(qw, top, 1); tw4 = np.round(tw4 / tw4.sum(1, keepdims=True) * 255).astype(int); tw4[:, 0] += 255 - tw4.sum(1); f = lambda v: v[mix]
+    qw = jaw(Q, qw); top = np.argsort(-qw, 1)[:, :4]; tw4 = np.take_along_axis(qw, top, 1); tw4 = np.round(tw4 / tw4.sum(1, keepdims=True) * 255).astype(int); tw4[:, 0] += 255 - tw4.sum(1); f = lambda v: v[mix]
     parts = {"pos": u16(Q), "nrm": oct8(QN), "col": u8(qc), "rough": u8(np.full(len(Q), 0.9)), "tag": np.zeros(len(Q), "u1"), "joint": top.astype("u1"), "weight": tw4.astype("u1"), "index": QF.astype("<u2"), "pdir": oct8(pile[0]), "plen": u8(pile[1] / PILE),
              "fpos": u16(f(p)), "fdir": oct8(f(d)), "flen": np.round(f(L) * SCALE / FUR_LENGTH * 65535).clip(0, 65535).astype("<u2"), "fwid": u8(f(wd) / FUR_WIDTH), "fcol": u8(f(fc)), "ftri": f(k).astype("<u2"), "fbar": u8(f(b)[:, 1:]), "ftag": np.zeros(len(p), "u1")}
-    head = {"lo": LO.tolist(), "hi": HI.tolist(), "verts": len(Q), "tris": len(QF), "strands": len(p), "bones": [[n, None, [0, 0, 0]] for n in NAMES], "eyes": [], "eyeR": 0.01, "nose": [0, 0, 0], "parts": {}}
+    head = {"lo": LO.tolist(), "hi": HI.tolist(), "verts": len(Q), "tris": len(QF), "strands": len(p), "bones": [[n, None, [0, 0, 0]] for n in [*NAMES, "jaw"]], "eyes": [], "eyeR": 0.01, "nose": [0, 0, 0], "parts": {}}
     blob = b""
     for name, a in parts.items(): blob += b"\0" * (-len(blob) % 4); head["parts"][name] = [len(blob), a.dtype.kind + str(a.dtype.itemsize), a.shape[1] if a.ndim > 1 else 1]; blob += a.tobytes()
     h = json.dumps(head, separators=(",", ":")).encode(); h += b" " * (-len(h) % 4); open(OUT, "wb").write(b"ZOE1" + struct.pack("<I", len(h)) + h + blob); print("COAT", OUT, round((8 + len(h) + len(blob)) / 1e6, 2), "MB")

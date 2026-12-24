@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createEyes, createHeadCock } from './zoe-eyes';
 import { loadZoe } from './zoe-model';
+import { createMouth, WIDE } from './zoe-mouth';
 import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
 /** How the real Zoë moves, from Kevan's videos: tail always up and curled over her back, head low and reaching, long unhurried strides. */
@@ -89,7 +90,7 @@ function eyeball() {
   return g;
 }
 
-export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void }> {
+export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void; jaw(open: number, tongue?: number): void }> {
   const [{ scene }, fur] = await Promise.all([new GLTFLoader().loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
@@ -118,6 +119,14 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float shut;\nvarying vec2 vShut;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 closed = texture2D(map, vShut);\ndiffuseColor.rgb = mix(diffuseColor.rgb, closed.rgb, closed.a * shut);');
   };
+  // Her mouth (blender/models/zoe_mouth.py): lips, gums, throat, teeth and tongue, wet, in the colours they were built with.
+  const inside = root.getObjectByName('mouth') as THREE.SkinnedMesh, wet = new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+  (inside.material as THREE.Material).dispose();
+  inside.material = wet;
+  inside.frustumCulled = false;
+  inside.receiveShadow = true;
+  // Little of the room's light gets in past her lips.
+  wet.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= 0.7;\nradiance *= 0.3;\nclearcoatRadiance *= 0.3;'); };
   const ball = eyeball(), eyeMat = new THREE.MeshPhysicalMaterial({ map: irisPicture(), roughness: 0.6, clearcoat: 1, clearcoatRoughness: 0.08 });
   // Her brow and lids keep most of the room off a real eye; without this its reflection clouds the pupil.
   // One soft glint, above and beside each pupil on the side facing whoever is looking, wherever she turns.
@@ -154,7 +163,8 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   const legTurn = (l: Leg, like: number[]) => { const [u, k, f] = legs[l].map((x) => at.get(x)!); return steps([wrap(like[0] - angle(u, k)), wrap(like[1] - angle(k, f)), 0]); };
   const ahead = (l: Leg) => at.get(pads.get(l)!)!.x - at.get(legs[l][2])!.x;
   const parts = { root, body: get('body'), spine: get('spine'), chest: get('chest'), head: get('head'), tail, legs };
-  const neck = get('neck');
+  const neck = get('neck'), jaw = get('jaw'), breathe = createMouth();
+  const openMouth = (open: number, tongue = 0) => { jaw.rotation.set(0, 0, -WIDE * open); inside.morphTargetInfluences![0] = tongue; inside.visible = open > 0.004; };
   const move = createMotion({
     ...parts, bones, at, blades, pads, v2: true, neck, ears: [get('earL'), get('earR')],
     wagAxis: segments.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize()),
@@ -165,6 +175,8 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   });
   const closeEyes = (sleep: number, ease?: number) => { shut.value = shutLids(lids, sleep, ease); };
   const live = createEyes(), cock = createHeadCock(), turn = new THREE.Quaternion(), tilt = new THREE.Euler();
+  const mouth = new THREE.Object3D(), hinge = at.get(jaw)!.clone().sub(at.get(parts.head)!), grip = new THREE.Vector3(0.57, 0.575, 0).sub(at.get(parts.head)!), across = new THREE.Vector3(0, 0, 1);
+  mouth.position.copy(grip);
   const animate: ZoeRig['animate'] = (dt, s) => { 
     move(dt, s);
     const standing = !s.still && !s.carry && s.speed < 0.05 && Math.max(s.bow, s.dip ?? 0, s.sleep ?? 0, s.pet ?? 0, s.stretch ?? 0, Math.abs(s.turn ?? 0), Math.abs(s.look)) < 0.05;
@@ -177,9 +189,10 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     turn.setFromEuler(tilt.set(-look.up, look.side, 0));
     for (const { eye, rest } of eyes) eye.quaternion.copy(rest).multiply(turn);
     glintAt.value.set(0, 0, 1).applyQuaternion(turn.invert());
+    const { open, tongue } = breathe(dt, s);
+    openMouth(open, tongue);
+    mouth.position.copy(grip).sub(hinge).applyAxisAngle(across, -WIDE * open / 2).add(hinge); // what she holds sits midway between her jaws
   };
-  const mouth = new THREE.Object3D();
-  mouth.position.set(0.57, 0.575, 0).sub(at.get(parts.head)!);
   parts.head.add(mouth);
-  return { ...parts, mesh, lids: closeEyes, mouth, materials: [mat, eyeMat, lidMat, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); } };
+  return { ...parts, mesh, lids: closeEyes, jaw: openMouth, mouth, materials: [mat, eyeMat, lidMat, wet, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat, wet]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); inside.geometry.dispose(); } };
 }
