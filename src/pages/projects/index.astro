@@ -40,21 +40,24 @@ const rows = {
 
 <style>
   h1 { margin-bottom: max(0.12em, 9px); } /* the one line under it reads as part of the heading */
-  /* One row per group. The whole row is the link, so it needs no button or arrow. */
+  /* One row per group. The whole row is the link; the arrow shows it, since phones have no hover. */
   .groups { list-style: none; margin: 56px 0 0; padding: 0; border-bottom: var(--rule); }
   .group { display: block; container-type: inline-size; border-top: var(--rule); text-decoration: none; }
   .group:hover { text-decoration: none; }
   /* All three words are the same height: the longest, Tinker, is as wide as the row
      (its letters are 3.601em wide, measured in Chrome with the site's letter spacing). The gear stands on the bottom line. The gap between the letters and that
      line is the same in every row, and grows with the row's width as the gear does. */
-  .row { --stroke: 2px; --gap: 4.2cqw; --fs: calc((100cqw - 2 * var(--stroke)) / 3.601); --cap: 0.72;
+  .row { --stroke: 2px; --arrow: clamp(30px, 3.9cqw, 46px); --gap: 4.2cqw; --fs: calc((100cqw - 2 * var(--stroke)) / 3.601); --cap: 0.72;
     position: relative;
     padding: 28px 0 var(--gap); }
   /* A box exactly as tall as the capitals. Drawn twice as thick, with the inner half painted over. */
   .row h2 { margin: 0 0 0 calc(var(--stroke) - var(--ink-left) * 1em); height: calc(var(--cap) * 1em); font-size: var(--fs); line-height: var(--cap); white-space: nowrap;
     pointer-events: none; /* the font's own box is taller than the letters and would cover the row above */
     color: var(--bg); -webkit-text-stroke: calc(2 * var(--stroke)) var(--ink); paint-order: stroke fill; transition: -webkit-text-stroke-color 0.2s ease; }
-  .group:hover h2 { -webkit-text-stroke-color: var(--accent); }
+  /* The title font has an up arrow but no right one, so it is turned a quarter. Outlined like the names. */
+  .row::after { content: "↑"; content: "↑" / ""; position: absolute; top: 0.09em; right: 0.08em; font: 400 var(--arrow)/1 var(--font-title); rotate: 90deg; pointer-events: none;
+    color: var(--bg); -webkit-text-stroke: calc(2 * var(--stroke)) var(--ink); paint-order: stroke fill; transition: -webkit-text-stroke-color 0.2s ease; }
+  .group:hover h2, .group:hover .row::after { -webkit-text-stroke-color: var(--accent); }
   /* Reaches 16px past each end (PAD in lineup.ts). Taps go to the link, not the scene. */
   .row canvas { position: absolute; inset: 0 -16px; width: calc(100% + 32px); height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.4s ease; }
   .row canvas:global(.ready) { opacity: 1; }
