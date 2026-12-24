@@ -53,13 +53,15 @@ else against, so the page stays neutral and the objects and words do the talking
   on phones), filled with the page gray.
 - All three names are the same height, and so are the rows. Tinker, the longest, fills its row.
 - The tallest piece in Build and Film stands at the right, where the word has ended. Low pieces stand
-  in front of the letters.
+  in front of the letters. Tinker has no free end, so its gear is smaller and each piece is placed by
+  letter: the espresso machine under the T's crossbar, the rack at the k, the low pieces at the rest.
 - The name stands alone, with no subtitle.
 - Real gear stands side by side in front of it (only Tinker's mini rack is imaginary, so no text may say Kevan owns it), on the row's bottom line. No mat, desk, or board.
 - The gap between the letters and the bottom line is the same in all three rows. The gear covers the
   lower part of the letters, up to about half, so the word stays readable.
-- Six pieces to a row (five in Tinker, where they are bigger), three on phones. Every piece in a row is at its true size next to
+- Six pieces to a row (five in Tinker), three on phones. Every piece in a row is at its true size next to
   the others.
+- A piece at the end of a row points into the row, never off the page.
 - Pieces drop in once, left to right. No hover bounce, and no dragging.
 - Point at a piece and it does one small thing it really does (the slate counts, the drone hovers) and
   turns a little on the spot. It never tips. When you leave, it goes back exactly to rest;

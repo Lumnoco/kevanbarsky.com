@@ -19,6 +19,7 @@ const PX = 100;
 const PAD = 16; // CSS pixels the canvas reaches past each end of the row, so edges and shadows aren't cut
 const MAX_SCALE = 5.3; // world units per metre; every piece in a row is true to size next to the others
 const SHARE = 0.45; // on narrower windows the gear shrinks with the row, so it never outgrows the letters
+const SHARES: Record<string, number> = { tinker: 0.33 }; // Tinker's word fills the row, so its gear stays below the T's crossbar
 const GAP = 0.06; // least space between pieces
 const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
@@ -31,9 +32,11 @@ interface Piece {
   turnFirst?: boolean;
   /** Also shown on phones, where only three fit. */
   phone?: boolean;
+  /** Where its middle stands, as a share of the row's width. Without it, pieces are spaced evenly. Not used on phones. */
+  at?: number;
 }
 
-// Left to right. Build and Film end before the row does, so their tallest piece stands at the right, clear of the letters.
+// Left to right. A piece at the end of a row points into it, never off the page (Kevan). Build and Film end before the row does, so their tallest piece stands at the right, clear of the letters.
 const ROWS: Record<string, Piece[]> = {
   build: [
     { model: M.HEADSET, yaw: 0.35, phone: true },
@@ -44,19 +47,21 @@ const ROWS: Record<string, Piece[]> = {
     { model: M.MONITOR, yaw: -0.12, phone: true },
   ],
   film: [
-    { model: M.TELEPHOTO, yaw: 0.5 - UP },
+    { model: M.TELEPHOTO, yaw: UP - 0.5 },
     { model: M.CINEMA_CAMERA, yaw: UP - 0.3, phone: true },
     { model: M.STILL_CAMERA, yaw: 0.45, phone: true },
     { model: M.SLATE, pitch: UP },
     { model: M.DRONE, yaw: 0.1 },
-    { model: M.PLASMA_LIGHT, yaw: 0.3, phone: true },
+    { model: M.PLASMA_LIGHT, yaw: -0.45, phone: true },
   ],
+  // The word is as wide as the row, so each piece has a letter to stand at: the two tall ones under the T's crossbar and at the k,
+  // whose stem rises above it, the low ones at the letters in between.
   tinker: [
-    { model: M.SPEAKER, yaw: 0.35 },
-    { model: M.ESPRESSO_MACHINE, yaw: -0.36, phone: true },
-    { model: M.SEWING_MACHINE, phone: true },
-    { model: M.HANDLEBARS, yaw: 0.36, phone: true }, // this way round: the other way its screen catches the light and turns white
-    { model: M.MINI_RACK, yaw: -0.3 },
+    { model: M.ESPRESSO_MACHINE, yaw: -0.36, phone: true, at: 0.108 },
+    { model: M.SEWING_MACHINE, phone: true, at: 0.334 },
+    { model: M.MINI_RACK, yaw: -0.3, at: 0.549 },
+    { model: M.HANDLEBARS, yaw: 0.36, phone: true, at: 0.765 }, // this way round: the other way its screen catches the light and turns white
+    { model: M.SPEAKER, yaw: -0.5, at: 0.944 },
   ],
 };
 
@@ -179,14 +184,16 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
 
     // Share the width: every piece at one scale, and the spare room split evenly between them.
     row.forEach((o) => scene.remove(o.group));
-    row = shown().flatMap((p) => items.get(p) ?? []);
+    const here = shown().filter((p) => items.has(p));
+    row = here.map((p) => items.get(p)!);
     const sum = row.reduce((n, o) => n + o.w, 0);
-    const k = Math.min(MAX_SCALE, phone.matches ? Infinity : w * SHARE, (w - GAP * (row.length - 1)) / sum);
+    const k = Math.min(MAX_SCALE, phone.matches ? Infinity : w * (SHARES[name] ?? SHARE), (w - GAP * (row.length - 1)) / sum);
     const gap = (w - sum * k) / (row.length - 1);
     let x = 0;
-    for (const o of row) {
+    for (const [i, o] of row.entries()) {
+      const at = phone.matches ? undefined : here[i].at;
       o.group.scale.setScalar(k);
-      o.group.position.set(x + (o.w * k) / 2, 0, 0);
+      o.group.position.set(at === undefined ? x + (o.w * k) / 2 : at * w, 0, 0);
       x += o.w * k + gap;
       scene.add(o.group);
     }

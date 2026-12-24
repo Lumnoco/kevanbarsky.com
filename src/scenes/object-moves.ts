@@ -324,7 +324,7 @@ export const telephotoMove: MakeMove = (model, stand) => {
     update(dt) {
       clock += dt;
       hold.step(on ? 1 : 0, 2.8, dt);
-      turn.step(on ? 0.26 : 0, 2.4, dt); // brings the front glass into view
+      turn.step(on ? -0.26 : 0, 2.4, dt); // brings the front glass into view
       const home = !on && [hold.settle(0, 1e-4), turn.settle(0, 1e-4)].every(Boolean);
       if (home) clock = 0;
       zoom.rotation.z = hold.x * deg(46 - 34 * Math.cos(clock * 1.5)); // 70 mm is at 0 degrees, 200 mm at 80
@@ -455,7 +455,7 @@ export const plasmaMove: MakeMove = (model, stand) => {
     stop() { on = false; },
     update(dt) {
       glow.step(on ? 1 : 0, on ? 2 : 2.6, dt);
-      turn.step(on ? -0.26 : 0, 2.2, dt); // faces us
+      turn.step(on ? 0.26 : 0, 2.2, dt); // faces us
       const home = !on && [glow.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
       light(glow.x);
       stand.rotation.y = turn.x;
@@ -781,7 +781,7 @@ export const speakerMove: MakeMove = (model, stand) => {
     update(dt) {
       clock += dt;
       hold.step(on ? 1 : 0, 3, dt); // the first beats grow, the last ones fade
-      turn.step(on ? 0.14 : 0, 2, dt); // more side on, so in and out can be seen
+      turn.step(on ? -0.14 : 0, 2, dt); // more side on, so in and out can be seen
       const home = !on && [hold.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
       if (home) clock = 0;
       const beat = (clock / BEAT) % 1, x = beat < PUSH ? THROW * hold.x * Math.sin((Math.PI * beat) / PUSH) ** 2 : 0;
