@@ -131,7 +131,7 @@ for i, leg in enumerate(("frontR", "frontL", "hindR", "hindL")):
 for o in new: bpy.data.objects.remove(o)
 
 # ---- the "!": round, so it looks the same from every side
-BZ = H + 26
+BZ = H + 52
 lathe("+z", (0, 0, BZ), [(0, 0), (9, 1.5), (15, 8), (16.5, 16), (15, 24), (9, 30.5), (0, 32)], RED, 32, 60)
 lathe("+z", (0, 0, BZ + 40), [(0, 0), (8, 0.5), (10, 3), (18.5, 84), (17, 89), (12, 91), (0, 91.5)], RED, 32, 50)
 bang = take(n0)

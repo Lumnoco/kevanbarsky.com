@@ -166,7 +166,7 @@ export const SPEAKER: ModelDef = {
 export const CARDBOARD_BOX: ModelDef = {
   name: 'cardboard box',
   url: '/models/objects/cardboard-box.glb',
-  whole: { at: [0, 0.24375, 0], size: 0.2607 },
+  whole: { at: [0, 0.25675, 0], size: 0.2607 },
   hidden: ['face', 'lids-shut', 'bang'],
   colliders: [box(-0.26, 0.26, 0, 0.33, -0.19, 0.19)],
 };

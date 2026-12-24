@@ -1291,7 +1291,7 @@ function ankle(leg: THREE.Object3D) {
 }
 
 /** How tall the "!" is, `t` seconds after it appears: it shoots past its height and drops back within a few frames. */
-const snap = (t: number) => (t < 0.05 ? 0.5 + 16 * t : Math.max(1, 1.3 - 3.75 * (t - 0.05)));
+const snap = (t: number) => (t < 0.05 ? 0.5 + 13.6 * t : Math.max(1, 1.18 - 2.25 * (t - 0.05)));
 
 export const boxMove: MakeMove = (model) => {
   const carton = part(model, 'carton'), face = part(model, 'face'), open = part(model, 'lids'), shut = part(model, 'lids-shut'), bang = part(model, 'bang');
