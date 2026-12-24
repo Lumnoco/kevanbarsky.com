@@ -112,6 +112,19 @@ export function glide(pace: number) {
   };
 }
 
+/** Like glide(), but it looks a little ahead, so it lags less behind ordinary movement and
+ * softens what changes faster than `most` a second. Measured (KEV-562): half the jerk in her legs, about the same paw slip. */
+export function keepUp(pace: number, most: number) {
+  const ease = glide(pace);
+  let from: number | null = null, last = 0, rate = 0;
+  return (dt: number, to: number) => {
+    if (from === null) from = last = to;
+    if (dt > 0) rate += (THREE.MathUtils.clamp((to - last) / dt, -most, most) - rate) * (1 - Math.exp(-dt * 90));
+    last = to;
+    return from + ease(dt, to - from + (rate * 0.7) / pace);
+  };
+}
+
 const wrap01 = (x: number) => ((x % 1) + 1) % 1;
 const wrapHalf = (x: number) => {
   const w = wrap01(x + 0.5) - 0.5;
@@ -222,18 +235,23 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       foot: new THREE.Vector2(C.x, C.y), // where the wrist/hock sits standing
     }];
   })) as Record<Leg, { a: number; b: number; au: number; al: number; bend: number; foot: THREE.Vector2 }>;
-  const ik = { u: 0, l: 0 };
+  const ik = { u: 0, l: 0 }, bendy: Partial<Record<Leg, ReturnType<typeof keepUp>>> = {};
+  const tips = manner ? (Object.fromEntries(LEGS.map((leg) => [leg, keepUp(60, 12)])) as Record<Leg, ReturnType<typeof keepUp>>) : null; // wrists and hocks
   /** Upper and lower rotations that put the wrist/hock at (tx, ty), relative to the shoulder in the parent's frame. */
-  function solve(leg: Leg, tx: number, ty: number) {
+  function solve(leg: Leg, tx: number, ty: number, dt = 0) {
     const g = legGeo[leg];
     const maxD = g.a + g.b;
     const minD = Math.abs(g.a - g.b) + 0.01;
     // Soft-clamp near full extension so the elbow/knee eases out instead of snapping straight.
     const raw = Math.hypot(tx, ty);
-    const kneeZone = maxD * 0.94;
+    const kneeZone = maxD * (dt ? 0.88 : 0.94); // dt: she is moving. Standing, the limit must not change the pose she was modelled in.
     const zone = maxD * 0.992 - kneeZone;
     const soft = raw <= kneeZone ? raw : kneeZone + zone * Math.tanh((raw - kneeZone) / zone);
-    const d = Math.min(maxD * 0.995, Math.max(minD, soft));
+    let d = Math.min(maxD * 0.995, Math.max(minD, soft));
+    if (dt) { // Near straight, a hair less length is a big change of angle: let the elbow or knee itself ease, so it never snaps open.
+      const open = Math.acos(THREE.MathUtils.clamp((g.a * g.a + g.b * g.b - d * d) / (2 * g.a * g.b), -1, 1));
+      d = Math.sqrt(g.a * g.a + g.b * g.b - 2 * g.a * g.b * Math.cos(Math.min(3, (bendy[leg] ??= keepUp(70, 14))(dt, open))));
+    }
     const gam = Math.acos(Math.min(1, Math.max(-1, (g.a * g.a + d * d - g.b * g.b) / (2 * g.a * d))));
     const tu = Math.atan2(ty, tx) + g.bend * gam;
     const ex = g.a * Math.cos(tu), ey = g.a * Math.sin(tu);
@@ -441,9 +459,11 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         // Subtle outward abduction in swing so legs clear the ribcage/each other naturally,
         // and slight lateral step when turning on the spot.
         if (v2) y = pawLift(blend, front, p) * moving * strideVar[leg];
+        if (manner) y *= 1 - 0.65 * dipS; // nose down, a front leg is already folded: small steps
         const swingArc = arc;
         splay = (left ? 1 : -1) * (0.055 * swingArc * moving) + (front ? 1 : -1) * THREE.MathUtils.clamp(turnS * 0.04, -0.14, 0.14) * swingArc * stepS;
       }
+      if (tips) tilt = tips[leg](dt, tilt);
       // The target in her root frame, then into the shoulder/hip's parent frame.
       const parentPitch = body.rotation.z + (front ? spine.rotation.z + chest.rotation.z : 0);
       u.getWorldPosition(tmp);
@@ -463,7 +483,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         const middle = (at.get(legs[front ? 'frontL' : 'hindL'][0])!.z + at.get(legs[front ? 'frontR' : 'hindR'][0])!.z) / 2;
         const padZ = manner ? middle + (left ? -1 : 1) * (front ? manner.track.front : manner.track.hind) : pad.z;
         target.set(pad.x + x, padAt.height + y, padZ + turnReach * (inStance ? 1 - 2 * c / legDuty : 2 * smooth(0, 1, swing) - 1));
-        contacts.get(leg)!.place(root, target, inStance, swing, moving * (1 - bowS) * (1 - (s.sleep ?? 0)), s.treadmill ? actualV * dt : 0);
+        contacts.get(leg)!.place(root, target, inStance, swing, moving * (1 - bowS) * (1 - (s.sleep ?? 0)), s.treadmill ? actualV * dt : 0, manner ? dt : 0);
         // Undo the rotated wrist-to-pad vector, then solve in the actual parent
         // frame. Roll and yaw matter here, particularly on tight turns.
         target.x -= padX * cos - padY * sin;
@@ -474,7 +494,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         const dz = at.get(f)!.z - at.get(u)!.z;
         const side = Math.atan2(-target.z, -target.y) - Math.atan2(-dz, Math.max(0.01, -target.y));
         splay = THREE.MathUtils.clamp(side, -0.55, 0.55) + splay * 0.45;
-        solve(leg, target.x, target.y * Math.cos(splay) + target.z * Math.sin(splay));
+        solve(leg, target.x, target.y * Math.cos(splay) + target.z * Math.sin(splay), manner ? dt : 0);
       } else solve(leg, tx * cs - ty * sn, tx * sn + ty * cs);
       const fz = tilt - parentPitch - ik.u - ik.l; // paw keeps its own angle to the ground
       // Standing pose (bow) when still.

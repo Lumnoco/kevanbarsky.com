@@ -7,11 +7,14 @@ export class Contact {
   private anchor = new THREE.Vector3();
   private error = new THREE.Vector3();
   private planted = false;
+  private slack = new THREE.Vector3();
+  private slackFrom = 0;
 
-  place(root: THREE.Group, target: THREE.Vector3, stance: boolean, swing: number, strength: number, belt: number) {
+  place(root: THREE.Group, target: THREE.Vector3, stance: boolean, swing: number, strength: number, belt: number, dt = 0) {
     if (strength <= 0) {
       this.planted = false;
       this.error.setScalar(0);
+      this.slack.setScalar(0);
       return;
     }
     if (stance) {
@@ -23,7 +26,9 @@ export class Contact {
       // A catch jump or finale pitch belongs to the root, not to the feet.
       this.error.y = 0;
       // When the game teleports her or changes direction abruptly, don't stretch a leg across the yard.
-      if (this.error.lengthSq() > 0.22 ** 2) {
+      // The real Zoë (she passes dt) takes a quick little step instead, well before the leg is stretched straight.
+      if (this.error.lengthSq() > (dt ? 0.12 : 0.22) ** 2) {
+        if (dt && this.error.lengthSq() < 0.5 ** 2) { this.slack.add(this.error); this.slackFrom = this.slack.length(); }
         this.anchor.copy(target).applyMatrix4(root.matrixWorld);
         this.error.setScalar(0);
       }
@@ -31,6 +36,13 @@ export class Contact {
     this.planted = stance;
     // Release the final stance correction gradually, not in a single frame at toe-off.
     target.addScaledVector(this.error, strength * (1 - THREE.MathUtils.smoothstep(swing, 0, 0.55)));
+    const left = this.slack.length();
+    if (left > 1e-4) {
+      target.addScaledVector(this.slack, strength);
+      const k = Math.min(1, left / this.slackFrom);
+      target.y += strength * this.slackFrom * 1.2 * k * k * (1 - k); // the paw leaves the ground for it
+      this.slack.multiplyScalar(Math.exp(-dt * 13));
+    }
   }
 }
 

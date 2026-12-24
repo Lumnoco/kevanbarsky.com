@@ -85,3 +85,14 @@ for (const [name, from, to] of [
   // Her straight front legs have to fold quickly as her chest starts down, with her paws kept on the floor.
   assert.ok(most < ('dip' in from || 'dip' in to ? 0.2 : 0.1), `${joint} turned ${most.toFixed(3)}`);
 });
+
+test('running, her elbows and knees never snap open', () => {
+  const dog = stickDog(), joints = dog.bones.filter((b) => /^(front|hind)[LR]2$/.test(b.name)), was = joints.map(() => []);
+  let worst = 0;
+  for (let i = 0; i < 60 * 8; i++) {
+    const speed = 3.6 * Math.min(1, i / 90) * (i < 300 ? 1 : Math.max(0, 1 - (i - 300) / 60)); // off at a gallop, then to a stop
+    dog.animate(1 / 60, { ...calm, speed });
+    joints.forEach((b, k) => { const h = was[k]; h.push(b.rotation.z); if (h.length > 3) h.shift(); if (h.length === 3) worst = Math.max(worst, Math.abs(h[2] - 2 * h[1] + h[0])); });
+  }
+  assert.ok(worst < 0.5, `an elbow or knee changed speed by ${worst.toFixed(2)} radians in one frame`);
+});
