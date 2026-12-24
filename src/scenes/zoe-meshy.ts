@@ -23,17 +23,24 @@ export const HERS: Manner = {
   // Curled up with her chin on the floor and her tail round her, as she sleeps on the chair (IMG_5669, IMG_4610).
   // Worked out from where her chin, paws and tail should lie, not by hand: reference/zoe/tools/curl.js.
   nap: {
-    at: [0.043, 0.103, 0.045],
+    at: [0.078, -0.064, -0.047],
     turns: {
-      body: [-1.351, -0.018, 0.614], spine: [0.424, -0.276, -0.619], chest: [0.547, -0.707, -0.28], neck: [-0.047, 0.216, -1.145], head: [1.173, -0.452, 1.104],
-      tail: [0.114, -0.618, 0.845], tail2: [-0.001, -0.008, 0.701], tail3: [0.004, 0.01, 0.853], tail4: [-0.126, -0.167, 0.644], tail5: [-0.142, -0.111, 0.287], tail6: [-0.128, -0.084, 0.122],
-      frontL: [0.197, 0.184, 2.371], frontL2: [-0.232, 0.114, -0.965], frontL3: [-0.239, -0.061, -0.307], frontLPad: [-0.006, 0.026, -0.981],
-      frontR: [-1.332, 0.092, 0.15], frontR2: [0.613, 0.206, 1.463], frontR3: [-1.177, -0.222, -1.284], frontRPad: [0.248, -0.502, -0.917],
-      hindL: [0.298, -0.755, -0.022], hindL2: [-1.345, 0.352, -0.102], hindL3: [1.37, 0.32, 0.921], hindLPad: [0.362, -0.651, -1.167],
-      hindR: [0.556, 0.032, -0.028], hindR2: [-0.044, -0.475, -0.914], hindR3: [0.164, 0.369, 1.475], hindRPad: [-0.009, -0.444, -1.079],
+      body: [-0.914, -0.011, 0.717], spine: [0.07, -0.093, -0.752], chest: [0.473, -0.698, -0.318], neck: [-0.05, 0.157, -0.96], head: [1.059, -0.604, 0.978],
+      tail: [-0.047, 0.505, 0.671], tail2: [0.032, 0.231, 0.743], tail3: [0.1, 0.2, 0.714], tail4: [0.124, 0.157, 0.603], tail5: [0.096, 0.078, 0.325], tail6: [0.059, 0.041, 0.184],
+      frontL: [0.098, 0.089, 2.499], frontL2: [-0.148, 0.039, -0.938], frontL3: [-0.275, -0.086, -0.497], frontLPad: [0.015, -0.01, -0.981],
+      frontR: [-1.49, 0.147, 0.06], frontR2: [0.529, 0.035, 1.643], frontR3: [-0.975, -0.245, -1.471], frontRPad: [0.329, -0.606, -0.877],
+      hindL: [0.152, -1.005, 0.435], hindL2: [-1.858, 0.393, 0.494], hindL3: [1.662, 0.381, 0.612], hindLPad: [0.361, -0.651, -1.167],
+      hindR: [0.299, -0.329, 0.102], hindR2: [-0.471, 0.397, -1.206], hindR3: [0.275, 0.479, 1.624], hindRPad: [0.077, -0.623, -1.036],
     },
   },
 };
+/** The headset on her face, in her head joint's frame: position, length (all in model units), nose-up tilt. The glass faces her nose. */
+export const WORN = { x: 0.075, y: 0.032, z: 0, size: 0.245, tilt: 0 };
+export function wearHeadset(obj: THREE.Object3D, length: number, h = WORN) {
+  obj.position.set(h.x, h.y, h.z);
+  obj.rotation.set(0, Math.PI / 2, h.tilt, 'ZYX');
+  obj.scale.setScalar(h.size / length);
+}
 /** The angles at which the game dog's nearly straight upper and lower legs stand; the Meshy model's joints are bent. */
 const STRAIGHT = { front: [-1.484, -1.583], hind: [-1.881, -1.848] };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

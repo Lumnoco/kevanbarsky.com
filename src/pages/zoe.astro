@@ -11,7 +11,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
     <div class="hud">
       <h1 id="zoe-title">Play fetch with ZoÃ«</h1>
       <p class="hint" id="hint" aria-live="polite" data-ready={READY}>{READY}</p>
-      <button type="button" class="btn" id="throw">Throw one</button>
+      <button type="button" class="btn" id="throw" disabled>Throw one</button>
     </div>
     <aside class="bubble" id="card" hidden aria-live="polite">
       <p id="say">I brought you something! Itâ€™s my dadâ€™s resume.</p>
@@ -105,7 +105,10 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
         // Glide toward the point above her head, kept inside the yard; the tail points at her.
         const w = card.offsetWidth, h = card.offsetHeight, W = canvas.clientWidth;
         const tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
-        const ty = Math.max(150, y - h - 12);
+        // Only stay below the title and button where they are in the way; otherwise it would cover her face in a short window.
+        const top = hint.parentElement!.getBoundingClientRect(), from = hint.getBoundingClientRect();
+        const under = !yard.classList.contains('finale') && tx < from.right - top.left + 12 && tx + w > from.left - top.left - 12;
+        const ty = Math.max(under ? 150 : 16, y - h - 12);
         const k = bubble.placed ? 0.2 : 1;
         bubble.x += (tx - bubble.x) * k;
         bubble.y += (ty - bubble.y) * k;

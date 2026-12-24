@@ -50,3 +50,11 @@ A hidden page at `/zoe` (not in the nav or sitemap). You throw things, Zoë fetc
 - **Grass:** 70 muted green tufts, fixed scatter, none on the tray strip.
 - **Nap:** after 60 s with no input she lies down where she is, facing you (Kevan's call), in the couch-still loaf pose with closed eyes, floating z's. Picking something up, a pat or a throw wakes her: front stretch, back legs, then play (a throw waits for the stretch). Reduced motion: no nap, she stays standing (Kevan's call). Dev: `?nap=5`.
 - **VR headset:** after the résumé is down, fetch the headset she shoved aside and she flicks it onto her face, does a zoomies lap and keeps playing in it for the rest of the visit. Fit chosen by Kevan in `/dev/zoe?view=rig&hs` (`HEADSET` in `zoe-rig.ts`).
+
+## Round 3 (KEV-562, 2026-12-23)
+- **The realistic Zoë is in the game**, in the light and shadows she was approved in; half the coat on phones. The toy dog stays only on dev pages.
+- **Loading:** Zoë first, then the objects, then the physics (Rapier, `fetch-physics.ts`), which a throw waits for if it has to. Kevan looked at replacing Rapier and kept it: once it loads in the background, a smaller engine saves little.
+- **Any screen:** throws take the same time at 30, 60, or 120 Hz (they ran at double speed at 120). If drawing can't keep up, the picture gets less sharp, and only while that helps (`pace.ts`).
+- **Between actions** she eases in and out: head turns, taking hold, reaching down, pats, stretches, and turns on the ground. `zoe-nap.test.mjs` fails if a joint jumps.
+- **Nap:** her left haunch, ribs, and tail lie on the ground.
+- **Objects:** still camera, graphics card, headset, drone, cinema camera. Still to do: a realistic graphics card (the old toy one stands in), and she should drag the cinema camera back, not carry it.

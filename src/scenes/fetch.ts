@@ -1,13 +1,16 @@
 // Zoë fetch (KEV-430): the hidden /zoe page. Five of the site's objects sit in a tray at the
 // front; drag one and flick it into the yard and Zoë runs it down and brings it back. On the
 // third fetch she brings back Kevan's resume instead and leaves it with you, then does zoomies.
-// Rapier throws the objects; Zoë herself is animated (zoe-rig.ts), not simulated.
+// Rapier throws the objects (fetch-physics.ts); Zoë herself is animated (zoe-meshy.ts), not simulated.
+// She loads first; the objects and the physics follow once she is on screen (KEV-562).
 // Reduced motion: no flight and no running. A throw cuts straight to the object in her mouth.
 import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d';
-import { builder, bunny, dslr, gpu, piBoard, vrHeadset, type Kind } from './pile-parts';
-import { INK, toonRamp } from './pile';
-import { createZoeRig, placeHeadset } from './zoe-rig';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { Body, Yard } from './fetch-physics';
+import { CINEMA_CAMERA, DRONE, HEADSET, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
+import { createSharpness } from './pace';
+import { builder, gpu, type Kind } from './pile-parts';
+import { loadZoeRig, wearHeadset } from './zoe-meshy';
 
 export interface FetchOptions {
   canvas: HTMLCanvasElement;
@@ -40,13 +43,13 @@ export interface FetchGame {
 
 const DOG = 1.3; // Zoë's scale in the yard
 const PAYOFF = 3; // the fetch that brings the resume
-const GRAVITY = 14;
+const GRAVITY = 14; // as in fetch-physics.ts, which isn't loaded yet when this is
 const RUN = 5.2; // her top speed, a gallop
 const TROT = 1.9; // walking home
 // Seconds with nothing happening before she lies down for a nap (KEV-441). Dev: ?nap=5.
 const NAP = import.meta.env.DEV && new URLSearchParams(location.search).has('nap') ? Number(new URLSearchParams(location.search).get('nap')) || 5 : 60;
 const SETTLE = 1.8; // lying down
-const STRETCH = 2.4; // getting up: front stretch, then back legs
+const STRETCH = 3; // getting up: front stretch, then back legs
 
 type V3 = THREE.Vector3;
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -67,7 +70,7 @@ function resumeKind(t: number): Kind {
 }
 
 /** One kind as two meshes (flat vertex colours, ink shell), centred, scaled to `size` long. */
-export function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.Material, ink: THREE.Material) {
+export function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.Material, ink?: THREE.Material) {
   // Build once to measure, then again with an outline that comes out the same width on all.
   const measure = make(0.01);
   const box = new THREE.Box3();
@@ -109,41 +112,61 @@ export function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.
   };
   const group = new THREE.Group();
   const body = new THREE.Mesh(geos(false), fill);
-  group.add(body, new THREE.Mesh(geos(true), ink));
+  group.add(body);
+  if (ink) group.add(new THREE.Mesh(geos(true), ink));
   return { group, body, half: dims.multiplyScalar(sc / 2) };
+}
+
+/** A realistic model, centred and scaled to `size` long. Thin parts are hard to hit, so you pick it up by an unseen box round it. */
+async function modelMesh(def: ModelDef, size: number) {
+  const model = await loadModel(def), box = new THREE.Box3().setFromObject(model), dims = box.getSize(v3()), sc = size / Math.max(dims.x, dims.y, dims.z);
+  const group = new THREE.Group(), half = dims.multiplyScalar(sc / 2);
+  model.position.copy(box.getCenter(v3())).multiplyScalar(-sc);
+  model.scale.setScalar(sc);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), new THREE.MeshBasicMaterial({ visible: false }));
+  group.add(model, body);
+  return { group, body, half };
 }
 
 export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const { canvas, mobile, reducedMotion: still } = o;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(mobile ? 1.75 : 2, devicePixelRatio));
+  const sharpest = Math.min(mobile ? 1.75 : 2, devicePixelRatio);
+  renderer.setPixelRatio(sharpest);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const bg = new THREE.Color(getComputedStyle(document.body).backgroundColor || '#0e0e11');
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(bg, 9, 20);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.25));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.6);
-  sun.position.set(-4, 7, 6);
-  scene.add(sun);
+  // The light she was approved in (dev/zoe-moves.astro).
+  const pmrem = new THREE.PMREMGenerator(renderer), room = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  pmrem.dispose();
+  scene.environment = room.texture;
+  scene.environmentIntensity = 0.75;
+  const sun = new THREE.DirectionalLight(0xffffff, 2.6), SUN = v3(1.2, 3, 2).multiplyScalar(2.2);
+  // Real shadows follow her about: a patch just big enough to stay crisp on her coat. On a big screen it takes in the tray too.
+  const REACH = mobile ? 1.7 : 3;
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(mobile ? 2048 : 4096);
+  sun.shadow.radius = 5;
+  sun.shadow.normalBias = 0.028;
+  Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 0.5, far: 16 });
+  scene.add(new THREE.AmbientLight(0xffffff, 0.3), sun, sun.target);
 
-  const ramp = toonRamp();
-  const fill = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ramp, vertexColors: true });
-  fill.toneMapped = false;
-  const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  ink.toneMapped = false;
+  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
-  // The yard: a lighter disc that fades into the page, and soft blob shadows.
-  const groundMat = new THREE.MeshToonMaterial({ color: 0x2a2f3a, gradientMap: ramp });
-  groundMat.toneMapped = false;
+  // The yard: a lighter disc that fades into the page, and soft blob shadows under what the sun's shadow doesn't reach.
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1a5745, roughness: 0.85 });
   const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 96), groundMat);
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
   // Tufts of grass (KEV-441): one instanced clump of five blades, scattered with a fixed seed,
   // kept off the tray strip. Decoration only, no colliders.
-  const grassMat = new THREE.MeshToonMaterial({ color: 0x48614a, gradientMap: ramp });
-  grassMat.toneMapped = false;
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x2f7a55, roughness: 0.9 });
   (() => {
     const blades: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 5; i++) {
@@ -174,9 +197,17 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       mesh.setMatrixAt(i, m.compose(v3(x, 0, z), q, s));
     }
     mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
     scene.add(mesh);
   })();
-  const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, fog: false });
+  const soft = document.createElement('canvas'), pen = soft.getContext('2d')!;
+  soft.width = soft.height = 64;
+  const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, '#fff'); fade.addColorStop(0.45, '#999'); fade.addColorStop(1, '#000');
+  pen.fillStyle = fade;
+  pen.fillRect(0, 0, 64, 64);
+  const softEdge = new THREE.CanvasTexture(soft);
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: softEdge, transparent: true, opacity: 0.45, depthWrite: false, fog: false });
   const blobGeo = new THREE.CircleGeometry(0.5, 32);
   const blob = (sx: number, sz: number) => {
     const m = new THREE.Mesh(blobGeo, blobMat);
@@ -205,33 +236,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   ];
 
   // ---- Zoë
-  // Keep V1 as the default until the V2 comparison is approved. Use ?rig=v2
-  // to exercise the replacement in the actual fetch game without affecting visitors.
-  const rigVersion = new URLSearchParams(location.search).get('rig') === 'v2' ? 'v2' : 'v1';
-  const rig = createZoeRig(fill, ink, 0.012, false, rigVersion);
+  const rig = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin', mobile ? 0.5 : 1); // half the coat on phones, approved by Kevan
   rig.root.scale.setScalar(DOG);
   rig.root.rotation.order = 'YZX'; // turn, then pitch the nose up (the finale close-up)
   scene.add(rig.root);
-  const dogBlob = blob(1.15 * DOG, 0.5 * DOG);
-  // Her closed eyes are baked into the model, so napping she's a second rig (KEV-441), built the
-  // first time she lies down and posed in step with the first. Only its skin shows; anything she
-  // carries or wears stays on the first rig's bones.
-  let sleepRig: ReturnType<typeof createZoeRig> | null = null;
-  let eyesShut = false;
-  const skins = (r: typeof rig) => r.root.children.filter((c) => (c as THREE.SkinnedMesh).isSkinnedMesh);
-  function makeSleepRig() {
-    const r = createZoeRig(fill, ink, 0.012, true, rigVersion);
-    r.root.scale.setScalar(DOG);
-    r.root.rotation.order = 'YZX';
-    r.root.visible = false;
-    scene.add(r.root);
-    return r;
-  }
-  function shut(on: boolean) {
-    eyesShut = on && !!sleepRig;
-    for (const m of skins(rig)) m.visible = !eyesShut;
-    if (sleepRig) sleepRig.root.visible = eyesShut;
-  }
   const zo = {
     pos: lay.home.clone(),
     heading: 0,
@@ -267,6 +275,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     snores: 0,
   };
   const JUMP = 0.42;
+  let wokeFrom = 1; // how far down she was when woken
   // An invisible box around her body: tap or stroke it to pet her.
   const petBox = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.34), new THREE.MeshBasicMaterial({ visible: false }));
   petBox.position.set(0.12, 0.45, 0);
@@ -274,49 +283,63 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const faceVisitor = () => yawOf(-lay.home.x * 0.6, camera.position.z - lay.home.z);
   zo.heading = faceVisitor();
 
-  // ---- physics: the ground and a fence just outside the view
-  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
-  world.timestep = 1 / 60;
-  const fence = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-  let fenceColliders: RAPIER.Collider[] = [];
+  // ---- physics, once it has loaded
+  let yardPhysics: Yard | null = null, gone = false;
   const yard = { halfW: 4, back: -10 };
-  function buildFence() {
-    for (const c of fenceColliders) world.removeCollider(c, false);
-    const add = (hx: number, hy: number, hz: number, x: number, y: number, z: number) =>
-      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.9).setRestitution(0.2), fence);
-    const W = yard.halfW;
-    fenceColliders = [
-      add(40, 1, 40, 0, -1, 0),
-      add(1, 20, 40, -W - 1, 0, 0),
-      add(1, 20, 40, W + 1, 0, 0),
-      add(40, 20, 1, 0, 0, yard.back - 1),
-      add(40, 20, 1, 0, 0, lay.trayZ + 0.6),
-    ];
-  }
+  const buildFence = () => yardPhysics?.build(yard.halfW, yard.back, lay.trayZ - 0.4);
+  const loadPhysics = async () => {
+    const { createYard } = await import('./fetch-physics');
+    if (gone || yardPhysics) return;
+    yardPhysics = createYard();
+    buildFence();
+  };
 
   // ---- the tray
   interface Item {
     mesh: THREE.Group;
     body: THREE.Mesh;
+    /** How long it is on screen. */
+    size: number;
     half: V3;
     slot: V3;
-    rb: RAPIER.RigidBody | null;
+    rb: Body | null;
     blob: THREE.Mesh;
-    mode: 'tray' | 'drag' | 'flying' | 'carried' | 'settling' | 'shoved' | 'worn';
+    mode: 'loading' | 'tray' | 'drag' | 'flying' | 'carried' | 'settling' | 'shoved' | 'worn';
     spin: number;
     /** Lies where it landed (shoved off the tray): don't turn it upright to show off. */
     noSpin?: boolean;
     rest?: number;
   }
-  const kinds = [dslr, gpu, vrHeadset, piBoard, bunny];
-  const items: Item[] = kinds.map((k, i) => {
-    const { group, body, half } = objectMesh(k, lay.size, fill, ink);
-    const slot = v3((i - 2) * lay.spacing, half.y + 0.02, lay.trayZ);
-    group.position.copy(slot);
-    scene.add(group);
-    return { mesh: group, body, half, slot, rb: null, blob: blob(lay.size * 1.2, lay.size), mode: 'tray', spin: i * 1.3 };
+  // The graphics card is still the old toy one until its realistic model is built.
+  const kinds: [ModelDef | ((t: number) => Kind), number][] = [[STILL_CAMERA, 0.8], [gpu, 1], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.3]];
+  const items: Item[] = kinds.map(([, scale], i) => {
+    const size = lay.size * scale, mesh = new THREE.Group(), slot = v3((i - 2) * lay.spacing, 0, lay.trayZ);
+    mesh.position.copy(slot);
+    scene.add(mesh);
+    const shade = blob(size, size * 0.8);
+    shade.visible = false;
+    return { mesh, body: new THREE.Mesh(), size, half: v3(size / 2, size / 2, size / 2), slot, rb: null, blob: shade, mode: 'loading', spin: i * 1.3 };
   });
-  const paper = objectMesh(resumeKind, 0.42, fill, ink);
+  async function fillTray() {
+    for (const [i, [kind]] of kinds.entries()) {
+      const it = items[i];
+      try {
+        const { group, body, half } = typeof kind === 'function' ? objectMesh(kind, it.size, paint) : await modelMesh(kind, it.size);
+        if (gone) return;
+        if (typeof kind === 'function') body.castShadow = body.receiveShadow = true;
+        it.body = body;
+        it.half.copy(half);
+        it.slot.y = half.y + 0.01;
+        it.mesh.position.copy(it.slot);
+        it.mesh.add(...group.children);
+        await renderer.compileAsync(it.mesh, camera, scene).catch(() => {});
+        it.mode = 'tray';
+      } catch (e) { console.warn('Zoë: a thing to throw did not load', e); } // she plays with the rest
+      await breathe();
+    }
+  }
+  const paper = objectMesh(resumeKind, 0.42, paint);
+  paper.body.castShadow = paper.body.receiveShadow = true;
   paper.group.visible = false;
   scene.add(paper.group);
   let fetches = 0;
@@ -369,9 +392,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const napping = () => zo.state === 'settle' || zo.state === 'sleep';
   const waiting = () => zo.state === 'home' || zo.state === 'goOut' || zo.state === 'waitOut' || zo.state === 'pet' || napping() || zo.state === 'stretch';
   const ready = () => waiting() && !thrown;
+  const loaded = () => items.some((it) => it.mode !== 'loading');
   let petting: number | null = null; // pointer id stroking her
   let lastState: 'ready' | 'busy' | null = null;
   const report = () => {
+    if (!loaded()) return;
     const s = ready() ? 'ready' : 'busy';
     if (s !== lastState) o.onState?.((lastState = s));
   };
@@ -472,20 +497,20 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       zo.t = 0;
       return;
     }
+    if (!yardPhysics) {
+      // Thrown before the physics has arrived: it waits where you let go, a moment at most.
+      item.mode = 'settling';
+      loadPhysics().then(() => { if (!gone) launch(item, up, side); }, () => { thrown = null; settleToSlot(item); });
+      return;
+    }
     const p = Math.min(4, Math.max(0.5, up));
     const forward = Math.min(11, 3 + 2.1 * p), lift = Math.min(7.5, 2.4 + 1.3 * p);
     const pos = item.mesh.position;
-    const rb = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(pos.x, pos.y, pos.z)
-        .setRotation(item.mesh.quaternion)
-        .setLinvel(Math.max(-3.5, Math.min(3.5, side * 2.2)), lift, -forward)
-        .setAngvel({ x: -6 - Math.random() * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 })
-        .setLinearDamping(0.1)
-        .setAngularDamping(0.6)
-        .setCcdEnabled(true),
-    );
-    world.createCollider(RAPIER.ColliderDesc.cuboid(item.half.x, item.half.y, item.half.z).setFriction(0.8).setRestitution(0.25).setDensity(1), rb);
+    const rb = yardPhysics.toss({
+      at: pos, turn: item.mesh.quaternion, half: item.half, airDrag: 0.1, spinDrag: 0.6, bounce: 0.25,
+      velocity: { x: Math.max(-3.5, Math.min(3.5, side * 2.2)), y: lift, z: -forward },
+      spin: { x: -6 - Math.random() * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 },
+    });
     item.rb = rb;
     item.mode = 'flying';
     zo.chaseAfter = zo.state === 'stretch'; // she finishes the stretch, then goes
@@ -509,7 +534,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     zo.t = 0;
     zo.idle = 0;
     zo.quiet = 0;
-    shut(false);
+    wokeFrom = zo.sleep;
   }
   function startPet() {
     if (zo.state !== 'pet') zo.petFrom = zo.state === 'waitOut' || zo.state === 'goOut' ? 'waitOut' : 'home';
@@ -547,7 +572,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   function shove(item: Item) {
     if (item.mode === 'flying' || item.mode === 'carried') return;
     for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === item.mesh) tweens.splice(i, 1);
-    if (still) {
+    if (still || !yardPhysics) {
       item.slot = v3(middle.x - 1.4 * lay.spacing, item.half.y, lay.trayZ - 1.3);
       item.mesh.position.copy(item.slot);
       item.mode = 'tray';
@@ -555,16 +580,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       return;
     }
     const p = item.mesh.position;
-    const rb = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(p.x, Math.max(p.y, item.half.y + 0.05), p.z)
-        .setRotation(item.mesh.quaternion)
-        .setLinvel(-5.5, 2.2, -1.2)
-        .setAngvel({ x: -3, y: 8, z: 9 })
-        .setAngularDamping(0.5)
-        .setCcdEnabled(true),
-    );
-    world.createCollider(RAPIER.ColliderDesc.cuboid(item.half.x, item.half.y, item.half.z).setFriction(0.8).setRestitution(0.3).setDensity(1), rb);
+    const rb = yardPhysics.toss({
+      at: { x: p.x, y: Math.max(p.y, item.half.y + 0.05), z: p.z }, turn: item.mesh.quaternion, half: item.half, airDrag: 0, spinDrag: 0.5, bounce: 0.3,
+      velocity: { x: -5.5, y: 2.2, z: -1.2 }, spin: { x: -3, y: 8, z: 9 },
+    });
     item.rb = rb;
     item.mode = 'shoved';
     item.rest = 0;
@@ -572,15 +591,18 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   // ---- Zoë's brain
   const mouthWorld = () => rig.mouth.getWorldPosition(v3());
+  /** Turns her toward a heading with some weight to it: she eases into a turn and out of it. */
+  function turnTo(dt: number, want: number, eager: number, most: number) {
+    const goal = Math.max(-most, Math.min(most, wrap(want - zo.heading) * eager));
+    zo.turn += (goal - zo.turn) * (1 - Math.exp(-dt * 14));
+    zo.heading = wrap(zo.heading + zo.turn * dt);
+  }
   function steer(dt: number, target: V3, top: number, arrive = 0.25) {
     const dx = target.x - zo.pos.x, dz = target.z - zo.pos.z;
     const dist = Math.hypot(dx, dz);
     const want = yawOf(dx, dz);
     const diff = wrap(want - zo.heading);
-    const maxTurn = (zo.speed > 3 ? 3.2 : 5) * dt;
-    const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
-    zo.heading = wrap(zo.heading + turn);
-    zo.turn = turn / dt;
+    turnTo(dt, want, 12, zo.speed > 3 ? 3.2 : 5);
     // Slow for sharp turns and on arrival.
     const goal = Math.min(top, Math.max(0.6, (dist - arrive) * 3)) * (Math.abs(diff) > 1.4 ? 0.35 : 1);
     zo.speed += (goal - zo.speed) * (1 - Math.exp(-dt * 3.5));
@@ -590,12 +612,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   }
   // The VR headset's spot on her face (placeHeadset), and where it flew from.
   const worn = new THREE.Object3D();
-  placeHeadset(worn, lay.size);
+  wearHeadset(worn, items[2].size);
   const wearFrom = { p: v3(), q: new THREE.Quaternion(), s: 1 };
-  function carry(thing: THREE.Object3D) {
+  function carry(thing: THREE.Object3D, half?: V3) {
     rig.mouth.attach(thing);
-    // Held across the jaws: long side sideways.
-    tween(thing, v3(0.02, -0.02, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.18);
+    // Held across the jaws: long side sideways. A solid thing hangs from its top edge, clear of her chin.
+    tween(thing, half ? v3(0.03 + 0.25 * half.z / DOG, -0.85 * half.y / DOG, 0) : v3(0.02, -0.02, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.18);
   }
   function setDown(thing: THREE.Object3D, at: V3, q: THREE.Quaternion, done?: () => void) {
     scene.attach(thing);
@@ -612,7 +634,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       zo.state = 'settle';
       zo.t = 0;
       zo.bow = 0;
-      sleepRig ??= makeSleepRig();
     }
     zo.stretch = 0;
     switch (zo.state) {
@@ -621,9 +642,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         zo.speed *= Math.exp(-dt * 8);
         // She always lies down facing you.
         const want = yawOf(camera.position.x - zo.pos.x, camera.position.z - zo.pos.z);
-        zo.heading = still ? want : wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 5)));
+        if (still) zo.heading = want; else turnTo(dt, want, 5, 4);
         zo.sleep = still ? 1 : Math.min(1, zo.t / SETTLE);
-        if (zo.t > (still ? 0 : SETTLE * 0.8)) shut(true);
         if (zo.sleep >= 1) {
           zo.state = 'sleep';
           zo.t = 0;
@@ -643,9 +663,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       case 'stretch': {
         // Up off her belly, a long front stretch (a bow), then the back legs pushed out behind.
         const t = still ? STRETCH : zo.t;
-        zo.sleep = Math.max(0, 1 - t / 0.6);
-        zo.bow = t > 0.5 && t < 1.4 ? 1 : 0;
-        zo.stretch = t > 1.4 && t < 2.1 ? 1 : 0;
+        zo.sleep = Math.max(0, wokeFrom * (1 - t / 1.1));
+        zo.bow = t > 0.9 && t < 1.9 ? 1 : 0;
+        zo.stretch = t > 2 && t < 2.7 ? 1 : 0;
         if (t >= STRETCH) {
           zo.sleep = 0;
           zo.bow = 0;
@@ -661,7 +681,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         // Turn to face the visitor, or what's being dragged.
         const look = drag ? drag.item.mesh.position : camera.position;
         const want = yawOf(look.x - zo.pos.x, look.z - zo.pos.z);
-        if (!still) zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 3)));
+        if (!still) turnTo(dt, want, 3, 4);
         zo.bow = drag && !still && zo.antic === 'bow' ? 1 : 0;
         // Left alone a while, she may wander out into the field to wait for a throw.
         zo.idle = drag ? 0 : zo.idle + dt;
@@ -680,7 +700,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         // Facing you, half crouched, wagging slowly. Gives up after a while.
         zo.speed *= Math.exp(-dt * 6);
         const want = yawOf(camera.position.x - zo.pos.x, camera.position.z - zo.pos.z);
-        zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 3)));
+        turnTo(dt, want, 3, 4);
         zo.bow = 0.25;
         zo.idle = drag ? 0 : zo.idle + dt;
         if (zo.idle > 14) {
@@ -693,7 +713,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         zo.speed *= Math.exp(-dt * 8);
         zo.bow = 0;
         const want = yawOf(camera.position.x - zo.pos.x, camera.position.z - zo.pos.z);
-        if (!still) zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 2)));
+        if (!still) turnTo(dt, want, 2, 4);
         // A heart every so often while she's being petted.
         if (zo.t >= zo.hearts * 0.45) {
           zo.hearts++;
@@ -738,9 +758,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       }
       case 'grab': {
         zo.speed *= Math.exp(-dt * 10);
-        if (zo.t > (still ? 0.35 : 0.22) && it && !zo.carrying && !(it.mode === 'carried' && it.mesh.parent === rig.mouth)) {
+        if (zo.t > (still ? 0.35 : 0.3) && it && !zo.carrying && !(it.mode === 'carried' && it.mesh.parent === rig.mouth)) {
           if (it.rb) {
-            world.removeRigidBody(it.rb);
+            yardPhysics?.remove(it.rb);
             it.rb = null;
           }
           if (fetches + 1 === PAYOFF && still) {
@@ -757,12 +777,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           } else {
             it.mode = 'carried';
             it.mesh.visible = true;
-            carry(it.mesh);
+            carry(it.mesh, it === paperItem ? undefined : it.half);
             zo.carrying = it;
             if (it === paperItem) spice++;
           }
         }
-        if (zo.t > (still ? 1.3 : 0.45)) {
+        if (zo.t > (still ? 1.3 : 0.55)) {
           // The resume, thrown back at her: each time she's a little less patient about it.
           const resume = !!paperItem && zo.carrying === paperItem;
           // Third fetch: she has an idea, and runs off screen with it.
@@ -825,7 +845,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (dist < 0.1 || zo.bow > 0) {
           zo.speed *= Math.exp(-dt * 8);
           const want = faceVisitor();
-          zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 6)));
+          turnTo(dt, want, 6, 4);
           if (zo.bow === 0) {
             zo.bow = 1;
             zo.t = 0.02;
@@ -855,7 +875,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         // Turn to the visitor to hand it over.
         if (!still) {
           const want = faceVisitor();
-          zo.heading = wrap(zo.heading + wrap(want - zo.heading) * (1 - Math.exp(-dt * 6)));
+          turnTo(dt, want, 6, 4);
         }
         const delivering = paper.group.parent === rig.mouth && !paperItem;
         if (delivering) {
@@ -878,14 +898,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
             zo.look = 0;
             const spot = middle.clone().setY(paper.half.y + 0.003);
             setDown(paper.group, spot, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.12, 0)), () => {
-              paperItem = { mesh: paper.group, body: paper.body, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
+              paperItem = { mesh: paper.group, body: paper.body, size: 0.42, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
               items.push(paperItem);
               if (still) o.onResume?.(); // otherwise she announces it with a play bow (admire)
             });
             fetches++;
             thrown = null;
           }
-        } else if (zo.t > (still ? 0.01 : 0.3) && zo.carrying) {
+        } else if (zo.t > (still ? 0.01 : 0.36) && zo.carrying) {
           const item = zo.carrying;
           zo.carrying = null;
           item.mode = 'settling';
@@ -894,7 +914,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           fetches++;
           thrown = null;
         }
-        if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1.35 : 0.6) && !zo.carrying && paper.group.parent !== rig.mouth) {
+        if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1.35 : 0.75) && !zo.carrying && paper.group.parent !== rig.mouth) {
           zo.laps = 1;
           zo.handing = false;
           zo.dipNow = 0;
@@ -1005,12 +1025,15 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const timer = new THREE.Timer();
   timer.connect(document);
   let raf = 0;
+  const keepUp = createSharpness(sharpest);
   let lastHeading = zo.heading;
   function frame(now?: number) {
     raf = requestAnimationFrame(frame);
     timer.update(now);
+    const sharper = keepUp(timer.getDelta() * 1000);
+    if (sharper) renderer.setPixelRatio(sharper);
     const dt = Math.min(0.05, timer.getDelta());
-    if (!still) world.step();
+    if (!still) yardPhysics?.step(dt);
     think(dt);
     report();
 
@@ -1025,7 +1048,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           const v = it.rb.linvel();
           it.rest = Math.hypot(v.x, v.y, v.z) < 0.05 ? (it.rest ?? 0) + dt : 0;
           if (it.rest > 0.4) {
-            world.removeRigidBody(it.rb);
+            yardPhysics?.remove(it.rb);
             it.rb = null;
             it.slot = it.mesh.position.clone();
             it.mode = 'tray';
@@ -1037,10 +1060,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         it.mesh.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(it.spin) * 0.5);
       }
       const wp = it.mesh.getWorldPosition(v3());
-      it.blob.visible = it.mesh.visible && it.mode !== 'carried' && it.mode !== 'worn';
+      it.blob.visible = it.mesh.visible && !['loading', 'carried', 'worn'].includes(it.mode);
       it.blob.position.set(wp.x, 0.004, wp.z);
       const s = Math.max(0.3, 1 - wp.y * 0.25);
-      it.blob.scale.set(lay.size * 1.2 * s, lay.size * s, 1);
+      it.blob.scale.set(it.half.x * 2.3 * s, it.half.z * 2.3 * s, 1);
     }
     for (let i = tweens.length - 1; i >= 0; i--) {
       const tw = tweens[i];
@@ -1062,7 +1085,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       rig.root.position.y = 0.22 * Math.sin(Math.PI * (1 - zo.jump / JUMP));
     }
     rig.root.rotation.set(0, zo.heading, zo.state === 'charge' ? zo.pitch : 0);
-    const dipping = !zo.caught && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.45));
+    const dipping = !zo.caught && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.5));
     // Waiting for a throw, her head follows you (or what you're holding); otherwise straight ahead.
     let look = zo.look;
     if (zo.state === 'home' || zo.state === 'waitOut' || zo.state === 'pet') {
@@ -1093,23 +1116,23 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       still,
     };
     rig.animate(dt, motion);
-    if (sleepRig?.root.visible) {
-      sleepRig.root.position.copy(rig.root.position);
-      sleepRig.root.rotation.copy(rig.root.rotation);
-      sleepRig.animate(dt, motion);
-    }
-    dogBlob.visible = zo.state !== 'charge';
-    dogBlob.position.set(zo.pos.x, 0.004, zo.pos.z);
-    dogBlob.rotation.z = zo.heading;
     if (o.onAnchor) {
       // The bubble only shows while she's with you, not while she's running about.
       const a = anchor();
       const calm = ['home', 'waitOut', 'pet', 'drop', 'charge', 'admire', 'goHome', 'settle', 'sleep', 'stretch'].includes(zo.state);
       o.onAnchor(a.x, a.y, calm);
     }
+    // The sun's patch of shadow goes with her, a whole shadow pixel at a time so edges don't shimmer.
+    const px = (2 * REACH) / sun.shadow.mapSize.x * 8, over = mobile ? 0 : 0.5;
+    sun.target.position.set(Math.round(zo.pos.x * (1 - over) / px) * px, zo.pos.y, Math.round(zo.pos.z / px) * px);
+    sun.position.copy(sun.target.position).add(SUN);
     renderer.render(scene, camera);
   }
+  await renderer.compileAsync(scene, camera).catch(() => {});
   frame();
+  // She is on screen: now the things to throw, and the physics to throw them with.
+  void fillTray();
+  loadPhysics().catch(() => {}); // tried again at the first throw
 
   return {
     throwOne,
@@ -1124,14 +1147,16 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
       rig.dispose();
-      sleepRig?.dispose();
-      world.free();
+      gone = true;
+      yardPhysics?.free();
+      yardPhysics = null;
       scene.traverse((m) => {
         if (m instanceof THREE.Mesh && m.geometry !== blobGeo) m.geometry.dispose();
       });
       blobGeo.dispose();
-      for (const m of [fill, ink, groundMat, blobMat, grassMat]) m.dispose();
-      ramp.dispose();
+      for (const m of [paint, groundMat, blobMat, grassMat]) m.dispose();
+      softEdge.dispose();
+      room.dispose();
       renderer.dispose();
     },
   };

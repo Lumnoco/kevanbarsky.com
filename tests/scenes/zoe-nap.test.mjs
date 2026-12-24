@@ -43,7 +43,7 @@ function stickDog() {
   });
   const run = (seconds, how) => { for (let i = 0; i < seconds * 60; i++) animate(1 / 60, { treadmill: true, speed: 0, wag: 0.5, bow: 0, carry: false, look: 0, lean: 0, still: false, ...how }); };
   const where = (name) => { root.updateMatrixWorld(true); return named[name].getWorldPosition(new THREE.Vector3()); };
-  return { run, where, legs: bones.filter((b) => /front|hind/.test(b.name)) };
+  return { run, where, animate, bones, legs: bones.filter((b) => /front|hind/.test(b.name)) };
 }
 
 test('after a nap she stands exactly as if she had never lain down', () => {
@@ -66,4 +66,22 @@ test('reaching down, her head goes to the floor while her front paws stay where 
   assert.ok(dog.where('frontRPad').distanceTo(paw) < 0.02, `a front paw moved ${dog.where('frontRPad').distanceTo(paw).toFixed(3)}`);
   dog.run(3, {});
   assert.ok(dog.where('head').distanceTo(head) < 0.02);
+});
+
+// Kevan, KEV-562: she should flow from one action into the next. The most any joint turns in a single frame, in radians.
+const calm = { treadmill: true, speed: 0, wag: 0.5, bow: 0, carry: false, look: 0, lean: 0, still: false };
+for (const [name, from, to] of [
+  ['looking round, then off after a throw', { look: 0.7 }, { look: 0 }], ['taking hold of something', {}, { carry: true }], ['letting go', { carry: true }, {}],
+  ['reaching down', {}, { dip: 1 }], ['reaching down, then carrying', { dip: 1 }, { carry: true }], ['being petted', {}, { pet: 1 }], ['up from a pat', { pet: 1 }, {}], ['a waking stretch', {}, { stretch: 1 }],
+]) test(`no jump: ${name}`, () => {
+  const dog = stickDog();
+  dog.run(3, from);
+  let most = 0, joint = '';
+  for (let i = 0; i < 90; i++) {
+    const before = dog.bones.map((b) => b.quaternion.clone());
+    dog.animate(1 / 60, { ...calm, ...to });
+    dog.bones.forEach((b, j) => { const a = b.quaternion.angleTo(before[j]); if (a > most && !b.name.startsWith('tail')) { most = a; joint = `${b.name} in frame ${i}`; } });
+  }
+  // Her straight front legs have to fold quickly as her chest starts down, with her paws kept on the floor.
+  assert.ok(most < ('dip' in from || 'dip' in to ? 0.2 : 0.1), `${joint} turned ${most.toFixed(3)}`);
 });

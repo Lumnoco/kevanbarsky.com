@@ -99,6 +99,17 @@ const GAIT: Record<GaitName, { offset: Record<Leg, number>; duty: number; freq: 
   gallop: { offset: { hindL: 0, hindR: 0.11, frontR: 0.43, frontL: 0.55 }, duty: 0.27, freq: (v) => 2.75 + 0.18 * Math.max(0, v - 3.6) },
 };
 
+/** Follows a value the way a body does: it starts gently, stops gently, and never overshoots. `pace` is about 4 / the seconds it takes. */
+export function glide(pace: number) {
+  let at = 0, speed = 0;
+  return (dt: number, to: number) => {
+    const e = Math.exp(-pace * dt), gap = at - to, push = (speed + pace * gap) * dt;
+    at = to + (gap + push) * e;
+    speed = (speed - pace * push) * e;
+    return at;
+  };
+}
+
 const wrap01 = (x: number) => ((x % 1) + 1) % 1;
 const wrapHalf = (x: number) => {
   const w = wrap01(x + 0.5) - 0.5;
@@ -191,6 +202,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
   const contacts = new Map(LEGS.map(leg => [leg, new Contact()]));
   const secondary = secondaryMotion(), soft = manner ? softTail(tail.length) : null;
   let bowV = 0;
+  const ease = manner ? { dip: glide(12), pet: glide(9), stretch: glide(11), look: glide(11), carry: glide(12) } : null;
   const target = new THREE.Vector3(), parentQ = new THREE.Quaternion(), rootQ = new THREE.Quaternion();
   let turnS = 0, leanS = 0, impulse = 0;
   const q = new THREE.Quaternion(), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
@@ -244,11 +256,13 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         bowS = Math.max(0, bowS + bowV * h);
       }
     } else bowS += ((s.still ? 0 : s.bow) - bowS) * k;
-    dipS += ((s.dip ?? 0) - dipS) * (1 - Math.exp(-dt * (manner ? 9 : 14)));
-    petS += ((s.still ? 0 : s.pet ?? 0) - petS) * (1 - Math.exp(-dt * 5));
+    if (ease) dipS = ease.dip(dt, s.dip ?? 0); else dipS += ((s.dip ?? 0) - dipS) * (1 - Math.exp(-dt * 14));
+    if (ease) petS = ease.pet(dt, s.still ? 0 : s.pet ?? 0); else petS += ((s.still ? 0 : s.pet ?? 0) - petS) * (1 - Math.exp(-dt * 5));
     wagS += ((s.still ? 0.2 : s.wag) - wagS) * (1 - Math.exp(-dt * 3));
     speedS += ((s.still ? 0 : s.speed) - speedS) * k;
-    strS += ((s.still ? 0 : s.stretch ?? 0) - strS) * k;
+    // Reduced motion: she is simply there, looking where she looks.
+    const carryS = ease && !s.still ? ease.carry(dt, Number(s.carry)) : Number(s.carry), lookS = ease && !s.still ? ease.look(dt, s.look) : s.look;
+    if (ease) strS = ease.stretch(dt, s.still ? 0 : s.stretch ?? 0); else strS += ((s.still ? 0 : s.stretch ?? 0) - strS) * k;
     // Turning on the spot: she steps round instead of spinning on her feet.
     const rawTurn = s.still ? 0 : s.turn ?? 0;
     turnS += (rawTurn - turnS) * k;
@@ -489,11 +503,11 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     const nod = s.still ? 0 : -0.72 * (pitch + 0.3 * bowOld + (manner?.bow.pitch ?? 0) * bowNew) + 0.55 * flexChest * run + headPitchRun
       - moving * (0.065 * mix.walk * at2pi(2 * (cycle - 0.28)) + 0.028 * mix.trot * at2pi(2 * (cycle - 0.08))
         + 0.045 * run * at2pi(cycle - 0.3));
-    const lookTarget = THREE.MathUtils.clamp(s.look + turnBend * 0.7, -0.75, 0.75);
+    const lookTarget = THREE.MathUtils.clamp(lookS + turnBend * 0.7, -0.75, 0.75);
     head.rotation.set(
       petS * (0.32 + 0.06 * Math.sin(time * 2.2)) + 0.55 * roll - 0.25 * leanS,
       headYaw + lookTarget + petS * 0.25 + (s.still ? 0 : 0.75 * yaw),
-      nod + (s.carry ? 0.22 : 0) + bowOld * 0.45 - (manner ? 0 : dipS * 0.75) + petS * 0.18,
+      nod + 0.22 * carryS + bowOld * 0.45 - (manner ? 0 : dipS * 0.75) + petS * 0.18,
     );
 
     // Tail: a wave travelling from root to tip, the tip whipping widest. Happier = higher,
@@ -529,7 +543,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     });
     if (neck) secondary(dt, neck, head, ears, manner ? [] : tail, moving, run * moving, turnS, accel, bob, pitch, flexSpine, s.still ? 0 : 1 - (s.sleep ?? 0));
     if (manner && neck) {
-      const low = blend((g) => manner.reach[g]) * moving * (1 - 0.6 * Number(s.carry));
+      const low = blend((g) => manner.reach[g]) * moving * (1 - 0.6 * carryS);
       neck.rotation.z += manner.bow.neck * bowNew - low - manner.pick.neck * reachDown;
       head.rotation.z += low * 0.85 + manner.bow.head * bowNew - manner.pick.head * reachDown;
       head.rotation.x += 0.13 * bowNew * Math.sin(time * 2.7); // and cocks her head
