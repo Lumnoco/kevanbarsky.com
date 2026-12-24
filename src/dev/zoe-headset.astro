@@ -41,7 +41,8 @@
       import * as THREE from 'three';
       import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-      import { loadZoeRig, wearHeadset, WORN, type Worn } from '../scenes/zoe-meshy';
+      import { createEyesight } from '../scenes/eyesight';
+      import { AT_EASE, loadZoeRig, wearHeadset, WORN, type Worn } from '../scenes/zoe-meshy';
       import type { Motion } from '../scenes/zoe-rig';
       import { HEADSET, loadModel } from '../scenes/models';
 
@@ -51,7 +52,7 @@
         ['tilt', 'Nose down / up', -0.8, 0.8, 0.01], ['roll', 'Lean to a side', -0.5, 0.5, 0.01], ['turn', 'Turn to a side', -0.5, 0.5, 0.01],
         ['wide', 'Stretch: width', 0.6, 1.5, 0.01], ['tall', 'Stretch: height', 0.6, 1.5, 0.01], ['deep', 'Stretch: front to back', 0.6, 1.6, 0.01],
       ];
-      const START: Required<Worn> = { roll: 0, turn: 0, wide: 1, tall: 1, deep: 1, ...WORN }, KEY = 'zoe-headset', $ = (id: string) => document.getElementById(id)!;
+      const START: Required<Worn> = { roll: 0, turn: 0, wide: 1, tall: 1, deep: 1, ...WORN }, KEY = 'zoe-headset-2', $ = (id: string) => document.getElementById(id)!;
       let fit: Required<Worn> = { ...START };
       try { fit = { ...START, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* start fresh */ }
 
@@ -114,6 +115,9 @@
       apply();
       for (let i = 0; i < 60; i++) dog.animate(1 / 60, REST);
       dog.root.updateMatrixWorld(true);
+      headset.visible = false;
+      const eyesight = createEyesight(renderer, scene, dog, model, AT_EASE);
+      headset.visible = true;
       show('quarter');
       act('stand');
       let last = performance.now();
@@ -121,6 +125,7 @@
         const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
         last = now;
         dog.animate(dt, { ...REST, ...POSES[pose] });
+        eyesight.step(dt, true);
         controls.update();
         renderer.render(scene, camera);
       });

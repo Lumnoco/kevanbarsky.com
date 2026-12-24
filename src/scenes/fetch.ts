@@ -10,8 +10,9 @@ import type { Body, Yard } from './fetch-physics';
 import { CINEMA_CAMERA, DRONE, HEADSET, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
 import { gpu, type Kind } from './pile-parts';
-import { loadZoeRig, wearHeadset } from './zoe-meshy';
-import { buildLawn, SKIES } from './yard';
+import { AT_EASE, loadZoeRig, wearHeadset } from './zoe-meshy';
+import { createEyesight, type Eyesight } from './eyesight';
+import { buildClearing, loadPicture } from './clearing';
 
 export interface FetchOptions {
   canvas: HTMLCanvasElement;
@@ -158,14 +159,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   const bg = new THREE.Color(getComputedStyle(document.body).backgroundColor || '#0e0e11');
   const scene = new THREE.Scene();
-  const look = bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4 ? SKIES.morning : SKIES.dusk;
-  scene.fog = new THREE.Fog(look.mist, 9, 40);
+  const light = bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4, picture = loadPicture(mobile, light);
+  scene.fog = new THREE.Fog(light ? 0xccd6d4 : 0x4d5d69, 9, 60);
   // The light she was approved in (dev/zoe-moves.astro).
   const pmrem = new THREE.PMREMGenerator(renderer), room = pmrem.fromScene(new RoomEnvironment(), 0.04);
   pmrem.dispose();
   scene.environment = room.texture;
-  scene.environmentIntensity = 0.75;
-  const sun = new THREE.DirectionalLight(0xffffff, 2.6), SUN = v3(1.2, 3, 2).multiplyScalar(2.2);
+  scene.environmentIntensity = light ? 0.75 : 0.6; // dimmer at dusk, so she belongs to the picture behind her
+  const sun = new THREE.DirectionalLight(light ? 0xffffff : 0xe6ecff, light ? 2.6 : 2.0), SUN = v3(1.2, 3, 2).multiplyScalar(2.2);
   // Real shadows follow her about: a patch just big enough to stay crisp on her coat. On a big screen it takes in the tray too.
   const REACH = mobile ? 1.7 : 3;
   sun.castShadow = true;
@@ -177,9 +178,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
-  // The clearing, and soft blob shadows under what the sun's shadow doesn't reach.
-  const BACK = -10, lawn = buildLawn({ mobile, still, back: BACK, look });
-  scene.add(lawn.group);
+  // Soft blob shadows under what the sun's shadow doesn't reach.
+  const BACK = -10;
   const soft = document.createElement('canvas'), pen = soft.getContext('2d')!;
   soft.width = soft.height = 64;
   const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -305,6 +305,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     return { mesh, body: new THREE.Mesh(), size, half: v3(size / 2, size / 2, size / 2), slot, rb: null, blob: shade, mode: 'loading', spin: i * 1.3 };
   });
   const handle = v3(); // the cinema camera's top handle, from its middle (see its box in models.ts)
+  let eyesight: Eyesight | null = null;
   async function fillTray() {
     for (const [i, [kind]] of kinds.entries()) {
       const it = items[i];
@@ -317,6 +318,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         it.slot.y = half.y + 0.01;
         it.mesh.position.copy(it.slot);
         it.mesh.add(...group.children);
+        if (i === 2) eyesight = createEyesight(renderer, scene, rig, it.mesh, AT_EASE, still); // her eyes, for its front screen
         await renderer.compileAsync(it.mesh, camera, scene).catch(() => {});
         it.mode = 'tray';
       } catch (e) { console.warn('Zoë: a thing to throw did not load', e); } // she plays with the rest
@@ -342,7 +344,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     // Back the camera away until the tray and Zoë fit, so narrow windows still show everything.
     for (let dist = 7.5; dist < 30; dist += 0.25) {
       camera.position.copy(lookAt).addScaledVector(camDir, dist);
-      camera.lookAt(lookAt);
+      camera.lookAt(lookAt.x, lookAt.y + dist * 0.07, lookAt.z); // tipped up a little, for the mountain
       camera.updateMatrixWorld();
       if (mustSee.every((p) => { const q = p.clone().project(camera); return Math.abs(q.x) < 0.9 && q.y > -0.85; })) break;
     }
@@ -351,7 +353,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     camera.setViewOffset(w, h, 0, -Math.max(0, low + 0.82) * h / 2, w, h);
     const fog = scene.fog as THREE.Fog;
     fog.near = camera.position.distanceTo(lookAt) + 4;
-    fog.far = fog.near + 36;
+    fog.far = fog.near + 60;
     // The fence sits at the edge of the view a few metres out.
     const depth = camera.position.z + 3;
     const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * depth;
@@ -361,6 +363,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   resize();
+  const lawn = buildClearing({ map: await picture, mobile, still, light, camera });
+  scene.add(lawn.group);
 
   // ---- input: drag an object from the tray and flick it
   const ray = new THREE.Raycaster();
@@ -519,7 +523,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   }
   function goOut() {
     // Halfway into the field, a little to one side, then wait there for the throw.
-    // On a wide screen, clear of the title and button in the middle.
     const side = mobile ? (Math.random() - 0.5) * Math.min(2, yard.halfW) : (Math.random() < 0.5 ? -1 : 1) * Math.min(yard.halfW - 0.8, 2.5 + 0.7 * Math.random());
     zo.out.set(side, 0, mobile ? -1.2 : -2.2);
     zo.state = 'goOut';
@@ -1205,6 +1208,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     };
     rig.animate(dt, motion);
     lawn.step(dt);
+    eyesight?.step(dt, items[2].mode === 'worn' && !(zo.state === 'wear' && zo.t < 0.8));
     const paperHeld = paper.group.parent === rig.mouth;
     held.thing = paperHeld ? paper.group : zo.carrying && !heavy() ? zo.carrying.mesh : null;
     if (heavy()) trail(dt);
@@ -1258,6 +1262,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       blobGeo.dispose();
       for (const m of [paint, blobMat]) m.dispose();
       lawn.dispose();
+      eyesight?.dispose();
       softEdge.dispose();
       room.dispose();
       renderer.dispose();

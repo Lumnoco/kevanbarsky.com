@@ -33,6 +33,11 @@ const READY = 'Drag something from the front and flick it into the meadow. Tap Z
   .bubble { position: absolute; left: 0; top: 0; width: min(260px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 14px;
     border-radius: var(--radius); background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
     transform: translate(var(--bx, 0px), var(--by, 0px)); }
+  /* Wide enough to stand aside and leave the mountain in view. */
+  @media (min-width: 900px) {
+    .hud { padding: 0 max(var(--gutter), calc((100% - var(--max)) / 2)); text-align: left; }
+    .hint { margin-left: 0; }
+  }
   .bubble[hidden] { display: none; }
   .bubble { transition: opacity 0.25s; }
   .bubble.away { opacity: 0; pointer-events: none; }

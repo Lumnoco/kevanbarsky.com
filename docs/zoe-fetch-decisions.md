@@ -58,3 +58,13 @@ A hidden page at `/zoe` (not in the nav or sitemap). You throw things, Zoë fetc
 - **Between actions** she eases in and out: head turns, taking hold, reaching down, pats, stretches, and turns on the ground. `zoe-nap.test.mjs` fails if a joint jumps.
 - **Nap:** her left haunch, ribs, and tail lie on the ground.
 - **Objects:** still camera, graphics card, headset, drone, cinema camera. Still to do: a realistic graphics card (the old toy one stands in), and she should drag the cinema camera back, not carry it.
+
+## Round 4 (KEV-562, 2026-12-23, from Kevan's notes)
+- **The place** is a sunny subalpine meadow under Mount Rainier (dusk on the dark theme), put together from two real photographs by `scripts/compose-clearing.mjs`: Rainier from lower Van Trump Park (National Park Service, public domain, Wikimedia Commons) and the grass of `meadow_2` (Poly Haven, CC0). Scenery drawn by code looked like a toy next to her, and a Blender render of scanned plants looked muddy; Kevan turned both down. The camera never moves, so the photographs hang on the inside of a ball around it. If the camera in `fetch.ts` moves, check the picture's edges and compose it again.
+- **Putting down:** she stands so her mouth is over the spot, squares up, and lowers it only until it touches. Nothing goes under the ground.
+- **Headset push:** head low beside it, a long push with her muzzle, and it slides off to one side.
+- **Cinema camera:** true size, so she drags it back by the handle on top, walking backwards, and swings it round into place. If her hands are full when the résumé is due, it comes with the next fetch.
+- **Petting:** she leans and rubs into the side the hand is on, ears back, eyes half shut, tail slow.
+- **Résumé:** the real first page (`scripts/make-resume-sheet.mjs`, run again when the PDF changes). It droops from her mouth and is readable when she holds it up.
+- **Bubble:** goes below her paws when there's no room above her head.
+- **Headset on her:** fit chosen by Kevan with the sliders at `/dev/zoe-headset` (`WORN`). Its front screen shows her own eyes like the real one: a soft band with black round it, with depth, so they sit where her eyes really are, blinking when she does, in a blue, pink, and red glow (`eyesight.ts`).

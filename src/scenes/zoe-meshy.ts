@@ -36,7 +36,7 @@ export const HERS: Manner = {
 };
 /** The headset on her face, in her head joint's frame: position, length (all in model units), nose-up tilt. The glass faces her nose. */
 export interface Worn { x: number; y: number; z: number; size: number; tilt: number; /** Leaning to one side, and turned to one side. */ roll?: number; turn?: number; /** Stretched across, up, and front to back, to fit a dog. */ wide?: number; tall?: number; deep?: number }
-export const WORN: Worn = { x: 0.075, y: 0.032, z: 0, size: 0.245, tilt: 0 };
+export const WORN: Worn = { x: 0.079, y: 0.032, z: 0.006, size: 0.245, tilt: 0, deep: 1.05 };
 const ACROSS = new THREE.Vector3(0, 0, 1), UPWARD = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), spinQ = new THREE.Quaternion();
 /** Try values out with sliders at /dev/zoe-headset. */
 export function wearHeadset(obj: THREE.Object3D, length: number, h: Worn = WORN) {
@@ -105,7 +105,7 @@ function eyeball() {
   return g;
 }
 
-export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void; jaw(open: number): void }> {
+export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void; /** How far her lids are down now, 0 to 1. */ shut(): number; jaw(open: number): void }> {
   const [{ scene }, fur] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
@@ -213,5 +213,5 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     mouth.position.copy(grip).sub(hinge).applyAxisAngle(across, -WIDE * open / 2).add(hinge); // what she holds sits midway between her jaws
   };
   parts.head.add(mouth);
-  return { ...parts, mesh, lids: closeEyes, jaw: openMouth, mouth, materials: [mat, eyeMat, lidMat, wet, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat, wet]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); inside.geometry.dispose(); } };
+  return { ...parts, mesh, lids: closeEyes, shut: () => shut.value, jaw: openMouth, mouth, materials: [mat, eyeMat, lidMat, wet, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat, wet]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); inside.geometry.dispose(); } };
 }
