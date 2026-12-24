@@ -10,7 +10,8 @@ const VIEW = { desktop: { side: 41, top: 17, bottom: -33 }, phone: { side: 28, t
 /** Degrees below eye level where the picture's lawn turns to tall grass, and where the grass ends (LAWN.edge in compose-clearing.mjs, and a bit). */
 const TALL = 12.2, EDGE = 6.3;
 /** Where the sun stood in the meadow's photograph: turned from straight ahead (to the right), and up. */
-const SUN = { turn: 154, up: 27.1 };
+// In the photograph it stands at 154, nearly behind you, which hides every toy's shadow behind the toy. Here it is further round to the side.
+const SUN = { turn: 128, up: 27.1 };
 export const sunward = () => new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - SUN.up), THREE.MathUtils.degToRad(180 - SUN.turn));
 
 const SPOTS = 7;

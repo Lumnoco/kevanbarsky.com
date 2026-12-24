@@ -165,15 +165,29 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const room = await loadLight(renderer, light);
   scene.environment = room.texture;
   scene.environmentIntensity = light ? 1.35 : 2.3;
-  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.3), SUN = sunward().multiplyScalar(8);
-  // Real shadows follow her about: a patch just big enough to stay crisp on her coat. On a big screen it takes in the tray too.
-  const REACH = mobile ? 1.7 : 3;
+  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.3), SUN = sunward();
+  // The sun's shadows cover her and everything lying about, and no more, so they stay crisp on her coat (`fitShadows`).
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(mobile ? 2048 : 4096);
   sun.shadow.radius = 5;
   sun.shadow.normalBias = 0.028;
-  Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 0.5, far: 16 });
+  Object.assign(sun.shadow.camera, { near: 0.5, far: 32 });
   scene.add(sun, sun.target);
+  const across = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), upward = SUN.clone().cross(across), lit = new THREE.Box2(), at2 = new THREE.Vector2(), size2 = new THREE.Vector2();
+  /** Fits the shadow picture round these spheres, seen from the sun. Its size changes in steps and it moves a whole shadow pixel at a time, so edges don't shimmer. */
+  function fitShadows(round: Iterable<[THREE.Vector3, number]>) {
+    lit.makeEmpty();
+    for (const [p, r] of round) {
+      at2.set(p.dot(across), p.dot(upward));
+      lit.expandByPoint(size2.copy(at2).addScalar(r)).expandByPoint(size2.copy(at2).addScalar(-r));
+    }
+    lit.getCenter(at2); lit.getSize(size2);
+    const cam = sun.shadow.camera, w = Math.ceil(size2.x * 2 + 1) / 4, h = Math.ceil(size2.y * 2 + 1) / 4;
+    if (cam.right !== w || cam.top !== h) { Object.assign(cam, { left: -w, right: w, top: h, bottom: -h }); cam.updateProjectionMatrix(); }
+    const px = (2 * w) / sun.shadow.mapSize.x, py = (2 * h) / sun.shadow.mapSize.y;
+    sun.target.position.copy(across).multiplyScalar(Math.round(at2.x / px) * px).addScaledVector(upward, Math.round(at2.y / py) * py);
+    sun.position.copy(sun.target.position).addScaledVector(SUN, 16);
+  }
 
   // Soft blob shadows under what the sun's shadow doesn't reach.
   const BACK = -10;
@@ -1118,7 +1132,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   let raf = 0;
   const keepUp = createSharpness(sharpest);
   let lastHeading = zo.heading, droop = 0;
-  const aboutHer = v3(), abouts = Array.from({ length: 6 }, () => v3());
+  const herMiddle = v3(), aboutHer = v3(), abouts: THREE.Vector3[] = [];
   function frame(now?: number) {
     raf = requestAnimationFrame(frame);
     timer.update(now);
@@ -1213,7 +1227,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     };
     rig.animate(dt, motion);
     // Grass only where it can be seen in front of something: her, and whatever lies about.
-    lawn.step(dt, [aboutHer.set(zo.pos.x, zo.pos.z, 1.25), ...[...items, paperItem].map((it, i) => (it?.mesh.visible && !['carried', 'worn'].includes(it.mode) ? abouts[i].set(it.mesh.position.x, it.mesh.position.z, it.size * 0.8) : abouts[i].set(0, 1e3, 0)))]);
+    lawn.step(dt, [aboutHer.set(zo.pos.x, zo.pos.z, 1.25), ...items.map((it, i) => (it.mesh.visible && !['carried', 'worn'].includes(it.mode) ? (abouts[i] ??= v3()).set(it.mesh.position.x, it.mesh.position.z, it.size * 0.8) : (abouts[i] ??= v3()).set(0, 1e3, 0)))]);
     eyesight?.step(dt, items[2].mode === 'worn' && !(zo.state === 'wear' && zo.t < 0.8));
     const paperHeld = paper.group.parent === rig.mouth;
     held.thing = paperHeld ? paper.group : zo.carrying && !heavy() ? zo.carrying.mesh : null;
@@ -1234,10 +1248,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       const f = zo.pos.clone().add(v3(0, 0, 0.45)).project(camera);
       o.onAnchor(a.x, a.y, calm, ((1 - f.y) / 2) * canvas.clientHeight);
     }
-    // The sun's patch of shadow goes with her, a whole shadow pixel at a time so edges don't shimmer.
-    const px = (2 * REACH) / sun.shadow.mapSize.x * 8, over = mobile ? 0 : 0.5;
-    sun.target.position.set(Math.round(zo.pos.x * (1 - over) / px) * px, zo.pos.y, Math.round(zo.pos.z / px) * px);
-    sun.position.copy(sun.target.position).add(SUN);
+    fitShadows([[herMiddle.copy(zo.pos).setY(zo.pos.y + 0.6), 1.15], ...items.filter((it) => it.mesh.parent === scene).map((it) => [it.mesh.position, it.size * 0.75] as [THREE.Vector3, number])]);
     renderer.render(scene, camera);
   }
   await renderer.compileAsync(scene, camera).catch(() => {});
@@ -1248,7 +1259,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   return {
     throwOne,
-    debug: () => ({ root: rig.root, zo, nearFinale: () => (spice = 3), paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
+    debug: () => ({ root: rig.root, zo, nearFinale: () => (spice = 3), nearResume: () => (payoffAt = fetches + 1), paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
       feet: Object.values(rig.legs).map((l) => l[2].getWorldPosition(v3()).toArray()) }),
     dispose() {
       cancelAnimationFrame(raf);
