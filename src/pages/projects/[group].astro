@@ -151,7 +151,7 @@ const personal: Entry[] = [
       <div class="cases">
         {miris.map((p, i) => (
           <article class="case" id={`case-${i + 1}`}>
-            <h3><span class="num">Case study {i + 1}</span> {p.title}</h3>
+            <h3><span class="num">{i + 1}</span> <span>{p.title}</span></h3>
             {p.tldr && <p class="tldr">{p.tldr}</p>}
             <div class="parts">{p.story!.map(([h, t]) => <div class="part"><h4>{h}</h4><p>{t}</p></div>)}</div>
             {p.link && <a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
@@ -253,8 +253,9 @@ const personal: Entry[] = [
   .toc a:hover { text-decoration: none; }
   .toc a:hover .n { -webkit-text-stroke-color: var(--accent); }
   .case { margin-top: 64px; padding-top: 24px; border-top: var(--rule); }
-  .case h3 { font: 400 clamp(1.5rem, 3vw, 2.4rem)/1.08 var(--font-title); letter-spacing: -0.02em; text-wrap: balance; max-width: 22em; }
-  .num { display: block; margin-bottom: 0.5em; font: 400 1.1rem/1.3 var(--font); letter-spacing: 0; }
+  .case h3 { display: flex; gap: 0.5em; font: 400 clamp(1.5rem, 3vw, 2.4rem)/1.08 var(--font-title); letter-spacing: -0.02em; text-wrap: balance; max-width: 22em; }
+  /* The same outlined number as in the list at the top, so each study is easy to find again. No small label above the title. */
+  .num { flex: none; color: var(--bg); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
   .case .tldr { font-size: 1.25rem; line-height: 1.45; color: var(--ink); max-width: 36em; margin-bottom: 32px; }
   .part { display: grid; grid-template-columns: 13em minmax(0, 38em); gap: 6px 40px; margin-bottom: 22px; }
   .part h4 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; }
