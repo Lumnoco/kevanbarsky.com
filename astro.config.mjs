@@ -33,6 +33,8 @@ export default defineConfig({
             injectRoute({ pattern: '/dev/zoe-moves', entrypoint: './src/dev/zoe-moves.astro' });
             // KEV-562: sliders for how the VR headset sits on her.
             injectRoute({ pattern: '/dev/zoe-headset', entrypoint: './src/dev/zoe-headset.astro' });
+            // KEV-560: sliders for the pieces on the Projects rows.
+            injectRoute({ pattern: '/dev/rows', entrypoint: './src/dev/rows.astro' });
           }
         },
       },

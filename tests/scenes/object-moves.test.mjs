@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { OBJECT_MOVES, timecode, strokeAt, stitch, poured } from '../../src/scenes/object-moves.ts';
 import { panel, COLS, ROWS, LAP } from '../../src/scenes/rack-dogs.ts';
 import { takeTurns } from '../../src/scenes/take-turns.ts';
+import { tuned } from '../../src/scenes/tune.ts';
 
 globalThis.self ??= globalThis; // the loader expects a browser
 const FILES = { 'telephoto lens': 'telephoto', 'laser scanner': 'scanner' }; // where the file isn't simply the model's name
@@ -514,4 +515,24 @@ test('taking turns: a lone piece gets home before it goes again', (t) => {
   turns.show(true);
   for (let k = 0; k < 1500; k++) { turns.update(1 / 60); t.mock.timers.tick(1000 / 60); }
   assert.ok(starts >= 3);
+});
+
+for (const name of Object.keys(OBJECT_MOVES)) {
+  test(`${name}: with its speed and turn changed (KEV-560), still comes back exactly to rest`, async () => {
+    for (const by of [{ speed: 3, swing: -2 }, { speed: 0.25, swing: 3 }, { swing: 0 }]) {
+      const { move, look, stand } = await stage(name), before = look(), m = tuned(move, stand, by);
+      m.start();
+      for (let t = 0; t < 4; t += 1 / 60) assert.equal(m.update(1 / 60), true);
+      if (by.swing === 0) assert.equal(Math.abs(stand.rotation.y), 0);
+      m.stop();
+      rest(m, 40);
+      assert.deepEqual(look(), before);
+    }
+  });
+}
+
+test('a changed turn is exactly that many times the original, at any moment', async () => {
+  const a = await stage('slate'), b = await stage('slate'), m = tuned(b.move, b.stand, { swing: -1.5 });
+  a.move.start(); m.start();
+  for (let i = 0; i < 120; i++) { a.move.update(1 / 60); m.update(1 / 60); assert.ok(Math.abs(b.stand.rotation.y + 1.5 * a.stand.rotation.y) < 1e-12); }
 });

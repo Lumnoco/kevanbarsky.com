@@ -1,8 +1,11 @@
 // Phones have no hover, so on a row that is on screen the objects take turns (KEV-557).
 import type { Move } from './object-moves';
 
-const PLAY = 4.5; // seconds an object plays before it eases back
-const NEXT = 0.8; // seconds after that until the next one starts, while the last of the easing back is still finishing
+/** Changed only by the sliders at /dev/rows (KEV-560). */
+export const TURNS = {
+  play: 4.5, // seconds an object plays before it eases back
+  next: 0.8, // seconds after that until the next one starts, while the last of the easing back is still finishing
+};
 const FIRST = 400; // milliseconds from the row coming on screen to the first turn
 
 /** `wake`: called when there is something to draw again. The row then calls update() every frame until it returns false. */
@@ -38,11 +41,11 @@ export function takeTurns(moves: Move[], wake: () => void) {
     update(dt: number) {
       if (!busy.size) return false;
       played += dt;
-      if (playing && played > PLAY) { playing = false; moves[i].stop(); }
+      if (playing && played > TURNS.play) { playing = false; moves[i].stop(); }
       for (const m of busy) if (!m.update(dt)) busy.delete(m);
       // A piece that is still on its way back is left to finish before its next turn.
-      if (shown && !playing && played > PLAY + NEXT && !busy.has(moves[(i + 1) % moves.length])) next();
-      else if (shown && !busy.size && !playing) timer = setTimeout(next, Math.max(0, PLAY + NEXT - played) * 1000);
+      if (shown && !playing && played > TURNS.play + TURNS.next && !busy.has(moves[(i + 1) % moves.length])) next();
+      else if (shown && !busy.size && !playing) timer = setTimeout(next, Math.max(0, TURNS.play + TURNS.next - played) * 1000);
       return busy.size > 0;
     },
   };

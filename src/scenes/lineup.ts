@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as M from './models';
 import { MOVES, type Move } from './moves';
-import { takeTurns } from './take-turns';
+import { takeTurns, TURNS } from './take-turns';
+import { tuned, type Tune } from './tune';
 
 const UP = Math.PI / 2; // tips something that lies flat up onto its edge
 const PX = 100;
@@ -25,7 +26,7 @@ const GAP = 0.06; // least space between pieces
 const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
 
-interface Piece {
+interface Piece extends Tune {
   model: M.ModelDef;
   yaw?: number;
   pitch?: number;
@@ -37,6 +38,7 @@ interface Piece {
   at?: number;
 }
 
+// To try other angles, places, speeds, and turns: /dev/rows on the dev server (KEV-560).
 // Left to right. A piece at the end of a row points into it, never off the page (Kevan). Build and Film end before the row does, so their tallest piece stands at the right, clear of the letters.
 const ROWS: Record<string, Piece[]> = {
   build: [
@@ -125,7 +127,39 @@ async function makeStudio() {
     },
   };
 }
+/** What /dev/rows can read and change in a row. Dev server only. */
+export interface RowTune {
+  still: boolean;
+  turns: typeof TURNS;
+  /** The pieces on screen as they stand now; `at` is a share of the row's width. */
+  pieces(): (Required<Tune> & { name: string; yaw: number; at: number })[];
+  /** Every piece's settings as written in ROWS. */
+  own(): (Tune & { name: string; yaw?: number; at?: number })[];
+  set(name: string, values: Tune & { yaw?: number; at?: number }): void;
+  /** A piece's name: it plays until told otherwise. 'turns': they take turns, as on phones. Nothing: all rest. */
+  play(what?: string): void;
+}
+
 let studio: ReturnType<typeof makeStudio> | undefined;
+
+/** Turns a piece to its resting angle. */
+const face = (p: Piece, inner: THREE.Object3D) => inner.rotation.set(p.pitch ?? 0, p.yaw ?? 0, 0, p.turnFirst ? 'XYZ' : 'YXZ');
+/** Puts a piece's middle over its place, its underside on the line, and its front edge at z = 0. `b`: its box before that. */
+function settle(inner: THREE.Object3D, stand: THREE.Object3D, b: THREE.Box3) {
+  const w = b.max.x - b.min.x, h = b.max.y - b.min.y, d = b.max.z - b.min.z;
+  inner.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  stand.position.z = -d / 2;
+  return { w, h, d };
+}
+/** Every corner of a model, before it is turned. */
+function corners(inner: THREE.Object3D) {
+  const out: THREE.Vector3[] = [];
+  inner.updateWorldMatrix(false, true);
+  inner.traverse((o) => {
+    if (o instanceof THREE.Mesh) for (let i = 0; i < o.geometry.attributes.position.count; i++) out.push(o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld));
+  });
+  return out;
+}
 
 interface Item { group: THREE.Group; w: number; h: number; d: number; move?: Move; moving: boolean }
 
@@ -159,6 +193,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
 
   // Pieces are loaded the first time they're needed, so phones download only their three.
   const items = new Map<Piece, Item>();
+  const points = new Map<Piece, THREE.Vector3[]>(); // dev only, for /dev/rows: each model's own shape, to measure it again at another angle
   const shown = () => pieces.filter((p) => !three() || p.phone);
   async function load() {
     const need = shown().filter((p) => !items.has(p));
@@ -168,14 +203,13 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
       // group: its place in the row, with its front edge at z = 0. stand: turns or lifts it there (moves.ts).
       const inner = new THREE.Group(), stand = new THREE.Group(), group = new THREE.Group();
       inner.add(models[i]);
-      inner.rotation.set(p.pitch ?? 0, p.yaw ?? 0, 0, p.turnFirst ? 'XYZ' : 'YXZ');
+      if (import.meta.env.DEV) points.set(p, corners(inner));
+      face(p, inner);
       stand.add(inner);
       group.add(stand);
-      const b = new THREE.Box3().setFromObject(group, true);
-      inner.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-      stand.position.z = -(b.max.z - b.min.z) / 2;
-      const move = still ? undefined : MOVES[p.model.name]?.(models[i], stand);
-      items.set(p, { group, w: b.max.x - b.min.x, h: b.max.y - b.min.y, d: b.max.z - b.min.z, move, moving: false });
+      const size = settle(inner, stand, new THREE.Box3().setFromObject(group, true));
+      const make = still ? undefined : MOVES[p.model.name];
+      items.set(p, { group, ...size, move: make && tuned(make(models[i], stand), stand, p), moving: false });
     });
   }
 
@@ -274,13 +308,14 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   }
 
   // ---- no mouse: the pieces take turns
-  const noHover = matchMedia('(hover: none)').matches;
+  let inTurn = matchMedia('(hover: none)').matches;
   let turns: ReturnType<typeof takeTurns> | undefined, turning = false;
   function seat() {
-    if (still || !noHover) return;
     turns?.end();
     if (turning) for (const o of row) if (o.move) o.moving = true; // whoever was playing eases back
     turning = false;
+    turns = undefined;
+    if (still || !inTurn) return;
     turns = takeTurns(row.flatMap((o) => o.move ?? []), () => { turning = true; run(); });
     if (state === 'home') turns.show(onScreen);
   }
@@ -330,10 +365,36 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   }, { threshold: [0, 0.4] }).observe(canvas);
   document.addEventListener('visibilitychange', run);
   new ResizeObserver(() => { if (ready) refresh(); }).observe(canvas);
-  phone.addEventListener('change', () => { load().then(() => { refresh(); seat(); run(); }).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err)); });
+  phone.addEventListener('change', () => { load().then(() => { refresh(); seat(); run(); if (import.meta.env.DEV) dispatchEvent(new Event('row-ready')); }).catch((err) => console.warn(`Row ${name}: some pieces didn’t load.`, err)); });
 
   if (import.meta.env.DEV) {
+    // The sliders at /dev/rows (KEV-560).
+    const tune: RowTune = {
+      still, turns: TURNS,
+      pieces: () => shown().filter((p) => items.has(p)).map((p) => ({ name: p.model.name, yaw: p.yaw ?? 0, at: items.get(p)!.group.position.x / ((canvas.clientWidth - 2 * PAD) / PX), speed: p.speed ?? 1, swing: p.swing ?? 1 })),
+      own: () => pieces.map((p) => ({ name: p.model.name, yaw: p.yaw, at: p.at, speed: p.speed, swing: p.swing })),
+      set(name, values) {
+        const p = pieces.find((q) => q.model.name === name), o = p && items.get(p);
+        if (!p) return;
+        const was = p.yaw;
+        Object.assign(p, values);
+        if (o && p.yaw !== was) {
+          const stand = o.group.children[0], inner = stand.children[0], box = new THREE.Box3(), v = new THREE.Vector3();
+          face(p, inner);
+          for (const c of points.get(p)!) box.expandByPoint(v.copy(c).applyQuaternion(inner.quaternion));
+          Object.assign(o, settle(inner, stand, box));
+        }
+        refresh();
+      },
+      play(what) {
+        point(undefined);
+        if (inTurn !== (what === 'turns')) { inTurn = what === 'turns'; seat(); }
+        if (what !== 'turns') point(row.find((o) => o === items.get(pieces.find((p) => p.model.name === what)!)));
+        run();
+      },
+    };
     // Dev only: __build.at(0.6) shows the drop at 0.6 seconds, __build.at(9) shows it finished.
-    (window as unknown as Record<string, unknown>)[`__${only ?? name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name) };
+    (window as unknown as Record<string, unknown>)[`__${only ?? name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name), tune };
+    dispatchEvent(new Event('row-ready'));
   }
 }

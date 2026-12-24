@@ -22,7 +22,7 @@ Then open http://localhost:4321. Astro 7 runs the dev server in the background:
 | Path | What |
 | --- | --- |
 | `src/pages/` | Home (`index.astro`, the hero only), resume, projects (hub plus `[group].astro` for Build, Film and Tinker), blog, 404 |
-| `src/scenes/` | 3D: `hero-grid.ts` (the home page's moving line drawings; `wire.ts` is the older version, used only by /dev/wire), the Projects rows (`lineup.ts`, with each object's animation in `moves.ts`), the /zoe and /polly games |
+| `src/scenes/` | 3D: `hero-grid.ts` (the home page's moving line drawings; `wire.ts` is the older version, used only by /dev/wire), the Projects rows (`lineup.ts`, with each object's animation in `moves.ts`; sliders for angle, position, speed, and turn at /dev/rows on the dev server), the /zoe and /polly games |
 | `src/data/site.ts` | Site name, nav, contact links |
 | `src/content/blog/` | Blog posts in Markdown (see below) |
 | `public/apps/bag-designer/` | Static copy of the Seam Allowance app (formerly Bag Designer), embedded on its project page |
