@@ -39,6 +39,16 @@ export const STILL_CAMERA: ModelDef = {
   ],
 };
 
+/** Data centre graphics card: gold cover, no fans, standing on its long edge with the bracket at the left. */
+export const GRAPHICS_CARD: ModelDef = {
+  name: 'graphics card',
+  url: '/models/objects/graphics-card.glb',
+  colliders: [
+    box(-0.133, 0.134, 0.012, 0.122, -0.018, 0.02),
+    box(-0.144, -0.132, 0, 0.125, -0.018, 0.02), // bracket
+  ],
+};
+
 /** 35 mm film camera: rear magazine, short viewfinder, prime lens, matte box. The lens points along +z.
  *  Moving parts: `spool-top` and `spool-bottom` (the magazine's knobs, turn about x);
  *  `focus-motor`, `iris-motor`, and the lens rings they drive, `focus-ring` and `iris-ring` (turn about z). */

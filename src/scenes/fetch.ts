@@ -5,14 +5,13 @@
 // She loads first; the objects and the physics follow once she is on screen (KEV-562).
 // Reduced motion: no flight and no running. A throw cuts straight to the object in her mouth.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Body, Yard } from './fetch-physics';
-import { CINEMA_CAMERA, DRONE, HEADSET, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
+import { CINEMA_CAMERA, DRONE, HEADSET, GRAPHICS_CARD, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
 import { gpu, type Kind } from './pile-parts';
 import { AT_EASE, loadZoeRig, wearHeadset } from './zoe-meshy';
 import { createEyesight, type Eyesight } from './eyesight';
-import { buildClearing, loadPicture } from './clearing';
+import { buildClearing, loadLight, loadPicture, sunward } from './clearing';
 
 export interface FetchOptions {
   canvas: HTMLCanvasElement;
@@ -161,12 +160,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const scene = new THREE.Scene();
   const light = bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4, picture = loadPicture(mobile, light);
   scene.fog = new THREE.Fog(light ? 0xccd6d4 : 0x4d5d69, 9, 60);
-  // The light she was approved in (dev/zoe-moves.astro).
-  const pmrem = new THREE.PMREMGenerator(renderer), room = pmrem.fromScene(new RoomEnvironment(), 0.04);
-  pmrem.dispose();
+  // Everything is lit by the meadow: its own sky and grass all round, and the sun where it stood in the photograph.
+  const room = await loadLight(renderer, light);
   scene.environment = room.texture;
-  scene.environmentIntensity = light ? 0.75 : 0.6; // dimmer at dusk, so she belongs to the picture behind her
-  const sun = new THREE.DirectionalLight(light ? 0xffffff : 0xe6ecff, light ? 2.6 : 2.0), SUN = v3(1.2, 3, 2).multiplyScalar(2.2);
+  scene.environmentIntensity = light ? 1.35 : 1.7;
+  const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 1.0), SUN = sunward().multiplyScalar(8);
   // Real shadows follow her about: a patch just big enough to stay crisp on her coat. On a big screen it takes in the tray too.
   const REACH = mobile ? 1.7 : 3;
   sun.castShadow = true;
@@ -174,7 +172,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   sun.shadow.radius = 5;
   sun.shadow.normalBias = 0.028;
   Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 0.5, far: 16 });
-  scene.add(new THREE.AmbientLight(0xffffff, 0.3), sun, sun.target);
+  scene.add(sun, sun.target);
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
@@ -294,8 +292,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     noSpin?: boolean;
     rest?: number;
   }
-  // The graphics card is still the old toy one until its realistic model is built.
-  const kinds: [ModelDef | ((t: number) => Kind), number][] = [[STILL_CAMERA, 0.8], [gpu, 1], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.95]];
+  const kinds: [ModelDef | ((t: number) => Kind), number][] = [[STILL_CAMERA, 0.8], [GRAPHICS_CARD, 1.15], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.95]];
   const items: Item[] = kinds.map(([, scale], i) => {
     const size = lay.size * scale, mesh = new THREE.Group(), slot = v3((i - 2) * lay.spacing, 0, lay.trayZ);
     mesh.position.copy(slot);
@@ -604,8 +601,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     const diff = wrap(want - zo.heading);
     turnTo(dt, want, 12, zo.speed > 3 ? 3.2 : 5);
     // Slow for sharp turns and on arrival.
-    const goal = Math.min(top, Math.max(0.6, (dist - arrive) * 3)) * (Math.abs(diff) > 1.4 ? 0.35 : 1);
-    zo.speed += (goal - zo.speed) * (1 - Math.exp(-dt * 3.5));
+    const goal = Math.min(top, Math.max(0.6, Math.sqrt(9 * Math.max(0, dist - arrive)))) * (Math.abs(diff) > 1.4 ? 0.35 : 1);
+    zo.speed += Math.min((goal - zo.speed) * (1 - Math.exp(-dt * (goal < zo.speed ? 9 : 4))), 10 * dt); // she gathers herself, and brakes harder than she starts
     zo.pos.x += Math.cos(zo.heading) * zo.speed * dt;
     zo.pos.z -= Math.sin(zo.heading) * zo.speed * dt;
     return dist;
@@ -684,6 +681,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       zo.bow = 0;
     }
     zo.stretch = 0;
+    const fromX = zo.pos.x, fromZ = zo.pos.z;
     switch (zo.state) {
       case 'settle': {
         // Circle down onto her belly; her eyes close once she's down.
@@ -1085,6 +1083,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         break;
       }
     }
+    // Nothing steered her just now: she coasts to a stop rather than halting between two frames.
+    if (Math.abs(zo.speed) > 0.01 && zo.pos.x === fromX && zo.pos.z === fromZ && !['charge', 'offstage'].includes(zo.state)) {
+      zo.pos.x += Math.cos(zo.heading) * zo.speed * dt;
+      zo.pos.z -= Math.sin(zo.heading) * zo.speed * dt;
+    }
   }
 
   /** Places her so her face fills the picture, looking straight into the camera. */
@@ -1242,7 +1245,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   return {
     throwOne,
-    debug: () => ({ paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
+    debug: () => ({ root: rig.root, zo, paper: paper.group.position.toArray(), onGround: paper.group.parent === scene, visible: paper.group.visible, scale: paper.group.scale.toArray(), state: zo.state, fetches, speed: zo.speed, quiet: zo.quiet, headset: items[2].mode,
       feet: Object.values(rig.legs).map((l) => l[2].getWorldPosition(v3()).toArray()) }),
     dispose() {
       cancelAnimationFrame(raf);
