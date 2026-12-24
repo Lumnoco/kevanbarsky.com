@@ -49,20 +49,20 @@ const ROWS: Record<string, Piece[]> = {
     { model: M.SCANNER, yaw: 0.25 },
     { model: M.MONITOR, yaw: -0.12, phone: true },
   ],
-  film: [
-    { model: M.TELEPHOTO, yaw: UP - 0.5 },
-    { model: M.CINEMA_CAMERA, yaw: UP - 0.3, phone: true },
-    { model: M.STILL_CAMERA, yaw: 0.45, phone: true },
-    { model: M.SLATE, pitch: UP },
-    { model: M.DRONE, yaw: 0.1 },
-    { model: M.PLASMA_LIGHT, yaw: -0.45, phone: true },
+  film: [ // angles and places picked by Kevan with the sliders (KEV-560)
+    { model: M.TELEPHOTO, yaw: 0.611 },
+    { model: M.CINEMA_CAMERA, yaw: 1.03, phone: true },
+    { model: M.STILL_CAMERA, yaw: 0.035, phone: true, at: 0.418 },
+    { model: M.SLATE, pitch: UP, at: 0.531 },
+    { model: M.DRONE, yaw: -0.489, at: 0.715 },
+    { model: M.PLASMA_LIGHT, yaw: -0.366, phone: true, at: 0.887 },
   ],
   // The word is as wide as the row, so each piece has a letter to stand at: the two tall ones under the T's crossbar and at the k,
   // whose stem rises above it, the low ones at the letters in between.
   tinker: [
     { model: M.ESPRESSO_MACHINE, yaw: 0.36, phone: true, at: 0.108 },
     { model: M.SEWING_MACHINE, phone: true, at: 0.334 },
-    { model: M.MINI_RACK, yaw: -0.3, at: 0.549 },
+    { model: M.MINI_RACK, yaw: -0.3, at: 0.572 },
     { model: M.HANDLEBARS, yaw: 0.36, phone: true, at: 0.765 }, // this way round: the other way its screen catches the light and turns white
     { model: M.SPEAKER, yaw: -0.5, at: 0.944 },
   ],
