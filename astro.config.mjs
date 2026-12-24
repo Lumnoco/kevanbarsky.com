@@ -31,6 +31,8 @@ export default defineConfig({
             injectRoute({ pattern: '/dev/zoe-model', entrypoint: './src/dev/zoe-model.astro' });
             // KEV-562: the approved Zoë walking and running.
             injectRoute({ pattern: '/dev/zoe-moves', entrypoint: './src/dev/zoe-moves.astro' });
+            // KEV-562: sliders for how the VR headset sits on her.
+            injectRoute({ pattern: '/dev/zoe-headset', entrypoint: './src/dev/zoe-headset.astro' });
           }
         },
       },

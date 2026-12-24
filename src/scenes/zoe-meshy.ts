@@ -35,11 +35,14 @@ export const HERS: Manner = {
   },
 };
 /** The headset on her face, in her head joint's frame: position, length (all in model units), nose-up tilt. The glass faces her nose. */
-export const WORN = { x: 0.075, y: 0.032, z: 0, size: 0.245, tilt: 0 };
-export function wearHeadset(obj: THREE.Object3D, length: number, h = WORN) {
+export interface Worn { x: number; y: number; z: number; size: number; tilt: number; /** Leaning to one side, and turned to one side. */ roll?: number; turn?: number; /** Stretched across, up, and front to back, to fit a dog. */ wide?: number; tall?: number; deep?: number }
+export const WORN: Worn = { x: 0.075, y: 0.032, z: 0, size: 0.245, tilt: 0 };
+const ACROSS = new THREE.Vector3(0, 0, 1), UPWARD = new THREE.Vector3(0, 1, 0), AHEAD = new THREE.Vector3(1, 0, 0), spinQ = new THREE.Quaternion();
+/** Try values out with sliders at /dev/zoe-headset. */
+export function wearHeadset(obj: THREE.Object3D, length: number, h: Worn = WORN) {
   obj.position.set(h.x, h.y, h.z);
-  obj.rotation.set(0, Math.PI / 2, h.tilt, 'ZYX');
-  obj.scale.setScalar(h.size / length);
+  obj.quaternion.setFromAxisAngle(UPWARD, h.turn ?? 0).multiply(spinQ.setFromAxisAngle(ACROSS, h.tilt)).multiply(spinQ.setFromAxisAngle(AHEAD, h.roll ?? 0)).multiply(spinQ.setFromAxisAngle(UPWARD, Math.PI / 2));
+  obj.scale.set(h.wide ?? 1, h.tall ?? 1, h.deep ?? 1).multiplyScalar(h.size / length);
 }
 /** The angles at which the game dog's nearly straight upper and lower legs stand; the Meshy model's joints are bent. */
 const STRAIGHT = { front: [-1.484, -1.583], hind: [-1.881, -1.848] };

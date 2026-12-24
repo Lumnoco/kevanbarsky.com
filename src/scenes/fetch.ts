@@ -610,7 +610,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   // The VR headset's spot on her face (placeHeadset), and where it flew from.
   const worn = new THREE.Object3D();
   wearHeadset(worn, items[2].size);
-  const wearFrom = { p: v3(), q: new THREE.Quaternion(), s: 1 };
+  const wearFrom = { p: v3(), q: new THREE.Quaternion(), s: v3() };
   function carry(thing: THREE.Object3D, half?: V3) {
     rig.mouth.attach(thing);
     // Held across the jaws: long side sideways. A solid thing hangs from its top edge, clear of her chin; the resume by its top edge.
@@ -1051,14 +1051,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           h.mode = 'worn';
           wearFrom.p.copy(h.mesh.position);
           wearFrom.q.copy(h.mesh.quaternion);
-          wearFrom.s = h.mesh.scale.x;
+          wearFrom.s.copy(h.mesh.scale);
           for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === h.mesh) tweens.splice(i, 1);
         }
         if (h.mode === 'worn') {
           const k = smooth(Math.min(1, (t - 0.3) / 0.45));
           h.mesh.position.lerpVectors(wearFrom.p, worn.position, k).y += Math.sin(Math.PI * k) * 0.25;
           h.mesh.quaternion.copy(wearFrom.q).slerp(worn.quaternion, k);
-          h.mesh.scale.setScalar(wearFrom.s + (worn.scale.x - wearFrom.s) * k);
+          h.mesh.scale.lerpVectors(wearFrom.s, worn.scale, k);
         }
         zo.dipNow = t > 0.15 && t < 0.3 ? 0.5 : 0; // nose down to flick it up
         if (t > 1.1) {
