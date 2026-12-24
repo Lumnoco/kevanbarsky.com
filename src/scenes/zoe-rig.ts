@@ -73,6 +73,8 @@ export interface Motion {
   turn?: number;
   /** Being petted, 0..1: leans in, tilts her head, wiggles her rear. */
   pet?: number;
+  /** Which side the hand is on while she's petted, -1 (her left) to 1 (her right). */
+  petSide?: number;
   /** Head down to pick up or drop, 0..1. */
   dip?: number;
   /** Asleep, 0..1 (KEV-441): blends every joint to the curled nap pose from the Min couch still. */
@@ -202,7 +204,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
   const contacts = new Map(LEGS.map(leg => [leg, new Contact()]));
   const secondary = secondaryMotion(), soft = manner ? softTail(tail.length) : null;
   let bowV = 0;
-  const ease = manner ? { dip: glide(12), pet: glide(9), stretch: glide(11), look: glide(11), carry: glide(12) } : null;
+  const ease = manner ? { dip: glide(12), pet: glide(9), stretch: glide(11), look: glide(11), carry: glide(12), side: glide(6) } : null;
   const target = new THREE.Vector3(), parentQ = new THREE.Quaternion(), rootQ = new THREE.Quaternion();
   let turnS = 0, leanS = 0, impulse = 0;
   const q = new THREE.Quaternion(), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
@@ -268,13 +270,14 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     turnS += (rawTurn - turnS) * k;
     leanS += ((s.still ? 0 : s.lean) - leanS) * k;
     stepS += ((s.still ? 0 : Math.min(1, Math.abs(rawTurn) / 2.5)) - stepS) * k;
-    const v = speedS;
+    const v = Math.abs(speedS); // backing up, she steps the same way in reverse
+    const hand = ease ? ease.side(dt, s.petSide ?? 0) : 0;
     // Hers is posed below, joint by joint, and every couple of seconds she pops up and drops again: come on, play!
     const beat = (time % 2.3) / 0.42, pop = beat < 1 ? Math.sin(Math.PI * beat) ** 2 : 0;
     const bowOld = manner ? 0 : bowS, bowNew = manner ? Math.min(1.03, bowS) * (1 - 0.32 * pop * smooth(0.9, 1, s.bow)) : 0;
     // Velocity already eases in the game. Its lead over our filtered value is
     // a frame-rate independent cue for launch (positive) and braking (negative).
-    impulse += (THREE.MathUtils.clamp((s.speed - v) * 1.6, -1, 1) - impulse) * k;
+    impulse += (THREE.MathUtils.clamp((s.speed - speedS) * 1.6, -1, 1) - impulse) * k;
     const accel = v2 && !s.still ? impulse * (1 - bowS) : 0;
 
     // Pick a gait by speed (with a little hysteresis) and cross-fade to it over ~0.3 s.
@@ -347,7 +350,9 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     const turnBend = THREE.MathUtils.clamp(turnS * 0.075 * (0.35 + 0.65 * moving), -0.26, 0.26);
     const latShift = sway * (0.012 * mix.walk + 0.007 * mix.trot) * Math.cos(2 * Math.PI * (cycle - 0.12));
 
-    body.rotation.set(leanS + petS * 0.06 + roll, petS * 0.12 * Math.sin(time * 9) + yaw, pitch + petS * 0.05);
+    // Petted, the real Zoë leans her weight into the hand, and her rump sways with her tail.
+    if (manner) body.rotation.set(leanS + petS * 0.075 * hand + roll, petS * 0.05 * Math.sin(wagPhase) + yaw, pitch + petS * 0.03);
+    else body.rotation.set(leanS + petS * 0.06 + roll, petS * 0.12 * Math.sin(time * 9) + yaw, pitch + petS * 0.05);
     const turned = hip.clone().applyEuler(body.rotation);
     // Lower slightly on the move so straight standing legs have bend room for reach.
     const crouch = 0.024 * Math.abs(accel) + (manner?.hind.crouch ?? 1) * moving * (0.032 * mix.walk + 0.042 * mix.trot + 0.058 * mix.canter + 0.068 * mix.gallop);
@@ -509,6 +514,13 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       headYaw + lookTarget + petS * 0.25 + (s.still ? 0 : 0.75 * yaw),
       nod + 0.22 * carryS + bowOld * 0.45 - (manner ? 0 : dipS * 0.75) + petS * 0.18,
     );
+
+    if (manner) {
+      // She presses her cheek into the hand and rubs along it, chin up.
+      head.rotation.x += petS * (0.3 * hand + 0.05 * Math.sin(time * 2.1) - 0.32 - 0.06 * Math.sin(time * 2.2));
+      head.rotation.y -= petS * (0.25 + 0.2 * hand + 0.05 * Math.sin(time * 1.6 + 1));
+      head.rotation.z += petS * (0.04 + 0.05 * Math.sin(time * 2.7));
+    }
 
     // Tail: a wave travelling from root to tip, the tip whipping widest. Happier = higher,
     // faster and wider, with the tip curling up: the sass.

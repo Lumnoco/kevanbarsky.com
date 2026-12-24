@@ -9,8 +9,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Body, Yard } from './fetch-physics';
 import { CINEMA_CAMERA, DRONE, HEADSET, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
-import { builder, gpu, type Kind } from './pile-parts';
+import { gpu, type Kind } from './pile-parts';
 import { loadZoeRig, wearHeadset } from './zoe-meshy';
+import { buildLawn } from './yard';
 
 export interface FetchOptions {
   canvas: HTMLCanvasElement;
@@ -21,7 +22,8 @@ export interface FetchOptions {
   /** She brought the resume (the payoff). */
   onResume?(): void;
   /** Each frame: where a speech bubble above Zoë's head should point, in canvas CSS pixels. */
-  onAnchor?(x: number, y: number, show: boolean): void;
+  /** `foot` is just below her paws, for when there's no room above. */
+  onAnchor?(x: number, y: number, show: boolean, foot: number): void;
   /** She's being petted: float a heart from this point (canvas CSS pixels). */
   onPet?(x: number, y: number): void;
   /** She brought the resume back after you threw it: level 1, 2, 3, then 4 (she's had enough). */
@@ -57,16 +59,30 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const yawOf = (dx: number, dz: number) => Math.atan2(-dz, dx); // rotation.y that points +x along (dx, dz)
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** The resume: a sheet of paper with a coral heading and grey lines. Lies flat in x/z. */
-function resumeKind(t: number): Kind {
-  const b = builder(t);
-  b.box(0.3, 0.008, 0.4, 0, 0, 0, 0xf4f3ef);
-  b.box(0.16, 0.003, 0.03, -0.05, 0.0055, -0.15, 0xf26b5b, false);
-  for (let i = 0; i < 9; i++) {
-    const w = i % 3 === 0 ? 0.13 : 0.22;
-    b.box(w, 0.003, 0.012, -0.11 + w / 2, 0.0055, -0.09 + i * 0.03, 0x8a8998, false);
+/**
+ * The resume: the real first page on a sheet of paper. Lies in x/z with its top edge at -z; `droop` is how far it hangs
+ * from that edge when she holds it (0 flat, 1 hanging). `body` is the unseen slab you pick it up by.
+ */
+async function resumeSheet(length: number) {
+  const W = (length * 8.5) / 11, geo = new THREE.PlaneGeometry(W, length, 10, 16).rotateX(-Math.PI / 2), p = geo.attributes.position, hang = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / W, d = p.getZ(i) / length + 0.5; // d: 0 at the top edge, 1 at the bottom
+    p.setY(i, 0.012 * length * Math.cos(x * 5) * d + 0.05 * length * Math.max(0, Math.abs(x) + d - 1.25)); // paper never lies quite flat: a soft wave, and lifted corners
+    hang[i * 3 + 1] = -0.42 * length * d * d + 0.1 * length * x * x * 4 * d;
+    hang[i * 3 + 2] = -0.13 * length * d * d;
   }
-  return { name: 'resume', parts: b.parts, colliders: b.colliders, variants: {} };
+  geo.computeVertexNormals();
+  geo.morphAttributes.position = [new THREE.BufferAttribute(hang, 3)];
+  geo.morphTargetsRelative = true;
+  const map = await new THREE.TextureLoader().loadAsync('/models/resume-sheet.webp');
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, color: 0xd9d8d4, roughness: 0.9 })), rear = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd4d3cf, roughness: 0.9, side: THREE.BackSide }));
+  front.castShadow = front.receiveShadow = rear.receiveShadow = true;
+  rear.morphTargetInfluences = front.morphTargetInfluences; // both sides bend together
+  const half = v3(W / 2, 0.008, length / 2), body = new THREE.Mesh(new THREE.BoxGeometry(W, 0.03, length), new THREE.MeshBasicMaterial({ visible: false })), group = new THREE.Group();
+  group.add(front, rear, body);
+  return { group, body, half, droop(k: number) { front.morphTargetInfluences![0] = k; } };
 }
 
 /** One kind as two meshes (flat vertex colours, ink shell), centred, scaled to `size` long. */
@@ -125,7 +141,9 @@ async function modelMesh(def: ModelDef, size: number) {
   model.scale.setScalar(sc);
   const body = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), new THREE.MeshBasicMaterial({ visible: false }));
   group.add(model, body);
-  return { group, body, half };
+  /** Where a point of the model ends up in the group. */
+  const spot = (x: number, y: number, z: number) => v3(x, y, z).multiplyScalar(sc).add(model.position);
+  return { group, body, half, spot };
 }
 
 export async function startFetch(o: FetchOptions): Promise<FetchGame> {
@@ -158,48 +176,9 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
-  // The yard: a lighter disc that fades into the page, and soft blob shadows under what the sun's shadow doesn't reach.
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1a5745, roughness: 0.85 });
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 96), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-  // Tufts of grass (KEV-441): one instanced clump of five blades, scattered with a fixed seed,
-  // kept off the tray strip. Decoration only, no colliders.
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x2f7a55, roughness: 0.9 });
-  (() => {
-    const blades: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.4;
-      const h = 0.07 + 0.035 * ((i * 7) % 3);
-      const g = new THREE.ConeGeometry(0.012, h, 3).translate(0, h / 2, 0);
-      g.rotateZ((i % 2 ? 1 : -1) * 0.35).rotateY(a).translate(Math.cos(a) * 0.012, 0, Math.sin(a) * 0.012);
-      blades.push(g.index ? g.toNonIndexed() : g);
-    }
-    const pos: number[] = [];
-    for (const b of blades) pos.push(...(b.attributes.position.array as Float32Array));
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.computeVertexNormals();
-    for (const b of blades) b.dispose();
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const N = 70, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = v3();
-    const mesh = new THREE.InstancedMesh(geo, grassMat, N);
-    for (let i = 0; i < N; i++) {
-      let x = 0, z = 0;
-      do {
-        x = (rnd() - 0.5) * 13;
-        z = 2.6 - rnd() * 11;
-      } while (z > 1.9); // not on the tray strip
-      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rnd() * Math.PI * 2);
-      s.setScalar(1.1 + rnd() * 0.6);
-      mesh.setMatrixAt(i, m.compose(v3(x, 0, z), q, s));
-    }
-    mesh.frustumCulled = false;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-  })();
+  // The clearing, and soft blob shadows under what the sun's shadow doesn't reach.
+  const BACK = -10, lawn = buildLawn({ mobile, still, back: BACK });
+  scene.add(lawn.group);
   const soft = document.createElement('canvas'), pen = soft.getContext('2d')!;
   soft.width = soft.height = 64;
   const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -212,7 +191,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const blob = (sx: number, sz: number) => {
     const m = new THREE.Mesh(blobGeo, blobMat);
     m.rotation.x = -Math.PI / 2;
-    m.position.y = 0.004;
+    m.position.y = 0.045; // over the grass
     m.scale.set(sx, sz, 1);
     scene.add(m);
     return m;
@@ -224,7 +203,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     trayZ: mobile ? 2.9 : 2.7,
     spacing: mobile ? 0.5 : 0.85,
     size: mobile ? 0.36 : 0.42,
-    home: mobile ? v3(0.55, 0, 1.75) : v3(1.9, 0, 1.6),
+    home: mobile ? v3(0.55, 0, 1.75) : v3(1.28, 0, 1.45),
   };
   const lookAt = v3(0, 0.1, mobile ? 0.2 : 0.4);
   const camDir = v3(0, mobile ? 0.6 : 0.5, 1).normalize(); // from the yard toward the camera
@@ -245,7 +224,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     heading: 0,
     speed: 0,
     turn: 0,
-    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge' | 'runOff' | 'offstage' | 'admire' | 'settle' | 'sleep' | 'stretch' | 'wear',
+    state: 'home' as 'home' | 'goOut' | 'waitOut' | 'pet' | 'chase' | 'grab' | 'return' | 'drop' | 'zoomies' | 'goHome' | 'charge' | 'runOff' | 'offstage' | 'admire' | 'settle' | 'sleep' | 'stretch' | 'wear' | 'haul',
     t: 0, // time in the current state
     carrying: null as Item | null,
     bow: 0,
@@ -273,6 +252,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     stretch: 0,
     chaseAfter: false, // thrown while she was still stretching
     snores: 0,
+    square: false, // turned to what she's about to put down
+    waited: 0,
+    hand: 0, // the side she's being stroked on
+    swing: 0, // dragging: 0 backing up, 1 and 2 coming round to the camera's side
   };
   const JUMP = 0.42;
   let wokeFrom = 1; // how far down she was when woken
@@ -285,7 +268,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   // ---- physics, once it has loaded
   let yardPhysics: Yard | null = null, gone = false;
-  const yard = { halfW: 4, back: -10 };
+  const yard = { halfW: 4, back: BACK };
   const buildFence = () => yardPhysics?.build(yard.halfW, yard.back, lay.trayZ - 0.4);
   const loadPhysics = async () => {
     const { createYard } = await import('./fetch-physics');
@@ -311,7 +294,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     rest?: number;
   }
   // The graphics card is still the old toy one until its realistic model is built.
-  const kinds: [ModelDef | ((t: number) => Kind), number][] = [[STILL_CAMERA, 0.8], [gpu, 1], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.3]];
+  const kinds: [ModelDef | ((t: number) => Kind), number][] = [[STILL_CAMERA, 0.8], [gpu, 1], [HEADSET, 0.85], [DRONE, 1.1], [CINEMA_CAMERA, 1.95]];
   const items: Item[] = kinds.map(([, scale], i) => {
     const size = lay.size * scale, mesh = new THREE.Group(), slot = v3((i - 2) * lay.spacing, 0, lay.trayZ);
     mesh.position.copy(slot);
@@ -320,11 +303,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     shade.visible = false;
     return { mesh, body: new THREE.Mesh(), size, half: v3(size / 2, size / 2, size / 2), slot, rb: null, blob: shade, mode: 'loading', spin: i * 1.3 };
   });
+  const handle = v3(); // the cinema camera's top handle, from its middle (see its box in models.ts)
   async function fillTray() {
     for (const [i, [kind]] of kinds.entries()) {
       const it = items[i];
       try {
-        const { group, body, half } = typeof kind === 'function' ? objectMesh(kind, it.size, paint) : await modelMesh(kind, it.size);
+        const { group, body, half } = typeof kind === 'function' ? objectMesh(kind, it.size, paint) : await modelMesh(kind, it.size).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
         if (gone) return;
         if (typeof kind === 'function') body.castShadow = body.receiveShadow = true;
         it.body = body;
@@ -338,11 +322,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       await breathe();
     }
   }
-  const paper = objectMesh(resumeKind, 0.42, paint);
-  paper.body.castShadow = paper.body.receiveShadow = true;
+  const paper = await resumeSheet(0.42);
   paper.group.visible = false;
   scene.add(paper.group);
-  let fetches = 0;
+  let fetches = 0, payoffAt = PAYOFF; // the fetch that brings the resume
   let spice = 0; // times she's brought the resume back after you threw it
   let paperItem: Item | null = null; // the resume, once it's in the tray
   const middle = items[2].slot.clone(); // the VR headset's spot, where the resume goes
@@ -401,6 +384,15 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     if (s !== lastState) o.onState?.((lastState = s));
   };
 
+  /** Which side of her the hand is on: she leans that way. */
+  function strokeAt() {
+    const head = rig.head.getWorldPosition(v3());
+    plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(v3()).negate(), head);
+    if (!ray.ray.intersectPlane(plane, hit)) return;
+    const across = (hit.x - head.x) * Math.sin(zo.heading) + (hit.z - head.z) * Math.cos(zo.heading);
+    zo.hand = Math.max(-1, Math.min(1, across / 0.16));
+  }
+
   function onDown(e: PointerEvent) {
     toNdc(e);
     if (!ready() || drag) return;
@@ -414,6 +406,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     }
     if (hits[0].object === petBox) {
       startPet();
+      strokeAt();
       petting = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       e.preventDefault();
@@ -436,6 +429,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   }
   function onMove(e: PointerEvent) {
     if (petting === e.pointerId) {
+      toNdc(e);
+      strokeAt();
       if (zo.state === 'pet') zo.t = Math.min(zo.t, 0.2); // stroking keeps it going
       return;
     }
@@ -523,7 +518,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   }
   function goOut() {
     // Halfway into the field, a little to one side, then wait there for the throw.
-    const side = (Math.random() - 0.5) * Math.min(2, yard.halfW);
+    // On a wide screen, clear of the title and button in the middle.
+    const side = mobile ? (Math.random() - 0.5) * Math.min(2, yard.halfW) : (Math.random() < 0.5 ? -1 : 1) * Math.min(yard.halfW - 0.8, 2.5 + 0.7 * Math.random());
     zo.out.set(side, 0, mobile ? -1.2 : -2.2);
     zo.state = 'goOut';
     zo.t = 0;
@@ -564,7 +560,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   function hangSign() {
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3(0, 0, -1), v3(1, 0, 0), v3(0, -1, 0)));
     // Top edge between her jaws: the sheet is 0.4 long at 0.8 scale, so its centre sits 0.15 lower.
-    tween(paper.group, v3(0.03, -0.15 / DOG, 0), q, 0.01);
+    tween(paper.group, v3(0.03, -(paper.half.z * 0.8 - 0.02) / DOG, 0), q, 0.01);
     paper.group.scale.setScalar(0.8 / DOG);
   }
 
@@ -582,7 +578,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     const p = item.mesh.position;
     const rb = yardPhysics.toss({
       at: { x: p.x, y: Math.max(p.y, item.half.y + 0.05), z: p.z }, turn: item.mesh.quaternion, half: item.half, airDrag: 0, spinDrag: 0.5, bounce: 0.3,
-      velocity: { x: -5.5, y: 2.2, z: -1.2 }, spin: { x: -3, y: 8, z: 9 },
+      velocity: { x: -2.5, y: 1.5, z: -1.9 }, spin: { x: -1, y: 5, z: 1.5 }, // back and to her right, clear of its neighbour
     });
     item.rb = rb;
     item.mode = 'shoved';
@@ -616,8 +612,56 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const wearFrom = { p: v3(), q: new THREE.Quaternion(), s: 1 };
   function carry(thing: THREE.Object3D, half?: V3) {
     rig.mouth.attach(thing);
-    // Held across the jaws: long side sideways. A solid thing hangs from its top edge, clear of her chin.
-    tween(thing, half ? v3(0.03 + 0.25 * half.z / DOG, -0.85 * half.y / DOG, 0) : v3(0.02, -0.02, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.18);
+    // Held across the jaws: long side sideways. A solid thing hangs from its top edge, clear of her chin; the resume by its top edge.
+    tween(thing, half ? v3(0.03 + 0.25 * half.z / DOG, -0.85 * half.y / DOG, 0) : v3(PAPER_AHEAD, -0.005, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), still ? 0.01 : 0.18);
+  }
+  const PAPER_AHEAD = (paper.half.z - 0.035) / DOG;
+  /** How far down she reaches with something in her mouth: until its underside meets the ground. */
+  const lowEnough = () => (zo.carrying && zo.carrying !== paperItem ? Math.max(0.35, Math.min(1, 1 - (1.7 * zo.carrying.half.y) / 0.75)) : 0.85);
+  /** Lifts a thing just enough that no corner is under the ground. */
+  const M = new THREE.Matrix4(), W3 = v3();
+  function keepAbove(thing: THREE.Object3D, half: V3) {
+    thing.updateWorldMatrix(true, false);
+    const e = thing.matrixWorld.elements, low = e[13] - Math.abs(e[1]) * half.x - Math.abs(e[5]) * half.y - Math.abs(e[9]) * half.z;
+    if (low >= 0.012) return;
+    W3.set(e[12], e[13] + 0.012 - low, e[14]);
+    thing.position.copy(thing.parent ? W3.applyMatrix4(M.copy(thing.parent.matrixWorld).invert()) : W3);
+  }
+  const held = { thing: null as THREE.Object3D | null, at: v3() }; // where it hangs when nothing is in the way
+  /** Where she stands to put something down so that it is right under her mouth. */
+  const facing = (to: V3) => yawOf((camera.position.x - to.x) * 0.5, camera.position.z - to.z);
+  function standFor(to: V3, reach: number) {
+    const h = facing(to);
+    return v3(to.x - Math.cos(h) * reach, 0, to.z + Math.sin(h) * reach);
+  }
+
+  // The cinema camera is too big to carry: she takes it by the handle on top and drags it, walking backwards, broadside on
+  // so it shows on both sides of her. At the tray she comes round to its side, which turns the lens to the front.
+  const heavy = () => zo.carrying === items[4];
+  const HAUL = 0.74; // her mouth, ahead of where she stands, reaching down to the handle
+  const PARK = yawOf(-1, mobile ? 2.2 : 0.45); // which way she faces as she leaves it there
+  const tow = { from: v3(), turn: new THREE.Quaternion(), k: 0, yaw: 0, dip: 0.6 };
+  const towQ = new THREE.Quaternion(), grip = v3();
+  function hitch() {
+    tow.from.copy(items[4].mesh.position);
+    tow.turn.copy(items[4].mesh.quaternion);
+    tow.k = 0;
+    tow.yaw = zo.heading + Math.PI;
+    tow.dip = still ? 0 : 0.75;
+  }
+  function trail(dt: number) {
+    const it = items[4], m = mouthWorld();
+    tow.k = still ? 1 : Math.min(1, tow.k + dt / 0.7);
+    tow.yaw += wrap(zo.heading + Math.PI - tow.yaw) * (1 - Math.exp(-dt * 6)); // its weight makes it lag as she turns
+    const tug = still ? 0 : Math.min(1, Math.abs(zo.speed)) * (0.05 + 0.035 * Math.sin(zo.t * 7)); // the near side lifts a little as she pulls
+    towQ.setFromEuler(new THREE.Euler(0, tow.yaw, tug, 'YXZ'));
+    grip.copy(handle).applyQuaternion(towQ);
+    // Her mouth finds the handle's height.
+    if (!still) tow.dip = Math.max(0.2, Math.min(1, tow.dip + (m.y - (it.half.y + 0.01 + handle.y)) * dt * 5));
+    const k = smooth(tow.k);
+    it.mesh.position.lerpVectors(tow.from, v3(m.x - grip.x, it.half.y + 0.01 + tug * 0.12, m.z - grip.z), k);
+    it.mesh.quaternion.slerpQuaternions(tow.turn, towQ, k);
+    keepAbove(it.mesh, v3(it.half.x * 0.8, it.half.y, it.half.z * 0.8));
   }
   function setDown(thing: THREE.Object3D, at: V3, q: THREE.Quaternion, done?: () => void) {
     scene.attach(thing);
@@ -741,7 +785,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         const dist = steer(dt, target, RUN, 0.45 * DOG);
         const m = mouthWorld();
         // Close enough to her mouth on the way down: she jumps and catches it.
-        if (!still && p.y > 0.3 && v.y < 1 && m.distanceTo(v3(p.x, p.y, p.z)) < 0.45) {
+        if (!still && it !== items[4] && p.y > 0.3 && v.y < 1 && m.distanceTo(v3(p.x, p.y, p.z)) < 0.45) {
           zo.caught = true;
           zo.jump = JUMP;
           zo.state = 'grab';
@@ -763,7 +807,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
             yardPhysics?.remove(it.rb);
             it.rb = null;
           }
-          if (fetches + 1 === PAYOFF && still) {
+          if (fetches + 1 === payoffAt && still && it !== items[4]) {
             // Reduced motion: no running off, she simply has the resume instead.
             paper.group.visible = true;
             paper.group.position.copy(mouthWorld());
@@ -777,7 +821,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           } else {
             it.mode = 'carried';
             it.mesh.visible = true;
-            carry(it.mesh, it === paperItem ? undefined : it.half);
+            if (it === items[4]) hitch();
+            else carry(it.mesh, it === paperItem ? undefined : it.half);
             zo.carrying = it;
             if (it === paperItem) spice++;
           }
@@ -786,7 +831,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           // The resume, thrown back at her: each time she's a little less patient about it.
           const resume = !!paperItem && zo.carrying === paperItem;
           // Third fetch: she has an idea, and runs off screen with it.
-          const payoff = !still && fetches + 1 === PAYOFF && !paperItem;
+          if (heavy() && !paperItem && fetches + 1 === payoffAt) payoffAt++; // her hands are full: the idea comes next time
+          const payoff = !still && fetches + 1 === payoffAt && !paperItem;
           // Fourth resume throw: the finale. She runs off with it, then pops up in your face.
           zo.finale = resume && spice >= 4;
           if (payoff || (zo.finale && !still)) {
@@ -796,7 +842,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           zo.laps = 2;
           // The VR headset, once the resume is down: she puts it on (KEV-441).
           const wear = zo.carrying === items[2] && !!paperItem;
-          zo.state = wear ? 'wear' : payoff || (zo.finale && !still) ? 'runOff' : zo.finale ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
+          zo.swing = 0;
+          zo.square = false;
+          zo.waited = 0;
+          zo.state = heavy() && !still ? 'haul' : wear ? 'wear' : payoff || (zo.finale && !still) ? 'runOff' : zo.finale ? 'charge' : still ? 'drop' : resume && spice === 3 ? 'zoomies' : 'return';
           if (zo.finale) o.onSpice?.(spice);
           if (zo.finale && still) hangSign();
           zo.t = 0;
@@ -822,7 +871,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           settleToSlot(it, 0.5);
           paper.group.visible = true;
           rig.mouth.add(paper.group);
-          paper.group.position.set(0.02, -0.02, 0);
+          paper.group.position.set(PAPER_AHEAD, -0.005, 0);
           paper.group.quaternion.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
           paper.group.scale.setScalar(1 / DOG);
           zo.state = 'offstage';
@@ -859,13 +908,40 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         }
         break;
       }
+      case 'haul': {
+        const slot = items[4].slot, spot = v3(slot.x - Math.cos(PARK) * HAUL, 0, slot.z + Math.sin(PARK) * HAUL);
+        if (zo.swing === 0) {
+          // Rump first, looking at what she drags, in tugs.
+          const dx = spot.x - zo.pos.x, dz = spot.z - zo.pos.z, dist = Math.hypot(dx, dz);
+          turnTo(dt, yawOf(-dx, -dz), 4, 1.6);
+          const goal = -Math.min(1.75, Math.max(0.5, dist * 2)) * (0.8 + 0.2 * Math.sin(zo.t * 7)) * (Math.abs(wrap(yawOf(-dx, -dz) - zo.heading)) > 1 ? 0.2 : 1);
+          zo.speed += (goal - zo.speed) * (1 - Math.exp(-dt * 4));
+          if (dist < 0.12 || zo.t > 14) zo.swing = 1;
+        } else {
+          // Round behind the tray to its side; nothing else stands in the way of the swing.
+          zo.speed *= Math.exp(-dt * 8);
+          const want = zo.swing === 1 ? 2.6 : PARK; // by way of the back, not the front
+          turnTo(dt, want, 5, 1.9);
+          if (zo.swing === 1 && Math.abs(wrap(want - zo.heading)) < 0.4) zo.swing = 2;
+          if (zo.swing === 2 && Math.abs(wrap(want - zo.heading)) < 0.06 && Math.abs(wrap(zo.heading + Math.PI - tow.yaw)) < 0.12) {
+            zo.state = 'drop';
+            zo.square = true;
+            zo.t = 0;
+          }
+        }
+        zo.pos.x += Math.cos(zo.heading) * zo.speed * dt;
+        zo.pos.z -= Math.sin(zo.heading) * zo.speed * dt;
+        break;
+      }
       case 'return': {
         // First delivery: stand behind the middle of the tray to make room there.
         const delivering = paper.group.parent === rig.mouth && !paperItem;
-        const target = delivering ? v3(middle.x, 0, lay.trayZ - 0.8) : v3(zo.carrying!.slot.x * 0.6 + 0.25, 0, lay.trayZ - 0.75);
+        const target = delivering ? standFor(middle, 1.02) : standFor(zo.carrying!.slot, zo.carrying === paperItem ? 0.98 : 0.76 + 0.25 * zo.carrying!.half.z);
         const dist = steer(dt, target, RUN * 0.85, 0.05);
         if (dist < 0.12) {
           zo.state = 'drop';
+          zo.square = false;
+          zo.waited = 0;
           zo.t = 0;
         }
         break;
@@ -874,8 +950,15 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         zo.speed *= Math.exp(-dt * 10);
         // Turn to the visitor to hand it over.
         if (!still) {
-          const want = faceVisitor();
+          const want = heavy() ? PARK : facing(zo.carrying ? zo.carrying.slot : middle);
           turnTo(dt, want, 6, 4);
+          // First she squares up to the spot, and only then does she reach down.
+          if (!zo.square) {
+            zo.waited += dt;
+            zo.square = (Math.abs(wrap(want - zo.heading)) < 0.12 && zo.speed < 0.3) || zo.waited > 1.2;
+            zo.t = 0;
+            break;
+          }
         }
         const delivering = paper.group.parent === rig.mouth && !paperItem;
         if (delivering) {
@@ -885,20 +968,21 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           if (!still) {
             const t = zo.t;
             const fwd = v3(Math.cos(zo.heading), 0, -Math.sin(zo.heading));
-            if (t > 0.25 && t < 0.42) zo.pos.addScaledVector(fwd, dt * 2.2); // lunge in
-            else if (t > 0.6 && t < 0.8) zo.pos.addScaledVector(fwd, -dt * 1.8); // step back
-            zo.look = t < 0.25 ? 0 : t < 0.4 ? 0.45 : t < 0.6 ? -0.7 : -0.7 * Math.max(0, 1 - (t - 0.6) / 0.3);
-            zo.dipNow = (t > 0.25 && t < 0.65 ? 0.55 : 0) || (t > 0.85 ? 1 : 0); // nose down, then set it down
+            // Head low beside it, then a long push across with her muzzle, and only then the resume.
+            if (t > 0.2 && t < 0.5) zo.pos.addScaledVector(fwd, dt * 0.95);
+            else if (t > 1.05 && t < 1.4) zo.pos.addScaledVector(fwd, -dt * 0.8);
+            zo.look = t < 0.5 ? 0.6 : t < 1.05 ? -0.75 : 0;
+            zo.dipNow = t < 1.05 ? 0.62 : t < 1.4 ? 0.3 : 0.85;
           }
-          if (zo.t > (still ? 0 : 0.42) && !zo.nudged) {
-            zo.nudged = true; // contact
+          if (zo.t > (still ? 0 : 0.68) && !zo.nudged) {
+            zo.nudged = true; // contact, as her nose comes across the middle
             shove(items[2]);
           }
-          if (zo.t > (still ? 0.01 : 1.0)) {
+          if (zo.t > (still ? 0.01 : 1.75)) {
             zo.look = 0;
-            const spot = middle.clone().setY(paper.half.y + 0.003);
+            const spot = middle.clone().setY(0.062);
             setDown(paper.group, spot, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.12, 0)), () => {
-              paperItem = { mesh: paper.group, body: paper.body, size: 0.42, half: paper.half, slot: spot.clone(), rb: null, blob: blob(0.5, 0.4), mode: 'tray', spin: 0 };
+              paperItem = { mesh: paper.group, body: paper.body, size: 0.42, half: paper.half, slot: spot.clone(), rb: null, blob: new THREE.Mesh(), mode: 'tray', spin: 0 };
               items.push(paperItem);
               if (still) o.onResume?.(); // otherwise she announces it with a play bow (admire)
             });
@@ -914,11 +998,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
           fetches++;
           thrown = null;
         }
-        if (zo.t > (still ? 0.3 : fetches === PAYOFF ? 1.35 : 0.75) && !zo.carrying && paper.group.parent !== rig.mouth) {
+        if (zo.t > (still ? 0.3 : fetches === payoffAt ? 2.2 : 0.75) && !zo.carrying && paper.group.parent !== rig.mouth) {
           zo.laps = 1;
           zo.handing = false;
           zo.dipNow = 0;
-          zo.state = fetches === PAYOFF && !still ? 'zoomies' : still ? 'home' : 'goHome';
+          zo.state = fetches === payoffAt && !still ? 'zoomies' : still ? 'home' : 'goHome';
           zo.t = 0;
           zo.lap = 0;
         }
@@ -932,7 +1016,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         const target = v3(c.x + Math.cos(a + 0.5) * r, 0, c.z - Math.sin(a + 0.5) * r);
         steer(dt, target, RUN * 1.05, 0);
         if (zo.lap > Math.PI * 2 * zo.laps) {
-          zo.state = zo.carrying ? 'return' : fetches === PAYOFF ? 'admire' : 'goHome';
+          zo.state = zo.carrying ? 'return' : fetches === payoffAt ? 'admire' : 'goHome';
           zo.bow = 0;
           zo.t = 0;
         }
@@ -1026,7 +1110,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   timer.connect(document);
   let raf = 0;
   const keepUp = createSharpness(sharpest);
-  let lastHeading = zo.heading;
+  let lastHeading = zo.heading, droop = 0;
   function frame(now?: number) {
     raf = requestAnimationFrame(frame);
     timer.update(now);
@@ -1061,10 +1145,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       }
       const wp = it.mesh.getWorldPosition(v3());
       it.blob.visible = it.mesh.visible && !['loading', 'carried', 'worn'].includes(it.mode);
-      it.blob.position.set(wp.x, 0.004, wp.z);
+      it.blob.position.set(wp.x, 0.045, wp.z);
       const s = Math.max(0.3, 1 - wp.y * 0.25);
       it.blob.scale.set(it.half.x * 2.3 * s, it.half.z * 2.3 * s, 1);
     }
+    if (held.thing?.parent === rig.mouth) held.thing.position.copy(held.at);
     for (let i = tweens.length - 1; i >= 0; i--) {
       const tw = tweens[i];
       tw.t += dt;
@@ -1085,7 +1170,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       rig.root.position.y = 0.22 * Math.sin(Math.PI * (1 - zo.jump / JUMP));
     }
     rig.root.rotation.set(0, zo.heading, zo.state === 'charge' ? zo.pitch : 0);
-    const dipping = !zo.caught && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.5));
+    const dipping = !zo.caught && (zo.state !== 'drop' || zo.square) && (zo.state === 'grab' || (zo.state === 'drop' && zo.t < 0.5));
     // Waiting for a throw, her head follows you (or what you're holding); otherwise straight ahead.
     let look = zo.look;
     if (zo.state === 'home' || zo.state === 'waitOut' || zo.state === 'pet') {
@@ -1093,7 +1178,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       look = wrap(yawOf(d.x - zo.pos.x, d.z - zo.pos.z) - zo.heading);
     }
     const wag =
-      zo.state === 'pet' || zo.state === 'zoomies' ? 1
+      zo.state === 'zoomies' ? 1
+      : zo.state === 'pet' ? 0.7
       : zo.state === 'waitOut' ? (drag ? 0.7 : 0.25) // slow, hopeful wag
       : zo.state === 'home' ? (spice >= 2 ? 0.12 : drag ? 1 : 0.6) // after a couple of resume throws, she's not amused
       : napping() ? 0.05
@@ -1108,19 +1194,34 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       stretch: zo.stretch,
       wag,
       bow: zo.bow,
-      carry: !!zo.carrying || paper.group.parent === rig.mouth,
+      carry: (!!zo.carrying && !(heavy() && zo.state === 'drop' && zo.t > 0.3)) || paper.group.parent === rig.mouth,
       look,
       lean: Math.max(-0.3, Math.min(0.3, -zo.turn * zo.speed * 0.03)),
-      dip: still ? 0 : Math.max(dipping && !zo.handing ? 1 : 0, zo.dipNow),
+      dip: still ? 0 : Math.max(zo.state === 'haul' ? tow.dip : dipping && !zo.handing ? (zo.state === 'drop' ? (heavy() ? tow.dip : lowEnough()) : zo.state === 'grab' && zo.carrying ? (heavy() ? tow.dip : lowEnough()) : 1) : 0, zo.dipNow),
       pet: zo.state === 'pet' ? 1 : 0,
+      petSide: zo.hand,
       still,
     };
     rig.animate(dt, motion);
+    lawn.step(dt);
+    const paperHeld = paper.group.parent === rig.mouth;
+    held.thing = paperHeld ? paper.group : zo.carrying && !heavy() ? zo.carrying.mesh : null;
+    if (heavy()) trail(dt);
+    else if (held.thing?.parent === rig.mouth) {
+      held.at.copy(held.thing.position);
+      if (zo.state !== 'charge') keepAbove(held.thing, paperHeld ? paper.half : zo.carrying!.half);
+    }
+    for (const it of items) if (it.mode === 'settling' && it.mesh.parent === scene) keepAbove(it.mesh, it.half);
+    // Paper hangs from her teeth, except as the sign in the finale, and lies flat on the ground.
+    const hang = paperHeld && zo.state !== 'charge' ? 1 - 0.75 * zo.dipNow : 0;
+    droop += (hang - droop) * (1 - Math.exp(-dt * 9));
+    paper.droop(still ? hang : droop);
     if (o.onAnchor) {
       // The bubble only shows while she's with you, not while she's running about.
       const a = anchor();
       const calm = ['home', 'waitOut', 'pet', 'drop', 'charge', 'admire', 'goHome', 'settle', 'sleep', 'stretch'].includes(zo.state);
-      o.onAnchor(a.x, a.y, calm);
+      const f = zo.pos.clone().add(v3(0, 0, 0.45)).project(camera);
+      o.onAnchor(a.x, a.y, calm, ((1 - f.y) / 2) * canvas.clientHeight);
     }
     // The sun's patch of shadow goes with her, a whole shadow pixel at a time so edges don't shimmer.
     const px = (2 * REACH) / sun.shadow.mapSize.x * 8, over = mobile ? 0 : 0.5;
@@ -1154,7 +1255,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (m instanceof THREE.Mesh && m.geometry !== blobGeo) m.geometry.dispose();
       });
       blobGeo.dispose();
-      for (const m of [paint, groundMat, blobMat, grassMat]) m.dispose();
+      for (const m of [paint, blobMat]) m.dispose();
+      lawn.dispose();
       softEdge.dispose();
       room.dispose();
       renderer.dispose();

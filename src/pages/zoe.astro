@@ -46,6 +46,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
   .bubble p { margin: 0 0 10px; font-weight: 600; }
   .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
     border: 9px solid transparent; border-top-color: var(--ink); }
+  .bubble.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--ink); }
   @media (prefers-reduced-motion: no-preference) {
     .yard :global(.heart) { animation-name: heart-float; }
     .yard.booped canvas { animation: bump 0.35s ease-out; }
@@ -96,7 +97,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
         paid = true;
         card.hidden = false;
       },
-      onAnchor(x, y, show) {
+      onAnchor(x, y, show, foot) {
         if (card.hidden) return;
         // Show at once; hide only after she's been on the move a moment, so it never flickers.
         const now = performance.now();
@@ -104,11 +105,18 @@ const READY = 'Drag something from the front and flick it into the yard. Tap ZoÃ
         card.classList.toggle('away', now - bubble.seen > 400);
         // Glide toward the point above her head, kept inside the yard; the tail points at her.
         const w = card.offsetWidth, h = card.offsetHeight, W = canvas.clientWidth;
-        const tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
+        let tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
         // Only stay below the title and button where they are in the way; otherwise it would cover her face in a short window.
         const top = hint.parentElement!.getBoundingClientRect(), from = hint.getBoundingClientRect();
+        // Near the middle, slide out to the side of them if she is still within reach of the tail.
+        const beside = from.right - top.left + 16;
+        if (y - h - 12 < 150 && tx < beside && x > beside - 40 && beside + w < W - 16) tx = beside;
         const under = !yard.classList.contains('finale') && tx < from.right - top.left + 12 && tx + w > from.left - top.left - 12;
-        const ty = Math.max(under ? 150 : 16, y - h - 12);
+        const least = under ? 150 : 16, room = y - h - 12;
+        // Far up the yard there's no room above her: the bubble goes below her paws instead, pointing up.
+        const below = room < least && foot + h + 24 < canvas.clientHeight;
+        if (below !== card.classList.contains('below')) { card.classList.toggle('below', below); bubble.placed = false; }
+        const ty = below ? foot + 14 : Math.max(least, room);
         const k = bubble.placed ? 0.2 : 1;
         bubble.x += (tx - bubble.x) * k;
         bubble.y += (ty - bubble.y) * k;

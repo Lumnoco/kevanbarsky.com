@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createEars, createEyes, createHeadCock } from './zoe-eyes';
 import { loadZoe } from './zoe-model';
 import { createMouth, WIDE } from './zoe-mouth';
-import { createMotion, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
+import { createMotion, glide, LEGS, type Leg, type Manner, type ZoeRig } from './zoe-rig';
 
 /** How the real Zoë moves, from Kevan's videos: tail always up and curled over her back, head low and reaching, long unhurried strides. */
 export const HERS: Manner = {
@@ -187,6 +187,7 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   });
   const closeEyes = (sleep: number, ease?: number) => { shut.value = shutLids(lids, sleep, ease); };
   const live = createEyes(), cock = createHeadCock(), listen = createEars(), ears = [get('earL'), get('earR')], turn = new THREE.Quaternion(), tilt = new THREE.Euler();
+  const bliss = glide(5);
   const mouth = new THREE.Object3D(), hinge = at.get(jaw)!.clone().sub(at.get(parts.head)!), grip = new THREE.Vector3(0.57, 0.575, 0).sub(at.get(parts.head)!), across = new THREE.Vector3(0, 0, 1);
   mouth.position.copy(grip);
   const animate: ZoeRig['animate'] = (dt, s) => { 
@@ -197,9 +198,10 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     parts.head.rotation.x += tip * 0.7;
     parts.head.rotation.y -= tip * 0.12;
     const sleep = s.sleep ?? 0, look = live(dt, !s.still && sleep < 0.3);
-    const toward = listen(dt, !s.still && sleep < 0.05 && s.speed < 1) * (s.still ? 0 : 1 - Math.min(1, sleep / 0.3)) * EARS;
+    const content = bliss(dt, s.still ? 0 : s.pet ?? 0); // petted: ears back and eyes half shut
+    const toward = -0.95 * EARS * content + (1 - content) * listen(dt, !s.still && sleep < 0.05 && s.speed < 1) * (s.still ? 0 : 1 - Math.min(1, sleep / 0.3)) * EARS;
     ears.forEach((ear, i) => { ear.rotation.y += (i ? 1 : -1) * toward * 0.8; ear.rotation.z += toward; }); // + is forward, for both
-    closeEyes(sleep, AT_EASE + (1 - AT_EASE) * look.blink);
+    closeEyes(sleep, AT_EASE + (1 - AT_EASE) * Math.max(look.blink, 0.5 * content));
     turn.setFromEuler(tilt.set(-look.up, look.side, 0));
     for (const { eye, rest } of eyes) eye.quaternion.copy(rest).multiply(turn);
     glintAt.value.set(0, 0, 1).applyQuaternion(turn.invert());
