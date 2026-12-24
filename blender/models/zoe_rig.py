@@ -135,11 +135,10 @@ doc["meshes"].append({"name": "lids", "extras": {"targetNames": ["half", "shut"]
     "attributes": {"POSITION": add(lid[0], "VEC3", 5126, **ends(lid[0])), "NORMAL": add(LIDN[0].astype("<f4"), "VEC3", 5126), "TEXCOORD_0": add(LIDUV[:, :2].astype("<f4"), "VEC2", 5126), "_SHUT": add(LIDUV[:, 2:].astype("<f4"), "VEC2", 5126)},
     "targets": [{"POSITION": add(lid[k] - lid[0], "VEC3", 5126, **ends(lid[k] - lid[0])), "NORMAL": add((LIDN[k] - LIDN[0]).astype("<f4"), "VEC3", 5126)} for k in (1, 2)]}]})
 doc["materials"].append({"name": "mouth", "doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.5}})
-inside = [(v * SCALE).astype("<f4") for v in MOUTH]; hold = np.zeros((len(JAW), 4)); hold[:, 1] = np.round(JAW * 255); hold[:, 0] = 255 - hold[:, 1]
-doc["meshes"].append({"name": "mouth", "extras": {"targetNames": ["out"]}, "primitives": [{"material": len(doc["materials"]) - 1, "indices": add(MOUTHF.astype("<u2").ravel(), "SCALAR", 5123, 34963),
-    "attributes": {"POSITION": add(inside[0], "VEC3", 5126, **ends(inside[0])), "NORMAL": add(MOUTHN[0].astype("<f4"), "VEC3", 5126), "COLOR_0": add(np.c_[MOUTHC, np.ones(len(MOUTHC))].astype("<f4"), "VEC4", 5126),
-        "JOINTS_0": add(np.tile(np.array([NAMES.index("head"), NAMES.index("jaw"), 0, 0], "u1"), (len(JAW), 1)), "VEC4", 5121), "WEIGHTS_0": add(hold.astype("u1"), "VEC4", 5121, normalized=True)},
-    "targets": [{"POSITION": add(inside[1] - inside[0], "VEC3", 5126, **ends(inside[1] - inside[0])), "NORMAL": add((MOUTHN[1] - MOUTHN[0]).astype("<f4"), "VEC3", 5126)}]}]})
+inside = (MOUTH * SCALE).astype("<f4"); hold = np.zeros((len(JAW), 4)); hold[:, 1] = np.round(JAW * 255); hold[:, 0] = 255 - hold[:, 1]
+doc["meshes"].append({"name": "mouth", "primitives": [{"material": len(doc["materials"]) - 1, "indices": add(MOUTHF.astype("<u2").ravel(), "SCALAR", 5123, 34963),
+    "attributes": {"POSITION": add(inside, "VEC3", 5126, **ends(inside)), "NORMAL": add(MOUTHN.astype("<f4"), "VEC3", 5126), "COLOR_0": add(np.c_[MOUTHC, np.ones(len(MOUTHC))].astype("<f4"), "VEC4", 5126),
+        "JOINTS_0": add(np.tile(np.array([NAMES.index("head"), NAMES.index("jaw"), 0, 0], "u1"), (len(JAW), 1)), "VEC4", 5121), "WEIGHTS_0": add(hold.astype("u1"), "VEC4", 5121, normalized=True)}}]})
 inv = np.tile(np.eye(4), (len(NAMES), 1, 1)); inv[:, 3, :3] = [-at[n] for n in NAMES]
 nodes = [{"name": n, "translation": (at[n] - (at[PARENT[n]] if PARENT[n] else 0)).tolist()} for n in NAMES]
 for i, n in enumerate(NAMES):

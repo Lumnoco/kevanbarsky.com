@@ -91,7 +91,7 @@ function eyeball() {
   return g;
 }
 
-export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void; jaw(open: number, tongue?: number): void }> {
+export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promise<ZoeRig & { mesh: THREE.SkinnedMesh; lids(sleep: number, ease?: number): void; jaw(open: number): void }> {
   const [{ scene }, fur] = await Promise.all([new GLTFLoader().loadAsync(url), loadZoe(coatUrl, { coat })]);
   const root = new THREE.Group();
   root.name = 'zoe';
@@ -164,8 +164,8 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   const legTurn = (l: Leg, like: number[]) => { const [u, k, f] = legs[l].map((x) => at.get(x)!); return steps([wrap(like[0] - angle(u, k)), wrap(like[1] - angle(k, f)), 0]); };
   const ahead = (l: Leg) => at.get(pads.get(l)!)!.x - at.get(legs[l][2])!.x;
   const parts = { root, body: get('body'), spine: get('spine'), chest: get('chest'), head: get('head'), tail, legs };
-  const neck = get('neck'), jaw = get('jaw'), breathe = createMouth();
-  const openMouth = (open: number, tongue = 0) => { jaw.rotation.set(0, 0, -WIDE * open); inside.morphTargetInfluences![0] = tongue; inside.visible = open > 0.004; };
+  const neck = get('neck'), jaw = get('jaw'), hold = createMouth();
+  const openMouth = (open: number) => { jaw.rotation.set(0, 0, -WIDE * open); inside.visible = open > 0.004; };
   const move = createMotion({
     ...parts, bones, at, blades, pads, v2: true, neck, ears: [get('earL'), get('earR')],
     wagAxis: segments.map((d) => new THREE.Vector3(d.y, -d.x, 0).normalize()),
@@ -190,8 +190,8 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     turn.setFromEuler(tilt.set(-look.up, look.side, 0));
     for (const { eye, rest } of eyes) eye.quaternion.copy(rest).multiply(turn);
     glintAt.value.set(0, 0, 1).applyQuaternion(turn.invert());
-    const { open, tongue } = breathe(dt, s);
-    openMouth(open, tongue);
+    const open = hold(dt, s);
+    openMouth(open);
     mouth.position.copy(grip).sub(hinge).applyAxisAngle(across, -WIDE * open / 2).add(hinge); // what she holds sits midway between her jaws
   };
   parts.head.add(mouth);

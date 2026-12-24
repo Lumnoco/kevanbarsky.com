@@ -1,6 +1,6 @@
 # Zoë's mouth (KEV-562), called by zoe_rig.py. The Meshy model's is a line painted on solid skin. Here the skin is made
 # finer round that line and cut along it, a jaw joint takes the lower half, and a real inside goes behind the lips: black
-# lips, gums, throat, teeth and a tongue. The tongue has a second shape, "out": over her front lip, as when she pants.
+# lips, gums, throat, teeth and a tongue.
 # Sizes are the Meshy file's own; nose +x, up +y, her right side +z. Photos: IMG_3345, IMG_4083, IMG_4707.
 import numpy as np
 from mathutils import Vector
@@ -121,20 +121,19 @@ def teeth(Q):
     return bits
 
 def tongue():
-    """In her mouth, and out over the front lip: x, y of its middle, half its width, its thickness, from root to tip."""
+    """Lying in her mouth: x, y of its middle, half its width, its thickness, from root to tip."""
     lie = np.array([(.745, .864, .012, .007), (.775, .860, .021, .009), (.805, .865, .0225, .008), (.830, .8745, .0190, .007), (.850, .8805, .0125, .006), (.866, .8820, .0095, .005), (.873, .8820, .002, .002)])
-    out = np.array([(.745, .864, .012, .007), (.785, .864, .0195, .009), (.830, .877, .0180, .0095), (.862, .883, .0145, .0092), (.888, .8855, .0145, .0092), (.905, .8815, .0205, .0088), (.917, .8740, .0240, .0084), (.927, .8630, .0220, .0072), (.931, .8540, .0150, .0052), (.932, .8495, .003, .002)])
     shapes = []; R, C = 34, 16; u = np.linspace(-1, 1, C + 1); round_ = np.sqrt(np.maximum(1 - u ** 2, 0)); across = np.r_[u, u[::-1]]
-    for path in (lie, out):
+    for path in (lie,):
         run = np.r_[0, np.cumsum(np.hypot(*np.diff(path[:, :2], axis=0).T))]; run /= run[-1]; t = 1 - (1 - np.linspace(0, 1, R)) ** 1.5; v = np.stack([np.interp(t, run, path[:, i]) for i in range(4)], 1)
         for _ in range(3): v[1:-1] = v[1:-1] * 0.5 + (v[:-2] + v[2:]) * 0.25
         d = unit(np.gradient(v[:, :2], axis=0)); x, y, w, h = v.T; top = h[:, None] * (0.75 * round_ - 0.22 * np.exp(-(u / 0.13) ** 2) + 0.35 * u ** 2); low = -h[:, None] * (0.45 * round_ - 0.35 * u ** 2); lift = np.concatenate([top, low[:, ::-1]], 1)
         shapes.append(np.stack([x[:, None] - d[:, 1:] * lift, y[:, None] + d[:, :1] * lift, middle(x)[:, None] + w[:, None] * across], -1))
     f = shell(shapes[0]); f = f[:, ::-1]; groove = 1 - 0.35 * np.exp(-(across / 0.10) ** 2); groove[C + 1:] = 0.7; tint = TONGUE * (groove * (0.25 + 0.75 * smooth(0, 0.45, np.linspace(0, 1, R)))[:, None])[..., None]
-    return shapes[0].reshape(-1, 3), f, tint.reshape(-1, 3), np.ones(shapes[0].shape[0] * shapes[0].shape[1]), shapes[1].reshape(-1, 3)
+    return shapes[0].reshape(-1, 3), f, tint.reshape(-1, 3), np.ones(shapes[0].shape[0] * shapes[0].shape[1])
 
 def make(P, N, F, W, PAINT, uv):
-    """Her skin, cut, with the jaw as one more joint; and the inside: points and normals in the mouth and out, faces, colour, how much goes with the jaw."""
+    """Her skin, cut, with the jaw as one more joint; and the inside: points, normals, faces, colour, how much goes with the jaw."""
     V, was = [P, N, W, PAINT, uv], len(F)
     for _ in range(8):
         F, V, more = finer(F, V)
@@ -142,13 +141,9 @@ def make(P, N, F, W, PAINT, uv):
     F, V, side, line = cut(F, V); P, N, W, PAINT, uv = V; s = above(P); W = give(P, W, np.where(side == 0, np.sign(s), side)); P, line = even(P, line)
     wide = np.where(np.where(side == 0, s, side) > 0, 0.0026, 0.0042); dark = (smooth(1, 0.35, np.abs(s) / wide) * smooth(-0.004, 0.012, P[:, 0] - CORNER) * (P[:, 1] > 0.8))[:, None]; PAINT = PAINT * (1 - dark) + A(0.15, 0.13, 0.13, 1) * dark      # her black lips
     open_ = np.where(line[:, 0] > CORNER)[0]; Q = line[open_[0] - 1:open_[-1] + 2]; print("MOUTH triangles", was, "->", len(F), "; points along the lips", len(Q), "; width", np.ptp(Q[:, 2]).round(3), "; front", Q[:, 0].max().round(3))
-    skin = Skin(P, F); bits = [(*b, b[0]) for b in pouch(Q, skin) + teeth(Q)] + [tongue()]
+    skin = Skin(P, F); bits = pouch(Q, skin) + teeth(Q) + [tongue()]
     for name, b in (("gums", bits[:2]), ("teeth", bits[2:-1]), ("tongue", bits[-1:])): o = np.concatenate([skin.out(x[0])[0] for x in b]); print("THROUGH THE SKIN, SHUT:", name, int((o > 0.0006).sum()), "of", len(o), "points, worst", o.max().round(4))
     count, faces = 0, []
     for b in bits: faces.append(b[1] + count); count += len(b[0])
-    lie, out = bits[-1][0], bits[-1][4]; fangs = np.concatenate([b[0] for b in bits[2:-1] if b[3][0] == 1])      # the lower teeth: her tongue slides out between and over them
-    for m in np.linspace(0, 1, 11):
-        t = lie + (out - lie) * m; tree = BVHTree.FromPolygons(t.tolist(), bits[-1][1].tolist()); hit = [sum(tree.ray_cast(Vector(q), Vector((0, d, 0)), 0.1)[0] is not None for d in (1, -1)) == 2 for q in fangs]
-        if any(hit): print("TEETH IN TONGUE", round(m, 1), "out:", sum(hit), "points, x", fangs[hit][:, 0].min().round(3), fangs[hit][:, 0].max().round(3), "side", np.abs(fangs[hit][:, 2] - middle(fangs[hit][:, 0])).min().round(3), np.abs(fangs[hit][:, 2] - middle(fangs[hit][:, 0])).max().round(3), "tip", fangs[hit][:, 1].max().round(3))
-    G = np.concatenate(faces); at, tint, jaw, out = (np.concatenate([b[i] for b in bits]) for i in (0, 2, 3, 4)); print("INSIDE points", count, "triangles", len(G))
-    return P, unit(N), F, W, PAINT, uv, (at, out), (normals(at, G), normals(out, G)), G, tint, jaw
+    G = np.concatenate(faces); at, tint, jaw = (np.concatenate([b[i] for b in bits]) for i in (0, 2, 3)); print("INSIDE points", count, "triangles", len(G))
+    return P, unit(N), F, W, PAINT, uv, at, normals(at, G), G, tint, jaw
