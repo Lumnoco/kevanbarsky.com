@@ -922,7 +922,7 @@ export const espressoMove: MakeMove = (model, stand) => {
       const aim = on && drawing ? poured(shot) : 0;
       if (aim < level.x || fallen > 0.1) level.step(aim, aim ? 9 : 2.6, dt);
       mark.step(running ? 1 : 0, 9, dt);
-      turn.step(on ? 0.1 : 0, 2.2, dt); // no further: the screen would turn grey under the ceiling light
+      turn.step(on ? -0.1 : 0, 2.2, dt); // no further: the screen would turn grey under the ceiling light
       const home = !on && !drawing && ink === 1 && [level.settle(0, 1e-4), flow.settle(0, 1e-3), mark.settle(0, 1e-3), turn.settle(0, 1e-4)].every(Boolean);
       if (home) time = fallen = 0;
       show();

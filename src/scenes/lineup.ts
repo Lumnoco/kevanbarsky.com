@@ -57,7 +57,7 @@ const ROWS: Record<string, Piece[]> = {
   // The word is as wide as the row, so each piece has a letter to stand at: the two tall ones under the T's crossbar and at the k,
   // whose stem rises above it, the low ones at the letters in between.
   tinker: [
-    { model: M.ESPRESSO_MACHINE, yaw: -0.36, phone: true, at: 0.108 },
+    { model: M.ESPRESSO_MACHINE, yaw: 0.36, phone: true, at: 0.108 },
     { model: M.SEWING_MACHINE, phone: true, at: 0.334 },
     { model: M.MINI_RACK, yaw: -0.3, at: 0.549 },
     { model: M.HANDLEBARS, yaw: 0.36, phone: true, at: 0.765 }, // this way round: the other way its screen catches the light and turns white
