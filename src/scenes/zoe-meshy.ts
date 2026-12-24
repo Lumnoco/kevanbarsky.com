@@ -98,6 +98,23 @@ function irisPicture() {
   return t;
 }
 
+/**
+ * three.js keeps the joints in a picture and looks them up 16 times for every point, in every pass. With hair on her that is most of a
+ * phone's work. She has few enough joints to hand over directly, which moves her exactly the same.
+ */
+function quickJoints<M extends THREE.Material>(m: M, skeleton: THREE.Skeleton): M {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey(), n = skeleton.bones.length;
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.uniforms.joints = { get value() { return skeleton.boneMatrices; } } as THREE.IUniform; // three.js may swap the array, so always ask for it
+    s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `
+      uniform mat4 bindMatrix, bindMatrixInverse, joints[${n}];
+      mat4 getBoneMatrix(const in float i) { return joints[int(i)]; }`);
+  };
+  m.customProgramCacheKey = () => `${key} joints ${n}`;
+  return m;
+}
+
 /** A ball of radius 1 whose picture faces +z. */
 function eyeball() {
   const g = new THREE.SphereGeometry(1, 48, 32), uv = g.attributes.uv, p = g.attributes.position;
@@ -125,6 +142,11 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
   for (const m of fur.hair) { m.bind(mesh.skeleton, new THREE.Matrix4()); root.add(m); }
   // Never used to leave her out (she is always drawn), but three.js would work it out from every hair, joint by joint: a tenth of a second.
   root.traverse((m) => { if (m instanceof THREE.SkinnedMesh) { m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 2); } });
+
+  for (const m of [mesh, ...fur.hair]) {
+    quickJoints(m.material as THREE.Material, mesh.skeleton);
+    if (m.castShadow) m.customDepthMaterial = quickJoints(new THREE.MeshDepthMaterial(), mesh.skeleton);
+  }
 
   // Her eyes (blender/models/zoe_eyes.py): glossy balls behind lids that slide shut.
   const lids = root.getObjectByName('lids') as THREE.Mesh;
@@ -215,5 +237,5 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
     mouth.position.copy(grip).sub(hinge).applyAxisAngle(across, -WIDE * open / 2).add(hinge); // what she holds sits midway between her jaws
   };
   parts.head.add(mouth);
-  return { ...parts, mesh, lids: closeEyes, shut: () => shut.value, jaw: openMouth, mouth, materials: [mat, eyeMat, lidMat, wet, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat, wet]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); inside.geometry.dispose(); } };
+  return { ...parts, mesh, lids: closeEyes, shut: () => shut.value, jaw: openMouth, mouth, materials: [mat, eyeMat, lidMat, wet, ...fur.hair.map((m) => m.material as THREE.Material)], animate, dispose() { for (const m of [mesh, ...fur.hair]) m.customDepthMaterial?.dispose(); fur.dispose(); mesh.geometry.dispose(); for (const m of [mat, eyeMat, lidMat, wet]) { m.map?.dispose(); m.dispose(); } ball.dispose(); lids.geometry.dispose(); inside.geometry.dispose(); } };
 }

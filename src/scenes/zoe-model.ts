@@ -141,8 +141,43 @@ const HAIR_LIGHT = /* glsl */ `
   #define RE_Direct hairLight`;
 const STRAND_NORMAL = '#include <skinnormal_vertex>\nvStrand = normalize(normalMatrix * (skinMatrix * vec4(strand.xyz, 0.0)).xyz);';
 
+/**
+ * For phones (KEV-562): works out the same light once at each point of a hair and blends between, not again at every pixel, which was half
+ * the work of a whole frame. What the hair's own colour is multiplied by goes in `vLit`, the shine that has no colour of its own in `vGloss`.
+ */
+function lightAtPoints(s: { vertexShader: string; fragmentShader: string }) {
+  s.vertexShader = s.vertexShader
+    .replace('#include <shadowmap_pars_vertex>', `#include <shadowmap_pars_vertex>
+      varying vec3 vLit, vGloss;
+      uniform samplerCube envMap; uniform mat3 envMapRotation; uniform float envMapIntensity;
+      struct DirectionalLight { vec3 direction; vec3 color; };
+      uniform DirectionalLight directionalLights[1];
+      #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+        uniform highp sampler2DShadow directionalShadowMap[1];
+      #endif
+      float band(vec3 t, vec3 h, float e) { float c = dot(t, h); return smoothstep(-1.0, 0.0, c) * pow(sqrt(max(0.0, 1.0 - c * c)), e); }`)
+    .replace('#include <fog_vertex>', `#include <fog_vertex>
+      vec3 n = normalize(vNormal), t = normalize(vStrand), toSun = directionalLights[0].direction, h = normalize(toSun + normalize(vViewPosition)), sun = directionalLights[0].color;
+      #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+        vec3 at = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w; at.z += directionalLightShadows[0].shadowBias;
+        vec2 wide = directionalLightShadows[0].shadowRadius * 0.7 / directionalLightShadows[0].shadowMapSize;
+        if (at.z <= 1.0) sun *= 0.25 * (texture(directionalShadowMap[0], at + vec3(wide, 0.0)) + texture(directionalShadowMap[0], at + vec3(-wide, 0.0))
+          + texture(directionalShadowMap[0], at + vec3(wide.x, -wide.y, 0.0)) + texture(directionalShadowMap[0], at + vec3(-wide.x, wide.y, 0.0)));
+      #endif
+      float round = clamp((dot(n, toSun) + 0.3) / 1.3, 0.0, 1.0);
+      vec3 around = textureLod(envMap, envMapRotation * transformNormalByInverseViewMatrix(n, viewMatrix), 10.0).rgb * envMapIntensity;
+      vLit = around * 0.955 + round * sun * (RECIPROCAL_PI + 0.16 * band(normalize(t - 0.1 * n), h, 14.0));
+      vGloss = around * 0.04 + round * sun * 0.022 * band(normalize(t + 0.12 * n), h, 70.0);`);
+  // The fragment shader keeps the hair's shape and colour; everything about light goes, which also makes it quicker to build.
+  let f = s.fragmentShader.replace(HAIR_LIGHT, '');
+  for (const part of ['envmap_common_pars_fragment', 'envmap_physical_pars_fragment', 'lights_pars_begin', 'normal_pars_fragment', 'lights_physical_pars_fragment', 'transmission_pars_fragment', 'shadowmap_pars_fragment', 'bumpmap_pars_fragment', 'normalmap_pars_fragment', 'clearcoat_pars_fragment', 'iridescence_pars_fragment', 'iridescence_fragment']) f = f.replace(`#include <${part}>`, '');
+  f = f.replace(/ReflectedLight reflectedLight = [^;]*;/, '').replace('#include <common>', '#include <common>\nvarying vec3 vLit, vGloss;');
+  const from = f.indexOf('#include <roughnessmap_fragment>'), to = f.indexOf('#include <opaque_fragment>');
+  s.fragmentShader = `${f.slice(0, from)}vec3 outgoingLight = diffuseColor.rgb * vLit + vGloss;\n${f.slice(to)}`;
+}
+
 /** The pile's material. Every layer sees the same hairs, because they are placed by where the skin under them is. */
-function pileMaterial(layers: number) {
+function pileMaterial(layers: number, simple: boolean) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaTest: 0.02, alphaToCoverage: true, ...SOLID });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
@@ -171,6 +206,7 @@ function pileMaterial(layers: number) {
         diffuseColor.rgb *= 0.74 + 0.5 * lump(vRest * 520.0 + 500.0); // hairs lie in small locks, some darker`)
       .replace('#include <alphatest_fragment>', 'if (diffuseColor.a < 0.04) discard;')
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + HAIR_LIGHT);
+    if (simple) lightAtPoints(s);
   };
   return mat;
 }
@@ -223,7 +259,7 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only, tufts = tuftPicture
   pile.attributes = skin.attributes as typeof pile.attributes;
   pile.setIndex(new THREE.BufferAttribute(furry, 1));
   pile.instanceCount = layers;
-  const pileMat = pileMaterial(layers);
+  const pileMat = pileMaterial(layers, coat < 1);
   const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   skinMat.onBeforeCompile = (s) => { // lips and nose are damp, skin is not; the nose has a dog's pebbled skin
     s.vertexShader = s.vertexShader
@@ -308,6 +344,12 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only, tufts = tuftPicture
     const a = m * 6;
     idx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2, a + 2, a + 3, a + 4, a + 3, a + 5, a + 4], m * 12);
   }
+  // On phones a third of the tufts, each as one flat piece, cast her shadow: it is blurred anyway, and drawing them all again is too much there.
+  const cast = coat < 1 ? new Uint32Array((M / EACH) * 6) : null;
+  cast?.forEach((_, i) => { cast[i] = Math.floor(i / 6) * EACH * 6 + [0, 1, 4, 1, 5, 4][i % 6]; });
+  const all = new Uint32Array(idx.length + (cast?.length ?? 0));
+  all.set(idx);
+  if (cast) all.set(cast, idx.length);
   const fur = new THREE.BufferGeometry();
   fur.setAttribute('position', new THREE.BufferAttribute(fp, 3));
   fur.setAttribute('normal', new THREE.BufferAttribute(fn, 4, true));
@@ -316,7 +358,8 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only, tufts = tuftPicture
   fur.setAttribute('uv', new THREE.BufferAttribute(fu, 2));
   fur.setAttribute('skinIndex', new THREE.BufferAttribute(fi, 4));
   fur.setAttribute('skinWeight', new THREE.BufferAttribute(fw, 4, true));
-  fur.setIndex(new THREE.BufferAttribute(idx, 1));
+  fur.setIndex(new THREE.BufferAttribute(all, 1));
+  fur.setDrawRange(0, idx.length);
   const furMat = new THREE.MeshStandardMaterial({ map: tufts, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true, ...SOLID });
   furMat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
@@ -333,6 +376,7 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only, tufts = tuftPicture
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat white = dot(vTint, vec3(0.333));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58), 0.45 * smoothstep(0.3, 0.8, white)) * vTint * 1.45;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;') // both faces lit as the outside
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + HAIR_LIGHT);
+    if (coat < 1) lightAtPoints(s);
   };
 
   // ---- put together
@@ -348,6 +392,10 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only, tufts = tuftPicture
     mesh.castShadow = m !== pileMat;
     mesh.receiveShadow = true;
     mesh.bind(skeleton, new THREE.Matrix4());
+    if (g === fur && cast) {
+      mesh.onBeforeShadow = () => fur.setDrawRange(idx.length, cast.length);
+      mesh.onAfterShadow = () => fur.setDrawRange(0, idx.length);
+    }
     root.add(mesh);
     if (m !== skinMat) hair.push(mesh);
   }
