@@ -2,6 +2,7 @@
 // a picture, put together from two real photographs (scripts/compose-clearing.mjs). Only what
 // has to answer to her is live: the shadows on the ground, and some grass that stands in front of her paws and the toys.
 import * as THREE from 'three';
+import { shadersBuilt } from './eyesight';
 import { modelFile } from './files';
 
 export interface Clearing { group: THREE.Group; /** `about`: where she and the toys are, each as x, z, and how far round it grass is needed. */ step(dt: number, about: THREE.Vector3[]): void; dispose(): void }
@@ -30,13 +31,37 @@ export async function loadPicture(mobile: boolean, light: boolean) {
 
 /** The light of the meadow itself, all the way round, for her coat and the things she fetches. */
 export async function loadLight(renderer: THREE.WebGLRenderer, light: boolean) {
+  const make = new THREE.PMREMGenerator(renderer), ready = warmLight(renderer, make);
   const around = await new THREE.TextureLoader().loadAsync(modelFile(`/models/clearing-light-${light ? 'morning' : 'dusk'}.webp`));
   around.colorSpace = THREE.SRGBColorSpace;
   around.mapping = THREE.EquirectangularReflectionMapping;
-  const make = new THREE.PMREMGenerator(renderer), made = make.fromEquirectangular(around);
+  await ready;
+  const made = make.fromEquirectangular(around);
   make.dispose();
   around.dispose();
   return made;
+}
+
+/** three.js builds the shaders that soften this light only when it needs them, and waits for each: half a second of frozen page in Safari.
+ *  They need no picture, so they are asked for while it downloads (KEV-574). This goes through parts of three.js that aren't promised to stay;
+ *  if they are gone, it does nothing and the light is made as before. */
+async function warmLight(renderer: THREE.WebGLRenderer, make: THREE.PMREMGenerator) {
+  type Inside = { _renderCube?(target: THREE.WebGLRenderTarget, lod: number, m: THREE.Material): void; _compileMaterial?(m: THREE.Material): void };
+  const inside = make as unknown as Inside, draw = inside._renderCube, was = renderer.getRenderTarget();
+  if (!draw || !inside._compileMaterial) return;
+  const blank = new THREE.DataTexture(new Uint8Array(4 * 512 * 256), 512, 256), asked = new Set<THREE.Material>();
+  blank.mapping = THREE.EquirectangularReflectionMapping;
+  blank.colorSpace = THREE.SRGBColorSpace;
+  inside._renderCube = (target, _lod, m) => { // the dry run: only sees which materials there are
+    if (asked.has(m)) return;
+    asked.add(m);
+    renderer.setRenderTarget(target);
+    inside._compileMaterial!(m);
+  };
+  make.fromEquirectangular(blank).dispose();
+  delete inside._renderCube; // back to its own
+  renderer.setRenderTarget(was);
+  await shadersBuilt(renderer);
 }
 
 /** Outlines of grass, drawn once: lawn in the lower half, tall seeding grass in the upper. They repeat sideways. */

@@ -11,7 +11,7 @@ import { createSharpness } from './pace';
 import type { Kind } from './pile-parts';
 import { modelFile } from './files';
 import { AT_EASE, loadZoeRig, wearHeadset } from './zoe-meshy';
-import { createEyesight, prepareEyesight, shadersBuilt, type Eyesight } from './eyesight';
+import { createEyesight, prepareEyesight, compileShadows, shadersBuilt, type Eyesight } from './eyesight';
 import { buildClearing, loadLight, loadPicture, sunward } from './clearing';
 
 export interface FetchOptions {
@@ -173,10 +173,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
 
   const bg = new THREE.Color(getComputedStyle(document.body).backgroundColor || '#0e0e11');
   const scene = new THREE.Scene();
-  const light = bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4, picture = loadPicture(mobile, light);
+  const light = bg.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4;
+  // Every file at once (KEV-574). zoe.astro asks for the same ones even earlier, before this code has arrived.
+  const picture = loadPicture(mobile, light), sheet = resumeSheet(0.42), glow = loadLight(renderer, light);
+  const her = loadZoeRig(modelFile('/models/zoe-rigged.glb'), modelFile('/models/zoe-coat.bin'), mobile ? 0.5 : 1); // half the coat on phones, approved by Kevan
+  for (const p of [picture, sheet, glow, her]) p.catch(() => {}); // a failure shows up where each is waited for
   scene.fog = new THREE.Fog(light ? 0xccd6d4 : 0x4d5d69, 9, 60);
   // Everything is lit by the meadow: its own sky and grass all round, and the sun where it stood in the photograph.
-  const room = await loadLight(renderer, light);
+  const room = await glow;
   scene.environment = room.texture;
   scene.environmentIntensity = light ? 1.35 : 3;
   const sun = new THREE.DirectionalLight(light ? 0xfff1dc : 0xc9cdf0, light ? 3.2 : 2.4), SUN = sunward();
@@ -240,8 +244,67 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     v3(0, 0, lay.trayZ + 0.45 + lay.size), // the VR headset once she's nudged it forward
   ];
 
+  // ---- the yard's walls
+  const yardPhysics = createYard();
+  let gone = false;
+  const yard = { halfW: 4, back: BACK };
+  let thrown: Item | null = null;
+  const buildFence = () => {
+    yardPhysics.build(yard.halfW, yard.back, lay.trayZ - 0.4);
+    if (thrown) thrown.read = undefined; // it may go another way now
+  };
+
+  // ---- sizing
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.clearViewOffset();
+    // Back the camera away until the tray and Zoë fit, so narrow windows still show everything.
+    for (let dist = 7.5; dist < 30; dist += 0.25) {
+      camera.position.copy(lookAt).addScaledVector(camDir, dist);
+      camera.lookAt(lookAt.x, lookAt.y + dist * 0.07, lookAt.z); // tipped up a little, for the mountain
+      camera.updateMatrixWorld();
+      if (mustSee.every((p) => { const q = p.clone().project(camera); return Math.abs(q.x) < 0.9 && q.y > -0.85; })) break;
+    }
+    // Then slide the picture down so the tray sits near the bottom edge, with more yard above.
+    const low = Math.min(...mustSee.map((p) => p.clone().project(camera).y));
+    camera.setViewOffset(w, h, 0, -Math.max(0, low + 0.82) * h / 2, w, h);
+    const fog = scene.fog as THREE.Fog;
+    fog.near = camera.position.distanceTo(lookAt) + 4;
+    fog.far = fog.near + 60;
+    // The fence sits at the edge of the view a few metres out.
+    const depth = camera.position.z + 3;
+    const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * depth;
+    yard.halfW = Math.min(6, halfW * 0.85);
+    buildFence();
+  }
+  let alone = false; // only the meadow is here
+  const ro = new ResizeObserver(() => { resize(); if (alone) drawMeadow(); }); // resizing wipes the picture
+  ro.observe(canvas);
+  resize();
+  const lawn = buildClearing({ map: await picture, mobile, still, light, camera });
+  scene.add(lawn.group);
+
+  /** The meadow by itself, until she is here. */
+  const empty = new THREE.Scene(), rest = lawn.group.children.slice(1);
+  empty.fog = scene.fog;
+  function drawMeadow(show = true) {
+    for (const m of rest) m.visible = false;
+    empty.add(lawn.group);
+    if (show) renderer.render(empty, camera); else renderer.compile(empty, camera);
+    scene.add(lawn.group);
+    for (const m of rest) m.visible = true;
+  }
+  drawMeadow(false);
+  await shadersBuilt(renderer);
+  alone = true;
+  drawMeadow();
+  performance.mark('meadow');
+
   // ---- Zoë
-  const rig = await loadZoeRig(modelFile('/models/zoe-rigged.glb'), modelFile('/models/zoe-coat.bin'), mobile ? 0.5 : 1); // half the coat on phones, approved by Kevan
+  const rig = await her;
   rig.root.scale.setScalar(DOG);
   rig.root.rotation.order = 'YZX'; // turn, then pitch the nose up (the finale close-up)
   scene.add(rig.root);
@@ -293,13 +356,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   zo.heading = faceVisitor();
 
   // ---- physics
-  const yardPhysics = createYard();
-  let gone = false;
-  const yard = { halfW: 4, back: BACK };
-  const buildFence = () => {
-    yardPhysics.build(yard.halfW, yard.back, lay.trayZ - 0.4);
-    if (thrown) thrown.read = undefined; // it may go another way now
-  };
 
   // ---- the tray
   interface Item {
@@ -332,11 +388,17 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   });
   const handle = v3(); // the cinema camera's top handle, from its middle (see its box in models.ts)
   let eyesight: Eyesight | null = null;
+  let coming: ReturnType<typeof modelMesh>[] = [];
+  /** Downloads and unpacks the things to throw. */
+  function loadTray() {
+    coming = kinds.map(([kind], i) => modelMesh(kind, items[i].size, mobile));
+    for (const c of coming) c.catch(() => {});
+  }
   async function fillTray() {
     for (const [i, [kind]] of kinds.entries()) {
       const it = items[i];
       try {
-        const { group, body, half, points } = await modelMesh(kind, it.size, mobile).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
+        const { group, body, half, points } = await coming[i].then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
         if (gone) return;
         it.body = body;
         it.half.copy(half);
@@ -349,54 +411,27 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (gone) return;
         if (i === 2) eyesight = createEyesight(renderer, scene, rig, it.mesh, AT_EASE, still); // her eyes, for its front screen
         renderer.compile(it.mesh, camera, scene);
+        compileShadows(renderer, it.mesh, camera, scene);
         await shadersBuilt(renderer);
         if (gone) return;
         it.mesh.visible = true;
         it.mode = 'tray';
+        if (i === 0) performance.mark('playable');
       } catch (e) { console.warn('Zoë: a thing to throw did not load', e); } // she plays with the rest
       await breathe();
     }
+    // Last, what nobody can see yet: the resume, and the inside of her mouth.
+    scene.add(paper.group);
+    renderer.compile(paper.group, camera, scene);
+    renderer.compile(rig.root, camera, scene);
+    await shadersBuilt(renderer);
   }
-  const paper = await resumeSheet(0.42);
+  const paper = await sheet;
   paper.group.visible = false;
-  scene.add(paper.group);
   let fetches = 0, payoffAt = PAYOFF; // the fetch that brings the resume
   let spice = 0; // times she's brought the resume back after you threw it
   let paperItem: Item | null = null; // the resume, once it's in the tray
   const middle = items[2].slot.clone(); // the VR headset's spot, where the resume goes
-  let thrown: Item | null = null;
-
-  // ---- sizing
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.clearViewOffset();
-    // Back the camera away until the tray and Zoë fit, so narrow windows still show everything.
-    for (let dist = 7.5; dist < 30; dist += 0.25) {
-      camera.position.copy(lookAt).addScaledVector(camDir, dist);
-      camera.lookAt(lookAt.x, lookAt.y + dist * 0.07, lookAt.z); // tipped up a little, for the mountain
-      camera.updateMatrixWorld();
-      if (mustSee.every((p) => { const q = p.clone().project(camera); return Math.abs(q.x) < 0.9 && q.y > -0.85; })) break;
-    }
-    // Then slide the picture down so the tray sits near the bottom edge, with more yard above.
-    const low = Math.min(...mustSee.map((p) => p.clone().project(camera).y));
-    camera.setViewOffset(w, h, 0, -Math.max(0, low + 0.82) * h / 2, w, h);
-    const fog = scene.fog as THREE.Fog;
-    fog.near = camera.position.distanceTo(lookAt) + 4;
-    fog.far = fog.near + 60;
-    // The fence sits at the edge of the view a few metres out.
-    const depth = camera.position.z + 3;
-    const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * depth;
-    yard.halfW = Math.min(6, halfW * 0.85);
-    buildFence();
-  }
-  const ro = new ResizeObserver(resize);
-  ro.observe(canvas);
-  resize();
-  const lawn = buildClearing({ map: await picture, mobile, still, light, camera });
-  scene.add(lawn.group);
 
   // ---- input: drag an object from the tray and flick it
   const ray = new THREE.Raycaster();
@@ -1268,17 +1303,17 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     fitShadows([[herMiddle.copy(zo.pos).setY(zo.pos.y + 0.6), 1.15], ...items.filter((it) => it.mesh.parent === scene).map((it) => [it.mesh.position, it.size * 0.75] as [THREE.Vector3, number])]);
     renderer.render(scene, camera);
   }
-  // The meadow first, by itself, while her shaders are built in the background (a second or two in Safari).
-  const empty = new THREE.Scene(), rest = lawn.group.children.slice(1);
-  empty.fog = scene.fog;
-  for (const m of rest) m.visible = false;
-  empty.add(lawn.group);
-  renderer.render(empty, camera);
-  scene.add(lawn.group);
-  for (const m of rest) m.visible = true;
+  // Her shaders are built in the background (a second or two in Safari). What she doesn't show yet waits until she is on screen.
+  const inside = rig.root.getObjectByName('mouth')!, holder = inside.parent!, all = holder.children;
+  holder.children = all.filter((c) => c !== inside);
   renderer.compile(scene, camera);
+  compileShadows(renderer, rig.root, camera, scene);
+  holder.children = all;
+  loadTray();
   await shadersBuilt(renderer);
+  alone = false;
   frame();
+  performance.mark('zoe');
   // She is on screen: now the things to throw.
   void fillTray().then(() => setTimeout(() => (allHere = true), 500));
 

@@ -2,10 +2,14 @@
 // Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. Fetch in 3D
 // (src/scenes/fetch.ts, loaded only here). Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
+import { modelFile } from '../scenes/files';
 const READY = 'Drag something from the front and flick it into the meadow. Tap Zoë to pet her.';
 ---
 <Base title="Zoë" description="Play fetch with Zoë, Kevan’s Australian Shepherd.">
   <meta slot="head" name="robots" content="noindex" />
+  <!-- Her files start downloading before any code has run (KEV-574). The same ones as at the top of startFetch(). -->
+  <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href={modelFile('/models/zoe-rigged.glb')} />
+  <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href={modelFile('/models/zoe-coat.bin')} />
   <section class="yard" aria-labelledby="zoe-title">
     <canvas id="yard" aria-label="Zoë in a forest clearing, with five things to throw at the front"></canvas>
     <div class="hud">

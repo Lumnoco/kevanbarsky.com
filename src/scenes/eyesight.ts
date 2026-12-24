@@ -13,9 +13,32 @@ const picture = () => new THREE.WebGLRenderTarget(768, 448, { type: THREE.HalfFl
 
 /** Resolves once the browser has built every shader asked for so far. Drawing with one before that stops the whole page while it finishes (seconds, in Safari). */
 export async function shadersBuilt(renderer: THREE.WebGLRenderer) {
-  const programs = () => (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
-  for (let i = 0; i < 1000 && !programs().every((p) => p.isReady()); i++) await new Promise((done) => setTimeout(done, 15));
+  const asked = [...(renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[]; // those asked for so far, not what others ask for meanwhile
+  for (let i = 0; i < 1000 && !asked.every((p) => p.isReady()); i++) await new Promise((done) => setTimeout(done, 15));
 }
+
+/** Shadows are drawn with shaders of their own, which `renderer.compile` leaves for the first frame, where Safari froze for most of a second (KEV-574). Asks for them ahead. */
+export function compileShadows(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene) {
+  const fog = scene.fog, was = renderer.getRenderTarget(), into = new THREE.WebGLRenderTarget(1, 1), SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide } as Record<THREE.Side, THREE.Side>; // as in WebGLShadowMap
+  renderer.setRenderTarget(into);
+  scene.fog = null; // shadows are drawn without it
+  root.traverse((m) => {
+    if (!(m instanceof THREE.Mesh) || !m.castShadow || Array.isArray(m.material)) return;
+    const own = m.material as THREE.MeshStandardMaterial, inside = m.children, dark = m.customDepthMaterial ?? plainShadow;
+    // What three.js copies over right before it draws a shadow. Anything missed here is built during the first frame after all.
+    Object.assign(dark, { side: own.shadowSide ?? SIDE[own.side], map: own.map ?? null, alphaMap: own.alphaMap ?? null, alphaTest: own.alphaToCoverage ? 0.5 : own.alphaTest });
+    dark.needsUpdate = true;
+    m.material = dark;
+    m.children = []; // this mesh only
+    renderer.compile(m, camera, scene);
+    m.material = own;
+    m.children = inside;
+  });
+  scene.fog = fog;
+  renderer.setRenderTarget(was);
+  into.dispose();
+}
+const plainShadow = new THREE.MeshDepthMaterial();
 
 /** Drawing her into a picture needs shaders of its own: has them built in the background. */
 export async function prepareEyesight(renderer: THREE.WebGLRenderer, scene: THREE.Scene, dog: Dog, camera: THREE.Camera) {
