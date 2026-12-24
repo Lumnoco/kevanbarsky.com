@@ -40,7 +40,7 @@ ${contactLinks.map((l) => `- [${l.label}](${l.href})`).join('\n')}
 ## Optional
 
 - [Bag designer](${u('/projects/bag-designer/')}): draft sewing patterns for bags and cycling tops in the browser
-- [Exact Extract](${u('/projects/exact-extract/')}): Kevan's iPad app for his pressure-profiling espresso machine, running in the browser against a simulated machine
+- [Exact Extract](${u('/projects/exact-extract/')}): Kevan's iPad and iPhone app for his pressure-profiling espresso machine, running in the browser against a simulated machine
 - [Play fetch with Zoë](${u('/zoe/')}): a small 3D game with Kevan's Australian Shepherd
 - [Polly's Escape](${u('/polly/')}): a pixel side scroller with Kevan's terrier
 `;

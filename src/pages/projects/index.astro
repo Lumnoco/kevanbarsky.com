@@ -3,6 +3,7 @@
 // page (src/pages/projects/[group].astro). KEV-555: the name in giant outlined letters,
 // with the real gear standing in front of it (src/scenes/lineup.ts).
 import Base from '../../layouts/Base.astro';
+import ContactCta from '../../components/ContactCta.astro';
 import { chapters, chapterOrder } from '../../data/chapters';
 
 // `left`: how far in the word's first letter starts, in ems of the title font, so the CSS can line it up with the row's edge.
@@ -32,12 +33,13 @@ const rows = {
           );
         })}
       </ul>
+      <ContactCta />
     </div>
   </div>
 </Base>
 
 <style>
-  h1 { margin-bottom: 0.12em; } /* the one line under it reads as part of the heading */
+  h1 { margin-bottom: max(0.12em, 9px); } /* the one line under it reads as part of the heading */
   /* One row per group. The whole row is the link, so it needs no button or arrow. */
   .groups { list-style: none; margin: 56px 0 0; padding: 0; border-bottom: var(--rule); }
   .group { display: block; container-type: inline-size; border-top: var(--rule); text-decoration: none; }
@@ -56,6 +58,8 @@ const rows = {
   /* Reaches 16px past each end (PAD in lineup.ts). Taps go to the link, not the scene. */
   .row canvas { position: absolute; inset: 0 -16px; width: calc(100% + 32px); height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.4s ease; }
   .row canvas:global(.ready) { opacity: 1; }
+  /* The last row already ends in a line, so the contact block needs none of its own. */
+  .page :global(.cta) { margin-top: 0; padding-top: 48px; border-top: 0; }
   @media (max-width: 760px) {
     .groups { margin-top: 36px; }
     .row { --stroke: 1.5px; --gap: min(27cqw, 110px); padding-top: 20px; }

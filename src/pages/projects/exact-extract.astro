@@ -1,33 +1,37 @@
 ---
 import Base from '../../layouts/Base.astro';
+import ContactCta from '../../components/ContactCta.astro';
 // The demo lives here, in public/apps/exact-extract/ (static files, no build step). Tests: npm run test:exact-extract.
 const app = '/apps/exact-extract/index.html';
 ---
-<Base title="Exact Extract" description="Exact Extract: the iPad app I built for my espresso machine, running in your browser against a pretend machine.">
+<Base title="Exact Extract" description="Exact Extract: the iPad and iPhone app I built for my espresso machine, running in your browser against a pretend machine.">
   <div class="page">
     <div class="wrap">
-      <a class="back" href="/projects/">← Projects</a>
+      <a class="back" href="/projects/tinker/">← Tinker</a>
       <div class="intro">
         <div>
           <h1>Exact Extract</h1>
-          <p class="lede">The iPad app I built for my pressure-profiling espresso machine, running here against a pretend one.</p>
+          <p class="lede">The iPad and iPhone app I built for my pressure-profiling espresso machine, running here against a pretend one.</p>
         </div>
         <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen</a>
       </div>
+      <p class="phone-note">It’s built for an iPad, laptop, or desktop screen. On a phone, tap “Open full screen” and turn the phone sideways.</p>
       <div class="about">
         <p>Dialing in espresso is a loop: pull a shot, see how it ran, adjust the grinder, pull again. Pick a profile, hold Start, and watch the shot follow its pressure plan and stop at the target weight. Then change the grind, dose, or yield and pull again: the last shot stays on the chart, so you can see what changed.</p>
-        <p>The real app connects to the machine over Bluetooth. There’s no account, and all data stays on the device. The shots in this demo come from a simple model I made up, not from measurements, and nothing leaves your browser. This is an independent hobby project, not affiliated with the machine’s maker.</p>
       </div>
-      <p class="phone-note">It’s built for an iPad, laptop, or desktop screen. On a phone, use “Open full screen” and turn the phone sideways.</p>
       <div class="frame">
         <iframe src={app} title="Exact Extract demo" loading="lazy"></iframe>
       </div>
+      <div class="about">
+        <p>The real app connects to the machine over Bluetooth. There’s no account, and all data stays on the device. The shots in this demo come from a simple model I made up, not from measurements, and nothing leaves your browser. This is an independent hobby project, not affiliated with the machine’s maker.</p>
+      </div>
+      <ContactCta text="Working on connected hardware, or a device whose app doesn’t do it justice? I’d love to hear about it." />
     </div>
   </div>
 </Base>
 
 <style>
-  h1 { margin-bottom: 0.12em; } /* same as /projects/ */
+  h1 { margin-bottom: max(0.12em, 9px); } /* same as /projects/ */
   .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
   .about { max-width: 760px; color: var(--ink-2); margin: 18px 0 24px; }
   .frame {
@@ -39,7 +43,7 @@ const app = '/apps/exact-extract/index.html';
   iframe { display: block; width: 100%; height: min(86vh, 860px); border: 0; }
   .phone-note { display: none; color: var(--ink-3); font-size: 1rem; }
   @media (max-width: 760px) {
-    .phone-note { display: block; }
-    iframe { height: 80vh; }
+    .phone-note { display: block; margin-top: 14px; }
+    .frame { display: none; } /* too cramped to use here: the button above opens it full screen */
   }
 </style>

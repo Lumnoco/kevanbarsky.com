@@ -1,12 +1,13 @@
 ---
 import Base from '../../layouts/Base.astro';
+import ContactCta from '../../components/ContactCta.astro';
 // The app itself is a static copy in public/apps/bag-designer/ (run `npm run sync:bag-designer`).
 const app = '/apps/bag-designer/index.html';
 ---
 <Base title="Bag Designer" description="Bag Designer: draft sewing patterns for bags and cycling tops in your browser.">
   <div class="page">
     <div class="wrap">
-      <a class="back" href="/projects/">← Projects</a>
+      <a class="back" href="/projects/tinker/">← Tinker</a>
       <div class="intro">
         <div>
           <h1>Bag Designer</h1>
@@ -14,20 +15,23 @@ const app = '/apps/bag-designer/index.html';
         </div>
         <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen</a>
       </div>
+      <p class="phone-note">It’s built for a laptop or desktop screen. On a phone, tap “Open full screen” and turn the phone sideways.</p>
       <div class="about">
         <p>For a bag, enter the finished size, seam allowance, and zipper or webbing specs. For a top, enter body measurements, a fit, and fabrics. You get pattern pieces, a cut list, notions totals, a fabric layout, a spec sheet, a projector view, and full-size PDFs (Letter or A4 tiles, A0, or plotter rolls).</p>
-        <p>It runs entirely in your browser. There’s no account and no server, and your designs save on your own device.</p>
       </div>
-      <p class="phone-note">It’s built for a laptop or desktop screen. On a phone, use “Open full screen” and turn the phone sideways.</p>
       <div class="frame">
         <iframe src={app} title="Bag Designer app" loading="lazy"></iframe>
       </div>
+      <div class="about">
+        <p>It runs entirely in your browser. There’s no account and no server, and your designs save on your own device.</p>
+      </div>
+      <ContactCta />
     </div>
   </div>
 </Base>
 
 <style>
-  h1 { margin-bottom: 0.12em; } /* same as /projects/ */
+  h1 { margin-bottom: max(0.12em, 9px); } /* same as /projects/ */
   .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
   .about { max-width: 760px; color: var(--ink-2); margin: 18px 0 24px; }
   .frame {
@@ -39,7 +43,7 @@ const app = '/apps/bag-designer/index.html';
   iframe { display: block; width: 100%; height: min(82vh, 900px); border: 0; }
   .phone-note { display: none; color: var(--ink-3); font-size: 1rem; }
   @media (max-width: 760px) {
-    .phone-note { display: block; }
-    iframe { height: 75vh; }
+    .phone-note { display: block; margin-top: 14px; }
+    .frame { display: none; } /* too cramped to use here: the button above opens it full screen */
   }
 </style>
