@@ -288,24 +288,48 @@ export const breathe = () => new Promise<void>((done) => {
   requestAnimationFrame(() => { clearTimeout(t); setTimeout(done, 0); });
 });
 
-/** For models shown small and in one piece: joins all parts of the same material, so there is far less to draw. */
+/** Everything about a material but its colour and shine, if that is all that sets it apart: such parts can be drawn together. */
+function plainKind(m: THREE.Material): string | null {
+  const plain = m instanceof THREE.MeshStandardMaterial && !(m instanceof THREE.MeshPhysicalMaterial) && !m.transparent && !m.map && !m.alphaTest
+    && m.blending === THREE.NormalBlending && !Object.hasOwn(m, 'onBeforeCompile') && m.emissive.getHex() === 0;
+  return plain ? `plain ${m.side} ${m.flatShading}` : null;
+}
+
+/** One material for many plain ones: each point brings its own colour and shine. */
+function together(like: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ name: 'together', vertexColors: true, roughness: 1, metalness: 1, side: like.side, flatShading: like.flatShading });
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 shine;\nvarying vec2 vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShine;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vShine.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vShine.y;');
+  };
+  mat.customProgramCacheKey = () => 'together';
+  return mat;
+}
+
+/** For models shown small and in one piece: joins all parts that can be drawn together, so there is far less to draw. */
 function joined(scene: THREE.Group): THREE.Group {
-  const parts = new Map<THREE.Material, THREE.Mesh[]>(), out = new THREE.Group();
-  scene.traverseVisible((m) => { if (m instanceof THREE.Mesh) parts.set(m.material, [...(parts.get(m.material) ?? []), m]); });
+  const parts = new Map<THREE.Material | string, THREE.Mesh[]>(), out = new THREE.Group();
+  scene.traverseVisible((m) => { if (m instanceof THREE.Mesh) { const k = plainKind(m.material) ?? m.material; parts.set(k, [...(parts.get(k) ?? []), m]); } });
   const v = new THREE.Vector3(), turn = new THREE.Matrix3();
-  for (const [material, meshes] of parts) {
+  for (const [kind, meshes] of parts) {
+    const mixed = typeof kind === 'string', material = mixed ? together(meshes[0].material as THREE.MeshStandardMaterial) : kind;
     const count = meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0), geo = new THREE.BufferGeometry(), index: number[] = [];
-    const uv = meshes.every((m) => m.geometry.attributes.uv), col = meshes.every((m) => m.geometry.attributes.color);
-    const at = new Float32Array(count * 3), up = new Float32Array(count * 3), st = new Float32Array(uv ? count * 2 : 0), tint = new Float32Array(col ? count * 3 : 0);
+    const uv = !mixed && meshes.every((m) => m.geometry.attributes.uv), col = mixed || meshes.every((m) => m.geometry.attributes.color);
+    const at = new Float32Array(count * 3), up = new Float32Array(count * 3), st = new Float32Array(uv ? count * 2 : 0), tint = new Float32Array(col ? count * 3 : 0), shine = new Float32Array(mixed ? count * 2 : 0);
     let o = 0;
-    for (const { geometry: g, matrixWorld } of meshes) {
-      const p = g.attributes.position, n = g.attributes.normal, flip = matrixWorld.determinant() < 0;
+    for (const { geometry: g, matrixWorld, material: own } of meshes) {
+      const p = g.attributes.position, n = g.attributes.normal, flip = matrixWorld.determinant() < 0, m = own as THREE.MeshStandardMaterial;
       turn.getNormalMatrix(matrixWorld);
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i).applyMatrix4(matrixWorld).toArray(at, (o + i) * 3);
         v.fromBufferAttribute(n, i).applyMatrix3(turn).normalize().toArray(up, (o + i) * 3);
         if (uv) { st[(o + i) * 2] = g.attributes.uv.getX(i); st[(o + i) * 2 + 1] = g.attributes.uv.getY(i); }
-        if (col) v.fromBufferAttribute(g.attributes.color, i).toArray(tint, (o + i) * 3);
+        if (col) {
+          if (g.attributes.color && (!mixed || m.vertexColors)) v.fromBufferAttribute(g.attributes.color, i); else v.set(1, 1, 1);
+          if (mixed) { v.x *= m.color.r; v.y *= m.color.g; v.z *= m.color.b; shine[(o + i) * 2] = m.roughness; shine[(o + i) * 2 + 1] = m.metalness; }
+          v.toArray(tint, (o + i) * 3);
+        }
       }
       const turns = g.index ? g.index.count : p.count, at2 = (i: number) => o + (g.index ? g.index.getX(i) : i);
       for (let i = 0; i < turns; i += 3) index.push(at2(i), at2(flip ? i + 2 : i + 1), at2(flip ? i + 1 : i + 2));
@@ -316,6 +340,7 @@ function joined(scene: THREE.Group): THREE.Group {
     geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
     if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(st, 2));
     if (col) geo.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+    if (mixed) geo.setAttribute('shine', new THREE.BufferAttribute(shine, 2));
     geo.setIndex(index);
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = material.name;

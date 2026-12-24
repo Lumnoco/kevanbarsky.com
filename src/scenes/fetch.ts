@@ -134,8 +134,9 @@ export function objectMesh(make: (t: number) => Kind, size: number, fill: THREE.
 }
 
 /** A realistic model, centred and scaled to `size` long. Thin parts are hard to hit, so you pick it up by an unseen box round it. */
-async function modelMesh(def: ModelDef, size: number) {
-  const model = await loadModel(def, undefined, true), box = new THREE.Box3().setFromObject(model), dims = box.getSize(v3()), sc = size / Math.max(dims.x, dims.y, dims.z);
+async function modelMesh(def: ModelDef, size: number, mobile: boolean) {
+  // Phones get copies with a fraction of the triangles (scripts/slim-toys.sh): there a toy is about as big as a thumbnail.
+  const model = await loadModel(mobile ? { ...def, url: def.url.replace('/objects/', '/toys/') } : def, undefined, true), box = new THREE.Box3().setFromObject(model), dims = box.getSize(v3()), sc = size / Math.max(dims.x, dims.y, dims.z);
   const group = new THREE.Group(), half = dims.multiplyScalar(sc / 2);
   model.position.copy(box.getCenter(v3())).multiplyScalar(-sc);
   model.scale.setScalar(sc);
@@ -321,7 +322,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     for (const [i, [kind]] of kinds.entries()) {
       const it = items[i];
       try {
-        const { group, body, half } = await modelMesh(kind, it.size).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
+        const { group, body, half } = await modelMesh(kind, it.size, mobile).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
         if (gone) return;
         it.body = body;
         it.half.copy(half);

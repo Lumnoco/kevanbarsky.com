@@ -118,7 +118,11 @@ export async function loadZoe(url: string, { coat = 1, only }: { coat?: number; 
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const file = await res.arrayBuffer(), [a, b] = new Uint8Array(file, 0, 2);
   const packed = a === 0x1f && b === 0x8b; // gzip, from scripts/slim-zoe.mjs
-  return buildZoe(packed ? await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : file, { coat, only });
+  const plain = packed ? await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : file;
+  // Two long pieces of work, with a breath between them so a phone's page doesn't lock up for both at once.
+  const tufts = tuftPicture();
+  await new Promise((done) => setTimeout(done, 0));
+  return buildZoe(plain, { coat, only, tufts });
 }
 
 /** Hair edges are drawn by covering part of a pixel. The pixel itself has to stay solid, or the page behind the canvas tints her. */
@@ -171,7 +175,7 @@ function pileMaterial(layers: number) {
   return mat;
 }
 
-export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; only?: 'head' } = {}): ZoeModel {
+export function buildZoe(buf: ArrayBuffer, { coat = 1, only, tufts = tuftPicture() }: { coat?: number; only?: 'head'; tufts?: THREE.Texture } = {}): ZoeModel {
   const size = new DataView(buf).getUint32(4, true), start = 8 + size;
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, size))) as Head;
   const part = (name: string, n: number) => {
@@ -313,7 +317,7 @@ export function buildZoe(buf: ArrayBuffer, { coat = 1, only }: { coat?: number; 
   fur.setAttribute('skinIndex', new THREE.BufferAttribute(fi, 4));
   fur.setAttribute('skinWeight', new THREE.BufferAttribute(fw, 4, true));
   fur.setIndex(new THREE.BufferAttribute(idx, 1));
-  const furMat = new THREE.MeshStandardMaterial({ map: tuftPicture(), roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true, ...SOLID });
+  const furMat = new THREE.MeshStandardMaterial({ map: tufts, roughness: 0.95, side: THREE.DoubleSide, alphaTest: 0.3, alphaToCoverage: true, ...SOLID });
   furMat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 tint, strand;\nvarying vec3 vTint, vStrand;')

@@ -123,6 +123,8 @@ export async function loadZoeRig(url: string, coatUrl: string, coat = 1): Promis
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, pow(vPaint.rgb, vec3(2.2)) * 0.6, vPaint.a);');
   };
   for (const m of fur.hair) { m.bind(mesh.skeleton, new THREE.Matrix4()); root.add(m); }
+  // Never used to leave her out (she is always drawn), but three.js would work it out from every hair, joint by joint: a tenth of a second.
+  root.traverse((m) => { if (m instanceof THREE.SkinnedMesh) { m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 2); } });
 
   // Her eyes (blender/models/zoe_eyes.py): glossy balls behind lids that slide shut.
   const lids = root.getObjectByName('lids') as THREE.Mesh;
