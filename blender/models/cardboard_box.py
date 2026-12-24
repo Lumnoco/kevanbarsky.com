@@ -74,7 +74,9 @@ def part_of(P, N, C, F, keep, m, place):
     o = bpy.data.objects.new("part", me); bpy.context.collection.objects.link(o); PARTS.append(o); return o
 
 zoe = her["zoe"]; P, N, UV, FACES = read_mesh(zoe)
-paint = values(zoe.data.attributes["_PAINT"], len(P)); C = linear(picture_of(zoe)(UV)[:, :3]); C = C * (1 - paint[:, 3:]) + np.clip(paint[:, :3], 0, 1) ** 2.2 * paint[:, 3:]     # skin that is under hair in the game takes the hair's colour
+paint, skin = values(zoe.data.attributes["_PAINT"], len(P)), picture_of(zoe)
+def coat(uv, paint): c = linear(skin(uv)[:, :3]); return c * (1 - paint[:, 3:]) + np.clip(paint[:, :3], 0, 1) ** 2.2 * paint[:, 3:]
+C = coat(UV, paint)     # skin that is under hair in the game takes the hair's colour
 names = [g.name for g in zoe.vertex_groups]; joint = np.array([names[max(v.groups, key=lambda g: g.weight).group] if v.groups else "" for v in zoe.data.vertices])
 eyeZ, eyeX = 0.6697, 0.5158
 OUT = 130.0                                                    # she waits this far back in the dark; boxMove in object-moves.ts brings her forward
@@ -106,11 +108,25 @@ for side in ("L", "R"):
     pts, cols = np.array(pts), np.array(cols); part_of(pts, (pts - c) / rad, cols, faces, np.ones(len(pts), bool), EYE, at)
     eyes[side] = (take(n0), at(c)); n0 = len(PARTS)
 
+def finer(keep, times):
+    """Her points and faces where `keep`, each triangle cut in four, so the colours on the points are as fine as her picture."""
+    f = np.array([q for q in FACES if all(keep[i] for i in q)]); used, f = np.unique(f, return_inverse=True); f = f.reshape(-1, 3); v = np.concatenate([P[used], N[used], UV[used], paint[used]], 1)
+    for _ in range(times):
+        e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1); e, at_ = np.unique(e, axis=0, return_inverse=True); a, b, c = at_.reshape(3, -1) + len(v)
+        v = np.concatenate([v, (v[e[:, 0]] + v[e[:, 1]]) / 2]); f = np.concatenate([np.stack(t, 1) for t in ((f[:, 0], a, c), (f[:, 1], b, a), (f[:, 2], c, b), (a, b, c))])
+    n = v[:, 3:6]; return v[:, :3], n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9), coat(v[:, 6:8], v[:, 8:]), [tuple(t) for t in f.tolist()]
+def strands(p):
+    """-1 to 1: streaks running down the leg, a few mm wide and a few cm long, leaning a little so they don't line up."""
+    a = np.arctan2(p[:, 1] - np.round(p[:, 1].mean()), p[:, 0] - p[:, 0].mean()); z = p[:, 2]
+    return (np.sin(a * 17 + z * 0.10 + 1.7 * np.sin(z * 0.13 + a * 3)) + np.sin(a * 29 - z * 0.17 + 2.1 * np.sin(z * 0.09 + a * 5)) + np.sin(a * 11 + z * 0.31)) / 3
 legs = {}                                                      # as she stands, moved back a little so her toes stay inside
 for i, leg in enumerate(("frontR", "frontL", "hindR", "hindL")):
     mine = np.array([j.startswith(leg) and not j.endswith("Blade") for j in joint])
     place = lambda p: ((p[0] - 0.045) * SIZE, p[1] * SIZE, p[2] * SIZE)
-    part_of(P, N, C, FACES, mine & (P[:, 2] < 0.18), SKIN, place)
+    p, n, c, f = finer(mine & (P[:, 2] < 0.18), 1)
+    shade = np.interp(p[:, 2] * SIZE, [0, 14, 45, 95], [0.5, 0.88, 0.76, 0.34]) * np.interp(n[:, 2], [-1, 0.1], [0.55, 1])     # darker up under the box, at the floor, and on undersides
+    hair = np.interp(p[:, 2] * SIZE, [28, 60], [0, 1]) * strands(p * SIZE)      # short fur above the toes, where the game has real hair
+    part_of(p + n * (hair * 1.1 / SIZE)[:, None], n, c * (shade * (1 + 0.2 * hair))[:, None], f, np.ones(len(p), bool), SKIN, place)
     foot = P[mine & (P[:, 2] < 0.03)].mean(0); legs[f"leg-{i}"] = (take(n0), (*place(foot)[:2], 190), None); n0 = len(PARTS)
 for o in new: bpy.data.objects.remove(o)
 

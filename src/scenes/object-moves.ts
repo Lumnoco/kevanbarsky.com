@@ -1226,57 +1226,135 @@ export const rackMove: MakeMove = (model, stand) => {
   };
 };
 
-// ---- cardboard box: you spotted it. A red "!" pops up, Zoë sticks her nose out of the hole, and the box gets up on her paws,
+// ---- cardboard box: you spotted it. A red "!" snaps on and Zoë freezes with her nose out of the hole. When it cuts out, the box gets up on her paws,
 //      scurries off, and drops flat, as if nothing happened. Then it sneaks back
 
 const SNEAK = 0.085; // metres she gets before she freezes
 const STAND = 0.085; // metres the box rises, which shows her paws
-const STRIDE = 26; // how far her legs get through a step per metre walked, in radians
-const LOOP = 6.4; // seconds: spotted, off, frozen, back, frozen
+const STRIDE = SNEAK / 2; // metres: two small, careful strides
+const PAW_LIFT = 0.024; // metres a paw comes off the floor
+const ANKLE = 0.062; // metres up her leg, where it bends
+const ALERT = 0.95; // seconds the "!" stays, once each time you spot her, as in the games this nods to: nothing moves until it is gone
+const LOOP = 5.3; // seconds: off, frozen, back, frozen
 const OUT = 0.13; // metres she comes forward, from the dark to her nose through the hole. The same number as in blender/models/cardboard_box.py
-const EYE_DARTS = [[2.7, 0.3], [3.3, -0.3], [3.9, 0]]; // seconds into the loop, radians to one side
-const BLINKS = [0.95, 3.1, 3.7, 5.9];
+const EYE_DARTS = [[1.6, 0.3], [2.2, -0.3], [2.8, 0]]; // seconds into the loop, radians to one side
+const BLINKS = [2, 2.6, 4.8];
+
+/** Where a paw is `phase` strides into the walk: metres ahead of its place under her, metres off the floor, and how far the toes hang.
+ *  Half of every stride it stands on one spot of the floor while the box moves on; in the other half it swings to the next. */
+export function tiptoe(phase: number) {
+  const p = phase - Math.floor(phase);
+  if (p < 0.5) return { ahead: STRIDE * (0.25 - p), lift: 0, droop: 0 };
+  const s = 2 * p - 1, ease = s * s * (3 - 2 * s);
+  return { ahead: STRIDE * (0.5 * ease - 0.25), lift: PAW_LIFT * Math.sin(Math.PI * s) ** 2, droop: 0.55 * Math.sin(Math.PI * s) * (1 - 0.6 * s) };
+}
+
+/** Lets one of the box's legs bend at the ankle: the paw turns by one angle and the leg above it by another. */
+function ankle(leg: THREE.Object3D) {
+  const bits: { at: THREE.BufferAttribute; up: THREE.BufferAttribute; from: Float32Array; face: Float32Array; high: Float32Array }[] = [], v = new THREE.Vector3();
+  let cx = 0, n = 0;
+  leg.updateMatrixWorld(true);
+  const into = leg.matrixWorld.clone().invert(), floor = leg.getWorldPosition(new THREE.Vector3()).y;
+  leg.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const p = o.geometry.attributes.position, q = o.geometry.attributes.normal, m = into.clone().multiply(o.matrixWorld);
+    const from = new Float32Array(p.count * 3), face = new Float32Array(p.count * 3), high = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(from, i * 3);
+      const y = v.y + floor;
+      if (Math.abs(y - ANKLE) < 0.012) { cx += v.x; n++; }
+      high[i] = THREE.MathUtils.smoothstep(y, ANKLE - 0.03, ANKLE + 0.02);
+      v.fromBufferAttribute(q, i).normalize().toArray(face, i * 3);
+    }
+    // From here on the points are in the leg's own metres, so the turns below are true turns.
+    o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1);
+    const at = new THREE.BufferAttribute(from.slice(), 3), up = new THREE.BufferAttribute(face.slice(), 3);
+    at.setUsage(THREE.DynamicDrawUsage); up.setUsage(THREE.DynamicDrawUsage);
+    o.geometry.setAttribute('position', at); o.geometry.setAttribute('normal', up);
+    bits.push({ at, up, from, face, high });
+  });
+  cx /= n;
+  const cy = ANKLE - floor;
+  let last = [0, 0];
+  return (paw: number, shin: number) => {
+    if (last[0] === paw && last[1] === shin) return;
+    last = [paw, shin];
+    for (const { at, up, from, face, high } of bits) {
+      for (let i = 0; i < high.length; i++) {
+        const a = paw + (shin - paw) * high[i], c = Math.cos(a), s = Math.sin(a), x = from[i * 3] - cx, y = from[i * 3 + 1] - cy, nx = face[i * 3], ny = face[i * 3 + 1];
+        if (a) { at.setXY(i, cx + x * c - y * s, cy + x * s + y * c); up.setXY(i, nx * c - ny * s, nx * s + ny * c); }
+        else { at.setXY(i, from[i * 3], from[i * 3 + 1]); up.setXY(i, nx, ny); }
+      }
+      at.needsUpdate = up.needsUpdate = true;
+    }
+  };
+}
+
+/** How tall the "!" is, `t` seconds after it appears: it shoots past its height and drops back within a few frames. */
+const snap = (t: number) => (t < 0.05 ? 0.5 + 16 * t : Math.max(1, 1.3 - 3.75 * (t - 0.05)));
 
 export const boxMove: MakeMove = (model) => {
   const carton = part(model, 'carton'), face = part(model, 'face'), open = part(model, 'lids'), shut = part(model, 'lids-shut'), bang = part(model, 'bang');
   const legs = [0, 1, 2, 3].map((i) => part(model, `leg-${i}`));
   const eyes = [part(model, 'eye-left'), part(model, 'eye-right')];
+  const bend = legs.map(ankle), stood = legs.map((l) => l.position.clone());
+  // A soft dark patch under each paw, or she seems to float.
+  const dark = new THREE.MeshBasicMaterial({ color: 0x000000, map: falloff(32, true), transparent: true, depthWrite: false }), flat = new THREE.PlaneGeometry(0.11, 0.085).rotateX(-Math.PI / 2);
+  const patches = legs.map(() => { const m = new THREE.Mesh(flat, dark.clone()); m.visible = false; m.renderOrder = 1; model.add(m); return m; });
   const faceX = face.position.x, bangY = bang.position.y;
   face.visible = shut.visible = bang.visible = false;
-  const walk = new Spring(), up = new Spring(), peek = new Spring(), look = new Spring(), pop = new Spring();
-  const all = [walk, up, peek, look, pop];
-  let on = false, clock = 0;
+  const walk = new Spring(), up = new Spring(), peek = new Spring(), look = new Spring();
+  const all = [walk, up, peek, look];
+  let on = false, clock = 0, seen = ALERT; // seen: seconds since you spotted her
+  function pose() {
+    const alarm = on && seen < ALERT, hop = alarm && seen < 0.22 ? 0.018 * Math.sin((Math.PI * seen) / 0.22) : 0; // the start she gets
+    model.position.x = walk.x;
+    carton.position.y = up.x * STAND * (1 + 0.05 * Math.sin((walk.x / STRIDE) * Math.PI * 4)) + hop;
+    legs.forEach((l, i) => {
+      const { ahead, lift, droop } = tiptoe(walk.x / STRIDE + (i === 0 || i === 3 ? 0 : 0.5)); // opposite corners together
+      l.position.set(stood[i].x + ahead, stood[i].y + lift, stood[i].z);
+      bend[i](-droop, ahead * 5); // the paw stays flat while it stands; the leg above leans to where the hip is
+      const patch = patches[i];
+      patch.visible = up.x > 0.05;
+      patch.position.set(l.position.x + 0.015, 0.0015, stood[i].z);
+      patch.material.opacity = 0.75 * Math.min(1, up.x) * (1 - (0.75 * lift) / PAW_LIFT);
+    });
+    face.visible = peek.x > 0.02;
+    face.position.x = faceX + OUT * peek.x;
+    face.rotation.y = 0.35 * look.x; // her head follows her eyes a little
+    for (const eye of eyes) eye.rotation.y = look.x;
+    shut.visible = on && !alarm && BLINKS.some((t) => Math.abs(clock - t) < 0.06);
+    open.visible = !shut.visible;
+    // On in an instant, a little too tall, then dead still, then gone. No easing.
+    bang.visible = alarm;
+    bang.scale.set(1, alarm ? snap(seen) : 1, 1);
+    bang.position.y = bangY + hop;
+  }
+  pose();
   return {
-    start() { on = true; if (walk.x < 1e-3) clock = 0; },
+    start() { on = true; seen = 0; if (walk.x < 1e-3) clock = 0; },
     stop() { on = false; },
     update(dt) {
+      const alarm = on && seen < ALERT;
+      if (alarm) { // she freezes where she is, nose out, until the "!" is gone
+        peek.step(1, 16, dt);
+        walk.v = up.v = look.v = 0;
+        pose();
+        seen += dt;
+        return true;
+      }
       if (on) clock = (clock + dt) % LOOP;
-      const away = on && clock > 1.2 && clock < 4.6;
+      const away = on && clock > 0.05 && clock < 3.5;
       const goal = away ? SNEAK : 0, going = Math.abs(goal - walk.x) > 0.004;
       up.step(going ? 1 : 0, going ? 14 : 20, dt); // up on her paws, and down flat again
       if (up.x > 0.6) walk.step(goal, 5, dt); // she only walks while she is up
       else walk.v = 0;
       peek.step(on ? 1 : 0, 9, dt);
       look.step(on ? EYE_DARTS.findLast(([t]) => clock > t)?.[1] ?? 0 : 0, 16, dt);
-      pop.step(on && clock < 1 ? 1 : 0, 16, dt);
       if (!on && !going && Math.abs(walk.x) < 0.004) walk.step(0, 12, dt); // the last few millimetres, flat on the floor
       const home = !on && all.map((s) => s.settle(0, 2e-4)).every(Boolean);
-
-      const swing = Math.sin(walk.x * STRIDE * 2) * up.x * 0.3 * Math.min(1, Math.abs(walk.v) / 0.05);
-      const hop = pop.x > 0.02 && on && clock < 0.3 ? 0.018 * Math.sin((Math.PI * clock) / 0.3) : 0; // the start she gets
-      model.position.x = walk.x;
-      carton.position.y = up.x * STAND * (1 + 0.06 * Math.sin(walk.x * STRIDE * 4)) + hop;
-      legs.forEach((l, i) => { l.rotation.z = i === 0 || i === 3 ? swing : -swing; }); // a trot: opposite corners together
-      face.visible = peek.x > 0.02;
-      face.position.x = faceX + OUT * peek.x;
-      face.rotation.y = 0.35 * look.x; // her head follows her eyes a little
-      for (const eye of eyes) eye.rotation.y = look.x;
-      shut.visible = on && BLINKS.some((t) => Math.abs(clock - t) < 0.06);
-      open.visible = !shut.visible;
-      bang.visible = pop.x > 0.02;
-      bang.scale.setScalar(bang.visible ? pop.x * (1 + 0.6 * (1 - pop.x)) : 1);
-      bang.position.y = bangY + (bang.visible ? hop : 0);
-      if (home) clock = 0;
+      if (home) { clock = 0; seen = ALERT; }
+      pose();
       return !home;
     },
   };

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { OBJECT_MOVES, timecode, strokeAt, stitch, poured } from '../../src/scenes/object-moves.ts';
+import { OBJECT_MOVES, tiptoe, timecode, strokeAt, stitch, poured } from '../../src/scenes/object-moves.ts';
 import { panel, COLS, ROWS, LAP } from '../../src/scenes/rack-dogs.ts';
 import { takeTurns } from '../../src/scenes/take-turns.ts';
 import { tuned } from '../../src/scenes/tune.ts';
@@ -544,13 +544,20 @@ test('cardboard box: plain at rest, never shuffles while it is flat, and her leg
   for (let i = 0; i < 60 * 12; i++) {
     const x = scene.position.x;
     move.update(1 / 60);
+    if (bang.visible && i > 20) assert.ok(carton.y === 0 && scene.position.x === 0, 'moved before the ! was gone');
     if (carton.y < 0.02) assert.ok(Math.abs(scene.position.x - x) < 1e-6, `slid flat at ${i}`);
     far = Math.max(far, scene.position.x); high = Math.max(high, carton.y);
     froze ||= carton.y < 0.001 && scene.position.x > 0.07;
     if (bang.visible && !was) alerts++;
     was = bang.visible;
   }
-  assert.ok(far > 0.08 && far < 0.09 && high > 0.08 && high < 0.1 && froze && alerts === 2 && face.visible, JSON.stringify({ far, high, froze, alerts }));
+  assert.ok(far > 0.08 && far < 0.09 && high > 0.08 && high < 0.1 && froze && alerts === 1 && face.visible, JSON.stringify({ far, high, froze, alerts }));
   move.stop(); rest(move);
   assert.ok(carton.y === 0 && scene.position.x === 0);
+});
+
+test('cardboard box: a paw on the floor stays on its spot, and swings to the next without a jump', () => {
+  const stride = 0.085 / 2;
+  for (let p = 0; p < 0.49; p += 0.01) { const a = tiptoe(p), b = tiptoe(p + 0.01); assert.equal(a.lift, 0); assert.ok(Math.abs(a.ahead + p * stride - b.ahead - (p + 0.01) * stride) < 1e-9); }
+  for (let p = 0; p < 2; p += 0.001) { const a = tiptoe(p), b = tiptoe(p + 0.001); assert.ok(Math.abs(a.ahead - b.ahead) < 2e-4 && Math.abs(a.lift - b.lift) < 2e-4 && a.lift >= 0, String(p)); }
 });
