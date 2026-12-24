@@ -42,7 +42,8 @@ function stickDog() {
     tail: tail.map((t) => named[t]), wagAxis: tail.map(() => new THREE.Vector3(0, 1, 0)), blades: by('Blade'), pads: by('Pad'),
   });
   const run = (seconds, how) => { for (let i = 0; i < seconds * 60; i++) animate(1 / 60, { treadmill: true, speed: 0, wag: 0.5, bow: 0, carry: false, look: 0, lean: 0, still: false, ...how }); };
-  return { run, legs: bones.filter((b) => /front|hind/.test(b.name)) };
+  const where = (name) => { root.updateMatrixWorld(true); return named[name].getWorldPosition(new THREE.Vector3()); };
+  return { run, where, legs: bones.filter((b) => /front|hind/.test(b.name)) };
 }
 
 test('after a nap she stands exactly as if she had never lain down', () => {
@@ -54,4 +55,15 @@ test('after a nap she stands exactly as if she had never lain down', () => {
   napped.run(4, {});
   awake.run(4, {});
   assert.ok(apart() < 0.03, `a leg joint is still turned ${apart().toFixed(3)} radians from the nap`);
+});
+
+test('reaching down, her head goes to the floor while her front paws stay where they are, and she comes back up', () => {
+  const dog = stickDog();
+  dog.run(2, {});
+  const head = dog.where('head'), paw = dog.where('frontRPad');
+  dog.run(2, { dip: 1 });
+  assert.ok(dog.where('head').y < 0.55 * head.y, `her head only came down from ${head.y.toFixed(2)} to ${dog.where('head').y.toFixed(2)}`);
+  assert.ok(dog.where('frontRPad').distanceTo(paw) < 0.02, `a front paw moved ${dog.where('frontRPad').distanceTo(paw).toFixed(3)}`);
+  dog.run(3, {});
+  assert.ok(dog.where('head').distanceTo(head) < 0.02);
 });

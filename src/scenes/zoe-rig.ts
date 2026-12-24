@@ -144,6 +144,8 @@ export interface Manner {
   stance: number;
   /** Play bow: how far her trunk tips, where her wrists go (ahead of standing, height), her paws' turn, and her neck's and head's. */
   bow: { pitch: number; ahead: number; height: number; paw: number; neck: number; head: number };
+  /** Reaching to the floor to pick up: how far her trunk, chest, neck and head tip down. Her front legs bend to let her. */
+  pick: { trunk: number; chest: number; neck: number; head: number };
   /** Asleep: where her body goes, and how far every joint turns from rest. */
   nap: { at: THREE.Vector3Tuple; turns: Record<string, Turns> };
 }
@@ -242,7 +244,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
         bowS = Math.max(0, bowS + bowV * h);
       }
     } else bowS += ((s.still ? 0 : s.bow) - bowS) * k;
-    dipS += ((s.dip ?? 0) - dipS) * (1 - Math.exp(-dt * 14));
+    dipS += ((s.dip ?? 0) - dipS) * (1 - Math.exp(-dt * (manner ? 9 : 14)));
     petS += ((s.still ? 0 : s.pet ?? 0) - petS) * (1 - Math.exp(-dt * 5));
     wagS += ((s.still ? 0.2 : s.wag) - wagS) * (1 - Math.exp(-dt * 3));
     speedS += ((s.still ? 0 : s.speed) - speedS) * k;
@@ -310,12 +312,14 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       + mix.canter * (0.032 * Math.max(0, at2pi(cycle - 0.04)) - 0.01 * Math.max(0, -at2pi(cycle - 0.04)))
       + mix.gallop * (0.058 * Math.pow(Math.max(0, at2pi(cycle - 0.88)), 1.7) - 0.014 * Math.max(0, at2pi(cycle - 0.42)))
     );
+    const reachDown = manner ? dipS * (1 - Math.min(1, bowNew)) : 0;
+    const trunkDown = manner ? manner.bow.pitch * bowNew + manner.pick.trunk * reachDown : 0;
     const pitch = 0.12 * strS + 0.065 * accel + (pose?.pitch ?? moving * (
       mix.walk * 0.014 * at2pi(2 * (cycle - 0.18))
       + mix.trot * 0.016 * at2pi(2 * (cycle - 0.2))
       + mix.canter * (0.095 * at2pi(cycle - 0.14) + 0.02 * at2pi(2 * (cycle - 0.2)))
       + mix.gallop * (0.115 * at2pi(cycle - 0.12) + 0.025 * at2pi(2 * (cycle - 0.18)))
-    )) - 0.3 * bowOld - (manner?.bow.pitch ?? 0) * bowNew;
+    )) - 0.3 * bowOld - trunkDown;
     // Travelling spine wave: lumbar (spine) leads thoracic (chest) by ~0.07 cycle during gallop/canter,
     // so the back visibly coils from hips to shoulders instead of hinging rigidly as one unit.
     const flexSpine = pose?.lumbar ?? moving * (mix.canter * 0.13 * at2pi(cycle - 0.88) + mix.gallop * 0.3 * at2pi(cycle - 0.92));
@@ -338,7 +342,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       .setY(hip.y - turned.y + bob - 0.035 * bowOld - crouch)
       .setZ(hip.z - turned.z + latShift);
     spine.rotation.set(-0.45 * roll, -1.15 * yaw + 0.55 * turnBend, -0.58 * flexSpine);
-    chest.rotation.set(-0.35 * roll, -0.95 * yaw + 0.45 * turnBend, -0.48 * flexChest);
+    chest.rotation.set(-0.35 * roll, -0.95 * yaw + 0.45 * turnBend, -0.48 * flexChest - (manner?.pick.chest ?? 0) * reachDown);
 
     // Legs. Standing (and bowing) they hold a pose; moving, each wrist/hock follows a path in her
     // own frame (back along the ground in stance, up and forward in swing) and IK bends the leg to
@@ -455,7 +459,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       } else solve(leg, tx * cs - ty * sn, tx * sn + ty * cs);
       const fz = tilt - parentPitch - ik.u - ik.l; // paw keeps its own angle to the ground
       // Standing pose (bow) when still.
-      const su = front ? bowOld * 1.05 : bowOld * 0.3 + (manner?.bow.pitch ?? 0) * bowNew - 0.75 * strS, sl = front ? bowOld * 0.25 : 0.35 * strS, sf = front ? bowOld * 0.2 : 0.45 * strS;
+      const su = front ? bowOld * 1.05 : bowOld * 0.3 + trunkDown - 0.75 * strS, sl = front ? bowOld * 0.25 : 0.35 * strS, sf = front ? bowOld * 0.2 : 0.45 * strS;
       const [tu, tl, tf] = front ? legTurn.front.map((a) => a * bowOld) : legTurn.hind.map((a) => a * strS);
       u.rotation.z = su + tu + (ik.u - su - tu) * ik0;
       // Standing, her hind legs come in from how she was modelled.
@@ -466,8 +470,8 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
       f.rotation.z = sf + tf + (fz - sf - tf) * ik0;
       const pad = pads.get(leg);
       let paw = 0;
-      if (manner && front && bowNew > 0) {
-        // Bowing: her wrists slide forward along the floor and her elbows go down to it.
+      if (manner && front && bowNew + reachDown > 0) {
+        // Bowing: her wrists slide forward along the floor and her elbows go down to it. Reaching down: they stay put and her elbows bend.
         const b = bowNew, wx = g.foot.x + manner.bow.ahead * b - tmp.x, wy = g.foot.y + (manner.bow.height - g.foot.y) * b + 0.025 * Math.sin(Math.PI * Math.min(1, b)) - tmp.y;
         paw = manner.bow.paw * b;
         solve(leg, wx * cs - wy * sn, wx * sn + wy * cs);
@@ -489,7 +493,7 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     head.rotation.set(
       petS * (0.32 + 0.06 * Math.sin(time * 2.2)) + 0.55 * roll - 0.25 * leanS,
       headYaw + lookTarget + petS * 0.25 + (s.still ? 0 : 0.75 * yaw),
-      nod + (s.carry ? 0.22 : 0) + bowOld * 0.45 - dipS * 0.75 + petS * 0.18,
+      nod + (s.carry ? 0.22 : 0) + bowOld * 0.45 - (manner ? 0 : dipS * 0.75) + petS * 0.18,
     );
 
     // Tail: a wave travelling from root to tip, the tip whipping widest. Happier = higher,
@@ -526,8 +530,8 @@ export function createMotion({ root, bones, at, legs, tail, wagAxis, body, spine
     if (neck) secondary(dt, neck, head, ears, manner ? [] : tail, moving, run * moving, turnS, accel, bob, pitch, flexSpine, s.still ? 0 : 1 - (s.sleep ?? 0));
     if (manner && neck) {
       const low = blend((g) => manner.reach[g]) * moving * (1 - 0.6 * Number(s.carry));
-      neck.rotation.z += manner.bow.neck * bowNew - low;
-      head.rotation.z += low * 0.85 + manner.bow.head * bowNew;
+      neck.rotation.z += manner.bow.neck * bowNew - low - manner.pick.neck * reachDown;
+      head.rotation.z += low * 0.85 + manner.bow.head * bowNew - manner.pick.head * reachDown;
       head.rotation.x += 0.13 * bowNew * Math.sin(time * 2.7); // and cocks her head
     }
     // Keep bones that only rotate at their bind positions.

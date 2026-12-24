@@ -18,6 +18,7 @@ export const HERS: Manner = {
   hind: { ahead: 0.52, push: 1.35, from: 0.3, crouch: 0.45 },
   stance: 0.074,
   bow: { pitch: 0.39, ahead: 0.115, height: 0.045, paw: 0.89, neck: 0.3, head: 0.2 },
+  pick: { trunk: 0.31, chest: 0.2, neck: 0.85, head: 0 },
   // Curled up with her chin on the floor and her tail round her, as she sleeps on the chair (IMG_5669, IMG_4610).
   // Worked out from where her chin, paws and tail should lie, not by hand: reference/zoe/tools/curl.js.
   nap: {
