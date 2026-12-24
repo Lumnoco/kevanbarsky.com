@@ -30,7 +30,7 @@ interface Piece {
   pitch?: number;
   /** Turn before tipping up, instead of after. */
   turnFirst?: boolean;
-  /** Also shown on phones, where only three fit. */
+  /** Also shown on phones and at the top of the group's own page, where only three fit. */
   phone?: boolean;
   /** Where its middle stands, as a share of the row's width. Without it, pieces are spaced evenly. Not used on phones. */
   at?: number;
@@ -128,11 +128,15 @@ let studio: ReturnType<typeof makeStudio> | undefined;
 
 interface Item { group: THREE.Group; w: number; h: number; d: number; move?: Move; moving: boolean }
 
-/** Starts one row. Resolves once it is ready to drop in. */
-export async function startLineup(canvas: HTMLCanvasElement, name: string, opts: { reducedMotion?: boolean } = {}) {
+/**
+ * Starts one row. Resolves once it is ready to drop in.
+ * `few`: the small row at the top of a group's own page (KEV-567). Always the three phone pieces, as wide as the canvas allows, faded in instead of dropped.
+ */
+export async function startLineup(canvas: HTMLCanvasElement, name: string, opts: { reducedMotion?: boolean; few?: boolean } = {}) {
   const pieces = ROWS[name];
   const still = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phone = matchMedia(PHONE);
+  const three = () => opts.few || phone.matches;
   const { renderer, env, mobile, ratio, draw, judge } = await (studio ??= makeStudio());
   const out = canvas.getContext('2d')!;
 
@@ -151,7 +155,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
 
   // Pieces are loaded the first time they're needed, so phones download only their three.
   const items = new Map<Piece, Item>();
-  const shown = () => pieces.filter((p) => !phone.matches || p.phone);
+  const shown = () => pieces.filter((p) => !three() || p.phone);
   async function load() {
     const need = shown().filter((p) => !items.has(p));
     const models = await M.loadModels(need.map((p) => p.model));
@@ -187,11 +191,11 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
     const here = shown().filter((p) => items.has(p));
     row = here.map((p) => items.get(p)!);
     const sum = row.reduce((n, o) => n + o.w, 0);
-    const k = Math.min(MAX_SCALE, phone.matches ? Infinity : w * (SHARES[name] ?? SHARE), (w - GAP * (row.length - 1)) / sum);
+    const k = Math.min(MAX_SCALE, three() ? Infinity : w * (SHARES[name] ?? SHARE), (w - GAP * (row.length - 1)) / sum);
     const gap = (w - sum * k) / (row.length - 1);
     let x = 0;
     for (const [i, o] of row.entries()) {
-      const at = phone.matches ? undefined : here[i].at;
+      const at = three() ? undefined : here[i].at;
       o.group.scale.setScalar(k);
       o.group.position.set(at === undefined ? x + (o.w * k) / 2 : at * w, 0, 0);
       x += o.w * k + gap;
@@ -237,7 +241,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   }
 
   // ---- drawing: only while the row is on screen and something is moving
-  let state: 'waiting' | 'dropping' | 'home' = still ? 'home' : 'waiting';
+  let state: 'waiting' | 'dropping' | 'home' = still || opts.few ? 'home' : 'waiting';
   let clock = 0, last = 0, raf = 0, onScreen = false, ready = false;
   let draws = 0; // for the dev-only checks below
   function frame(now: number) {
@@ -286,7 +290,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
     if (o?.move) { o.move.start(); o.moving = true; }
     run();
   }
-  const link = canvas.closest('a')!;
+  const link: HTMLElement = canvas.closest('a') ?? canvas;
   link.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || state !== 'home') return;
     const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left - PAD) / PX, y = (b.bottom - e.clientY) / PX;

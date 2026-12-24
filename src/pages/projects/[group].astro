@@ -138,8 +138,11 @@ const personal: Entry[] = [
       <a class="back" href="/projects/">← All projects</a>
       <h1>{c.word}</h1>
       {key === 'tech' && <>
+      <div class="top">
       <div class="intro">
         <p>I joined Miris, a 3D streaming startup, as the first member of its imaging team and became its first product manager. For nearly four years I took on problems nobody owned. I’d build a first version, usually with AI, put it in front of the people who needed it, then hand it off or keep it running myself. I taught myself AI tooling, git, and Linear along the way, and I’m a named inventor on 17 granted <a href="/resume/#patents">patents</a>.</p>
+      </div>
+      <canvas class="gear" data-row="build" data-few role="img" aria-label="A VR headset, a computer terminal, and a demo monitor."></canvas>
       </div>
       <!-- KEV-547: a numbered index for scanners; each case study opens with its one-line result. -->
       <nav class="toc" aria-label="Case studies">
@@ -159,8 +162,11 @@ const personal: Entry[] = [
       </>}
 
       {key === 'film' && <>
+      <div class="top">
       <div class="intro">
         <p>I studied cinematography, and after many years as a camera operator I realized what I enjoyed most about filmmaking wasn’t capturing images. It was working with the technology and being the technologist on set. That took me into 3D imaging and product work.</p>
+      </div>
+      <canvas class="gear" data-row="film" data-few role="img" aria-label="A cinema camera, a medium-format still camera, and a plasma light."></canvas>
       </div>
       <div class="film">
         {film.map((p) => (
@@ -221,10 +227,21 @@ const personal: Entry[] = [
   </div>
 </Base>
 
+<script>
+  import { startRows } from '../../scenes/start-rows';
+  startRows();
+</script>
+
 <style>
   h1 { margin-bottom: max(0.12em, 9px); } /* same as /projects/ */
   .intro { max-width: 40em; margin: 0 0 40px; }
   .intro :global(p) { font-size: 1.15rem; }
+  /* The intro with three live pieces of the row's gear beside it, or under it when there is no room (KEV-567). */
+  .top { display: grid; grid-template-columns: minmax(0, 40em) minmax(0, 400px); justify-content: space-between; align-items: end; gap: 0 40px; margin: 0 0 40px; }
+  .top .intro { margin: 0; }
+  /* Reaches 16px past each end (PAD in lineup.ts). */
+  .gear { display: block; width: calc(100% + 32px); margin: -90px -16px 0; /* may reach up beside the heading, so it never pushes the intro down */ aspect-ratio: 5 / 2; opacity: 0; transition: opacity 0.6s ease; }
+  .gear:global(.ready) { opacity: 1; }
   .case, .tk { scroll-margin-top: 24px; }
   p { color: var(--ink-2); }
 
@@ -259,6 +276,8 @@ const personal: Entry[] = [
   .thumb { display: grid; place-items: center; width: 100%; height: 140px; border-radius: var(--radius); background: var(--surface); margin-bottom: 20px; }
 
   @media (max-width: 900px) {
+    .top { display: block; }
+    .gear { max-width: 512px; margin-top: 0; }
     .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .part, .film-row { grid-template-columns: minmax(0, 1fr); }
   }

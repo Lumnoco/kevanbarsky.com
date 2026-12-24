@@ -70,6 +70,8 @@ const rows = {
 </style>
 
 <script>
+  import { startRows } from '../../scenes/start-rows';
+
   // KEV-546: old links like /projects/#film went to a section of the single Projects page. Send
   // them to the group's own page (and the Tinker cards' own anchors to theirs).
   {
@@ -79,33 +81,5 @@ const rows = {
   }
 
   // The gear is live 3D, loaded after the page. Each row drops its pieces in once, then stops drawing.
-  const params = new URLSearchParams(location.search);
-  function canRun3D() {
-    if (params.get('3d') === 'off') return false;
-    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
-    try {
-      return !!(window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2'));
-    } catch {
-      return false;
-    }
-  }
-  function boot() {
-    if (!canRun3D()) return;
-    const reducedMotion = params.get('motion') === 'reduce';
-    // A row starts when it is about to scroll into view, and they start one at a time: all three at once froze phones (KEV-553).
-    let queue = Promise.resolve();
-    const near = new IntersectionObserver((entries) => entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      near.unobserve(e.target);
-      const cv = e.target as HTMLCanvasElement;
-      queue = queue.then(() => import('../../scenes/lineup'))
-        .then((m) => m.startLineup(cv, cv.dataset.row!, { reducedMotion }))
-        .catch((err) => console.warn(`Row ${cv.dataset.row} unavailable.`, err));
-    }), { rootMargin: '300px 0px' });
-    document.querySelectorAll<HTMLCanvasElement>('canvas[data-row]').forEach((cv) => near.observe(cv));
-  }
-  const idle = (cb: () => void) =>
-    'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 200);
-  if (document.readyState === 'complete') idle(boot);
-  else addEventListener('load', () => idle(boot), { once: true });
+  startRows();
 </script>
