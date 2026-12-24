@@ -536,3 +536,21 @@ test('a changed turn is exactly that many times the original, at any moment', as
   a.move.start(); m.start();
   for (let i = 0; i < 120; i++) { a.move.update(1 / 60); m.update(1 / 60); assert.ok(Math.abs(b.stand.rotation.y + 1.5 * a.stand.rotation.y) < 1e-12); }
 });
+
+test('cardboard box: plain at rest, never shuffles while it is flat, and her legs only show when it is up', async () => {
+  const { move, scene } = await stage('cardboard box'), carton = scene.getObjectByName('carton').position, face = scene.getObjectByName('face'), bang = scene.getObjectByName('bang');
+  move.start();
+  let far = 0, high = 0, alerts = 0, was = false, froze = false;
+  for (let i = 0; i < 60 * 12; i++) {
+    const x = scene.position.x;
+    move.update(1 / 60);
+    if (carton.y < 0.02) assert.ok(Math.abs(scene.position.x - x) < 1e-6, `slid flat at ${i}`);
+    far = Math.max(far, scene.position.x); high = Math.max(high, carton.y);
+    froze ||= carton.y < 0.001 && scene.position.x > 0.07;
+    if (bang.visible && !was) alerts++;
+    was = bang.visible;
+  }
+  assert.ok(far > 0.08 && far < 0.09 && high > 0.08 && high < 0.1 && froze && alerts === 2 && face.visible, JSON.stringify({ far, high, froze, alerts }));
+  move.stop(); rest(move);
+  assert.ok(carton.y === 0 && scene.position.x === 0);
+});

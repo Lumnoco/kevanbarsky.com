@@ -24,7 +24,7 @@ const PAD = 16; // CSS pixels the canvas reaches past each end of the row, so ed
 const MAX_SCALE = 5.3; // world units per metre; every piece in a row is true to size next to the others
 const SHARE = 0.45; // on narrower windows the gear shrinks with the row, so it never outgrows the letters
 const SHARES: Record<string, number> = { tinker: 0.33 }; // Tinker's word fills the row, so its gear stays below the T's crossbar
-const ALONE = 4.2; // the same for a piece standing alone over its project on Tinker's page: one scale for all four, so they stay true to size
+const ALONE = 4.2; // the same for a piece standing alone over its project on Tinker's page: one scale for all of them, so they stay true to size
 const GAP = 0.06; // least space between pieces
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
 
@@ -68,6 +68,11 @@ const ROWS: Record<string, Piece[]> = {
     { model: M.HANDLEBARS, yaw: 0.36, phone: true, at: 0.765 }, // this way round: the other way its screen catches the light and turns white
     { model: M.SPEAKER, yaw: -0.5, at: 0.944 },
   ],
+};
+
+// Shown only alone, over its project on Tinker's own page, and never in the row (KEV-573).
+const EXTRA: Record<string, Piece[]> = {
+  tinker: [{ model: M.CARDBOARD_BOX, yaw: -0.7 }], // her end and the long side both in view
 };
 
 /** Height above the line after landing: a bounce, then a smaller one. */
@@ -200,7 +205,7 @@ interface Item { group: THREE.Group; w: number; h: number; d: number; move?: Mov
 /** Starts one row. Resolves once it is drawn and ready to drop in. */
 export async function startLineup(canvas: Canvas, name: string, opts: RowOptions, view: View): Promise<Row> {
   const { only, still } = opts;
-  const pieces = only ? ROWS[name].filter((p) => p.model.name === only) : ROWS[name];
+  const pieces = only ? [...ROWS[name], ...(EXTRA[name] ?? [])].filter((p) => p.model.name === only) : ROWS[name];
   if (!pieces.length) throw new Error(`No ${only} in the ${name} row.`);
   const three = () => !only && (opts.few || view.phone);
   const { renderer, env, mobile, ratio, draw, judge } = await (studio ??= makeStudio(opts.mobile));

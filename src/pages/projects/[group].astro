@@ -25,7 +25,7 @@ const descriptions: Record<ChapterKey, string> = {
 // KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
 // KEV-547: three kinds of reader. Scanners get the numbered headline and `tldr`; partial readers
 // the four labelled parts; complete readers read every part.
-type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string }; /** Tinker: its piece of gear, by model name, and what that is in words. */ gear?: string; alt?: string };
+type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string }; /** Tinker: its piece of gear, by model name, and what that is in words. */ gear?: string; alt?: string; /** Needs more room above the line. */ tall?: boolean; play?: { label: string; href: string } };
 
 const miris: Entry[] = [
   {
@@ -147,6 +147,17 @@ const personal: Entry[] = [
     body: 'A bridge I wrote for a Raspberry Pi that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
     link: { label: 'Code on GitHub', href: `${gh}/raspberry-pi-sonos-bridge` },
   },
+  {
+    id: 'tossbox',
+    title: 'tossbox',
+    gear: 'cardboard box',
+    tall: true,
+    alt: 'An upside-down cardboard box. Printed on it: Tossbox, contents: not a dog.',
+    where: 'JavaScript · physics engine',
+    body: 'A tiny physics engine for throwing things. I made it for a game where you play fetch with my dog, Zoë. The engine I used before was made for whole worlds, and I needed about 1% of it. Mine is about 4 KB instead of more than 1 MB. Things tumble, bounce, and land on their real shape, and Zoë can work out where a throw will end up.',
+    play: { label: 'Play fetch', href: '/zoe/' },
+    link: { label: 'Code on GitHub', href: `${gh}/tossbox` },
+  },
 ];
 ---
 <Base title={`${c.word} · Projects`} description={descriptions[key]}>
@@ -206,7 +217,7 @@ const personal: Entry[] = [
       <div class="intro">
         <p>I like to understand how the tools I use work, and that usually means opening them up. When the hardware is great but the software could be better, I build my own. I believe in the right to repair: if you buy something, you own it, and you should be able to fix it, change it, and keep it running for years.</p>
       </div>
-      <!-- KEV-547: one 2-column grid; the two live projects lead; every project links its public repo. -->
+      <!-- KEV-547: one 2-column grid; the two live projects lead; tossbox comes last (KEV-573); every project links its public repo. -->
       <div class="tinker">
         <article class="tk">
           <div class="shelf"><canvas class="gear one" data-row="tinker" data-only="sewing machine" role="img" aria-label="A sewing machine."></canvas></div>
@@ -222,10 +233,10 @@ const personal: Entry[] = [
         </article>
         {personal.map((p) => (
           <article class="tk" id={p.id}>
-            <div class="shelf"><canvas class="gear one low" data-row="tinker" data-only={p.gear} role="img" aria-label={p.alt}></canvas></div>
+            <div class="shelf"><canvas class:list={['gear one', p.tall ? 'tall' : 'low']} data-row="tinker" data-only={p.gear} role="img" aria-label={p.alt}></canvas></div>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
-            {p.link && <div class="actions"><a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a></div>}
+            {p.link && <div class="actions">{p.play && <a class="btn primary" href={p.play.href}>{p.play.label}</a>}<a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a></div>}
           </article>
         ))}
       </div>
@@ -285,7 +296,7 @@ const personal: Entry[] = [
   .tk p { flex: 1; max-width: 36em; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .more { margin: 72px 0 0; }
-  /* Each project's gear stands on a line over its title, as on /projects/. All four are at one scale (ALONE in lineup.ts), so the heights here only leave room above. */
+  /* Each project's gear stands on a line over its title, as on /projects/. They are all at one scale (ALONE in lineup.ts), so the heights here only leave room above. */
   .shelf { width: 100%; border-bottom: var(--rule); margin-bottom: 16px; }
   .gear.one { height: 250px; max-width: none; aspect-ratio: auto; margin-top: 0; }
   .gear.low { height: 150px; }

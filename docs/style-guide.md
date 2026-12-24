@@ -77,8 +77,11 @@ else against, so the page stays neutral and the objects and words do the talking
 - Build's and Film's own pages repeat their row's three phone pieces, small, beside the intro. They fade
   in instead of dropping, and move the same way.
 - On Tinker's own page each project has its piece of gear standing on a line right over the title: the
-  sewing machine, the espresso machine, the handlebars, and the speaker, all at one scale. Wide space, not
+  sewing machine, the espresso machine, the handlebars, the speaker, and a cardboard box, all at one scale. Wide space, not
   a line, separates one project from the next.
+- The cardboard box is tossbox's (KEV-573). Zoë hides under it, a nod to the boxes in stealth games. It
+  looks like a plain box until you point at it. It isn't gear, so it stands only on Tinker's own page, never in the
+  row. Its printing is ours: no names, logos, or artwork from any game.
 - The pieces and their angles are at the top of `src/scenes/lineup.ts`.
 
 ## Buttons and links
