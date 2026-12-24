@@ -5,7 +5,7 @@
 // She loads first; the objects and the physics follow once she is on screen (KEV-562).
 // Reduced motion: no flight and no running. A throw cuts straight to the object in her mouth.
 import * as THREE from 'three';
-import { createYard, GRAVITY, type Body } from './fetch-physics';
+import { createYard, outline, readThrow, type Body, type Moment } from './fetch-physics';
 import { CINEMA_CAMERA, DRONE, HEADSET, GRAPHICS_CARD, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
 import type { Kind } from './pile-parts';
@@ -144,7 +144,19 @@ async function modelMesh(def: ModelDef, size: number, mobile: boolean) {
   group.add(model, body);
   /** Where a point of the model ends up in the group. */
   const spot = (x: number, y: number, z: number) => v3(x, y, z).multiplyScalar(sc).add(model.position);
-  return { group, body, half, spot };
+  return { group, body, half, spot, points: outerPoints(model) };
+}
+
+/** The outermost points of a model, measured from the middle of its group: what it lands on (KEV-572). */
+function outerPoints(model: THREE.Object3D) {
+  const all: V3[] = [];
+  model.updateWorldMatrix(true, true);
+  model.traverseVisible((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    const at = m.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) all.push(v3().fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld));
+  });
+  return outline(all);
 }
 
 export async function startFetch(o: FetchOptions): Promise<FetchGame> {
@@ -284,7 +296,10 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const yardPhysics = createYard();
   let gone = false;
   const yard = { halfW: 4, back: BACK };
-  const buildFence = () => yardPhysics.build(yard.halfW, yard.back, lay.trayZ - 0.4);
+  const buildFence = () => {
+    yardPhysics.build(yard.halfW, yard.back, lay.trayZ - 0.4);
+    if (thrown) thrown.read = undefined; // it may go another way now
+  };
 
   // ---- the tray
   interface Item {
@@ -293,8 +308,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     /** How long it is on screen. */
     size: number;
     half: V3;
+    /** The outer points of its real shape. A sheet of paper does without. */
+    points?: { x: number; y: number; z: number }[];
     slot: V3;
     rb: Body | null;
+    /** Where this throw will go, how long ago she read it, and the moment she is running for. */
+    read?: { path: Moment[]; ago: number; aim?: Moment };
     blob: THREE.Mesh;
     mode: 'loading' | 'tray' | 'drag' | 'flying' | 'carried' | 'settling' | 'shoved' | 'worn';
     spin: number;
@@ -317,10 +336,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     for (const [i, [kind]] of kinds.entries()) {
       const it = items[i];
       try {
-        const { group, body, half } = await modelMesh(kind, it.size, mobile).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
+        const { group, body, half, points } = await modelMesh(kind, it.size, mobile).then((m) => { if (kind === CINEMA_CAMERA) handle.copy(m.spot(-0.02, 0.212, -0.053)); return m; });
         if (gone) return;
         it.body = body;
         it.half.copy(half);
+        it.points = points;
         it.slot.y = half.y + 0.01;
         it.mesh.position.copy(it.slot);
         it.mesh.visible = false; // until its shaders are built
@@ -513,11 +533,12 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     const forward = Math.min(11, 3 + 2.1 * p), lift = Math.min(7.5, 2.4 + 1.3 * p);
     const pos = item.mesh.position;
     const rb = yardPhysics.toss({
-      position: pos, rotation: item.mesh.quaternion, half: item.half, airDrag: 0.1, spinDrag: 0.6, bounce: 0.225, friction: 0.85,
+      position: pos, rotation: item.mesh.quaternion, half: item.half, points: item.points, airDrag: 0.1, spinDrag: 0.6, bounce: 0.225, friction: 0.85,
       velocity: { x: Math.max(-3.5, Math.min(3.5, side * 2.2)), y: lift, z: -forward },
       spin: { x: -6 - Math.random() * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 },
     });
     item.rb = rb;
+    item.read = undefined;
     item.mode = 'flying';
     zo.chaseAfter = zo.state === 'stretch'; // she finishes the stretch, then goes
     if (!zo.chaseAfter) {
@@ -589,7 +610,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     }
     const p = item.mesh.position;
     const rb = yardPhysics.toss({
-      position: { x: p.x, y: Math.max(p.y, item.half.y + 0.05), z: p.z }, rotation: item.mesh.quaternion, half: item.half, airDrag: 0, spinDrag: 0.5, bounce: 0.25, friction: 0.85,
+      position: { x: p.x, y: Math.max(p.y, item.half.y + 0.05), z: p.z }, rotation: item.mesh.quaternion, half: item.half, points: item.points, airDrag: 0, spinDrag: 0.5, bounce: 0.25, friction: 0.85,
       velocity: { x: -2.5, y: 1.5, z: -1.9 }, spin: { x: -1, y: 5, z: 1.5 }, // back and to her right, clear of its neighbour
     });
     item.rb = rb;
@@ -788,15 +809,14 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         if (!it?.rb) break;
         const p = it.rb.position;
         const v = it.rb.velocity;
-        // While it's in the air, run to where it will come down; then to where it is.
-        const target = v3(p.x, 0, p.z);
-        const h = p.y - it.half.y;
-        if (h > 0.08) {
-          const t = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * GRAVITY * h))) / GRAVITY;
-          target.set(p.x + v.x * t, 0, p.z + v.z * t);
-        }
-        const dist = steer(dt, target, RUN, 0.45 * DOG);
+        // She reads the throw (KEV-572): she runs for the first moment she can be there to take it, bounces included.
         const m = mouthWorld();
+        if (it.read) it.read.ago += dt;
+        else it.read = { path: yardPhysics.lookAhead(it.rb), ago: 0 };
+        const { path, ago, aim } = it.read;
+        if (!aim || ago > aim.time + 0.1) it.read.aim = readThrow(path, ago, { x: m.x, z: m.z, mouth: m.y, speed: RUN * 0.8, catches: it !== items[4], low: it.half.y + 0.3 });
+        const goal = it.read.aim!.position, target = v3(goal.x, 0, goal.z);
+        const dist = steer(dt, target, RUN, 0.45 * DOG);
         // Close enough to her mouth on the way down: she jumps and catches it.
         if (!still && it !== items[4] && p.y > 0.3 && v.y < 1 && m.distanceTo(v3(p.x, p.y, p.z)) < 0.45) {
           zo.caught = true;

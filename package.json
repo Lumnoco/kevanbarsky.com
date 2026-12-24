@@ -22,7 +22,7 @@
     "@fontsource/special-gothic-expanded-one": "5.3.1",
     "astro": "7.4.12",
     "three": "0.187.0",
-    "tossbox": "github:Lumnoco/tossbox#3bc5468be62cd63c6a18b14dac727fa5c56d31b9"
+    "tossbox": "github:Lumnoco/tossbox#8c8cb8251c03bb14c461431797cb70f300be65b1"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

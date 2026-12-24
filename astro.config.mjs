@@ -55,6 +55,7 @@ export default defineConfig({
     define: { __MODEL_VERSIONS__: JSON.stringify(modelVersions) },
     // Largest JS chunk is three.js (~345 KB raw), loaded only after the home page text is up.
     // The limit sits just above it so a real regression still warns.
-    build: { chunkSizeWarningLimit: 700 },
+    // legalComments: keep the license lines of the code we ship, such as three.js and tossbox.
+    build: { chunkSizeWarningLimit: 700, rolldownOptions: { output: { legalComments: 'inline' } } },
   },
 });
