@@ -1,10 +1,10 @@
 ---
 // Past-work entries draw only from profile/stories.md and profile/master-resume.md
 // (New_Job_Learning); personal projects only from their own READMEs. No employer images or
-// assets until Kevan confirms the rights. Tinker cards link only to public repos in the Lumnoco
+// assets until Kevan confirms the rights. Tinker projects link only to public repos in the Lumnoco
 // org; never link a private one.
 // KEV-546: one page per group (/projects/build/, /projects/film/, /projects/tinker/), reached
-// from the three cards on /projects/. Group names come from src/data/chapters.ts.
+// from the three rows on /projects/. Group names come from src/data/chapters.ts.
 import Base from '../../layouts/Base.astro';
 import { chapters, chapterOrder, type ChapterKey } from '../../data/chapters';
 import { mirisVsDemo } from '../../data/site';
@@ -17,66 +17,80 @@ const { key } = Astro.props as { key: ChapterKey };
 const c = chapters[key];
 const gh = 'https://github.com/Lumnoco';
 const descriptions: Record<ChapterKey, string> = {
-  tech: 'Product work at Miris: demos, tooling, docs, and process for a 3D streaming startup.',
+  tech: 'Product work at Miris: demos, internal tools, testing, and process for a 3D streaming startup.',
   film: 'Film, TV, and aerial work: rocket engine tests, news helicopters, cinema lighting, and freelance camera crew.',
-  personal: 'Personal projects: tools I build for my own gear, including Bag Designer and Exact Extract.',
+  personal: 'Personal projects: tools I build for my own gear, including Seam Allowance and Exact Extract.',
 };
 
 // KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
 // KEV-547: three kinds of reader. Scanners get the numbered headline and `tldr`; partial readers
 // the four labelled parts; complete readers read every part.
-type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string } };
+type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string }; /** Tinker: its piece of gear, by model name, and what that is in words. */ gear?: string; alt?: string; /** Needs more room above the line. */ tall?: boolean; play?: { label: string; href: string } };
 
 const miris: Entry[] = [
   {
-    title: 'miris.com/vs: showing the difference',
-    tldr: 'A side-by-side demo so business development could show the difference instead of describing it. Used on most early calls.',
-    where: 'Miris · case study · demo for sales and business development',
+    title: 'The Miris vs glTF demo',
+    tldr: 'A side-by-side demo so business development could show how Miris was different instead of describing it. Used on most early calls.',
+    where: 'Miris · case study · demo for business development',
     body: '',
     story: [
-      ['The problem', 'When prospects asked how Miris differed from glTF or pixel streaming, business development’s answer was “it’s different.” There was nothing to show them.'],
-      ['What I did', 'I heard sales describe this at lunch with the CPO and took it on. I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, so the difference shows on screen instead of on a slide. Once the rough version worked, I polished it with our UI/UX designer to match the brand. I also built a second comparison, Miris’s CDN model against pixel streaming, to show how GPU availability and cost limit scaling; it was about to deploy when I left.'],
+      ['The problem', 'Prospects asked how Miris differed from glTF (a common 3D file format) or pixel streaming (video of a scene rendered on a remote computer). Business development’s answer was “it’s different.” There was nothing to show them.'],
+      ['What I did', 'I heard them describe this at lunch with the CPO and took it on. I came up with, designed, and built a side-by-side comparison: a Miris stream next to a Draco-compressed glTF and an uncompressed glTF, so the difference shows on screen instead of on a slide. Once the rough version worked, I polished it with our UI/UX designer to match the brand. I also built a second comparison, Miris’s CDN model against pixel streaming, to show how GPU availability and cost limit scaling; it was about to deploy when I left.'],
       ['How it was used', 'Business development used it on most early calls, often to open the conversation, and it’s still the comparison on miris.com.'],
-      ['What I learned', 'The demo used a very detailed turbofan cutaway, and prospects who sold furniture couldn’t make the leap to what it meant for their own customers. A demo has to look like the buyer’s world, so my next step was going to be market-specific versions: a furniture seller sees furniture.'],
+      ['What I learned', 'The demo used a very detailed turbofan cutaway, and prospects who sold furniture couldn’t make the leap to what it meant for their own customers. If you sell furniture, the demo should show furniture. My next step was going to be a version for each market.'],
     ],
-    link: { label: 'See the comparison ↗', href: mirisVsDemo },
+    link: { label: 'See the comparison', href: mirisVsDemo },
   },
   {
-    title: 'The content pipeline from engineering to marketing',
-    tldr: 'A repeatable way to get CTO-approved content out of engineering, on a schedule marketing could plan around.',
+    // Facts: stories.md, "Launching docs.miris.com". No link: the live docs have mostly moved on since (Kevan, 2026-12-24).
+    title: 'Developer docs when there were none',
+    tldr: 'Miris had a public beta coming and no docs. I built a docs site and a code playground in time for launch, and tested the docs by having AI build apps from them alone.',
+    where: 'Miris · case study · developer docs',
+    body: '',
+    story: [
+      ['The problem', 'Miris was heading into a public beta with no developer docs, and engineering had no time to write them. The official docs tool was tied into our release process, so I couldn’t use it for drafts that early users needed to test.'],
+      ['What I did', 'I had Claude review incoming code, write drafts, and help test them. I put the drafts on a separate site so people could try them before the beta. For the playground, where developers can try code right in the docs, I asked engineers which ones they liked and used Claude to build one for our own technology. To check that the docs were right, I built sample apps from them myself, then had Claude and ChatGPT each build apps from the docs alone.'],
+      ['How it was used', 'The docs and playground launched with the beta after about two months of part-time work. A senior engineer did a final pass that made them easier to use. After launch I kept them current by talking with engineers and, when needed, writing the updates myself.'],
+      ['What I learned', 'I’d push harder for docs from the start. Poor docs are a huge turnoff for developers, and it’s much harder to fill them in later than to write them as you build.'],
+    ],
+  },
+  {
+    title: 'The engineering content pipeline',
+    tldr: 'I set up a way for marketing to get accurate, CTO-approved stories out of engineering, on a schedule they could plan around.',
     where: 'Miris · case study · process for marketing and engineering',
     body: '',
     story: [
-      ['The problem', 'The CTO wanted factually accurate content about the product, but engineering didn’t have time to write their own blogs. Marketing needed a way to get accurate stories, blogs, and emails out of the engineers without taking up much of their time.'],
+      ['The problem', 'The CTO wanted factually accurate content about the product, but engineering didn’t have time to write their own blog posts. Marketing needed a way to get accurate stories, posts, and emails out of the engineers without taking up much of their time.'],
       ['What I did', 'I designed an AI writing tool and kept it in GitHub so anyone could use it. It knew what the product actually did, which phrasing marketing and the CTO had approved, and who to ask about unknown topics. With my manager, I sorted upcoming releases onto a Linear board. For each story chosen for production, a Claude tool set up a Slack channel, a Drive folder, and an entry on marketing’s editorial calendar. I interviewed the engineer, drafted with the writing tool, made the visuals, and took it through review and CTO approval to marketing.'],
-      ['How it was used', 'It produced CTO-approved content that marketing could publish as blog posts, PR, and email, on a schedule they could plan around.'],
-      ['What I learned', 'Automation only goes so far. The setup for each story automated well: the Slack channel, the Drive folder, and the editorial calendar entry appeared without anyone thinking about them. The nudges didn’t. Automated due-date reminders turned into noise people ignored. What kept stories moving was friendly, manual follow-up with each engineer and reviewer on what they had agreed to. Now I automate the busywork and keep the asks personal.'],
+      ['How it was used', 'Marketing got approved stories they could publish as blog posts, PR, and email. We shipped eight blog posts, each with its own email.'],
+      ['What I learned', 'Automation only goes so far. It was great for setup: the Slack channel, the Drive folder, and the editorial calendar entry just appeared. It was bad at reminders, which turned into noise people ignored. What kept stories moving was me checking in, in a friendly way, with each engineer and reviewer about what they’d agreed to. Now I automate the busywork and do the asking myself.'],
     ],
+    link: { label: 'Read the Miris blog', href: 'https://www.miris.com/blog' },
   },
   {
-    title: 'Marketing imagery from 3D streams',
-    tldr: 'An image creator for marketing: high-detail stills and video from 3D streams they had no way to get before. First used behind the CTO’s SIGGRAPH talk.',
+    title: 'An image and video creator for marketing',
+    tldr: 'It makes high-detail stills and video from 3D streams, which marketing had no way to get before. Its first clips played behind the CTO’s SIGGRAPH talk.',
     where: 'Miris · case study · internal tool for marketing',
     body: '',
     story: [
       ['The problem', 'Miris streams 3D assets at varying levels of detail, and marketing had no way to force the highest-detail version for still marketing imagery. They also couldn’t capture with a transparent background or make key-framed video.'],
-      ['What I did', 'I needed a lot of footage on a tight deadline to play behind the CTO’s talk at SIGGRAPH 2026, so I built a capture tool with Claude Code on the Miris web SDK. It forces the highest level of detail, generates an alpha mask, and renders video from a recorded camera track. When our graphic designer asked how to capture imagery, I spent an afternoon polishing it and writing simple docs. He pushed it hard, so I fixed a framing bug at certain resolutions and automated the alpha channel.'],
-      ['How it was used', 'Clips from it played behind the CTO’s SIGGRAPH talk, and our designer used the tool for imagery in blogs, emails, web pages, and slide decks. Before it, marketing had no way to get this imagery at all.'],
-      ['What I learned', 'I should have asked the CTO first. My first videos were 360° orbits, and only afterward did I learn they’d read as pre-rendered to a SIGGRAPH audience. Asking the CTO up front would have saved a morning of work.'],
+      ['What I did', 'I needed a lot of footage on a tight deadline to play behind the CTO’s talk at SIGGRAPH 2026, so I built a capture tool with Claude Code on the Miris web SDK. It forces the highest level of detail, masks out the background so it can be transparent, and renders video from a recorded camera track. When our graphic designer asked how to capture imagery, I spent an afternoon polishing it and writing simple docs. He pushed it hard, so I fixed a framing bug at certain resolutions and made the transparent background automatic.'],
+      ['How it was used', 'Clips from it played behind the CTO’s SIGGRAPH talk, and our designer used the tool for imagery in blogs, emails, web pages, and slide decks.'],
+      ['What I learned', 'I should have asked the CTO first. My first videos were 360° orbits, and only afterward did I learn that a SIGGRAPH audience would assume they were pre-rendered. One question would have saved me a morning of work.'],
     ],
     // Public talk video on Miris's YouTube (checked 2026-12-16, master resume).
-    link: { label: 'Watch the SIGGRAPH talk ↗', href: 'https://www.youtube.com/watch?v=eCGK6VG3gZY' },
+    link: { label: 'Watch the SIGGRAPH talk', href: 'https://www.youtube.com/watch?v=eCGK6VG3gZY' },
   },
   {
     title: 'Automated testing when there was no QA',
-    tldr: 'I automated about 40 core web-portal flows in Playwright and handed them to DevOps. The tests caught changes nobody announced.',
+    tldr: 'I automated 40+ core web portal flows in Playwright and handed them to DevOps. The tests caught changes nobody announced.',
     where: 'Miris · case study · web portal',
     body: '',
     story: [
-      ['The problem', 'Miris had no QA. Nothing checked that basic customer features in the web portal still worked as engineers shipped changes. My boss, a senior PM, had created a manual, step-by-step process to review most of the user flows, but it meant a time-consuming manual check for each release.'],
+      ['The problem', 'Miris had no QA. Nothing checked that basic customer features in the web portal still worked as engineers shipped changes. My boss, a senior PM, had created a manual, step-by-step process to review most of the user flows, but someone had to work through it by hand for every release.'],
       ['What I did', 'I fleshed out the manual test steps for the core customer flows. Then I used Claude Code to automate them in Playwright, talked with the DevOps manager, and handed the suite to a DevOps engineer to run in CI/CD.'],
-      ['How it was used', 'The suite was just starting to run in CI/CD when I left. It caught engineering changes nobody had announced, because they broke the tests, and that also flagged docs that needed updating. The team had started talking about requiring new tests for customer-facing changes.'],
-      ['What I learned', 'My boss’s step-by-step process was the right place to start. It already defined which flows mattered, so the automation started from work the team had agreed on instead of from scratch. I’d also bring DevOps in from the start. Getting their requirements up front would have made the suite easier for engineering to pick up.'],
+      ['How it was used', 'The suite was just starting to run in CI/CD when I left. It caught engineering changes nobody had announced, because they broke the tests. That also showed us which docs needed updating. The team had started talking about requiring new tests for customer-facing changes.'],
+      ['What I learned', 'My boss’s step-by-step process was the right place to start. It already defined which flows mattered. Next time I’d bring DevOps in from the start. Knowing their requirements would have made the suite easier for engineering to pick up.'],
     ],
   },
 ];
@@ -85,8 +99,8 @@ const film: Entry[] = [
   {
     title: 'Filming rocket engine tests',
     where: 'Vector Launch',
-    year: '2018–2019',
-    body: 'I shot high-speed footage of engine test runs so engineers could study startup and shutdown, nozzle flow separation, shock diamonds, and failures, and filmed the same runs for marketing. I was also Chief Drone Pilot for test and launch imaging, and built an IP-based live broadcast system that played out to several CDNs at once.',
+    year: '2018 – 2019',
+    body: 'I shot high-speed footage of engine test runs so engineers could study startup and shutdown, nozzle flow separation, shock diamonds, and failures, and filmed the same runs for marketing. I was also Chief Drone Pilot for test and launch imaging, and built an IP-based live broadcast system that played out to several content delivery networks (CDNs) at once.',
   },
   {
     title: 'Live news from helicopters',
@@ -97,37 +111,52 @@ const film: Entry[] = [
   {
     title: 'A plasma light for cinema',
     where: 'Hive Lighting',
-    year: '2015–2016',
-    body: 'Hive made plasma lights for film sets and research labs. I worked with its design and manufacturing teams to bring a 1000W plasma light from development to launch, and set up its QA workflows.',
+    year: '2015 – 2016',
+    body: 'Hive made plasma lights for film sets and research labs. I worked with its design and manufacturing teams to bring a 1000W plasma light from development to launch, set up its QA workflows, and demoed its products at the NAB trade show.',
   },
   {
     title: 'Commercials, music videos, TV, and film',
     where: 'Freelance camera crew',
-    year: '2013–2019',
-    body: 'Six years of freelance work filming commercials, music videos, TV, and film. I usually ran high-speed cameras, motion-control robots, and drones, helping crews get technically sophisticated shots. I also worked as a photo assistant, photo digital tech, digital imaging technician, assistant camera, and microwave downlink operator, and was a camera operator in IATSE Local 600. Projects for clients include Netflix, Imaginary Forces, BuzzFeed, T-Mobile, and Harper’s Bazaar.',
+    year: '2013 – 2019',
+    body: 'Six years of freelance work. I usually ran high-speed cameras, motion-control robots, and drones, helping crews get shots that were hard to pull off. I also worked as a photo assistant, photo digital tech, digital imaging technician, assistant camera, and microwave downlink operator, and was a camera operator in IATSE Local 600. I worked on projects for Netflix, Imaginary Forces, BuzzFeed, T-Mobile, Harper’s Bazaar, and others.',
   },
   {
     title: 'Nightly news at a public TV station',
     where: 'KPBS · San Diego',
-    year: '2008–2013',
-    body: 'All through college I worked in KPBS’s television production and engineering departments. I ran camera and video control on the nightly newscasts, checked footage quality, and helped move the station from tape to a file-based workflow while the news kept airing. Engineers came to me for troubleshooting, and I demoed new products at the NAB trade show.',
+    year: '2008 – 2013',
+    body: 'All through college I worked in KPBS’s television production and engineering departments. I ran camera and video control on the nightly newscasts, checked footage quality, and helped move the station from tape to a file-based workflow while the news kept airing. Engineers came to me for troubleshooting. During college I also demoed products for Glue Tools at the NAB trade show.',
   },
 ];
 
 const personal: Entry[] = [
   {
-    id: 'garmin-ride',
-    title: 'Garmin Ride',
+    id: 'clean-view',
+    title: 'Clean View',
+    gear: 'handlebars',
+    alt: 'Handlebars with a bike computer.',
     where: 'Garmin Edge 540 · Connect IQ app',
-    body: 'A custom ride experience for my Garmin Edge 540 bike computer: map, navigation, metrics, and radar. I built it because the stock screens are uniform grids of equal-weight numbers with no hierarchy, and turn guidance is too small to read at speed.',
-    link: { label: 'Code on GitHub ↗', href: `${gh}/Clean-View` },
+    body: 'A ride app for my Garmin Edge 540 bike computer, with a map, navigation, metrics, and radar. I built it because every number on the stock screens looks equally important, and the turn directions are too small to read at speed.',
+    link: { label: 'Code on GitHub', href: `${gh}/Clean-View` },
   },
   {
     id: 'home-pi',
     title: 'AirPlay for an old Sonos',
+    gear: 'speaker',
+    alt: 'A studio monitor speaker.',
     where: 'Raspberry Pi · AirPlay to Sonos',
-    body: 'A bridge I wrote that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
-    link: { label: 'Code on GitHub ↗', href: `${gh}/raspberry-pi-sonos-bridge` },
+    body: 'A bridge I wrote for a Raspberry Pi that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
+    link: { label: 'Code on GitHub', href: `${gh}/raspberry-pi-sonos-bridge` },
+  },
+  {
+    id: 'tossbox',
+    title: 'tossbox',
+    gear: 'cardboard box',
+    tall: true,
+    alt: 'An upside-down cardboard box. Printed on it: Tossbox, contents: not a dog.',
+    where: 'JavaScript · physics engine',
+    body: 'A tiny physics engine for throwing things. I made it for a game where you play fetch with my dog, Zoë. The engine I used before was made for whole worlds, and I needed about 1% of it. Mine is about 4 KB instead of more than 1 MB. Things tumble, bounce, and land on their real shape, and Zoë can work out where a throw will end up.',
+    play: { label: 'Play fetch', href: '/zoe/' },
+    link: { label: 'Code on GitHub', href: `${gh}/tossbox` },
   },
 ];
 ---
@@ -137,8 +166,11 @@ const personal: Entry[] = [
       <a class="back" href="/projects/">← All projects</a>
       <h1>{c.word}</h1>
       {key === 'tech' && <>
+      <div class="top">
       <div class="intro">
-        <p>I joined Miris as the first member of its imaging team and became its first product manager. For nearly four years I took on problems nobody owned. I’d build a first version, usually with AI, put it in front of the people who needed it, then hand it off or keep it running myself. I taught myself AI tooling, git, and Linear along the way, and I’m a named inventor on 17 granted <a href="/resume/#patents">patents</a>.</p>
+        <p>I joined Miris, a 3D streaming startup, as the first member of its imaging team and became its first product manager. For nearly four years in that role, I took on problems nobody owned. I’d build a first version, usually with AI, put it in front of the people who needed it, then hand it off or keep it running myself. I taught myself AI tooling, git, and Linear along the way, and I’m a named inventor on 17 granted <a href="/resume/#patents">patents</a>.</p>
+      </div>
+      <canvas class="gear" data-row="build" data-few role="img" aria-label="A VR headset, a computer terminal, and a demo monitor."></canvas>
       </div>
       <!-- KEV-547: a numbered index for scanners; each case study opens with its one-line result. -->
       <nav class="toc" aria-label="Case studies">
@@ -146,10 +178,10 @@ const personal: Entry[] = [
       </nav>
       <div class="cases">
         {miris.map((p, i) => (
-          <article class="case card" id={`case-${i + 1}`}>
-            <h3><span class="num">Case study {i + 1}:</span> {p.title}</h3>
+          <article class="case" id={`case-${i + 1}`}>
+            <h3><span class="num">{i + 1}</span> <span>{p.title}</span></h3>
             {p.tldr && <p class="tldr">{p.tldr}</p>}
-            <div class="parts">{p.story!.map(([h, t], j) => <div class:list={['part', { used: j === 2 }]}><h4>{h}</h4><p>{t}</p></div>)}</div>
+            <div class="parts">{p.story!.map(([h, t]) => <div class="part"><h4>{h}</h4><p>{t}</p></div>)}</div>
             {p.link && <a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a>}
           </article>
         ))}
@@ -158,12 +190,15 @@ const personal: Entry[] = [
       </>}
 
       {key === 'film' && <>
+      <div class="top">
       <div class="intro">
-        <p>Before software, I spent years behind the camera: commercials, news helicopters, and rocket engine tests.</p>
+        <p>I studied cinematography, and after many years as a camera operator I realized what I enjoyed most about filmmaking wasn’t capturing images. It was working with the technology and being the technologist on set. That took me into 3D imaging and product work.</p>
+      </div>
+      <canvas class="gear" data-row="film" data-few role="img" aria-label="A cinema camera, a medium-format still camera, and a plasma light."></canvas>
       </div>
       <div class="film">
         {film.map((p) => (
-          <article class="film-row card">
+          <article class="film-row">
             <div class="film-side">
               <span class="org">{p.where}</span>
               <span class="yr">{p.year}</span>
@@ -175,113 +210,112 @@ const personal: Entry[] = [
           </article>
         ))}
       </div>
-      <ContactCta text="Building technology for imaging, aerial platforms, robotics, or something just as challenging? I’d love to hear about it." />
+      <ContactCta text="Building something with cameras, drones, or robots? Tell me about it." />
       </>}
 
       {key === 'personal' && <>
       <div class="intro">
-        <p>I just like understanding the tools around me, and I’ve never been afraid (OK, slightly, sometimes) to open up some paneling and look inside. I build for my own gear when the hardware is great but the app could use a couple of polish passes. I start with what I’d change about the stock experience, map what the hardware can really do, then decide what’s worth building. I also think that if you buy something, it’s yours to tinker with.</p>
+        <p>I like to understand how the tools I use work, and that usually means opening them up. When the hardware is great but the software could be better, I build my own. I believe in the right to repair: if you buy something, you own it, and you should be able to fix it, change it, and keep it running for years.</p>
       </div>
-      <!-- KEV-547: one 2-column grid; the two live projects lead; every card links its public repo. -->
+      <!-- KEV-547: one 2-column grid; the two live projects lead; tossbox comes last (KEV-573); every project links its public repo. -->
       <div class="tinker">
-        <article class="tk card live">
-          <div class="thumb" aria-hidden="true">
-            <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
-          </div>
-          <h3>Bag Designer</h3>
-          <p>A parametric pattern drafter for bags and cycling tops made from technical fabrics. Enter dimensions and it generates pattern pieces, a cut list, a fabric layout, and 1:1 PDFs.</p>
-          <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it →</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+        <article class="tk">
+          <div class="shelf"><canvas class="gear one" data-row="tinker" data-only="sewing machine" role="img" aria-label="A sewing machine."></canvas></div>
+          <h3>Seam Allowance</h3>
+          <p>It drafts sewing patterns for bags and cycling tops made from technical fabrics. Enter your dimensions and you get pattern pieces, a cut list, a fabric layout, and full-size PDFs.</p>
+          <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
-        <article class="tk card live">
-          <div class="thumb" aria-hidden="true">
-            <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-          </div>
+        <article class="tk">
+          <div class="shelf"><canvas class="gear one tall" data-row="tinker" data-only="espresso machine" role="img" aria-label="An espresso machine with an iPad on top."></canvas></div>
           <h3>Exact Extract</h3>
-          <p>A custom iPad and iPhone app for my pressure-profiling espresso machine: machine control only, with no account and all data kept on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
-          <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it →</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub ↗</a></div>
+          <p>An iPad and iPhone app I built for my pressure-profiling espresso machine. It just runs the machine: no account, and all data stays on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
+          <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
         {personal.map((p) => (
-          <article class="tk card" id={p.id}>
-            <div class="thumb" aria-hidden="true">
-              {p.id === 'garmin-ride'
-                ? <svg viewBox="0 0 120 100" width="120" height="100"><rect x="38" y="12" width="44" height="76" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="45" y="22" width="30" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M49 54 L56 40 L63 47 L71 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 72h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                : <svg viewBox="0 0 120 100" width="120" height="100"><rect x="18" y="24" width="84" height="56" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="50" y="40" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M26 30h50" stroke="currentColor" stroke-width="3" stroke-dasharray="3 3"/><path d="M102 36h8v12h-8 M102 56h8v12h-8" fill="none" stroke="currentColor" stroke-width="2"/></svg>}
-            </div>
+          <article class="tk" id={p.id}>
+            <div class="shelf"><canvas class:list={['gear one', p.tall ? 'tall' : 'low']} data-row="tinker" data-only={p.gear} role="img" aria-label={p.alt}></canvas></div>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
-            {p.link && <div class="actions"><a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a></div>}
+            {p.link && <div class="actions">{p.play && <a class="btn primary" href={p.play.href}>{p.play.label}</a>}<a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a></div>}
           </article>
         ))}
       </div>
-      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub ↗</a></p>
+      <p class="more">More of my code is on <a href={gh} target="_blank" rel="noopener">GitHub</a>.</p>
       <ContactCta text="Working on connected hardware, or a device whose app doesn’t do it justice? I’d love to hear about it." />
       </>}
     </div>
   </div>
 </Base>
 
+<script>
+  import { startRows } from '../../scenes/start-rows';
+  startRows();
+</script>
+
 <style>
-  .back { display: block; width: fit-content; margin-bottom: 1.2rem; font-size: 0.93rem; font-weight: 500; color: var(--accent); text-decoration: none; }
-  .back:hover { text-decoration: underline; }
-  .page h1 { color: var(--name); }
-  .intro { max-width: 68ch; margin: 0 0 28px; }
-  .intro :global(p) { font-size: 1.1rem; color: var(--ink-2); }
-  .card { scroll-margin-top: 100px; }
-  .card p { color: var(--ink-2); }
+  h1 { margin-bottom: max(0.12em, 9px); } /* same as /projects/ */
+  .intro { max-width: 40em; margin: 0 0 40px; }
+  .intro :global(p) { font-size: 1.15rem; }
+  /* The intro with three live pieces of the row's gear beside it, or under it when there is no room (KEV-567). */
+  .top { display: grid; grid-template-columns: minmax(0, 40em) minmax(0, 400px); justify-content: space-between; align-items: end; gap: 0 40px; margin: 0 0 40px; }
+  .top .intro { margin: 0; }
+  /* Reaches 16px past each end (PAD in lineup.ts). */
+  .gear { display: block; width: calc(100% + 32px); margin: -90px -16px 0; /* may reach up beside the heading, so it never pushes the intro down */ aspect-ratio: 5 / 2; opacity: 0; transition: opacity 0.6s ease; }
+  .gear:global(.ready) { opacity: 1; }
+  .case, .tk { scroll-margin-top: 24px; }
+  p { color: var(--ink-2); }
 
-  /* Build: index, then one full-width card per case study. */
-  .toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 28px; }
-  .toc a {
-    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-ctl);
-    background: var(--surface); border: 1px solid var(--line); text-decoration: none; font-size: 0.9rem; font-weight: 500; line-height: 1.35;
-  }
-  .toc a:hover { border-color: var(--accent); color: var(--ink); }
-  .n {
-    flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-    background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700;
-  }
-  .cases { display: grid; gap: 20px; }
-  .case { border-top: 4px solid var(--accent); }
-  /* KEV-547: no small all-caps labels anywhere; the case number leads the title in the accent. */
-  .num { color: var(--accent); }
-  .case h3 { font-size: clamp(1.4rem, 2.4vw, 1.8rem); margin-bottom: 0.35em; }
-  .card p.tldr { font-size: 1.1rem; color: var(--ink); max-width: 68ch; margin-bottom: 20px; }
-  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
-  .part { padding: 16px 18px; border-radius: 10px; background: var(--bg); }
-  .part h4 { margin: 0 0 6px; font-size: 1rem; font-weight: 600; color: var(--accent); }
-  .part p { margin: 0; font-size: 0.96rem; }
-  .part.used { background: var(--shade-3); }
-  .part.used h4, .card .part.used p { color: var(--shade-3-ink); }
+  /* Build: an index, then one case study after another, each under a rule. */
+  /* Big outlined numbers, drawn like the names on /projects/, keep the entries apart. */
+  .toc { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 28px; }
+  .toc a { display: flex; flex-direction: column; gap: 14px; line-height: 1.35; font-weight: 600; text-wrap: balance; text-decoration: none; }
+  .toc .n { font: 400 4.6rem/0.8 var(--font-title); color: var(--bg); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; transition: -webkit-text-stroke-color 0.2s ease; }
+  .toc a:hover { text-decoration: none; }
+  .toc a:hover .n { -webkit-text-stroke-color: var(--accent); }
+  .case { margin-top: 64px; padding-top: 24px; border-top: var(--rule); }
+  .case h3 { display: flex; gap: 0.5em; font: 400 clamp(1.5rem, 3vw, 2.4rem)/1.08 var(--font-title); letter-spacing: -0.02em; text-wrap: balance; }
+  /* The same outlined number as in the list at the top, so each study is easy to find again. No small label above the title. */
+  .num { flex: none; color: var(--bg); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+  .case .tldr { font-size: 1.25rem; line-height: 1.45; color: var(--ink); max-width: 36em; margin-bottom: 32px; }
+  .part { display: grid; grid-template-columns: 13em minmax(0, 38em); gap: 6px 40px; margin-bottom: 22px; }
+  .part h4 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.45; }
+  .part p { margin: 0; }
 
-  /* Film: one row per job, the years and company on the left. */
-  .film { display: grid; gap: 16px; }
-  .film-row { display: grid; grid-template-columns: 190px 1fr; gap: 8px 32px; border-left: 4px solid var(--shade-2); }
-  .film-side { display: flex; flex-direction: column; gap: 4px; }
-  /* KEV-547: the company leads (scanners know the names), the years sit under it in the accent. */
-  .film-side .org { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); line-height: 1.25; }
-  .yr { font-size: 0.95rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .film-row h3 { margin-bottom: 0.4em; }
+  /* Film: one row per job, the company and years on the left. */
+  .film-row { display: grid; grid-template-columns: 15em minmax(0, 38em); gap: 8px 40px; padding: 26px 0; border-top: var(--rule); }
+  .film-side { display: flex; flex-direction: column; gap: 2px; }
+  .org { font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
   .film-row p { margin: 0; }
 
-  /* Tinker: a 2-column grid of equal cards. */
-  .tinker { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .tk { display: flex; flex-direction: column; align-items: flex-start; text-decoration: none; }
-  .tk p { flex: 1; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-  .more { margin: 20px 0 0; color: var(--ink-2); }
-  .tk.live { border-top: 4px solid var(--accent); }
-  .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 7; border-radius: 10px; background: var(--bg); color: var(--accent); margin-bottom: 16px; }
+  /* Tinker: two columns, a piece of gear over each project. */
+  .tinker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 120px 72px; }
+  /* The first row's tall piece stands right of the intro, so on wide windows the row moves up beside it. */
+  @media (min-width: 1240px) { .tinker:has(canvas) { margin-top: -76px; } }
+  .tk { display: flex; flex-direction: column; align-items: flex-start; }
+  .tk h3 { font: 400 clamp(1.4rem, 2.4vw, 1.9rem)/1.1 var(--font-title); letter-spacing: -0.02em; }
+  .tk p { flex: 1; max-width: 36em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .more { margin: 72px 0 0; }
+  /* Each project's gear stands on a line over its title, as on /projects/. They are all at one scale (ALONE in lineup.ts), so the heights here only leave room above. */
+  .shelf { width: 100%; border-bottom: var(--rule); margin-bottom: 16px; }
+  .gear.one { height: 250px; max-width: none; aspect-ratio: auto; margin-top: 0; }
+  .gear.low { height: 150px; }
 
   @media (max-width: 900px) {
-    .toc { grid-template-columns: 1fr 1fr; }
+    .top { display: block; }
+    .gear { max-width: 512px; margin-top: 0; }
+    .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .part, .film-row { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 760px) {
-    .parts, .tinker { grid-template-columns: 1fr; }
-    .film-row { grid-template-columns: 1fr; }
-    .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-    .film-side .org { font-size: 1.1rem; }
+    .tinker { grid-template-columns: minmax(0, 1fr); row-gap: 88px; }
+    .gear.one { height: 150px; }
+    .gear.tall { height: 250px; }
+    .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
   }
   @media (max-width: 480px) {
-    .toc { grid-template-columns: 1fr; }
+    .toc { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .toc a { flex-direction: row; align-items: center; gap: 18px; }
+    .toc .n { flex: none; width: 0.92em; font-size: 3.4rem; }
   }
 </style>

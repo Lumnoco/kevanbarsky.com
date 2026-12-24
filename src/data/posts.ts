@@ -12,10 +12,11 @@ export const formatDate = (d: Date) =>
 
 /**
  * The site nav, minus Blog while there are no published posts (KEV-426), so visitors never land
- * on "No posts yet". Blog comes back on its own with the first post that isn't a draft. In
- * `npm run dev` drafts count, so the link shows there.
+ * on "No posts yet". Blog comes back on its own with the first post that isn't a draft. Drafts
+ * never count, not even in `npm run dev`, so previews show the same nav as the real site; read
+ * them there at /blog/.
  */
 export async function getNav() {
-  const hasPosts = (await getPosts()).length > 0;
+  const hasPosts = (await getPosts()).some((p) => !p.data.draft);
   return nav.filter((item) => hasPosts || item.href !== '/blog/');
 }

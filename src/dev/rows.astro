@@ -1,0 +1,268 @@
+---
+// KEV-560: sliders for the pieces on the Projects rows, dev server only (see astro.config.mjs).
+// The page on the left is the real /projects/, so what you see is what ships (?3d=page: drawn by the page itself, so the sliders can reach it). The copied numbers go into
+// ROWS in scenes/lineup.ts (yaw, at, speed, swing) and TURNS in scenes/take-turns.ts.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Adjust the Projects rows</title>
+    <style is:global>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; background: #22302c; color: #eef5f1; font: 500 15px/1.4 system-ui, sans-serif; }
+      #stage { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
+      iframe { position: absolute; top: 0; left: 50%; border: 0; background: #fff; transform-origin: 0 0; }
+      aside { overflow-y: auto; padding: 16px; background: #17211e; }
+      h1 { margin: 0 0 12px; font-size: 18px; }
+      h2 { margin: 18px 0 8px; font-size: 15px; }
+      label { display: grid; grid-template-columns: 1fr 76px 1.6em; align-items: center; gap: 2px 6px; margin-bottom: 10px; }
+      label.changed { color: #ffb3a8; }
+      input { font: inherit; }
+      input[type='range'] { grid-column: 1 / -1; width: 100%; height: 28px; accent-color: #f26b5b; }
+      input[type='number'] { width: 100%; padding: 4px 6px; font-size: 16px; text-align: right; color: inherit; background: #0d1412; border: 1px solid #ffffff26; border-radius: 6px; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+      button { font: inherit; color: inherit; background: #2a3a35; border: 1px solid #ffffff26; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: #eef5f1; color: #17211e; }
+      button.main { background: #b7231a; }
+      button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+      p { margin: 0 0 12px; opacity: 0.8; }
+      pre { margin: 0; padding: 10px; border-radius: 8px; background: #0d1412; white-space: pre-wrap; user-select: all; font-size: 13px; }
+      [hidden] { display: none !important; }
+      @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 40% 60%; } }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><iframe title="The Projects page" src="/projects/?3d=page"></iframe></div>
+    <aside>
+      <h1>Adjust the rows</h1>
+      <div class="row" id="widths" role="group" aria-label="Preview"></div>
+      <div class="row" id="rows" role="group" aria-label="Row"></div>
+      <div class="row" id="names" role="group" aria-label="Piece"></div>
+      <div class="row" id="plays" role="group" aria-label="What plays"></div>
+      <p id="note" role="status"></p>
+      <div id="sliders"></div>
+      <div class="row"><button id="reset">Reset this piece</button></div>
+      <h2>Taking turns, on phones (all rows)</h2>
+      <div id="timing"></div>
+      <h2>Your changes</h2>
+      <div class="row"><button class="main" id="copy">Copy changes</button><button id="compare" aria-pressed="false">Show original</button><button id="clear">Reset everything</button></div>
+      <pre id="values"></pre>
+    </aside>
+    <script>
+      import type { RowTune } from '../scenes/lineup';
+
+      type Key = 'yaw' | 'at' | 'speed' | 'swing';
+      type Values = Partial<Record<Key, number>>;
+      const $ = (id: string) => document.getElementById(id)!;
+      const round = (n: number, digits = 3) => +n.toFixed(digits);
+      const DEG = 180 / Math.PI;
+      // name, label, lowest, highest, step, unit, and how many of that unit one of the code's own is
+      const SLIDERS: [Key, string, number, number, number, string, number][] = [
+        ['yaw', 'Resting angle', -180, 180, 1, '°', DEG],
+        ['at', 'Position, left to right', 0, 100, 0.1, '%', 100],
+        ['speed', 'Animation speed', 25, 300, 5, '%', 100],
+        ['swing', 'How far it turns (minus: other way)', -300, 300, 5, '%', 100],
+      ];
+      const TIMING: ['play' | 'next', string, number, number][] = [['play', 'Each turn lasts', 1, 12], ['next', 'Gap before the next', 0, 6]];
+      const ROW_IDS = ['build', 'film', 'tinker'], KEY = 'rows-tuner-1';
+      const TOUCH = matchMedia('(hover: none)').matches;
+
+      // Only what differs from the code is kept, so once a change is in the code it drops off the list by itself.
+      const mine: { pieces: Record<string, Values>; turns: { play?: number; next?: number } } = { pieces: {}, turns: {} };
+      try { Object.assign(mine, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* start fresh */ }
+
+      const frame = document.querySelector('iframe')!, stage = $('stage');
+      const own = new Map<string, Values>(); // as written in the code
+      let ownTurns: { play: number; next: number } | undefined;
+      let seen = new WeakSet<object>(); // rows already read, in this load of the page
+      let row = 'build', piece = '', play = 'piece', comparing = false, narrow = false;
+      const tune = (id = row) => (frame.contentWindow as unknown as Record<string, { tune: RowTune } | undefined> | null)?.[`__${id}`]?.tune;
+      const base = (name: string, key: Key) => own.get(name)?.[key] ?? (key === 'at' ? undefined : key === 'yaw' ? 0 : 1);
+
+      function send(id: string, name: string) {
+        const o = own.get(name)!, m = comparing ? {} : mine.pieces[name] ?? {};
+        tune(id)?.set(name, { yaw: m.yaw ?? o.yaw, at: m.at ?? o.at, speed: m.speed ?? o.speed, swing: m.swing ?? o.swing });
+      }
+      function sendTurns() {
+        for (const id of ROW_IDS) { const t = tune(id); if (t && ownTurns) Object.assign(t.turns, ownTurns, comparing ? {} : mine.turns); }
+      }
+      function sendAll() {
+        for (const id of ROW_IDS) for (const p of tune(id)?.own() ?? []) if (mine.pieces[p.name]) send(id, p.name);
+        sendTurns();
+      }
+      /** A row finished loading, or changed which pieces it shows. */
+      function ready() {
+        for (const id of ROW_IDS) {
+          const t = tune(id);
+          if (!t || seen.has(t)) continue;
+          seen.add(t);
+          ownTurns ??= { ...t.turns };
+          for (const { name, ...values } of t.own()) { own.set(name, values); if (mine.pieces[name]) send(id, name); }
+        }
+        sendTurns();
+        tidy();
+        pick(piece);
+      }
+      function tidy() {
+        for (const [name, values] of Object.entries(mine.pieces)) {
+          if (!own.has(name)) continue;
+          for (const { 0: key } of SLIDERS) { const b = base(name, key); if (values[key] !== undefined && b !== undefined && round(values[key]!) === round(b)) delete values[key]; }
+          if (!Object.keys(values).length) delete mine.pieces[name];
+        }
+        if (ownTurns) for (const { 0: key } of TIMING) if (mine.turns[key] === ownTurns[key]) delete mine.turns[key];
+      }
+
+      // ---- what plays
+      function playNow() {
+        for (const id of ROW_IDS) tune(id)?.play(id !== row ? undefined : play === 'turns' ? 'turns' : play === 'piece' ? piece : undefined);
+      }
+      function pick(name: string) {
+        const names = tune()?.pieces().map((p) => p.name) ?? [];
+        piece = names.includes(name) ? name : names[0] ?? '';
+        buttons('names', names.map((n) => [n, n]), piece, pick);
+        playNow();
+        show();
+      }
+      function pickRow(id: string) {
+        row = id;
+        buttons('rows', ROW_IDS.map((r) => [r, r[0].toUpperCase() + r.slice(1)]), row, pickRow);
+        frame.contentDocument?.querySelector(`canvas[data-row="${id}"]`)?.scrollIntoView({ block: 'center' });
+        pick('');
+      }
+      function pickPlay(what: string) {
+        play = what;
+        buttons('plays', [['piece', 'Play this piece'], ['turns', 'Take turns'], ...(TOUCH ? [] : [['hover', 'On hover']]), ['none', 'Stop']], play, pickPlay);
+        playNow();
+      }
+      function buttons(id: string, list: string[][], on: string, act: (key: string) => void) {
+        $(id).replaceChildren(...list.map(([key, text]) => {
+          const b = document.createElement('button');
+          b.textContent = text;
+          b.setAttribute('aria-pressed', String(key === on));
+          b.onclick = () => { act(key); [...$(id).children].find((c) => c.textContent === text)?.querySelector<HTMLElement>(':scope')?.focus(); };
+          return b;
+        }));
+      }
+
+      // ---- sliders
+      let queued = 0;
+      const later = (act: () => void) => { cancelAnimationFrame(queued); queued = requestAnimationFrame(act); }; // a drag sends more changes than there are frames
+      function slider(into: string, text: string, min: number, max: number, step: number, unit: string, change: (n: number) => void) {
+        const label = document.createElement('label'), range = document.createElement('input'), number = document.createElement('input');
+        Object.assign(range, { type: 'range', min: String(min), max: String(max), step: String(step), ariaLabel: text });
+        Object.assign(number, { type: 'number', min: String(min), max: String(max), step: 'any', inputMode: 'text', ariaLabel: `${text}, exact` });
+        range.oninput = () => change(+range.value);
+        number.onchange = () => { if (number.value !== '' && Number.isFinite(+number.value)) change(Math.min(max, Math.max(min, +number.value))); else show(); };
+        label.append(text, number, unit, range);
+        $(into).append(label);
+        return { label, set(n: number, changed: boolean) { range.value = String(n); number.value = String(round(n, 1)); label.classList.toggle('changed', changed); } };
+      }
+      const sliders = new Map(SLIDERS.map(([key, text, min, max, step, unit, per]) => [key, slider('sliders', text, min, max, step, unit, (n) => {
+        if (!piece) return;
+        endCompare();
+        (mine.pieces[piece] ??= {})[key] = round(n / per, 4);
+        const name = piece, id = row;
+        tidy();
+        later(() => { send(id, name); show(); });
+      })]));
+      const timing = new Map(TIMING.map(([key, text, min, max]) => [key, slider('timing', text, min, max, 0.1, 's', (n) => {
+        endCompare();
+        mine.turns[key] = round(n);
+        tidy();
+        sendTurns();
+        show();
+      })]));
+
+      function show() {
+        const now = tune()?.pieces().find((p) => p.name === piece);
+        $('sliders').hidden = !now;
+        for (const [key, , , , , , per] of SLIDERS) if (now) sliders.get(key)!.set(now[key] * per, !comparing && mine.pieces[piece]?.[key] !== undefined);
+        const small = frame.clientWidth <= 760;
+        sliders.get('at')!.label.hidden = small;
+        sliders.get('swing')!.label.hidden = piece === 'laser scanner';
+        for (const { 0: key } of TIMING) if (ownTurns) timing.get(key)!.set((!comparing && mine.turns[key]) || (comparing || mine.turns[key] === undefined ? ownTurns[key] : 0), !comparing && mine.turns[key] !== undefined);
+        $('note').textContent = [
+          !now ? 'Loading the row…' : '',
+          tune()?.still ? 'This device asks for less motion, so nothing will play.' : '',
+          now && small ? 'On phones the three pieces fill the row, so their places are set automatically.' : '',
+          piece === 'laser scanner' ? 'The scanner’s base stays still; its head does the turning.' : '',
+        ].filter(Boolean).join(' ');
+        $('values').textContent = text();
+        try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch { /* private window */ }
+      }
+      function text() {
+        const lines = Object.entries(mine.pieces).map(([name, values]) => `${name}: ${SLIDERS.filter(([key]) => values[key] !== undefined).map(([key]) => { const was = base(name, key); return `${key} ${round(values[key]!)} (was ${was === undefined ? 'automatic' : round(was)})`; }).join(', ')}`);
+        const turns = TIMING.filter(([key]) => mine.turns[key] !== undefined).map(([key]) => `${key} ${mine.turns[key]} s (was ${ownTurns?.[key]} s)`);
+        if (turns.length) lines.push(`taking turns: ${turns.join(', ')}`);
+        return lines.length ? `Projects rows, KEV-560\n${lines.join('\n')}` : 'Nothing changed yet.';
+      }
+
+      function endCompare() { if (comparing) compare(false); }
+      function compare(on: boolean) {
+        comparing = on;
+        $('compare').setAttribute('aria-pressed', String(on));
+        sendAll();
+        show();
+      }
+      $('compare').onclick = () => compare(!comparing);
+      $('reset').onclick = () => { delete mine.pieces[piece]; send(row, piece); show(); };
+      $('clear').onclick = () => {
+        if (!confirm('Reset every piece to how it is in the code?')) return;
+        comparing = true; // send the code's own values first, then forget the changes
+        sendAll();
+        mine.pieces = {};
+        mine.turns = {};
+        compare(false);
+      };
+      $('copy').onclick = async () => {
+        // The clipboard is only there on localhost or https; elsewhere select the text to copy by hand.
+        try { await navigator.clipboard.writeText(text()); $('copy').textContent = 'Copied'; } catch { getSelection()?.selectAllChildren($('values')); $('copy').textContent = 'Selected: now copy'; }
+        setTimeout(() => ($('copy').textContent = 'Copy changes'), 1800);
+      };
+
+      // ---- the page itself, at a computer's or a phone's width
+      function fit() {
+        const w = stage.clientWidth, h = stage.clientHeight, small = matchMedia('(max-width: 760px)').matches;
+        const width = small ? w : narrow ? 390 : Math.max(1280, w), k = Math.min(1, w / width);
+        Object.assign(frame.style, { width: `${width}px`, height: `${h / k}px`, transform: `scale(${k}) translateX(-50%)` });
+        $('widths').hidden = small;
+      }
+      function pickWidth(what: string) {
+        narrow = what === 'phone';
+        buttons('widths', [['computer', 'Computer'], ['phone', 'Phone']], what, pickWidth);
+        fit();
+        if (tune()) pickPlay(narrow ? 'turns' : 'piece');
+        setTimeout(() => pickRow(row), 100);
+      }
+      new ResizeObserver(() => { fit(); show(); }).observe(stage);
+
+      function opened() {
+        const win = frame.contentWindow!, doc = frame.contentDocument!;
+        seen = new WeakSet();
+        win.addEventListener('row-ready', ready);
+        // Only "On hover" lets the pointer start things; otherwise it would stop the piece being adjusted.
+        for (const type of ['pointermove', 'pointerleave']) doc.addEventListener(type, (e) => { if (play !== 'hover') e.stopPropagation(); }, true);
+        // A click picks the piece nearest to it instead of opening the page.
+        doc.addEventListener('click', (e) => {
+          e.preventDefault();
+          const canvas = (e.target as Element).closest('.group')?.querySelector('canvas');
+          if (!canvas) return;
+          const b = canvas.getBoundingClientRect(), at = (e.clientX - b.left - 16) / (b.width - 32), id = canvas.dataset.row!;
+          const near = tune(id)?.pieces().sort((p, q) => Math.abs(p.at - at) - Math.abs(q.at - at))[0];
+          if (id !== row) pickRow(id);
+          if (near) pick(near.name);
+        }, true);
+        ready();
+        pickRow(row);
+      }
+      frame.addEventListener('load', opened);
+      pickWidth('computer');
+      pickPlay('piece');
+      if (frame.contentDocument?.readyState === 'complete' && frame.contentWindow?.location.pathname === '/projects/') opened();
+    </script>
+  </body>
+</html>

@@ -1,46 +1,50 @@
 ---
 import Base from '../../layouts/Base.astro';
+import ContactCta from '../../components/ContactCta.astro';
+// Seam Allowance used to be called Bag Designer; the address, the folder, and the repo keep the old name.
 // The app itself is a static copy in public/apps/bag-designer/ (run `npm run sync:bag-designer`).
 const app = '/apps/bag-designer/index.html';
 ---
-<Base title="Bag Designer" description="Bag Designer: a parametric pattern drafter for bags and cycling tops that runs in the browser.">
+<Base title="Seam Allowance" description="Seam Allowance: draft sewing patterns for bags and cycling tops in your browser.">
   <div class="page">
     <div class="wrap">
-      <a class="back" href="/projects/">← Projects</a>
+      <a class="back" href="/projects/tinker/">← Tinker</a>
       <div class="intro">
         <div>
-          <h1>Bag Designer</h1>
-          <p class="lede">A parametric pattern drafter for bags and cycling tops made from technical fabrics.</p>
+          <h1>Seam Allowance</h1>
+          <p class="lede">Draft sewing patterns for bags and cycling tops made from technical fabrics.</p>
         </div>
-        <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen ↗</a>
+        <a class="btn primary" href={app} target="_blank" rel="noopener">Open full screen</a>
+      </div>
+      <p class="phone-note">It’s built for a laptop or desktop screen. On a phone, tap “Open full screen” and turn the phone sideways.</p>
+      <div class="about">
+        <p>For a bag, enter the finished size, seam allowance, and zipper or webbing specs. For a top, enter body measurements, a fit, and fabrics. You get pattern pieces, a cut list, notions totals, a fabric layout, a spec sheet, a projector view, and full-size PDFs (Letter or A4 tiles, A0, or plotter rolls).</p>
+      </div>
+      <div class="frame">
+        <iframe src={app} title="Seam Allowance app" loading="lazy"></iframe>
       </div>
       <div class="about">
-        <p>For bags, enter finished dimensions, seam allowance, and zipper or webbing specs; for tops, body measurements, a fit, and fabrics. It generates pattern pieces, a cut list, notions totals, a fabric layout, 1:1 PDFs (Letter/A4 tiles, A0, plotter rolls), a spec sheet and a projector view.</p>
-        <p>It runs entirely in your browser: no account, no server, and designs autosave locally.</p>
+        <p>It runs entirely in your browser. There’s no account and no server, and your designs save on your own device.</p>
       </div>
-      <p class="phone-note">It’s built for a laptop or desktop screen. On a phone, use “Open full screen” and turn the phone sideways.</p>
-      <div class="frame">
-        <iframe src={app} title="Bag Designer app" loading="lazy"></iframe>
-      </div>
+      <ContactCta />
     </div>
   </div>
 </Base>
 
 <style>
-  .back { display: inline-block; margin-bottom: 18px; text-decoration: none; color: var(--ink-3); font-size: 0.93rem; }
+  h1 { margin-bottom: max(0.12em, 9px); } /* same as /projects/ */
   .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
   .about { max-width: 760px; color: var(--ink-2); margin: 18px 0 24px; }
   .frame {
     border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
-    box-shadow: 0 24px 60px -30px rgb(var(--shadow-rgb) / 0.4);
-    border: 1px solid var(--line);
+    border: var(--rule);
   }
   iframe { display: block; width: 100%; height: min(82vh, 900px); border: 0; }
-  .phone-note { display: none; color: var(--ink-3); font-size: 0.93rem; }
+  .phone-note { display: none; color: var(--ink-3); font-size: 1rem; }
   @media (max-width: 760px) {
-    .phone-note { display: block; }
-    iframe { height: 75vh; }
+    .phone-note { display: block; margin-top: 14px; }
+    .frame { display: none; } /* too cramped to use here: the button above opens it full screen */
   }
 </style>

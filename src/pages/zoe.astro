@@ -2,16 +2,20 @@
 // Zoë fetch (KEV-430): a hidden page, reached from Zoë peeking over the footer. Fetch in 3D
 // (src/scenes/fetch.ts, loaded only here). Not in the nav, and asks search engines not to index it.
 import Base from '../layouts/Base.astro';
-const READY = 'Drag something from the front and flick it into the yard. Tap Zoë to pet her.';
+import { modelFile } from '../scenes/files';
+const READY = 'Drag something from the front and flick it into the meadow. Tap Zoë to pet her.';
 ---
 <Base title="Zoë" description="Play fetch with Zoë, Kevan’s Australian Shepherd.">
   <meta slot="head" name="robots" content="noindex" />
+  <!-- Her files start downloading before any code has run (KEV-574). The same ones as at the top of startFetch(). -->
+  <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href={modelFile('/models/zoe-rigged.glb')} />
+  <link slot="head" rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href={modelFile('/models/zoe-coat.bin')} />
   <section class="yard" aria-labelledby="zoe-title">
-    <canvas id="yard" aria-label="Zoë in a yard, with five things to throw at the front"></canvas>
+    <canvas id="yard" aria-label="Zoë in a forest clearing, with five things to throw at the front"></canvas>
     <div class="hud">
       <h1 id="zoe-title">Play fetch with Zoë</h1>
       <p class="hint" id="hint" aria-live="polite" data-ready={READY}>{READY}</p>
-      <button type="button" class="btn" id="throw">Throw one</button>
+      <button type="button" class="btn" id="throw" disabled>Throw one</button>
     </div>
     <aside class="bubble" id="card" hidden aria-live="polite">
       <p id="say">I brought you something! It’s my dad’s resume.</p>
@@ -21,18 +25,23 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
 </Base>
 
 <style>
-  .yard { position: relative; height: 100svh; min-height: 520px; overflow: hidden; }
+  .yard { position: relative; height: calc(100svh - var(--header)); min-height: 520px; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* The site header is fixed over the top of the page. */
-  .hud { position: absolute; top: 96px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
-  .hud h1 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); }
-  .hint { margin: 0 auto 12px; max-width: 34ch; color: var(--ink-2); }
+  .hud { position: absolute; top: 24px; left: 0; right: 0; padding: 0 24px; pointer-events: none; text-align: center; }
+  .hud h1 { width: fit-content; margin: 0 auto 6px; font-size: clamp(1.4rem, 3vw, 2rem); text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 26px var(--bg); }
+  /* There are trees behind the hint, so it brings its own background. */
+  .hint { margin: 0 auto 12px; width: fit-content; max-width: 36ch; padding: 6px 14px; border-radius: var(--radius); background: var(--bg); }
   .hud .btn { pointer-events: auto; }
   .hud .btn:disabled { opacity: 0.45; cursor: default; }
   /* Zoë's speech bubble: follows the point above her head (onAnchor), tail pointing at her. */
   .bubble { position: absolute; left: 0; top: 0; width: min(260px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 14px;
-    border-radius: 14px; background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
+    border-radius: var(--radius); background: var(--ink); color: var(--bg); text-align: center; z-index: 3;
     transform: translate(var(--bx, 0px), var(--by, 0px)); }
+  /* Wide enough to stand aside and leave the mountain in view. */
+  @media (min-width: 900px) {
+    .hud { padding: 0 max(var(--gutter), calc((100% - var(--max)) / 2)); text-align: left; }
+    .hud h1, .hint { margin-left: 0; }
+  }
   .bubble[hidden] { display: none; }
   .bubble { transition: opacity 0.25s; }
   .bubble.away { opacity: 0; pointer-events: none; }
@@ -44,10 +53,9 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
   .yard :global(.heart.z) { color: #b9bccb; font-style: italic; font-weight: 600; font-size: 18px; }
   @keyframes heart-fade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
   .bubble p { margin: 0 0 10px; font-weight: 600; }
-  /* The bubble is filled with --ink, so the site-wide hover (fill with --ink) would vanish into it: invert it here. */
-  .bubble .btn.primary:hover { background: var(--bg); border-color: var(--bg); color: var(--ink); }
   .bubble::after { content: ''; position: absolute; top: 100%; left: var(--tail, 50%); margin-left: -9px;
     border: 9px solid transparent; border-top-color: var(--ink); }
+  .bubble.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--ink); }
   @media (prefers-reduced-motion: no-preference) {
     .yard :global(.heart) { animation-name: heart-float; }
     .yard.booped canvas { animation: bump 0.35s ease-out; }
@@ -98,7 +106,7 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
         paid = true;
         card.hidden = false;
       },
-      onAnchor(x, y, show) {
+      onAnchor(x, y, show, foot) {
         if (card.hidden) return;
         // Show at once; hide only after she's been on the move a moment, so it never flickers.
         const now = performance.now();
@@ -106,8 +114,19 @@ const READY = 'Drag something from the front and flick it into the yard. Tap Zo�
         card.classList.toggle('away', now - bubble.seen > 400);
         // Glide toward the point above her head, kept inside the yard; the tail points at her.
         const w = card.offsetWidth, h = card.offsetHeight, W = canvas.clientWidth;
-        const tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
-        const ty = Math.max(150, y - h - 12);
+        let tx = Math.min(W - w - 16, Math.max(16, x - w / 2));
+        // Only stay below the title and button where they are in the way; otherwise it would cover her face in a short window.
+        const top = hint.parentElement!.getBoundingClientRect(), a = hint.getBoundingClientRect(), b = hint.parentElement!.querySelector('h1')!.getBoundingClientRect();
+        const from = { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right) };
+        // Near the middle, slide out to the side of them if she is still within reach of the tail.
+        const beside = from.right - top.left + 16;
+        if (y - h - 12 < 150 && tx < beside && x > beside - 40 && beside + w < W - 16) tx = beside;
+        const under = !yard.classList.contains('finale') && tx < from.right - top.left + 12 && tx + w > from.left - top.left - 12;
+        const least = under ? 150 : 16, room = y - h - 12;
+        // Far up the yard there's no room above her: the bubble goes below her paws instead, pointing up.
+        const below = room < least && foot + h + 24 < canvas.clientHeight;
+        if (below !== card.classList.contains('below')) { card.classList.toggle('below', below); bubble.placed = false; }
+        const ty = below ? foot + 14 : Math.max(least, room);
         const k = bubble.placed ? 0.2 : 1;
         bubble.x += (tx - bubble.x) * k;
         bubble.y += (ty - bubble.y) * k;

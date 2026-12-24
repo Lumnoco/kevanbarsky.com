@@ -6,11 +6,11 @@ import Base from '../layouts/Base.astro';
 <Base>
   <section class="hero" id="hero">
     <div class="stage-wrap" aria-hidden="true">
-      <canvas class="wire"></canvas>
+      <canvas class="grid"></canvas>
     </div>
     <div class="wrap">
       <div class="copy">
-        <h1>Kevan Barsky</h1>
+        <h1><span>Kevan </span><span>Barsky</span></h1>
         <p class="lede">Working with people to turn emerging tech into products they’ll actually use.</p>
         <div class="ctas">
           <a class="btn primary" href="/resume/">Resume</a>
@@ -22,61 +22,46 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <style>
-  /* The hero fills the first screen: outline drawings of the objects drift behind the name. */
-  .hero {
-    position: relative;
-    min-height: 100vh;
-    min-height: 100svh;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-  }
-  .stage-wrap { position: absolute; inset: 0; pointer-events: none; }
-  .wire { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s ease; }
-  .wire:global(.ready) { opacity: 1; }
-  /* KEV-440: a fade in the page colour, so the drawings thin out behind the copy instead of
-     running under the letters. */
+  /* KEV-554: the home page is exactly one screen: header, hero, and footer. The hero takes what
+     the other two leave. */
+  .hero { position: relative; flex: 1 0 auto; min-height: 420px; display: flex; align-items: center; overflow: hidden; }
+  .stage-wrap, .grid { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .grid { display: block; opacity: 0; transition: opacity 0.6s ease; }
+  .grid:global(.ready) { opacity: 1; }
+  /* The drawings thin out behind the words. */
   .hero::before {
     content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 34%, transparent 64%);
+    background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 44%, transparent 74%); /* style-ok: thins the drawings behind the words */
   }
-  .hero .wrap { position: relative; z-index: 2; }
+  /* The words let the pointer through to the drawings; the buttons don't. */
+  .hero .wrap { position: relative; z-index: 2; padding-block: 20px 36px; pointer-events: none; }
+  .ctas { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 12px; width: fit-content; }
 
-  /* Name block: no box. The name stands on its own in bold green (KEV-547: no small all-caps
-     label; it read as generated), and the smaller text gets a soft halo in the page colour so it reads over the drawings. */
-  .copy { display: flex; flex-direction: column; align-items: flex-start; max-width: 640px; }
-  h1 {
-    margin-bottom: 0.15em;
-    color: var(--name); font-weight: 800; letter-spacing: -0.035em;
-    /* KEV-535: paper halo only. */
-    text-shadow: 0 2px 10px color-mix(in srgb, var(--bg) 85%, transparent);
-  }
-  .lede { text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg), 0 0 2px var(--bg); }
-  .lede { color: var(--ink); }
-  .ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 0.6rem; }
-  .ctas .btn:not(.primary) { background: var(--bg); }
-  .ctas .btn:not(.primary):hover { background: var(--accent); }
+  /* 15% of the window's width (Kevan's pick), smaller only when the window is too short for it.
+     400px is everything else on the page: header, sentence, buttons, footer. */
+  h1 { font-size: min(15vw, max(64px, (100svh - 400px) / 2)); line-height: 0.96; letter-spacing: -0.025em; margin-bottom: 20px; }
+  h1 span { display: block; }
+  .lede { max-width: 30em; margin-bottom: 26px; }
 
   @media (max-width: 760px) {
     /* Phones: the text sits at the bottom, so the fade rises from there. */
-    .hero { align-items: flex-end; padding-bottom: 8vh; }
-    .hero::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 40%, transparent 72%); }
+    .hero { align-items: flex-end; }
+    .hero .wrap { padding-bottom: 60px; }
+    .hero::before { background: linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 42%, transparent 70%); } /* style-ok: same, for phones */
+    h1 { font-size: 18vw; }
   }
 
   /* ?card: the hero alone, for the link-preview image. No buttons: in a picture they can't be clicked. */
   :global(html.card-shot) :global(.site-header), :global(html.card-shot) :global(.site-footer), :global(html.card-shot) .ctas { display: none; }
-  /* Business-card scale: big name and lines, the drawings pushed further back behind them. */
-  :global(html.card-shot) .copy { max-width: none; }
-  :global(html.card-shot) h1 { font-size: 118px; margin-bottom: 0.12em; }
-  :global(html.card-shot) .lede { font-size: 38px; max-width: none; margin: 0; }
-  :global(html.card-shot) .hero::before { background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, transparent) 50%, color-mix(in srgb, var(--bg) 40%, transparent) 80%, transparent 100%); }
+  :global(html.card-shot) h1 { font-size: 190px; margin-bottom: 30px; }
+  :global(html.card-shot) .lede { font-size: 36px; line-height: 1.3; max-width: 21em; margin: 0; }
 
   /* No WebGL (or 3D switched off): just the text. */
   :global(html.no-3d) .stage-wrap { display: none; }
 </style>
 
 <script>
-  // Load the outline drawings only after the page and its text have finished loading.
+  // Load the 3D objects only after the page and its text have finished loading.
   // Test switches: ?3d=off shows the text-only fallback, ?motion=reduce the reduced-motion mode,
   // ?card the hero alone for the link-preview image (scripts/make-share-card.mjs).
   const params = new URLSearchParams(location.search);
@@ -97,11 +82,14 @@ import Base from '../layouts/Base.astro';
   async function boot() {
     if (!canRun3D()) { root.classList.add('no-3d'); return; }
     try {
-      const { startWire } = await import('../scenes/wire');
+      const { startHeroGrid } = await import('../scenes/hero-grid');
       const reducedMotion = params.get('motion') === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      startWire(document.querySelector<HTMLCanvasElement>('#hero canvas.wire')!, { reducedMotion });
+      const area = document.querySelector<HTMLElement>('#hero')!;
+      await startHeroGrid(area.querySelector('canvas')!, { area, reducedMotion });
+      const { loadAhead } = await import('../scenes/ahead');
+      idle(loadAhead);
     } catch (err) {
-      console.warn('Wireframe hero unavailable.', err);
+      console.warn('3D hero unavailable.', err);
     }
   }
 

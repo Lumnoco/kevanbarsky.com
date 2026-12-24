@@ -1,0 +1,127 @@
+---
+// KEV-562: the approved Zoë moving, dev server only (see astro.config.mjs). Her files in
+// public/models are built with blender/models/zoe_rig.py, then scripts/slim-zoe.mjs.
+// ?coat=0.5 gives her a thinner coat, 0 to 1.
+// ?plain hides the buttons. __zoe.pose(name, seconds, view) holds one moment, for stills.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zoë, moving</title>
+    <style is:global>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b4538; font: 500 15px/1.4 'Inter Variable', system-ui, sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+      nav { position: fixed; bottom: 16px; left: 0; right: 0; display: grid; gap: 6px; }
+      nav div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+      button { font: inherit; color: #eef5f1; background: #12332acc; border: 1px solid #ffffff26; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+      button[aria-pressed='true'] { background: #eef5f1; color: #12332a; }
+      button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <nav><div id="moves" role="group" aria-label="Movement"></div><div id="views" role="group" aria-label="View"></div></nav>
+    <script>
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+      import { loadZoeRig } from '../scenes/zoe-meshy';
+      import type { Motion } from '../scenes/zoe-rig';
+
+      const query = new URLSearchParams(location.search), plain = query.has('plain'), canvas = document.querySelector('canvas')!;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b4538);
+      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.75;
+      const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+      sun.position.set(1.2, 3, 2);
+      sun.castShadow = true;
+      sun.shadow.mapSize.setScalar(2048);
+      sun.shadow.radius = 5;
+      sun.shadow.normalBias = 0.022;
+      Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.1, near: 0.5, far: 8 });
+      scene.add(new THREE.AmbientLight(0xffffff, 0.3), sun);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1a5745, roughness: 0.85 }));
+      floor.receiveShadow = true;
+      // Lines that slide past at her speed, so a skating paw shows.
+      const lines = new THREE.Group(), LINE = 0.4;
+      for (let i = -12; i <= 12; i++) {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 1.6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2c7560 }));
+        l.position.set(i * LINE, 0.001, 0);
+        l.receiveShadow = true;
+        lines.add(l);
+      }
+      scene.add(floor, lines);
+
+      const REST: Motion = { treadmill: true, speed: 0, wag: 0.5, bow: 0, carry: false, look: 0, lean: 0, still: false };
+      const MOVES: Record<string, Partial<Motion>> = {
+        stand: {}, walk: { speed: 0.7 }, trot: { speed: 1.8 }, canter: { speed: 3 }, gallop: { speed: 4.4, wag: 0.7 },
+        turn: { speed: 1.6, turn: 1.4, lean: -0.08 }, bow: { bow: 1, wag: 1 }, 'pick up': { dip: 1 }, carry: { speed: 0.7, carry: true }, nap: { sleep: 1 },
+      };
+      const VIEWS: Record<string, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
+        side: [[0, 0.55, 3.5], [0, 0.38, 0]], quarter: [[2.2, 0.95, 2.2], [0, 0.36, 0]], front: [[3.4, 0.7, 0], [0, 0.38, 0]],
+        'hind legs': [[-0.3, 0.35, 2.1], [-0.2, 0.24, 0]], rear: [[-3.4, 0.6, 0], [0, 0.36, 0]], back: [[-2.6, 1.0, 1.7], [0, 0.36, 0]], legs: [[0.5, 0.35, 2.0], [0.02, 0.22, 0]], top: [[-0.1, 3.4, 0.8], [0, 0.35, 0]],
+      };
+      const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 40), controls = new OrbitControls(camera, canvas);
+      Object.assign(controls, { minDistance: 0.25, maxDistance: 7, maxPolarAngle: Math.PI * 0.52 });
+      const dog = await loadZoeRig('/models/zoe-rigged.glb', '/models/zoe-coat.bin', Number(query.get('coat') ?? 1));
+      scene.add(dog.root);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.42, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5d4632, roughness: 0.9 }));
+      stick.castShadow = true;
+      stick.visible = false;
+      dog.mouth.add(stick);
+
+      let move = 'walk', speed = 0, sleep = 0, held = false;
+      const press = (id: string, name: string) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === name)));
+      function step(dt: number) {
+        const m = { ...REST, ...MOVES[move] };
+        speed += (m.speed - speed) * (1 - Math.exp(-dt * 5)); // the game eases her speed too
+        sleep += ((m.sleep ?? 0) - sleep) * (1 - Math.exp(-dt * 3));
+        stick.visible = !!m.carry;
+        dog.animate(dt, { ...m, speed, sleep: sleep < 0.002 ? 0 : sleep });
+        lines.position.x = (lines.position.x - speed * dt) % LINE;
+      }
+      function go(name: string) { move = name; press('moves', name); }
+      function show(name: string) {
+        const [p, t] = VIEWS[name] ?? VIEWS.side;
+        camera.position.set(...p);
+        controls.target.set(...t);
+        controls.update();
+        press('views', name);
+      }
+      const draw = () => { renderer.render(scene, camera); canvas.classList.add('ready'); };
+      function fit() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); draw(); }
+      addEventListener('resize', fit);
+      if (!plain) for (const [id, names, act] of [['moves', Object.keys(MOVES), go], ['views', Object.keys(VIEWS), show]] as const)
+        for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => act(n); document.getElementById(id)!.append(b); }
+      /** Hold one moment: `seconds` further into a move. */
+      function pose(name: string, seconds: number, view?: string) {
+        held = true;
+        go(name);
+        if (view) show(view);
+        for (let t = 0; t < seconds; t += 1 / 120) step(1 / 120);
+        draw();
+      }
+      Object.assign(window, { __zoe: { THREE, dog, scene, camera, controls, draw, show, go, pose, step, renderer } });
+      fit();
+      show('side');
+      go('walk');
+      let last = performance.now();
+      renderer.setAnimationLoop((now) => {
+        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); // after a slow load the first frame can be stamped before `last`
+        last = now;
+        if (held) return;
+        step(dt);
+        controls.update();
+        draw();
+      });
+    </script>
+  </body>
+</html>

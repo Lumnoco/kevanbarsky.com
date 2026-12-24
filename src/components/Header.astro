@@ -12,14 +12,13 @@ const isActive = (href: string) => path.startsWith(href);
 <header class="site-header">
   <div class="bar">
     <a class="logo" href="/" aria-label={`${site.name}, home`}>
-      <span class="mark" aria-hidden="true"></span>
-      <span>{site.name}</span>
+      {site.name}
     </a>
     <nav aria-label="Main">
       <ul>
         {links.map((item) => (
           <li class="wide">
-            <a href={item.href} class:list={{ active: isActive(item.href) }} aria-current={isActive(item.href) ? 'page' : undefined} rel={item.external ? 'noopener' : undefined}>{item.label}{item.external && <span class="ext" aria-hidden="true">↗</span>}</a>
+            <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} rel={item.external ? 'noopener' : undefined}>{item.label}{item.external && <span class="ext" aria-hidden="true">↗</span>}</a>
           </li>
         ))}
         {hasContact && (
@@ -32,7 +31,7 @@ const isActive = (href: string) => path.startsWith(href);
         )}
         {resume && (
           <li class="wide">
-            <a href={resume.href} class="pill" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
+            <a href={resume.href} aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
           </li>
         )}
         <li class="narrow">
@@ -41,7 +40,7 @@ const isActive = (href: string) => path.startsWith(href);
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </summary>
             <ul class="panel">
-              {resume && <li><a href={resume.href} class="panel-primary" aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a></li>}
+              {resume && <li><a href={resume.href} aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a></li>}
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} rel={item.external ? 'noopener' : undefined}>{item.label}{item.external && <span class="ext" aria-hidden="true"> ↗</span>}</a></li>)}
               {hasContact && <li class="panel-contact"><Contact stacked /></li>}
             </ul>
@@ -53,140 +52,64 @@ const isActive = (href: string) => path.startsWith(href);
 </header>
 
 <style>
-  .site-header {
-    position: fixed;
-    inset: 0 0 auto;
-    z-index: 50;
-    padding: 14px var(--gutter);
-    pointer-events: none;
-  }
-  /* KEV-434: once the page scrolls, a fade in the page colour sits behind the bar so text and
-     pictures don't show through around it. Hidden at the top so the home hero stays full-bleed. */
-  .site-header::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 -24px;
-    z-index: -1;
-    background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, color-mix(in srgb, var(--bg) 0%, transparent) 100%);
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-  .site-header[data-scrolled]::before { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { .site-header::before { transition: none; } }
+  /* KEV-554: a plain bar in the page color at the top of the page. It scrolls away with it. */
+  .site-header { position: relative; z-index: 50; background: var(--bg); }
   .bar {
-    max-width: var(--max);
+    max-width: calc(var(--max) + 2 * var(--gutter));
+    min-height: var(--header);
     margin: 0 auto;
+    padding: 0 var(--gutter);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 8px 8px 8px 18px;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--bg) 72%, transparent);
-    backdrop-filter: blur(14px) saturate(1.4);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
-    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-    pointer-events: auto;
+    gap: 16px;
   }
-  .logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .mark {
-    width: 14px; height: 14px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, var(--accent-hi), var(--accent) 60%, var(--accent-lo));
-  }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; align-items: center; }
+  .logo { font: 400 19px/1.3 var(--font-title); text-decoration: none; white-space: nowrap; padding: 10px 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; align-items: center; }
   nav a, summary {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 14px;
-    border-radius: var(--radius-ctl);
-    font-size: 0.93rem;
-    font-weight: 500;
-    text-decoration: none;
+    gap: 5px;
+    min-height: 44px;
+    text-decoration: underline transparent 2px;
+    text-underline-offset: 7px;
     white-space: nowrap;
+    cursor: pointer;
   }
-  .ext { font-size: 0.8em; opacity: 0.6; margin-left: -2px; }
-  nav a.active { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-  nav a.pill { background: var(--accent); color: var(--accent-ink); }
-  nav a.pill:hover { background: var(--accent-hover); color: var(--accent-ink); }
+  /* Where you are: ink. Where you're pointing: red. */
+  nav a[aria-current='page'] { text-decoration-color: currentColor; }
+  nav a:hover, summary:hover { text-decoration-color: var(--accent); }
+  .ext { font-size: 0.8em; }
 
   .narrow { display: none; }
-
-  .menu { position: relative; }
-  summary { list-style: none; cursor: pointer; padding: 7px 9px; }
+  .menu, .contact-menu { position: relative; }
+  summary { list-style: none; }
   summary::-webkit-details-marker { display: none; }
-  .menu[open] summary { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-  .panel {
+  .contact-menu[open] .chev { transform: rotate(180deg); }
+  .panel, .pop {
     position: absolute;
     right: 0;
-    top: calc(100% + 10px);
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    min-width: 220px;
-    padding: 8px;
+    top: calc(100% + 4px);
+    padding: 14px;
     border-radius: var(--radius);
     background: var(--surface);
-    box-shadow: 0 18px 50px -20px rgb(var(--shadow-rgb) / 0.4);
-    border: 1px solid var(--line);
+    border: var(--rule);
   }
-  .panel a { display: block; border-radius: 10px; padding: 10px 12px; }
-  .panel-contact { padding: 6px 0 2px; font-size: 0.93rem; }
-
-  /* KEV-438 desktop Contact: a small panel with the email (click to copy) and LinkedIn, the same
-     controls as the phone menu, footer and resume. */
-  .contact-menu { position: relative; }
-  .contact-menu summary { padding: 7px 10px 7px 14px; gap: 4px; }
-  .contact-menu[open] summary { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-  .chev { opacity: 0.7; transition: transform 0.15s; }
-  .contact-menu[open] .chev { transform: rotate(180deg); }
-  .pop {
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 10px);
-    transform: translateX(-50%);
-    min-width: 270px;
-    padding: 10px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: 0 18px 50px -20px rgb(var(--shadow-rgb) / 0.4);
-    border: 1px solid var(--line);
-    font-size: 0.93rem;
-  }
-  .panel a[aria-current='page'] { background: var(--bg); }
-  .panel a.panel-primary { background: var(--accent); color: var(--accent-ink); }
-  .panel a.panel-primary:hover { background: var(--accent-hover); color: var(--accent-ink); }
+  .pop { min-width: 280px; }
+  .panel { flex-direction: column; align-items: stretch; gap: 4px; min-width: 260px; }
+  .panel-contact { padding-top: 8px; }
 
   /* KEV-435 phones: just the name and the menu. Resume leads the menu (the home page
-     hero also has a Resume button), so the bar has room to breathe and bigger tap targets. */
+     hero also has a Resume button). */
   @media (max-width: 640px) {
-    .bar { padding: 6px 6px 6px 16px; }
     .wide { display: none; }
     .narrow { display: list-item; }
-    .bar { gap: 8px; }
-    nav > ul { gap: 6px; }
-    .logo { gap: 8px; }
-    summary { padding: 10px; }
-    .mark { display: none; }
-    nav li, summary svg { flex: none; }
+    .menu > summary { min-width: 44px; justify-content: flex-end; }
+    summary svg { flex: none; }
   }
 </style>
 
 <script>
-  // KEV-434: show the fade behind the bar once the page has scrolled.
-  const header = document.querySelector<HTMLElement>('.site-header');
-  const syncScrolled = () => header?.toggleAttribute('data-scrolled', window.scrollY > 8);
-  syncScrolled();
-  window.addEventListener('scroll', syncScrolled, { passive: true });
-
   // The phone menu and the desktop Contact panel: close on outside click or Escape (focus goes
   // back to the button that opened it), and opening one closes the other.
   const menus = [...document.querySelectorAll<HTMLDetailsElement>('.site-header details')];

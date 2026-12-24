@@ -7,11 +7,14 @@ export class Contact {
   private anchor = new THREE.Vector3();
   private error = new THREE.Vector3();
   private planted = false;
+  private slack = new THREE.Vector3();
+  private slackFrom = 0;
 
-  place(root: THREE.Group, target: THREE.Vector3, stance: boolean, swing: number, strength: number, belt: number) {
+  place(root: THREE.Group, target: THREE.Vector3, stance: boolean, swing: number, strength: number, belt: number, dt = 0) {
     if (strength <= 0) {
       this.planted = false;
       this.error.setScalar(0);
+      this.slack.setScalar(0);
       return;
     }
     if (stance) {
@@ -23,7 +26,9 @@ export class Contact {
       // A catch jump or finale pitch belongs to the root, not to the feet.
       this.error.y = 0;
       // When the game teleports her or changes direction abruptly, don't stretch a leg across the yard.
-      if (this.error.lengthSq() > 0.22 ** 2) {
+      // The real Zoë (she passes dt) takes a quick little step instead, well before the leg is stretched straight.
+      if (this.error.lengthSq() > (dt ? 0.12 : 0.22) ** 2) {
+        if (dt && this.error.lengthSq() < 0.5 ** 2) { this.slack.add(this.error); this.slackFrom = this.slack.length(); }
         this.anchor.copy(target).applyMatrix4(root.matrixWorld);
         this.error.setScalar(0);
       }
@@ -31,6 +36,13 @@ export class Contact {
     this.planted = stance;
     // Release the final stance correction gradually, not in a single frame at toe-off.
     target.addScaledVector(this.error, strength * (1 - THREE.MathUtils.smoothstep(swing, 0, 0.55)));
+    const left = this.slack.length();
+    if (left > 1e-4) {
+      target.addScaledVector(this.slack, strength);
+      const k = Math.min(1, left / this.slackFrom);
+      target.y += strength * this.slackFrom * 1.2 * k * k * (1 - k); // the paw leaves the ground for it
+      this.slack.multiplyScalar(Math.exp(-dt * 13));
+    }
   }
 }
 
@@ -65,6 +77,26 @@ export function secondaryMotion() {
     tail.forEach((bone, i) => {
       const follow = trail[i].step(-0.45 * lead - 0.08 * accel + 0.22 * flex, 21 - 4 * i, dt);
       bone.rotation.z += weight * follow;
+    });
+  };
+}
+
+/**
+ * A soft tail of any number of joints: each follows the one before it, a little later and a little looser, so swings run
+ * down to the tip, and it lags behind when her rump bounces or turns. Returns each joint's [sideways, up and down] turn.
+ */
+export function softTail(joints: number) {
+  const side = Array.from({ length: joints }, () => new Spring()), rise = Array.from({ length: joints }, () => new Spring());
+  let height = NaN, heading = 0;
+  return (dt: number, wag: (lag: number) => number, rumpHeight: number, rumpHeading: number, turn: number, weight: number): [number, number][] => {
+    const up = Number.isNaN(height) ? 0 : clamp((rumpHeight - height) / Math.max(dt, 1e-3), -1.2, 1.2);
+    const round = Number.isNaN(height) ? 0 : clamp((rumpHeading - heading) / Math.max(dt, 1e-3) + turn, -3, 3);
+    height = rumpHeight;
+    heading = rumpHeading;
+    return side.map((s, i) => {
+      const u = i / Math.max(1, joints - 1), rate = 20 - 11 * u; // the tip is loosest
+      const y = s.step(wag(u) * (0.7 + 0.75 * u) - round * (0.02 + 0.05 * u), rate, dt), z = rise[i].step(up * (0.08 + 0.3 * u), rate, dt);
+      return [y * weight, z * weight];
     });
   };
 }

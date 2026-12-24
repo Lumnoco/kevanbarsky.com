@@ -1,6 +1,6 @@
 ---
-// KEV-547: the contact block that ends the resume and the Build, Film and Tinker pages. A tinted
-// card with one button, Email me (Kevan: no LinkedIn button here). Screen only: the printed resume has the contact line at the top.
+// KEV-547: the contact block that ends the resume and every Projects page. A band in
+// reversed colors, then one button, Email me (Kevan: no LinkedIn button here). Screen only: the printed resume has the contact line at the top.
 import { contactLinks } from '../data/site';
 interface Props { heading?: string; text?: string }
 const {
@@ -20,17 +20,14 @@ const email = contactLinks.find((l) => l.href.startsWith('mailto:'));
 </section>
 
 <style>
-  .cta {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px;
-    margin-top: 48px;
-    padding: clamp(22px, 3vw, 36px);
-    border-radius: var(--radius);
-    background: var(--shade-3);
-    color: var(--shade-3-ink);
-    border-left: 5px solid var(--accent);
-  }
-  h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); margin: 0 0 0.3em; color: var(--shade-3-ink); }
-  p { margin: 0; max-width: 52ch; color: var(--shade-3-ink); opacity: 0.85; }
-  .ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+  /* A band across the whole window with the page's colors reversed, so it never reads as one more section.
+     The color is a layer wider than any window; .page trims it at the sides (global.css). */
+  .cta { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 24px 40px; margin-top: 96px; padding: 56px 0; color: var(--bg); }
+  .cta::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw; background: var(--ink); }
+  h2 { margin-bottom: 0.3em; }
+  p { margin: 0; max-width: 34em; color: inherit; }
+  .ctas { flex: none; }
+  .btn:focus-visible { outline-color: var(--bg); }
+  @media (max-width: 760px) { .cta { flex-direction: column; align-items: flex-start; margin-top: 72px; padding: 44px 0; } }
   @media print { .cta { display: none; } }
 </style>

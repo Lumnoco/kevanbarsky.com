@@ -177,6 +177,9 @@ const POLLY: DogCfg = { bx0: 8, bodyW: 14, bodyH: 6, legLen: 11, tail: 'plume', 
 const POLLY_J: DogCfg = { ...POLLY, jacket: true };
 /** Zoë: the bigger dog, merle with a white blaze and a low tail. */
 const ZOE: DogCfg = { bx0: 7, bodyW: 20, bodyH: 10, legLen: 9, tail: 'low', ears: 'aussie', zoe: true, legColor: 'X' };
+/** Both dogs small enough for the mini rack's LED panel (rack-dogs.ts), Zoë still clearly the bigger one. `step` 0 to 3 of a trot, or standing. */
+export const panelDog = (who: 'zoe' | 'polly', step?: number): Grid =>
+  dog(who === 'zoe' ? ZOE : { ...POLLY, bodyW: 11, bodyH: 5, legLen: 6, scruff: false }, step === undefined ? 'idle' : 'run', step);
 export const POLLY_PAL: Palette = {
   C: '#f6f4ef', S: '#cdc8c0', T: '#e8d3a6', O: '#57535e', P: '#e8a99b', N: '#6f403b', E: '#24170f',
   D: '#3b1d22', W: '#ffffff', G: '#e48f9a', J: '#d0612a', j: '#9a4119',

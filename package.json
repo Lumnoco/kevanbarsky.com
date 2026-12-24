@@ -4,25 +4,31 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "check:style": "node scripts/check-style.mjs",
+    "prebuild": "npm run check:style",
     "build": "astro build",
     "preview": "astro preview",
     "sync:bag-designer": "node scripts/sync-bag-designer.mjs",
     "test:exact-extract": "node --test 'tests/exact-extract/*.test.mjs'",
+    "test:style": "node --test 'tests/style/*.test.mjs'",
+    "test:scenes": "node --test 'tests/scenes/*.test.mjs'",
     "pdf": "node scripts/make-resume-pdf.mjs",
     "card": "node scripts/make-share-card.mjs",
     "check": "astro check"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.5",
-    "@dimforge/rapier3d": "0.21.0",
-    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource/special-gothic-expanded-one": "5.3.1",
     "astro": "7.4.12",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "tossbox": "github:Lumnoco/tossbox#8c8cb8251c03bb14c461431797cb70f300be65b1"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@types/three": "0.187.0",
-    "typescript": "6.0.3",
-    "vite-plugin-wasm": "3.6.0"
+    "meshoptimizer": "1.1.1",
+    "sharp": "0.35.5",
+    "typescript": "6.0.3"
   }
 }
