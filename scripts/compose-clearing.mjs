@@ -47,7 +47,7 @@ for (let x = Math.floor(WOOD.from * A.w) - 200; x < A.w; x++) {
 }
 
 /** How much of the daylight is left at dusk, in red, green, and blue. Kevan found 0.3 to 0.43 on the lawn too dark. */
-const DUSK = { lawn: [0.5, 0.57, 0.62], far: [0.46, 0.53, 0.68] };
+const DUSK = { lawn: [0.64, 0.7, 0.74], far: [0.57, 0.64, 0.8] };
 /** What a direction looks like at dusk: `p` its colour, `sky` 0 to 1, `up` how high in the sky. */
 const duskSky = (up) => [0, 1, 2].map((c) => mix([0.93, 0.62, 0.5][c], [0.2, 0.25, 0.45][c], Math.pow(up, 0.7)));
 const duskLawn = (q) => { const g = 0.3 * q[0] + 0.6 * q[1] + 0.1 * q[2]; return [0, 1, 2].map((c) => mix(g, q[c], 0.6) * DUSK.lawn[c]); };
