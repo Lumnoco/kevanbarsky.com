@@ -1,11 +1,4 @@
-// Keeping Zoë's game right on any screen (KEV-562): the same speed however often it draws, and less sharp if it can't keep up.
-
-/** Splits a frame into equal physics steps of at most 1/60 s, so a 120 Hz screen doesn't play throws at double speed. */
-export function slices(dt: number): { count: number; each: number } {
-  if (!(dt > 0)) return { count: 0, each: 0 };
-  const count = Math.max(1, Math.ceil(dt * 60 - 0.2)); // a 60 Hz frame that runs a little late is still one step
-  return { count, each: dt / count };
-}
+// Keeping Zoë's game smooth on any screen (KEV-562): less sharp if it can't keep up.
 
 const LOOK = 40; // frames judged at a time
 const SLOW = 24; // milliseconds a frame: about 42 a second

@@ -1,6 +1,5 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import wasm from 'vite-plugin-wasm';
 import sitemap from '@astrojs/sitemap';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -54,8 +53,6 @@ export default defineConfig({
   devToolbar: { enabled: false },
   vite: {
     define: { __MODEL_VERSIONS__: JSON.stringify(modelVersions) },
-    // KEV-427: Rapier's physics engine ships as a separate .wasm file (fetched once, cached).
-    plugins: [wasm()],
     // Largest JS chunk is three.js (~345 KB raw), loaded only after the home page text is up.
     // The limit sits just above it so a real regression still warns.
     build: { chunkSizeWarningLimit: 700 },

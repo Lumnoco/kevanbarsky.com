@@ -5,7 +5,7 @@
 // She loads first; the objects and the physics follow once she is on screen (KEV-562).
 // Reduced motion: no flight and no running. A throw cuts straight to the object in her mouth.
 import * as THREE from 'three';
-import type { Body, Yard } from './fetch-physics';
+import { createYard, GRAVITY, type Body } from './fetch-physics';
 import { CINEMA_CAMERA, DRONE, HEADSET, GRAPHICS_CARD, STILL_CAMERA, breathe, loadModel, type ModelDef } from './models';
 import { createSharpness } from './pace';
 import type { Kind } from './pile-parts';
@@ -46,7 +46,6 @@ export interface FetchGame {
 
 const DOG = 1.3; // Zoë's scale in the yard
 const PAYOFF = 3; // the fetch that brings the resume
-const GRAVITY = 14; // as in fetch-physics.ts, which isn't loaded yet when this is
 const RUN = 5.2; // her top speed, a gallop
 const TROT = 1.9; // walking home
 // Seconds with nothing happening before she lies down for a nap (KEV-441). Dev: ?nap=5.
@@ -281,16 +280,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   const faceVisitor = () => yawOf(-lay.home.x * 0.6, camera.position.z - lay.home.z);
   zo.heading = faceVisitor();
 
-  // ---- physics, once it has loaded
-  let yardPhysics: Yard | null = null, gone = false;
+  // ---- physics
+  const yardPhysics = createYard();
+  let gone = false;
   const yard = { halfW: 4, back: BACK };
-  const buildFence = () => yardPhysics?.build(yard.halfW, yard.back, lay.trayZ - 0.4);
-  const loadPhysics = async () => {
-    const { createYard } = await import('./fetch-physics');
-    if (gone || yardPhysics) return;
-    yardPhysics = createYard();
-    buildFence();
-  };
+  const buildFence = () => yardPhysics.build(yard.halfW, yard.back, lay.trayZ - 0.4);
 
   // ---- the tray
   interface Item {
@@ -515,17 +509,11 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       zo.t = 0;
       return;
     }
-    if (!yardPhysics) {
-      // Thrown before the physics has arrived: it waits where you let go, a moment at most.
-      item.mode = 'settling';
-      loadPhysics().then(() => { if (!gone) launch(item, up, side); }, () => { thrown = null; settleToSlot(item); });
-      return;
-    }
     const p = Math.min(4, Math.max(0.5, up));
     const forward = Math.min(11, 3 + 2.1 * p), lift = Math.min(7.5, 2.4 + 1.3 * p);
     const pos = item.mesh.position;
     const rb = yardPhysics.toss({
-      at: pos, turn: item.mesh.quaternion, half: item.half, airDrag: 0.1, spinDrag: 0.6, bounce: 0.25,
+      position: pos, rotation: item.mesh.quaternion, half: item.half, airDrag: 0.1, spinDrag: 0.6, bounce: 0.225, friction: 0.85,
       velocity: { x: Math.max(-3.5, Math.min(3.5, side * 2.2)), y: lift, z: -forward },
       spin: { x: -6 - Math.random() * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 },
     });
@@ -592,7 +580,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   function shove(item: Item) {
     if (item.mode === 'flying' || item.mode === 'carried') return;
     for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === item.mesh) tweens.splice(i, 1);
-    if (still || !yardPhysics) {
+    if (still) {
       item.slot = v3(middle.x - 1.4 * lay.spacing, item.half.y, lay.trayZ - 1.3);
       item.mesh.position.copy(item.slot);
       item.mode = 'tray';
@@ -601,7 +589,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     }
     const p = item.mesh.position;
     const rb = yardPhysics.toss({
-      at: { x: p.x, y: Math.max(p.y, item.half.y + 0.05), z: p.z }, turn: item.mesh.quaternion, half: item.half, airDrag: 0, spinDrag: 0.5, bounce: 0.3,
+      position: { x: p.x, y: Math.max(p.y, item.half.y + 0.05), z: p.z }, rotation: item.mesh.quaternion, half: item.half, airDrag: 0, spinDrag: 0.5, bounce: 0.25, friction: 0.85,
       velocity: { x: -2.5, y: 1.5, z: -1.9 }, spin: { x: -1, y: 5, z: 1.5 }, // back and to her right, clear of its neighbour
     });
     item.rb = rb;
@@ -798,8 +786,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       case 'chase': {
         zo.bow = 0;
         if (!it?.rb) break;
-        const p = it.rb.translation();
-        const v = it.rb.linvel();
+        const p = it.rb.position;
+        const v = it.rb.velocity;
         // While it's in the air, run to where it will come down; then to where it is.
         const target = v3(p.x, 0, p.z);
         const h = p.y - it.half.y;
@@ -829,7 +817,7 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
         zo.speed *= Math.exp(-dt * 10);
         if (zo.t > (still ? 0.35 : 0.3) && it && !zo.carrying && !(it.mode === 'carried' && it.mesh.parent === rig.mouth)) {
           if (it.rb) {
-            yardPhysics?.remove(it.rb);
+            yardPhysics.remove(it.rb);
             it.rb = null;
           }
           if (fetches + 1 === payoffAt && still && it !== items[4]) {
@@ -1148,22 +1136,22 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
     const sharper = allHere && keepUp(timer.getDelta() * 1000); // not while things still load
     if (sharper) renderer.setPixelRatio(sharper);
     const dt = Math.min(0.05, timer.getDelta());
-    if (!still) yardPhysics?.step(dt);
+    if (!still) yardPhysics.step(dt);
     think(dt);
     report();
 
     // Thrown object follows its body; tray objects turn slowly to show themselves off.
     for (const it of items) {
       if (it.rb) {
-        const p = it.rb.translation(), q = it.rb.rotation();
+        const p = it.rb.position, q = it.rb.rotation;
         it.mesh.position.set(p.x, p.y, p.z);
         it.mesh.quaternion.set(q.x, q.y, q.z, q.w);
         if (it.mode === 'shoved') {
           // Once it has come to rest, it stays there: its new spot.
-          const v = it.rb.linvel();
+          const v = it.rb.velocity;
           it.rest = Math.hypot(v.x, v.y, v.z) < 0.05 ? (it.rest ?? 0) + dt : 0;
           if (it.rest > 0.4) {
-            yardPhysics?.remove(it.rb);
+            yardPhysics.remove(it.rb);
             it.rb = null;
             it.slot = it.mesh.position.clone();
             it.mode = 'tray';
@@ -1271,9 +1259,8 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
   renderer.compile(scene, camera);
   await shadersBuilt(renderer);
   frame();
-  // She is on screen: now the things to throw, and the physics to throw them with.
+  // She is on screen: now the things to throw.
   void fillTray().then(() => setTimeout(() => (allHere = true), 500));
-  loadPhysics().catch(() => {}); // tried again at the first throw
 
   return {
     throwOne,
@@ -1289,8 +1276,6 @@ export async function startFetch(o: FetchOptions): Promise<FetchGame> {
       canvas.removeEventListener('pointercancel', onUp);
       rig.dispose();
       gone = true;
-      yardPhysics?.free();
-      yardPhysics = null;
       scene.traverse((m) => {
         if (m instanceof THREE.Mesh && m.geometry !== blobGeo) m.geometry.dispose();
       });

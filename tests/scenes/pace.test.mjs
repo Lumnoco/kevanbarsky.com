@@ -1,14 +1,7 @@
-// Zoë's game plays at the same speed on every screen, and gets less sharp only where that helps (KEV-562).
+// Zoë's game gets less sharp only where that helps (KEV-562).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSharpness, slices } from '../../src/scenes/pace.ts';
-
-for (const hz of [30, 60, 90, 120, 144]) test(`a second is a second at ${hz} Hz`, () => {
-  let t = 0;
-  for (let i = 0; i < hz; i++) { const { count, each } = slices(1 / hz); assert.ok(each <= 1.21 / 60); t += count * each; }
-  assert.ok(Math.abs(t - 1) < 1e-9);
-});
-test('no time, no step', () => assert.equal(slices(0).count, 0));
+import { createSharpness } from '../../src/scenes/pace.ts';
 
 /** Plays frames that take `cost(ratio)` milliseconds; gives the ratios it moved through. */
 function play(cost, frames = 1200, full = 2) {
