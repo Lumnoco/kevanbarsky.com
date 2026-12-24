@@ -20,6 +20,7 @@ const PAD = 16; // CSS pixels the canvas reaches past each end of the row, so ed
 const MAX_SCALE = 5.3; // world units per metre; every piece in a row is true to size next to the others
 const SHARE = 0.45; // on narrower windows the gear shrinks with the row, so it never outgrows the letters
 const SHARES: Record<string, number> = { tinker: 0.33 }; // Tinker's word fills the row, so its gear stays below the T's crossbar
+const ALONE = 4.2; // the same for a piece standing alone over its project on Tinker's page: one scale for all four, so they stay true to size
 const GAP = 0.06; // least space between pieces
 const PHONE = '(max-width: 760px)'; // same as the page's breakpoint
 const FALL = 0.45, LAND = 0.5, STAGGER = 0.11; // seconds: the drop, the bounce, and the wait between pieces
@@ -130,13 +131,16 @@ interface Item { group: THREE.Group; w: number; h: number; d: number; move?: Mov
 
 /**
  * Starts one row. Resolves once it is ready to drop in.
+ * `only`: just this one piece of the row, by its model's name, in the middle of the canvas and faded in (Tinker's own page, KEV-567).
  * `few`: the small row at the top of a group's own page (KEV-567). Always the three phone pieces, as wide as the canvas allows, faded in instead of dropped.
  */
-export async function startLineup(canvas: HTMLCanvasElement, name: string, opts: { reducedMotion?: boolean; few?: boolean } = {}) {
-  const pieces = ROWS[name];
+export async function startLineup(canvas: HTMLCanvasElement, name: string, opts: { reducedMotion?: boolean; few?: boolean; only?: string } = {}) {
+  const { only } = opts;
+  const pieces = only ? ROWS[name].filter((p) => p.model.name === only) : ROWS[name];
+  if (!pieces.length) throw new Error(`No ${only} in the ${name} row.`);
   const still = opts.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phone = matchMedia(PHONE);
-  const three = () => opts.few || phone.matches;
+  const three = () => !only && (opts.few || phone.matches);
   const { renderer, env, mobile, ratio, draw, judge } = await (studio ??= makeStudio());
   const out = canvas.getContext('2d')!;
 
@@ -191,11 +195,11 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
     const here = shown().filter((p) => items.has(p));
     row = here.map((p) => items.get(p)!);
     const sum = row.reduce((n, o) => n + o.w, 0);
-    const k = Math.min(MAX_SCALE, three() ? Infinity : w * (SHARES[name] ?? SHARE), (w - GAP * (row.length - 1)) / sum);
-    const gap = (w - sum * k) / (row.length - 1);
+    const k = only ? ALONE : Math.min(MAX_SCALE, three() ? Infinity : w * (SHARES[name] ?? SHARE), (w - GAP * (row.length - 1)) / sum);
+    const gap = (w - sum * k) / Math.max(1, row.length - 1);
     let x = 0;
     for (const [i, o] of row.entries()) {
-      const at = three() ? undefined : here[i].at;
+      const at = only ? 0.5 : three() ? undefined : here[i].at;
       o.group.scale.setScalar(k);
       o.group.position.set(at === undefined ? x + (o.w * k) / 2 : at * w, 0, 0);
       x += o.w * k + gap;
@@ -241,7 +245,7 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
   }
 
   // ---- drawing: only while the row is on screen and something is moving
-  let state: 'waiting' | 'dropping' | 'home' = still || opts.few ? 'home' : 'waiting';
+  let state: 'waiting' | 'dropping' | 'home' = still || opts.few || only ? 'home' : 'waiting';
   let clock = 0, last = 0, raf = 0, onScreen = false, ready = false;
   let draws = 0; // for the dev-only checks below
   function frame(now: number) {
@@ -330,6 +334,6 @@ export async function startLineup(canvas: HTMLCanvasElement, name: string, opts:
 
   if (import.meta.env.DEV) {
     // Dev only: __build.at(0.6) shows the drop at 0.6 seconds, __build.at(9) shows it finished.
-    (window as unknown as Record<string, unknown>)[`__${name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name) };
+    (window as unknown as Record<string, unknown>)[`__${only ?? name}`] = { at(t: number) { clock = t; state = pose(t) ? 'dropping' : 'home'; draw(scene, camera, out); return state; }, draws: () => draws, moving: () => pieces.filter((p) => { const m = items.get(p); return m && (m.group.children[0].rotation.y || m.group.children[0].position.y); }).map((p) => p.model.name) };
   }
 }

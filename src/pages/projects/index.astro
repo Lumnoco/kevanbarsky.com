@@ -73,7 +73,7 @@ const rows = {
   // KEV-546: old links like /projects/#film went to a section of the single Projects page. Send
   // them to the group's own page (and the Tinker cards' own anchors to theirs).
   {
-    const old: Record<string, string> = { build: '/projects/build/', film: '/projects/film/', tinker: '/projects/tinker/', 'garmin-ride': '/projects/tinker/#garmin-ride', 'home-pi': '/projects/tinker/#home-pi' };
+    const old: Record<string, string> = { build: '/projects/build/', film: '/projects/film/', tinker: '/projects/tinker/', 'garmin-ride': '/projects/tinker/#clean-view', 'home-pi': '/projects/tinker/#home-pi' };
     const to = old[location.hash.slice(1)];
     if (to) location.replace(to);
   }

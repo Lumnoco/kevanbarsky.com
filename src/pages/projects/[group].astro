@@ -25,7 +25,7 @@ const descriptions: Record<ChapterKey, string> = {
 // KEV-442: an entry with `story` renders as a full-width case study (heading + paragraph per part).
 // KEV-547: three kinds of reader. Scanners get the numbered headline and `tldr`; partial readers
 // the four labelled parts; complete readers read every part.
-type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string } };
+type Entry = { id?: string; title: string; where: string; body: string; tldr?: string; year?: string; story?: [string, string][]; link?: { label: string; href: string }; /** Tinker: its piece of gear, by model name, and what that is in words. */ gear?: string; alt?: string };
 
 const miris: Entry[] = [
   {
@@ -117,8 +117,10 @@ const film: Entry[] = [
 
 const personal: Entry[] = [
   {
-    id: 'garmin-ride',
-    title: 'Garmin Ride',
+    id: 'clean-view',
+    title: 'Clean View',
+    gear: 'handlebars',
+    alt: 'Handlebars with a bike computer.',
     where: 'Garmin Edge 540 · Connect IQ app',
     body: 'A ride app for my Garmin Edge 540 bike computer, with a map, navigation, metrics, and radar. I built it because every number on the stock screens looks equally important, and the turn directions are too small to read at speed.',
     link: { label: 'Code on GitHub', href: `${gh}/Clean-View` },
@@ -126,6 +128,8 @@ const personal: Entry[] = [
   {
     id: 'home-pi',
     title: 'AirPlay for an old Sonos',
+    gear: 'speaker',
+    alt: 'A speaker.',
     where: 'Raspberry Pi · AirPlay to Sonos',
     body: 'A bridge I wrote that makes an old Sonos speaker show up as an AirPlay device, so Apple Music plays straight to it. It forwards the audio to the speaker over Sonos’s own protocol, and the speaker’s physical buttons control Apple Music in return.',
     link: { label: 'Code on GitHub', href: `${gh}/raspberry-pi-sonos-bridge` },
@@ -192,28 +196,20 @@ const personal: Entry[] = [
       <!-- KEV-547: one 2-column grid; the two live projects lead; every card links its public repo. -->
       <div class="tinker">
         <article class="tk">
-          <div class="thumb" aria-hidden="true">
-            <svg viewBox="0 0 120 100" width="120" height="100"><path d="M18 34h84l-7 56H25z M42 34V26a18 18 0 0 1 36 0v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M25 52h70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
-          </div>
+          <div class="shelf"><canvas class="gear one" data-row="tinker" data-only="sewing machine" role="img" aria-label="A sewing machine."></canvas></div>
           <h3>Bag Designer</h3>
           <p>It drafts sewing patterns for bags and cycling tops made from technical fabrics. Enter your dimensions and you get pattern pieces, a cut list, a fabric layout, and full-size PDFs.</p>
           <div class="actions"><a class="btn primary" href="/projects/bag-designer/">Open it</a><a class="btn" href={`${gh}/bag-designer`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
         <article class="tk">
-          <div class="thumb" aria-hidden="true">
-            <svg viewBox="0 0 120 100" width="120" height="100"><path d="M12 78 H108" stroke="currentColor" stroke-width="1.5"/><path d="M12 78 V20" stroke="currentColor" stroke-width="1.5"/><path d="M14 66 H32 V30 H82 V48 H104" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/><path d="M14 76 C24 70 28 40 36 33 S70 32 80 36 S92 50 100 52" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-          </div>
+          <div class="shelf"><canvas class="gear one tall" data-row="tinker" data-only="espresso machine" role="img" aria-label="An espresso machine."></canvas></div>
           <h3>Exact Extract</h3>
           <p>An iPad and iPhone app I built for my pressure-profiling espresso machine. It just runs the machine: no account, and all data stays on the device. I mapped the machine’s whole Bluetooth interface first, then decided what was worth building. The demo runs the app against a pretend machine: pull a shot, adjust the grinder, pull again.</p>
           <div class="actions"><a class="btn primary" href="/projects/exact-extract/">Try it</a><a class="btn" href={`${gh}/exact-extract`} target="_blank" rel="noopener">Code on GitHub</a></div>
         </article>
         {personal.map((p) => (
           <article class="tk" id={p.id}>
-            <div class="thumb" aria-hidden="true">
-              {p.id === 'garmin-ride'
-                ? <svg viewBox="0 0 120 100" width="120" height="100"><rect x="38" y="12" width="44" height="76" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="45" y="22" width="30" height="40" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M49 54 L56 40 L63 47 L71 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 72h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                : <svg viewBox="0 0 120 100" width="120" height="100"><rect x="18" y="24" width="84" height="56" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="50" y="40" width="22" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M26 30h50" stroke="currentColor" stroke-width="3" stroke-dasharray="3 3"/><path d="M102 36h8v12h-8 M102 56h8v12h-8" fill="none" stroke="currentColor" stroke-width="2"/></svg>}
-            </div>
+            <div class="shelf"><canvas class="gear one low" data-row="tinker" data-only={p.gear} role="img" aria-label={p.alt}></canvas></div>
             <h3>{p.title}</h3>
             <p>{p.body}</p>
             {p.link && <div class="actions"><a class="btn" href={p.link.href} target="_blank" rel="noopener">{p.link.label}</a></div>}
@@ -267,14 +263,19 @@ const personal: Entry[] = [
   .org { font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
   .film-row p { margin: 0; }
 
-  /* Tinker: two columns, a drawing over each project. */
-  .tinker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 96px 72px; }
+  /* Tinker: two columns, a piece of gear over each project. */
+  .tinker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 120px 72px; }
+  /* The first row's tall piece stands right of the intro, so on wide windows the row moves up beside it. */
+  @media (min-width: 1240px) { .tinker:has(canvas) { margin-top: -76px; } }
   .tk { display: flex; flex-direction: column; align-items: flex-start; }
   .tk h3 { font: 400 clamp(1.4rem, 2.4vw, 1.9rem)/1.1 var(--font-title); letter-spacing: -0.02em; }
   .tk p { flex: 1; max-width: 36em; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .more { margin: 72px 0 0; }
-  .thumb { display: grid; place-items: center; width: 100%; height: 140px; border-radius: var(--radius); background: var(--surface); margin-bottom: 20px; }
+  /* Each project's gear stands on a line over its title, as on /projects/. All four are at one scale (ALONE in lineup.ts), so the heights here only leave room above. */
+  .shelf { width: 100%; border-bottom: var(--rule); margin-bottom: 16px; }
+  .gear.one { height: 250px; max-width: none; aspect-ratio: auto; margin-top: 0; }
+  .gear.low { height: 150px; }
 
   @media (max-width: 900px) {
     .top { display: block; }
@@ -283,7 +284,9 @@ const personal: Entry[] = [
     .part, .film-row { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 760px) {
-    .tinker { grid-template-columns: minmax(0, 1fr); row-gap: 80px; }
+    .tinker { grid-template-columns: minmax(0, 1fr); row-gap: 88px; }
+    .gear.one { height: 150px; }
+    .gear.tall { height: 250px; }
     .film-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
   }
   @media (max-width: 480px) {

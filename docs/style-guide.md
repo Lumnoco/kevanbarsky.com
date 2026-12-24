@@ -76,6 +76,9 @@ else against, so the page stays neutral and the objects and words do the talking
   It is the title font's own arrow. On hover only the outlines, letters and arrow, turn red (`#b3211a`, light and dark).
 - Build's and Film's own pages repeat their row's three phone pieces, small, beside the intro. They fade
   in instead of dropping, and move the same way.
+- On Tinker's own page each project has its piece of gear standing on a line right over the title: the
+  sewing machine, the espresso machine, the handlebars, and the speaker, all at one scale. Wide space, not
+  a line, separates one project from the next.
 - The pieces and their angles are at the top of `src/scenes/lineup.ts`.
 
 ## Buttons and links
