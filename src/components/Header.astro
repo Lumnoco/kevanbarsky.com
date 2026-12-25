@@ -83,7 +83,9 @@ const isActive = (href: string) => path.startsWith(href);
   nav a[aria-current='page'] { text-decoration-color: currentColor; }
   nav a:hover, summary:hover { text-decoration-color: var(--accent); }
   nav a.btn { min-height: 48px; }
-  nav a.btn:hover { text-decoration-color: transparent; }
+  nav a.btn, nav a.btn:hover, nav a.btn[aria-current='page'] { text-decoration-color: transparent; }
+  /* On the resume itself: a line inside the button's edge. Keyboard focus keeps its own ring. */
+  nav a.btn[aria-current='page']:not(:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: -5px; }
   .ext { font-size: 0.8em; }
 
   .narrow { display: none; }

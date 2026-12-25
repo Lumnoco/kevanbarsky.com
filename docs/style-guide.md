@@ -98,7 +98,8 @@ else against, so the page stays neutral and the objects and words do the talking
 - Second button: ink outline. It fills red on hover.
 - 48px tall, 5px corners, 2px border.
 - Links: a 2px underline on hover, in red. The words stay in ink, because red words nearly
-  disappear on the dark gray. In the bar, an ink underline marks the page you're on.
+  disappear on the dark gray. In the bar, an ink underline marks the page you're on;
+  the Resume button gets a white line inside its edge instead (Kevan).
 - Buttons say what happens ("Download PDF"), with no arrows. Links that open a new tab get a small
   drawn arrow automatically.
 
