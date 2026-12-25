@@ -30,17 +30,16 @@ const isActive = (href: string) => path.startsWith(href);
           </li>
         )}
         {resume && (
-          <li class="wide">
-            <a href={resume.href} aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
+          <li>
+            <a class="btn primary" href={resume.href} aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a>
           </li>
         )}
         <li class="narrow">
           <details class="menu">
             <summary aria-label="Menu">
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 8h16M4 16h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </summary>
             <ul class="panel">
-              {resume && <li><a href={resume.href} aria-current={isActive(resume.href) ? 'page' : undefined}>{resume.label}</a></li>}
               {links.map((item) => <li><a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} rel={item.external ? 'noopener' : undefined}>{item.label}{item.external && <span class="ext" aria-hidden="true"> ↗</span>}</a></li>)}
               {hasContact && <li class="panel-contact"><Contact stacked /></li>}
             </ul>
@@ -52,8 +51,10 @@ const isActive = (href: string) => path.startsWith(href);
 </header>
 
 <style>
-  /* KEV-554: a plain bar in the page color at the top of the page. It scrolls away with it. */
-  .site-header { position: relative; z-index: 50; background: var(--bg); }
+  /* KEV-575: a solid bar, white on the light gray and black on the dark one, that stays in view. */
+  .site-header { position: sticky; top: 0; z-index: 50; background: var(--bar); }
+  /* A window this short (a phone held sideways) has no room to spare. */
+  @media (max-height: 480px) { .site-header { position: relative; } }
   .bar {
     max-width: calc(var(--max) + 2 * var(--gutter));
     min-height: var(--header);
@@ -64,13 +65,15 @@ const isActive = (href: string) => path.startsWith(href);
     justify-content: space-between;
     gap: 16px;
   }
-  .logo { font: 400 19px/1.3 var(--font-title); text-decoration: none; white-space: nowrap; padding: 10px 0; }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; align-items: center; }
+  .logo { font: 400 28px/1.3 var(--font-title); letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; padding: 10px 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 32px; align-items: center; }
   nav a, summary {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     min-height: 44px;
+    font-size: 20px;
+    font-weight: 650;
     text-decoration: underline transparent 2px;
     text-underline-offset: 7px;
     white-space: nowrap;
@@ -79,6 +82,8 @@ const isActive = (href: string) => path.startsWith(href);
   /* Where you are: ink. Where you're pointing: red. */
   nav a[aria-current='page'] { text-decoration-color: currentColor; }
   nav a:hover, summary:hover { text-decoration-color: var(--accent); }
+  nav a.btn { min-height: 48px; }
+  nav a.btn:hover { text-decoration-color: transparent; }
   .ext { font-size: 0.8em; }
 
   .narrow { display: none; }
@@ -94,16 +99,21 @@ const isActive = (href: string) => path.startsWith(href);
     border-radius: var(--radius);
     background: var(--surface);
     border: var(--rule);
+    max-height: calc(100svh - var(--header) - 12px); /* the bar stays put, so a long menu scrolls inside */
+    overflow-y: auto;
   }
   .pop { min-width: 280px; }
   .panel { flex-direction: column; align-items: stretch; gap: 4px; min-width: 260px; }
   .panel-contact { padding-top: 8px; }
 
-  /* KEV-435 phones: just the name and the menu. Resume leads the menu (the home page
-     hero also has a Resume button). */
+  /* KEV-435, KEV-575 phones: the name, Resume, and the menu. */
   @media (max-width: 640px) {
     .wide { display: none; }
     .narrow { display: list-item; }
+    .bar { gap: 12px; }
+    nav > ul { gap: 4px; }
+    .logo { font-size: clamp(16px, 5.1vw, 20px); }
+    nav a.btn { min-height: 44px; padding: 4px 14px; font-size: 17px; }
     .menu > summary { min-width: 44px; justify-content: flex-end; }
     summary svg { flex: none; }
   }
